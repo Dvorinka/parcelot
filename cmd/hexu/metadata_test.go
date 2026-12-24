@@ -8,6 +8,12 @@ import (
 )
 
 func TestDetectCIMetadataNamesDetachedTag(t *testing.T) {
+	for _, key := range []string{
+		"GITHUB_ACTIONS", "GITHUB_REF", "GITHUB_REF_NAME", "GITHUB_SHA", "GITHUB_REPOSITORY",
+		"KERN_CI", "KERN_RUN_ID", "GITLAB_CI",
+	} {
+		t.Setenv(key, "")
+	}
 	dir := t.TempDir()
 	runGit := func(args ...string) {
 		t.Helper()
