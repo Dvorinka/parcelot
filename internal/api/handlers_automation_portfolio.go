@@ -113,6 +113,13 @@ func (s *Server) parsePortfolioFindingsFilter(c *gin.Context, projectID *uuid.UU
 		fail(c, http.StatusBadRequest, "invalid_reachability", "reachability must be reachable, imported, unreachable, or unknown")
 		return store.PortfolioFindingsFilter{}, false
 	}
+	environment := strings.ToLower(strings.TrimSpace(c.Query("environment")))
+	switch environment {
+	case "", "production", "staging", "development", "unknown":
+	default:
+		fail(c, http.StatusBadRequest, "invalid_environment", "environment must be production, staging, development, or unknown")
+		return store.PortfolioFindingsFilter{}, false
+	}
 	sourceKey := strings.TrimSpace(c.Query("source"))
 	if sourceKey != "" {
 		if _, exists := s.intelligenceDefinition(sourceKey); !exists {
@@ -133,6 +140,7 @@ func (s *Server) parsePortfolioFindingsFilter(c *gin.Context, projectID *uuid.UU
 		SourcePath:     strings.TrimSpace(c.Query("source_path")),
 		Exposure:       exposure,
 		Reachability:   reachability,
+		Environment:    environment,
 		Sort:           strings.TrimSpace(c.Query("sort")),
 		Query:          strings.TrimSpace(c.Query("q")),
 		Limit:          limit,
@@ -168,9 +176,9 @@ func (s *Server) listPortfolioFindings(c *gin.Context) {
 		return
 	}
 	switch strings.ToLower(filter.Sort) {
-	case "", "risk", "epss", "severity", "package", "repo":
+	case "", "risk", "epss", "severity", "package", "repo", "environment":
 	default:
-		fail(c, http.StatusBadRequest, "invalid_sort", "sort must be risk, epss, severity, package, or repo")
+		fail(c, http.StatusBadRequest, "invalid_sort", "sort must be risk, epss, severity, package, repo, or environment")
 		return
 	}
 	if format == "csv" {
@@ -288,9 +296,9 @@ func (s *Server) listPortfolioPackages(c *gin.Context) {
 		return
 	}
 	switch strings.ToLower(filter.Sort) {
-	case "", "risk", "impact", "epss", "package":
+	case "", "risk", "impact", "epss", "package", "environment":
 	default:
-		fail(c, http.StatusBadRequest, "invalid_sort", "sort must be risk, impact, epss, or package")
+		fail(c, http.StatusBadRequest, "invalid_sort", "sort must be risk, impact, epss, package, or environment")
 		return
 	}
 	policy, err := s.orgSeverityPolicy(c.Request.Context(), user.OrgID)
@@ -334,9 +342,9 @@ func (s *Server) listPortfolioAdvisories(c *gin.Context) {
 		return
 	}
 	switch strings.ToLower(filter.Sort) {
-	case "", "risk", "repos", "packages", "epss", "advisory":
+	case "", "risk", "repos", "packages", "epss", "advisory", "environment":
 	default:
-		fail(c, http.StatusBadRequest, "invalid_sort", "sort must be risk, repos, packages, epss, or advisory")
+		fail(c, http.StatusBadRequest, "invalid_sort", "sort must be risk, repos, packages, epss, advisory, or environment")
 		return
 	}
 	policy, err := s.orgSeverityPolicy(c.Request.Context(), user.OrgID)

@@ -6649,6 +6649,11 @@ export interface components {
          * @enum {string}
          */
         Reachability: "reachable" | "imported" | "unreachable" | "unknown";
+        /**
+         * @description Deployment environment extracted from repository Docker Compose or Kubernetes configuration. production means the project deploys to a production environment; unknown means no deployment configuration was found or the environment could not be determined.
+         * @enum {string}
+         */
+        Environment: "production" | "staging" | "development" | "unknown";
         SupplyChainSignal: {
             /** Format: uuid */
             id: string;
@@ -6713,6 +6718,10 @@ export interface components {
             owner?: string;
             dependency_groups: string[];
             exposure: components["schemas"]["Exposure"];
+            /** @description Deployment environments of the finding's project */
+            environments: components["schemas"]["Environment"][];
+            /** @description True when the finding's project has at least one production deployment. */
+            production: boolean;
             /** Format: date-time */
             finished_at: string;
             kev_exploited: boolean;
@@ -6747,6 +6756,10 @@ export interface components {
             reachability_imported: number;
             reachability_unreachable: number;
             reachability_unknown: number;
+            environment_production: number;
+            environment_staging: number;
+            environment_development: number;
+            environment_unknown: number;
         };
         PortfolioEcosystemStat: {
             ecosystem: string;
@@ -6776,6 +6789,10 @@ export interface components {
             reachability_imported: number;
             reachability_unreachable: number;
             reachability_unknown: number;
+            environment_production: number;
+            environment_staging: number;
+            environment_development: number;
+            environment_unknown: number;
         };
         PortfolioPackageGroup: {
             key: string;
@@ -6788,6 +6805,10 @@ export interface components {
             package_purl: string;
             source_path: string;
             exposure: components["schemas"]["Exposure"];
+            /** @description Deployment environments of the package's project */
+            environments: components["schemas"]["Environment"][];
+            /** @description True when the package's project has at least one production deployment. */
+            production: boolean;
             reachability: components["schemas"]["Reachability"];
             reachability_source: string;
             finding_count: number;
@@ -12201,7 +12222,8 @@ export interface operations {
                 source_path?: string;
                 exposure?: components["schemas"]["Exposure"];
                 reachability?: components["schemas"]["Reachability"];
-                sort?: "risk" | "epss" | "severity" | "package" | "repo";
+                environment?: components["schemas"]["Environment"];
+                sort?: "risk" | "epss" | "severity" | "package" | "repo" | "environment";
                 format?: "json" | "csv";
                 q?: string;
                 limit?: number;
@@ -12257,7 +12279,8 @@ export interface operations {
                 source_path?: string;
                 exposure?: components["schemas"]["Exposure"];
                 reachability?: components["schemas"]["Reachability"];
-                sort?: "risk" | "impact" | "epss" | "package";
+                environment?: components["schemas"]["Environment"];
+                sort?: "risk" | "impact" | "epss" | "package" | "environment";
                 q?: string;
                 limit?: number;
                 offset?: number;
@@ -12311,7 +12334,8 @@ export interface operations {
                 source_path?: string;
                 exposure?: components["schemas"]["Exposure"];
                 reachability?: components["schemas"]["Reachability"];
-                sort?: "risk" | "repos" | "packages" | "epss" | "advisory";
+                environment?: components["schemas"]["Environment"];
+                sort?: "risk" | "repos" | "packages" | "epss" | "advisory" | "environment";
                 q?: string;
                 limit?: number;
                 offset?: number;

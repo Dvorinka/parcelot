@@ -39,6 +39,24 @@ export function ExposureTag({ exposure }: { exposure: Exposure }) {
 	);
 }
 
+/** Shows the project's deployment environments, production first. Empty when no deployments exist. */
+export function EnvironmentTag({
+	environments,
+	production,
+}: {
+	environments: string[];
+	production: boolean;
+}) {
+	if (environments.length === 0) return null;
+	return (
+		<span data-testid="environment-tag">
+			<Tag tone={production ? "err" : "outline"} title={`Deploys to: ${environments.join(", ")}`}>
+				{production ? "production" : environments[0]}
+			</Tag>
+		</span>
+	);
+}
+
 /** Human-readable fix readiness derived only from server-reported capability flags. */
 export function fixReadiness(g: PackageGroup): string {
 	if (g.can_try_pr) return "Ready for a direct Fix PR";
@@ -249,6 +267,7 @@ export function PackageInspectorDrawer({
 
 					<div className="row-actions">
 						{pkg.kev_exploited && <Tag tone="err">CISA KEV exploited</Tag>}
+						<EnvironmentTag environments={pkg.environments} production={pkg.production} />
 						{pkg.reachability && pkg.reachability !== "unknown" && (
 							<ReachabilityBadge value={pkg.reachability} source={pkg.reachability_source} />
 						)}
@@ -518,6 +537,7 @@ export function GroupedPackagesTable({
 									{compactVersion(g.package_version)}
 								</code>
 								<ExposureTag exposure={g.exposure} />
+								<EnvironmentTag environments={g.environments} production={g.production} />
 								{g.reachability && g.reachability !== "unknown" && (
 									<ReachabilityBadge value={g.reachability} source={g.reachability_source} />
 								)}
@@ -913,9 +933,9 @@ export function useVulnerabilityActions({
 	};
 }
 
-export type PackageSort = "risk" | "impact" | "epss" | "package";
-export type AdvisorySort = "risk" | "repos" | "packages" | "epss" | "advisory";
-export type FindingSort = "risk" | "epss" | "severity" | "package" | "repo";
+export type PackageSort = "risk" | "impact" | "epss" | "package" | "environment";
+export type AdvisorySort = "risk" | "repos" | "packages" | "epss" | "advisory" | "environment";
+export type FindingSort = "risk" | "epss" | "severity" | "package" | "repo" | "environment";
 export type PortfolioAdvisoriesResponseLocal = ResponseOf<"/findings/advisories", "get">;
 
 export function appendSharedFilterParams(
@@ -931,6 +951,7 @@ export function appendSharedFilterParams(
 		sourceFilter: string;
 		exposureFilter: string;
 		reachabilityFilter?: string;
+		environmentFilter?: string;
 		debouncedSearch: string;
 	},
 ) {
@@ -944,6 +965,7 @@ export function appendSharedFilterParams(
 	if (f.sourceFilter) q.set("source", f.sourceFilter);
 	if (f.exposureFilter) q.set("exposure", f.exposureFilter);
 	if (f.reachabilityFilter) q.set("reachability", f.reachabilityFilter);
+	if (f.environmentFilter) q.set("environment", f.environmentFilter);
 	if (f.debouncedSearch) q.set("q", f.debouncedSearch);
 }
 
@@ -958,6 +980,7 @@ export function usePortfolioQueries(args: {
 	sourceFilter: string;
 	exposureFilter: string;
 	reachabilityFilter?: string;
+	environmentFilter?: string;
 	debouncedSearch: string;
 	pageSize: number;
 	offset: number;
@@ -979,6 +1002,7 @@ export function usePortfolioQueries(args: {
 		args.sourceFilter,
 		args.exposureFilter,
 		args.reachabilityFilter ?? "",
+		args.environmentFilter ?? "",
 		args.debouncedSearch,
 	] as const;
 	const packageLimit = args.viewMode === "grouped" ? args.pageSize : 1;

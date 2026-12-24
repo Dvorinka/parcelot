@@ -86,18 +86,36 @@ export function VulnerabilitiesPage() {
 		rawReachability === "unknown"
 			? rawReachability
 			: "";
+	const rawEnvironment = params.get("environment");
+	const environmentFilter: string =
+		rawEnvironment === "production" ||
+		rawEnvironment === "staging" ||
+		rawEnvironment === "development" ||
+		rawEnvironment === "unknown"
+			? rawEnvironment
+			: "";
 	const rawView = params.get("view");
 	const viewMode: ViewMode =
 		rawView === "advisories" || rawView === "findings" ? rawView : "grouped";
 	const rawSort = params.get("sort");
 	const packageSortBy: PackageSort =
-		rawSort === "impact" || rawSort === "epss" || rawSort === "package" ? rawSort : "risk";
+		rawSort === "impact" || rawSort === "epss" || rawSort === "package" || rawSort === "environment"
+			? rawSort
+			: "risk";
 	const advisorySortBy: AdvisorySort =
-		rawSort === "repos" || rawSort === "packages" || rawSort === "epss" || rawSort === "advisory"
+		rawSort === "repos" ||
+		rawSort === "packages" ||
+		rawSort === "epss" ||
+		rawSort === "advisory" ||
+		rawSort === "environment"
 			? rawSort
 			: "risk";
 	const findingSortBy: FindingSort =
-		rawSort === "epss" || rawSort === "severity" || rawSort === "package" || rawSort === "repo"
+		rawSort === "epss" ||
+		rawSort === "severity" ||
+		rawSort === "package" ||
+		rawSort === "repo" ||
+		rawSort === "environment"
 			? rawSort
 			: "risk";
 	const sortBy =
@@ -126,6 +144,7 @@ export function VulnerabilitiesPage() {
 		sourceFilter,
 		exposureFilter,
 		reachabilityFilter,
+		environmentFilter,
 		sortBy,
 		viewMode,
 		debouncedSearch,
@@ -166,6 +185,7 @@ export function VulnerabilitiesPage() {
 			sourceFilter,
 			exposureFilter,
 			reachabilityFilter,
+			environmentFilter,
 			debouncedSearch,
 			pageSize,
 			offset,
@@ -497,6 +517,7 @@ export function VulnerabilitiesPage() {
 						ecosystemFilter={ecosystemFilter}
 						exposureFilter={exposureFilter}
 						reachabilityFilter={reachabilityFilter}
+						environmentFilter={environmentFilter}
 						selectedProjectId={selectedProjectId}
 						sourceFilter={sourceFilter}
 						hasPRFilter={hasPRFilter}
@@ -514,6 +535,7 @@ export function VulnerabilitiesPage() {
 										{ value: "impact", label: "Sort: Advisory count" },
 										{ value: "epss", label: "Sort: Highest EPSS" },
 										{ value: "package", label: "Sort: Package A-Z" },
+										{ value: "environment", label: "Sort: Production first" },
 									]
 								: viewMode === "advisories"
 									? [
@@ -522,6 +544,7 @@ export function VulnerabilitiesPage() {
 											{ value: "packages", label: "Sort: Most packages" },
 											{ value: "epss", label: "Sort: Highest EPSS" },
 											{ value: "advisory", label: "Sort: Advisory ID" },
+											{ value: "environment", label: "Sort: Production first" },
 										]
 									: [
 											{ value: "risk", label: "Sort: Risk priority" },
@@ -529,6 +552,7 @@ export function VulnerabilitiesPage() {
 											{ value: "severity", label: "Sort: Severity" },
 											{ value: "package", label: "Sort: Package A-Z" },
 											{ value: "repo", label: "Sort: Repository A-Z" },
+											{ value: "environment", label: "Sort: Production first" },
 										]
 						}
 						activeSummary={activeSummary}

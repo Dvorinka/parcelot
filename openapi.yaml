@@ -1514,7 +1514,8 @@ paths:
         - { name: source_path, in: query, required: false, schema: { type: string } }
         - { name: exposure, in: query, required: false, schema: { $ref: '#/components/schemas/Exposure' } }
         - { name: reachability, in: query, required: false, schema: { $ref: '#/components/schemas/Reachability' } }
-        - { name: sort, in: query, required: false, schema: { type: string, enum: [risk, epss, severity, package, repo] } }
+        - { name: environment, in: query, required: false, schema: { $ref: '#/components/schemas/Environment' } }
+        - { name: sort, in: query, required: false, schema: { type: string, enum: [risk, epss, severity, package, repo, environment] } }
         - { name: format, in: query, required: false, schema: { type: string, enum: [json, csv] } }
         - { name: q, in: query, required: false, schema: { type: string } }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
@@ -1551,7 +1552,8 @@ paths:
         - { name: source_path, in: query, required: false, schema: { type: string } }
         - { name: exposure, in: query, required: false, schema: { $ref: '#/components/schemas/Exposure' } }
         - { name: reachability, in: query, required: false, schema: { $ref: '#/components/schemas/Reachability' } }
-        - { name: sort, in: query, required: false, schema: { type: string, enum: [risk, impact, epss, package] } }
+        - { name: environment, in: query, required: false, schema: { $ref: '#/components/schemas/Environment' } }
+        - { name: sort, in: query, required: false, schema: { type: string, enum: [risk, impact, epss, package, environment] } }
         - { name: q, in: query, required: false, schema: { type: string } }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
         - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
@@ -1585,7 +1587,8 @@ paths:
         - { name: source_path, in: query, required: false, schema: { type: string } }
         - { name: exposure, in: query, required: false, schema: { $ref: '#/components/schemas/Exposure' } }
         - { name: reachability, in: query, required: false, schema: { $ref: '#/components/schemas/Reachability' } }
-        - { name: sort, in: query, required: false, schema: { type: string, enum: [risk, repos, packages, epss, advisory] } }
+        - { name: environment, in: query, required: false, schema: { $ref: '#/components/schemas/Environment' } }
+        - { name: sort, in: query, required: false, schema: { type: string, enum: [risk, repos, packages, epss, advisory, environment] } }
         - { name: q, in: query, required: false, schema: { type: string } }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 25 } }
         - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
@@ -6007,6 +6010,13 @@ components:
         evidence; imported means a static import edge without call evidence; unreachable means analyzed
         code does not use it; unknown means no reliable evidence. Only reachable may back a claim of
         active exposure.
+    Environment:
+      type: string
+      enum: [production, staging, development, unknown]
+      description: >-
+        Deployment environment extracted from repository Docker Compose or Kubernetes configuration.
+        production means the project deploys to a production environment; unknown means no deployment
+        configuration was found or the environment could not be determined.
     SupplyChainSignal:
       type: object
       required: [id, org_id, project_id, signal_kind, package_purl, package_name, ecosystem, severity, title, detail, source, observed_at]
@@ -6037,7 +6047,7 @@ components:
         latest_observed_at: { type: string, format: date-time, nullable: true }
     PortfolioFinding:
       type: object
-      required: [id, project_id, project_name, scan_run_id, fingerprint, vulnerability_id, aliases, summary, severity, severity_source, effective_severity, fixed_versions, range_evaluation, reachability, reachability_source, package_purl, package_name, package_version, ecosystem, source_path, dependency_groups, exposure, finished_at, kev_exploited, assessment_state, open_pr_url, open_pr_number, open_issue_url, open_issue_number]
+      required: [id, project_id, project_name, scan_run_id, fingerprint, vulnerability_id, aliases, summary, severity, severity_source, effective_severity, fixed_versions, range_evaluation, reachability, reachability_source, package_purl, package_name, package_version, ecosystem, source_path, dependency_groups, exposure, environments, production, finished_at, kev_exploited, assessment_state, open_pr_url, open_pr_number, open_issue_url, open_issue_number]
       properties:
         id: { type: string, format: uuid }
         project_id: { type: string, format: uuid }
@@ -6062,6 +6072,8 @@ components:
         owner: { type: string, description: CODEOWNERS owner for source_path, falling back to the repository namespace. }
         dependency_groups: { type: array, items: { type: string } }
         exposure: { $ref: '#/components/schemas/Exposure' }
+        environments: { type: array, items: { $ref: '#/components/schemas/Environment' }, description: Deployment environments of the finding's project, ranked production first. Empty when the project has no extracted deployments. }
+        production: { type: boolean, description: True when the finding's project has at least one production deployment. }
         finished_at: { type: string, format: date-time }
         kev_exploited: { type: boolean }
         max_epss: { type: number, format: double, nullable: true }
@@ -6074,7 +6086,7 @@ components:
         open_issue_number: { type: integer }
     PortfolioFindingsSummary:
       type: object
-      required: [total, critical, high, medium, low, unknown, fixable, kev, unassessed, exposure_runtime, exposure_development, exposure_unknown, reachability_reachable, reachability_imported, reachability_unreachable, reachability_unknown]
+      required: [total, critical, high, medium, low, unknown, fixable, kev, unassessed, exposure_runtime, exposure_development, exposure_unknown, reachability_reachable, reachability_imported, reachability_unreachable, reachability_unknown, environment_production, environment_staging, environment_development, environment_unknown]
       properties:
         total: { type: integer }
         critical: { type: integer }
@@ -6092,6 +6104,10 @@ components:
         reachability_imported: { type: integer }
         reachability_unreachable: { type: integer }
         reachability_unknown: { type: integer }
+        environment_production: { type: integer }
+        environment_staging: { type: integer }
+        environment_development: { type: integer }
+        environment_unknown: { type: integer }
     PortfolioEcosystemStat:
       type: object
       required: [ecosystem, findings, packages, critical, high, fixable]
@@ -6104,7 +6120,7 @@ components:
         fixable: { type: integer }
     PortfolioPackagesSummary:
       type: object
-      required: [total, critical, high, medium, low, unknown, fixable, kev, unassessed, total_packages, fixable_packages, ecosystems, exposure_runtime, exposure_development, exposure_unknown, reachability_reachable, reachability_imported, reachability_unreachable, reachability_unknown]
+      required: [total, critical, high, medium, low, unknown, fixable, kev, unassessed, total_packages, fixable_packages, ecosystems, exposure_runtime, exposure_development, exposure_unknown, reachability_reachable, reachability_imported, reachability_unreachable, reachability_unknown, environment_production, environment_staging, environment_development, environment_unknown]
       properties:
         total: { type: integer }
         critical: { type: integer }
@@ -6125,9 +6141,13 @@ components:
         reachability_imported: { type: integer }
         reachability_unreachable: { type: integer }
         reachability_unknown: { type: integer }
+        environment_production: { type: integer }
+        environment_staging: { type: integer }
+        environment_development: { type: integer }
+        environment_unknown: { type: integer }
     PortfolioPackageGroup:
       type: object
-      required: [key, project_id, project_name, ecosystem, package_name, package_version, package_purl, source_path, exposure, reachability, reachability_source, finding_count, critical, high, medium, low, unknown, fixable_count, unassessed_count, max_severity, effective_severity, kev_exploited, max_epss, vulnerability_ids, suggested_version, can_try_pr, pr_blocker, can_track_issue, can_plan_update, open_pr_url, open_pr_number, open_issue_url, open_issue_number, finished_at]
+      required: [key, project_id, project_name, ecosystem, package_name, package_version, package_purl, source_path, exposure, environments, production, reachability, reachability_source, finding_count, critical, high, medium, low, unknown, fixable_count, unassessed_count, max_severity, effective_severity, kev_exploited, max_epss, vulnerability_ids, suggested_version, can_try_pr, pr_blocker, can_track_issue, can_plan_update, open_pr_url, open_pr_number, open_issue_url, open_issue_number, finished_at]
       properties:
         key: { type: string }
         project_id: { type: string, format: uuid }
@@ -6138,6 +6158,8 @@ components:
         package_purl: { type: string }
         source_path: { type: string }
         exposure: { $ref: '#/components/schemas/Exposure' }
+        environments: { type: array, items: { $ref: '#/components/schemas/Environment' }, description: Deployment environments of the package's project, ranked production first. Empty when the project has no extracted deployments. }
+        production: { type: boolean, description: True when the package's project has at least one production deployment. }
         reachability: { $ref: '#/components/schemas/Reachability' }
         reachability_source: { type: string }
         finding_count: { type: integer }

@@ -21,6 +21,10 @@ export interface FilterSummary {
 	reachability_imported: number;
 	reachability_unreachable: number;
 	reachability_unknown: number;
+	environment_production: number;
+	environment_staging: number;
+	environment_development: number;
+	environment_unknown: number;
 }
 
 export interface FilterBarProps {
@@ -32,6 +36,7 @@ export interface FilterBarProps {
 	ecosystemFilter: string;
 	exposureFilter: string;
 	reachabilityFilter: string;
+	environmentFilter: string;
 	selectedProjectId: string;
 	sourceFilter: string;
 	hasPRFilter: string;
@@ -63,6 +68,13 @@ const REACHABILITY_OPTIONS = [
 	{ value: "imported", label: "Imported", count: "reachability_imported" as const },
 	{ value: "unreachable", label: "Unreachable", count: "reachability_unreachable" as const },
 	{ value: "unknown", label: "Unknown", count: "reachability_unknown" as const },
+];
+
+const ENVIRONMENT_OPTIONS = [
+	{ value: "production", label: "Production", count: "environment_production" as const },
+	{ value: "staging", label: "Staging", count: "environment_staging" as const },
+	{ value: "development", label: "Development", count: "environment_development" as const },
+	{ value: "unknown", label: "No known deployment", count: "environment_unknown" as const },
 ];
 
 function MenuSelect({
@@ -107,6 +119,7 @@ export function FilterBar({
 	ecosystemFilter,
 	exposureFilter,
 	reachabilityFilter,
+	environmentFilter,
 	selectedProjectId,
 	sourceFilter,
 	hasPRFilter,
@@ -178,6 +191,14 @@ export function FilterBar({
 			key: "reachability",
 			label: `Reachability: ${opt?.label ?? reachabilityFilter}`,
 			remove: () => onPatch({ reachability: null }),
+		});
+	}
+	if (environmentFilter) {
+		const opt = ENVIRONMENT_OPTIONS.find((o) => o.value === environmentFilter);
+		chips.push({
+			key: "environment",
+			label: `Environment: ${opt?.label ?? environmentFilter}`,
+			remove: () => onPatch({ environment: null }),
 		});
 	}
 	if (selectedProjectId) {
@@ -312,6 +333,19 @@ export function FilterBar({
 										...REACHABILITY_OPTIONS.map((opt) => ({
 											value: opt.value,
 											label: `${opt.label}${reachabilityFilter === "" ? countFor(opt.count) : ""}`,
+										})),
+									]}
+								/>
+								<MenuSelect
+									label="Environment"
+									title="Deployment environments extracted from repository Compose/Kubernetes config. Production means the project deploys to production."
+									value={environmentFilter}
+									onChange={(v) => onPatch({ environment: v || null })}
+									options={[
+										{ value: "", label: "All environments" },
+										...ENVIRONMENT_OPTIONS.map((opt) => ({
+											value: opt.value,
+											label: `${opt.label}${environmentFilter === "" ? countFor(opt.count) : ""}`,
 										})),
 									]}
 								/>
