@@ -1,7 +1,7 @@
 # Parcelot design system
 
-Source of truth: tokens in `apps/web/src/index.css`, brand layer in
-`apps/web/src/brand.css`, `components/brand.tsx` (knight), `components/glyph.tsx`
+Source of truth: tokens and the brand layer in `apps/web/src/index.css`,
+`components/brand.tsx` (knight), `components/glyph.tsx`
 (navigation icons), `components/board.tsx` (board), `components/ui.tsx`.
 
 **Approved prototypes.** The owner approved these; match them, do not reinterpret.

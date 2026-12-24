@@ -94,6 +94,10 @@
 - Agent documentation rebuilt around one task queue; old plans are in `docs/archive/`.
 
 ### Changed
+- Dead stylesheet rules from the old look (`posture-*`, `onboarding-*`,
+  `sev-dot`, `facet-strip`, unused `pn-*` utilities) are removed, `brand.css`
+  is merged into `index.css` in the same cascade order, and facet-chip
+  accessible names carry their count separator; no live selector was removed.
 - `internal/api/handlers_automation.go` (2,945 lines) is split by concern into
   eight `handlers_automation_*.go` files, largest 503 lines, with no behaviour
   change.

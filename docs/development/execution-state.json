@@ -193,7 +193,7 @@
       "id": "T-19",
       "title": "CSS cleanup",
       "phase": 13,
-      "status": "pending",
+      "status": "completed",
       "needs": [
         "T-11",
         "T-12",
@@ -204,7 +204,7 @@
         "T-17",
         "T-29"
       ],
-      "evidence": ""
+      "evidence": "Removed every dead selector from the old look (posture-* including responsive rules, onboarding-*, sev-dot, facet-strip, topbar-context, and unused pn utilities) after verifying dynamic classes btn-danger and pn-t1..t4 are generated from variant/tone templates; a source scan reports zero unused class selectors remain. Merged brand.css (cleaned from 2,621 to 2,526 lines before merge) into index.css in the same cascade position, removed the separate import and deleted brand.css (single stylesheet 5,841 lines after format), and updated visual-system docs. Also fixed facet-chip accessible names to include the count separator; ./scripts/verify static passed; accessibility spec 13/13, app.spec route health ink/paper 1440/390 healthy, filter-bar test passed after fix."
     },
     {
       "id": "T-20",

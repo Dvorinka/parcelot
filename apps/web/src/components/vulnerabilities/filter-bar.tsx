@@ -402,7 +402,7 @@ export function FilterBar({
 										onClick={() => onPatch(chip.patch)}
 									>
 										{chip.pressed && <Check size={12} strokeWidth={2} aria-hidden="true" />}
-										<span>{chip.label}</span>
+										<span>{chip.label}</span>{" "}
 										{summary && chip.count !== undefined && (
 											<span className="facet-count">{chip.count.toLocaleString()}</span>
 										)}
