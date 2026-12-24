@@ -4,6 +4,12 @@
 ## Unreleased
 
 ### Added
+- Project detail now leads with the repository's own zoomed board beside
+  the latest scan verdict (status, branch, coverage, critical/high counts and
+  policy). Tabs are Fixes, Packages, Scans, Automation and Settings; Fixes
+  lists vulnerable packages with severity and fix links, Packages holds
+  normalized dependencies and scan input files, and scan history plus
+  inventory sync metadata live in their own tabs.
 - The Dependencies page now groups the index by package identity. Ecosystem
   blocks act as the filter, each row shows the package's versions as segments
   sized by the repositories using them (with advisories in brackets), and a

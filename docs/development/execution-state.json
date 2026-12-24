@@ -111,11 +111,11 @@
       "id": "T-12",
       "title": "Project detail",
       "phase": 13,
-      "status": "pending",
+      "status": "completed",
       "needs": [
         "T-01"
       ],
-      "evidence": ""
+      "evidence": "Project detail leads with the repository's zoomed board (MiniMap) beside the Latest scan panel (status, branch, coverage, critical/high, policy) above five ParcelTabs tabs: Fixes, Packages, Scans, Automation, Settings. Fixes table testId project-fixes; Packages holds normalized dependencies plus scan input files; Scans holds history/scan panel; Settings holds synchronization metadata. Playwright e2e/project-detail.spec.ts 9 passed (1440/390 ink/paper all tabs healthy, fixes/packages/scans/settings, not-found); app.spec project and scan detail route updated and passed; typecheck/oxlint/oxfmt/vite build clean; screenshots .cache/t12-after show no overflow/pageerrors."
     },
     {
       "id": "T-13",

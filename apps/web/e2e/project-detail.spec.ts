@@ -120,7 +120,7 @@ test.describe("project detail page", () => {
 		await expect(page.getByText("Synchronization")).toBeVisible();
 	});
 
-	test("unknown project id shows a honest not-found state", async ({ page }) => {
+	test("unknown project id shows an honest not-found state", async ({ page }) => {
 		await login(page);
 		const errors = await attachErrorWatch(page);
 		await page.goto("/projects/00000000-0000-0000-0000-000000000000", {

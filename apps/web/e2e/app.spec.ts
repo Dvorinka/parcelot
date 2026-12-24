@@ -72,8 +72,9 @@ test.describe("every route stays healthy", () => {
 		const errors = await attachErrorWatch(page);
 		await page.goto(`/projects/${projectId}`, { waitUntil: "networkidle" });
 		await assertHealthy(page, "project detail", errors);
-		await expect(page.getByRole("button", { name: /Input files/ })).toBeVisible();
-		await page.getByRole("button", { name: /Packages/ }).click();
+		await expect(page.getByRole("heading", { name: "Latest scan" })).toBeVisible();
+		await expect(page.getByRole("button", { name: /^Fixes/ })).toBeVisible();
+		await page.getByRole("button", { name: /^Packages/ }).click();
 		await expect(page.getByTestId("normalized-dependencies")).toBeVisible();
 		if (scanId) {
 			await page.goto(`/scans/${scanId}`, { waitUntil: "networkidle" });
