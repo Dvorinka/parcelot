@@ -45,6 +45,11 @@
 - The sidebar closes to icons (button or Ctrl/Cmd+B) and remembers the choice.
 - Agent documentation rebuilt around one task queue; old plans are in `docs/archive/`.
 
+### Changed
+- `internal/api/handlers_automation.go` (2,945 lines) is split by concern into
+  eight `handlers_automation_*.go` files, largest 503 lines, with no behaviour
+  change.
+
 ### Fixed
 - CI uploads from a non-default branch or detached tag now return a posture
   explanation, print why the scan did not count (and how to fix it) in the CLI

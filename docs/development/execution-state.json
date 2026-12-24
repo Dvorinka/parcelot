@@ -236,9 +236,9 @@
       "id": "T-23",
       "title": "Split `handlers_automation.go`",
       "phase": 14,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "Split internal/api/handlers_automation.go (2,945 lines) into 8 files by concern: forge 459, format 293, issues 261, policies 365, portfolio 366, pr 311, pr_grouped 503, sync 495; largest file 503 lines (all <=900), zero behaviour change. just backend-test green (go test ./... + vet); just backend-dbtest green (store 20.418s, api 102.506s) with api dbtests untouched."
     },
     {
       "id": "T-24",
