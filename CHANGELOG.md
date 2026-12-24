@@ -13,6 +13,10 @@
 - Agent documentation rebuilt around one task queue; old plans are in `docs/archive/`.
 
 ### Fixed
+- CI uploads from a non-default branch or detached tag now return a posture
+  explanation, print why the scan did not count (and how to fix it) in the CLI
+  and Markdown summary, and show "Latest scan is from branch X; posture follows
+  Y" on the project page.
 - The real-world parser corpus (`scripts/verify-parser-corpus`, weekly CI) now
   checks commit-pinned, SHA-256-verified lockfiles across all nine package
   ecosystems. Yarn Classic `@npm:` aliases resolve the real package, NuGet

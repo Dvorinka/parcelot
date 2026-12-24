@@ -586,3 +586,86 @@ func TestCIIngestIncompleteCoverageFailsGateAndMarksProjectIncompleteDB(t *testi
 		t.Fatalf("allow_incomplete gate = %+v, want pass with 1 recorded incomplete file", resp2.Gate)
 	}
 }
+
+func TestCIIngestOffDefaultBranchPostureNoticeDB(t *testing.T) {
+	st, ctx := openAPIDBTestStore(t)
+	password := "hexu-dbtest-pass-1234"
+	owner := seedAuthOrgUser(t, st, ctx, password)
+	srv := newCIDBTestServer(t, st)
+	ownerCookie := sessionCookieFromLogin(t, srv, owner.Email, password)
+	repoFullName := "dvorinka/ci-tag-posture-" + uuid.NewString()[:6]
+
+	type postureResp struct {
+		CountsTowardPosture bool   `json:"counts_toward_posture"`
+		Branch              string `json:"branch"`
+		DefaultBranch       string `json:"default_branch"`
+		Notice              string `json:"notice"`
+	}
+	ingest := func(branch, commit string) (uuid.UUID, postureResp, store.ScanEvidence) {
+		t.Helper()
+		rec := doJSONRequest(srv, http.MethodPost, "/api/v1/ci/ingest", map[string]any{
+			"provider":       "github",
+			"repo_full_name": repoFullName,
+			"default_branch": "main",
+			"branch":         branch,
+			"commit_sha":     commit,
+			"packages":       []store.ScanPackage{{Ecosystem: "npm", Name: "debug", Version: "2.6.9", PURL: "pkg:npm/debug@2.6.9", SourcePath: "package-lock.json"}},
+		}, nil, ownerCookie)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("ingest branch=%q status=%d body=%s", branch, rec.Code, rec.Body.String())
+		}
+		var resp struct {
+			Project struct {
+				ID uuid.UUID `json:"id"`
+			} `json:"project"`
+			Scans []struct {
+				Evidence store.ScanEvidence `json:"evidence"`
+			} `json:"scans"`
+			Posture postureResp `json:"posture"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil || len(resp.Scans) != 1 {
+			t.Fatalf("decode ingest (%v): %s", err, rec.Body.String())
+		}
+		return resp.Project.ID, resp.Posture, resp.Scans[0].Evidence
+	}
+
+	tagCommit := strings.Repeat("a", 40)
+	projectID, tagPosture, _ := ingest("v1.2.3", tagCommit)
+	if tagPosture.CountsTowardPosture || tagPosture.Branch != "v1.2.3" || tagPosture.DefaultBranch != "main" {
+		t.Fatalf("tag posture = %+v, want off-default branch v1.2.3 following main", tagPosture)
+	}
+	if !strings.Contains(tagPosture.Notice, "Latest scan is from branch v1.2.3; posture follows main.") || !strings.Contains(tagPosture.Notice, "upload again") {
+		t.Fatalf("tag posture notice = %q, want explanation and next action", tagPosture.Notice)
+	}
+	pf := doJSONRequest(srv, http.MethodGet, "/api/v1/projects/"+projectID.String()+"/findings?limit=1", nil, nil, ownerCookie)
+	if pf.Code != http.StatusOK {
+		t.Fatalf("project findings status=%d body=%s", pf.Code, pf.Body.String())
+	}
+	var pfResp struct {
+		Evidence *store.ScanEvidence `json:"evidence"`
+		Posture  *postureResp        `json:"posture"`
+	}
+	if err := json.Unmarshal(pf.Body.Bytes(), &pfResp); err != nil {
+		t.Fatalf("decode project findings: %v", err)
+	}
+	if pfResp.Evidence != nil || pfResp.Posture == nil || pfResp.Posture.CountsTowardPosture || !strings.Contains(pfResp.Posture.Notice, "Latest scan is from branch v1.2.3; posture follows main.") {
+		t.Fatalf("project findings posture = evidence %+v posture %+v, want off-default notice with no posture evidence", pfResp.Evidence, pfResp.Posture)
+	}
+
+	mainCommit := strings.Repeat("b", 40)
+	_, mainPosture, mainEv := ingest("main", mainCommit)
+	if !mainPosture.CountsTowardPosture || mainPosture.Notice != "" || !mainEv.OnDefaultBranch || mainEv.CommitSHA != mainCommit {
+		t.Fatalf("default-branch posture = %+v evidence=%+v, want counted without notice", mainPosture, mainEv)
+	}
+	pf2 := doJSONRequest(srv, http.MethodGet, "/api/v1/projects/"+projectID.String()+"/findings?limit=1", nil, nil, ownerCookie)
+	var pf2Resp struct {
+		Evidence *store.ScanEvidence `json:"evidence"`
+		Posture  *postureResp        `json:"posture"`
+	}
+	if err := json.Unmarshal(pf2.Body.Bytes(), &pf2Resp); err != nil {
+		t.Fatalf("decode project findings 2: %v", err)
+	}
+	if pf2Resp.Evidence == nil || pf2Resp.Evidence.CommitSHA != mainCommit || pf2Resp.Posture == nil || !pf2Resp.Posture.CountsTowardPosture || pf2Resp.Posture.Notice != "" {
+		t.Fatalf("project findings after default-branch upload = evidence %+v posture %+v", pf2Resp.Evidence, pf2Resp.Posture)
+	}
+}

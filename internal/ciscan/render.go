@@ -203,23 +203,24 @@ type GateResult struct {
 
 // Report is Parcelot's complete deterministic CI scan result payload.
 type Report struct {
-	Schema       string        `json:"schema"`
-	GeneratedAt  string        `json:"generated_at"`
-	Offline      bool          `json:"offline"`
-	Repo         string        `json:"repo,omitempty"`
-	Provider     string        `json:"provider,omitempty"`
-	Branch       string        `json:"branch,omitempty"`
-	CommitSHA    string        `json:"commit_sha,omitempty"`
-	DashboardURL string        `json:"dashboard_url,omitempty"`
-	Manifests    []string      `json:"manifests"`
-	Packages     []Package     `json:"packages"`
-	Findings     []Finding     `json:"findings"`
-	Secrets      []Observation `json:"secrets"`
-	Misconfigs   []Observation `json:"misconfigs"`
-	Warnings     []string      `json:"warnings,omitempty"`
-	Coverage     Coverage      `json:"coverage"`
-	Summary      ReportSummary `json:"summary"`
-	Gate         GateResult    `json:"gate"`
+	Schema        string        `json:"schema"`
+	GeneratedAt   string        `json:"generated_at"`
+	Offline       bool          `json:"offline"`
+	Repo          string        `json:"repo,omitempty"`
+	Provider      string        `json:"provider,omitempty"`
+	Branch        string        `json:"branch,omitempty"`
+	CommitSHA     string        `json:"commit_sha,omitempty"`
+	DashboardURL  string        `json:"dashboard_url,omitempty"`
+	Manifests     []string      `json:"manifests"`
+	Packages      []Package     `json:"packages"`
+	Findings      []Finding     `json:"findings"`
+	Secrets       []Observation `json:"secrets"`
+	Misconfigs    []Observation `json:"misconfigs"`
+	Warnings      []string      `json:"warnings,omitempty"`
+	PostureNotice string        `json:"posture_notice,omitempty"`
+	Coverage      Coverage      `json:"coverage"`
+	Summary       ReportSummary `json:"summary"`
+	Gate          GateResult    `json:"gate"`
 }
 
 var supportedDependencyFiles = map[string]string{
@@ -1095,6 +1096,9 @@ func RenderMarkdownSummary(report Report) string {
 	}
 	if report.DashboardURL != "" {
 		fmt.Fprintf(&b, "- **Dashboard**: %s\n", report.DashboardURL)
+	}
+	if report.PostureNotice != "" {
+		fmt.Fprintf(&b, "- **Posture**: %s\n", report.PostureNotice)
 	}
 	fmt.Fprintf(&b, "- **Mode**: `%s`\n\n", map[bool]string{true: "offline", false: "osv-live"}[report.Offline])
 

@@ -36,6 +36,12 @@ type ciUploadResponse struct {
 		IncompleteFiles   int    `json:"incomplete_files"`
 		IncompleteBlocked bool   `json:"incomplete_blocked"`
 	} `json:"gate"`
+	Posture struct {
+		CountsTowardPosture bool   `json:"counts_toward_posture"`
+		Branch              string `json:"branch"`
+		DefaultBranch       string `json:"default_branch"`
+		Notice              string `json:"notice"`
+	} `json:"posture"`
 	ProjectURL string `json:"project_url"`
 	ScanURL    string `json:"scan_url"`
 }
@@ -194,6 +200,9 @@ func runCIScan(args []string) error {
 		}
 		report.DashboardURL = uploaded.ProjectURL
 		report.Summary.SuppressedByVEX += uploaded.Gate.SuppressedByVEX
+		if uploaded.Posture.Notice != "" {
+			report.PostureNotice = uploaded.Posture.Notice
+		}
 		if uploaded.Gate.FailOn != "" || uploaded.Gate.IncompleteBlocked {
 			report.Gate.Passed = uploaded.Gate.Passed
 			report.Gate.BlockingCount = uploaded.Gate.BlockingCount
@@ -207,6 +216,9 @@ func runCIScan(args []string) error {
 		}
 		fmt.Fprintf(os.Stderr, "Parcelot dashboard: %s (suppressed_by_vex=%d, gate=%t)\n",
 			uploaded.ProjectURL, uploaded.Gate.SuppressedByVEX, uploaded.Gate.Passed)
+		if uploaded.Posture.Notice != "" {
+			fmt.Fprintf(os.Stderr, "Parcelot: %s\n", uploaded.Posture.Notice)
+		}
 	}
 
 	if *jsonOut != "" {
@@ -363,6 +375,13 @@ func detectCIMetadata(root, repoOverride, providerOverride, branchOverride, comm
 	}
 	if meta.Branch == "" {
 		meta.Branch = gitCommand(root, "rev-parse", "--abbrev-ref", "HEAD")
+		if meta.Branch == "HEAD" {
+			// Detached tag checkouts have no branch; name the tag when possible
+			// so posture notices explain which ref was scanned.
+			if tag := gitCommand(root, "describe", "--tags", "--exact-match", "HEAD"); tag != "" {
+				meta.Branch = tag
+			}
+		}
 	}
 	if meta.RepoFullName == "" {
 		if remote := gitCommand(root, "remote", "get-url", "origin"); remote != "" {

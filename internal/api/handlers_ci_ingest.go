@@ -100,6 +100,39 @@ func unmarshalJSONStrict(raw []byte, dst any) error {
 	return dec.Decode(dst)
 }
 
+// scanPostureInfo explains whether one scan upload counts toward project
+// posture and, when it does not, names the branch and the default branch.
+type scanPostureInfo struct {
+	CountsTowardPosture bool   `json:"counts_toward_posture"`
+	Branch              string `json:"branch"`
+	DefaultBranch       string `json:"default_branch"`
+	Notice              string `json:"notice"`
+}
+
+func buildScanPosture(branch, defaultBranch string, prNumber int, offDefault bool) scanPostureInfo {
+	defaultBranch = strings.TrimSpace(defaultBranch)
+	if defaultBranch == "" {
+		defaultBranch = "main"
+	}
+	branch = strings.TrimSpace(branch)
+	branchLabel := branch
+	if branchLabel == "" || branchLabel == "HEAD" {
+		branchLabel = "detached HEAD"
+	}
+	info := scanPostureInfo{
+		CountsTowardPosture: !offDefault,
+		Branch:              branch,
+		DefaultBranch:       defaultBranch,
+	}
+	if offDefault {
+		info.Notice = fmt.Sprintf("Latest scan is from branch %s; posture follows %s. Parcelot only counts uploads from the default branch in posture; check out %s and upload again, or set the project's default branch to %s.", branchLabel, defaultBranch, defaultBranch, branchLabel)
+		if prNumber > 0 {
+			info.Notice = fmt.Sprintf("Latest scan is from branch %s; posture follows %s. This upload is for pull request #%d; Parcelot only counts uploads from the default branch in posture. Check out %s and upload again, or set the project's default branch to %s.", branchLabel, defaultBranch, prNumber, defaultBranch, branchLabel)
+		}
+	}
+	return info
+}
+
 func ciSeverityRank(sev string) int {
 	switch intel.NormalizeSeverity(sev) {
 	case "CRITICAL":
@@ -374,6 +407,7 @@ func (s *Server) ingestCIScan(c *gin.Context) {
 		defaultBranch = strings.TrimSpace(req.DefaultBranch)
 	}
 	offDefaultBranch := req.PRNumber > 0 || req.Branch == "" || req.Branch != defaultBranch
+	posture := buildScanPosture(req.Branch, defaultBranch, req.PRNumber, offDefaultBranch)
 	ciEvidence := func(in store.ScanEvidenceInput) store.ScanEvidenceInput {
 		in.CommitSHA, in.Branch, in.OffDefaultBranch = req.CommitSHA, req.Branch, offDefaultBranch
 		in.Coverage = coverage
@@ -693,6 +727,7 @@ func (s *Server) ingestCIScan(c *gin.Context) {
 			"incomplete_files":   incompleteFiles,
 			"incomplete_blocked": incompleteBlocked,
 		},
+		"posture":     posture,
 		"project_url": projectURL,
 		"scan_url":    scanURL,
 	})

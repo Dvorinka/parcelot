@@ -214,7 +214,9 @@ export function ProjectScanPanel({
 					</div>
 				) : (
 					<p className="note">
-						No succeeded scan yet. Unscanned repositories are <b>unscanned</b>, not clean.
+						{findings.data?.posture && !findings.data.posture.counts_toward_posture
+							? `No default-branch scan yet; posture follows ${findings.data.posture.default_branch}.`
+							: "No succeeded scan yet. Unscanned repositories are unscanned, not clean."}
 					</p>
 				)}
 				{!snapshotReady && (

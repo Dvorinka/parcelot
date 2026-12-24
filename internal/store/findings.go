@@ -425,6 +425,17 @@ func (s *Store) LatestScanEvidence(ctx context.Context, orgID, projectID uuid.UU
 	return e, err
 }
 
+// LatestScanUploadEvidence returns the most recent finished evidence for a
+// project and scan type regardless of branch, so the UI can explain uploads
+// that do not count toward default-branch posture.
+func (s *Store) LatestScanUploadEvidence(ctx context.Context, orgID, projectID uuid.UUID, scanType string) (ScanEvidence, error) {
+	e, err := scanEvidence(s.pool.QueryRow(ctx, `SELECT `+scanEvidenceCols+` FROM scan_evidence WHERE org_id=$1 AND project_id=$2 AND scan_type=$3 ORDER BY finished_at DESC, created_at DESC LIMIT 1`, orgID, projectID, scanType))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ScanEvidence{}, ErrNotFound
+	}
+	return e, err
+}
+
 func (s *Store) ScanFindings(ctx context.Context, orgID, runID uuid.UUID, limit, offset int) ([]ScanFinding, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT `+scanFindingCols+`

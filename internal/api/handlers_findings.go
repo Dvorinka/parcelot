@@ -16,12 +16,19 @@ import (
 // record states exactly which run produced the rows; nothing is aggregated or
 // merged across runs.
 func (s *Server) evidencePage(c *gin.Context, evidence store.ScanEvidence, packages bool) {
+	s.evidencePageExtra(c, evidence, packages, nil)
+}
+
+func (s *Server) evidencePageExtra(c *gin.Context, evidence store.ScanEvidence, packages bool, extra gin.H) {
 	user, _ := currentUser(c)
 	limit, offset, ok := dependencyPageParams(c)
 	if !ok {
 		return
 	}
 	body := gin.H{"evidence": evidence}
+	for key, value := range extra {
+		body[key] = value
+	}
 	var total int
 	if packages {
 		rows, err := s.Store.ScanPackages(c.Request.Context(), user.OrgID, evidence.ScanRunID, limit, offset)
@@ -120,7 +127,9 @@ func (s *Server) projectFindings(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "invalid_id", "project id must be a uuid")
 		return
 	}
-	if _, err := s.Store.ProjectByID(c.Request.Context(), user.OrgID, projectID); err != nil {
+	ctx := c.Request.Context()
+	project, err := s.Store.ProjectByID(ctx, user.OrgID, projectID)
+	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			fail(c, http.StatusNotFound, "not_found", "project not found")
 			return
@@ -128,16 +137,25 @@ func (s *Server) projectFindings(c *gin.Context) {
 		s.internalError(c, err)
 		return
 	}
-	evidence, err := s.Store.LatestScanEvidence(c.Request.Context(), user.OrgID, projectID, string(scancontract.ScanDependencyVulnerabilities))
+	var posture *scanPostureInfo
+	upload, err := s.Store.LatestScanUploadEvidence(ctx, user.OrgID, projectID, string(scancontract.ScanDependencyVulnerabilities))
+	if err == nil {
+		info := buildScanPosture(upload.Branch, project.DefaultBranch, 0, !upload.OnDefaultBranch)
+		posture = &info
+	} else if !errors.Is(err, store.ErrNotFound) {
+		s.internalError(c, err)
+		return
+	}
+	evidence, err := s.Store.LatestScanEvidence(ctx, user.OrgID, projectID, string(scancontract.ScanDependencyVulnerabilities))
 	if errors.Is(err, store.ErrNotFound) {
-		c.JSON(http.StatusOK, gin.H{"project_id": projectID, "evidence": nil, "findings": []store.ScanFinding{}, "page": gin.H{"limit": 0, "offset": 0, "total": 0}})
+		c.JSON(http.StatusOK, gin.H{"project_id": projectID, "evidence": nil, "findings": []store.ScanFinding{}, "page": gin.H{"limit": 0, "offset": 0, "total": 0}, "posture": posture})
 		return
 	}
 	if err != nil {
 		s.internalError(c, err)
 		return
 	}
-	s.evidencePage(c, evidence, false)
+	s.evidencePageExtra(c, evidence, false, gin.H{"project_id": projectID, "posture": posture})
 }
 
 const scanDiffLimit = 200

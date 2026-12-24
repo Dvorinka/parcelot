@@ -49,9 +49,9 @@
       "id": "T-05",
       "title": "Explain scans that do not count",
       "phase": 11,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "buildScanPosture in /ci/ingest + /projects/{id}/findings via LatestScanUploadEvidence; CLI names detached tag and prints posture notice to stderr/Markdown/JSON; project page shows 'Latest scan is from branch v1.2.3; posture follows main.' at 1440/390 ink/paper with fix action. TestCIIngestOffDefaultBranchPostureNoticeDB, TestBuildScanPostureMessages, TestDetectCIMetadataNamesDetachedTag, TestRenderMarkdownSummaryIncludesPostureNotice; real tag checkout upload exit 0 with CLI notice + project notice."
     },
     {
       "id": "T-06",

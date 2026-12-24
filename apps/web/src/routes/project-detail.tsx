@@ -244,6 +244,8 @@ export function ProjectDetailPage() {
 	const pkgSummary = packagesQuery.data?.summary;
 	const latestEvidence = projectFindingsQuery.data?.evidence ?? null;
 	const incompleteFiles = latestEvidence?.incomplete_file_count ?? 0;
+	const posture = projectFindingsQuery.data?.posture ?? null;
+	const postureOffBranch = Boolean(posture && !posture.counts_toward_posture);
 	const latestScan =
 		(scansQuery.data?.scan_requests ?? []).find((x) => x.status === "succeeded") ??
 		scansQuery.data?.scan_requests?.[0];
@@ -291,6 +293,11 @@ export function ProjectDetailPage() {
 					</div>
 				}
 			/>
+			{postureOffBranch && posture?.notice && (
+				<Notice tone="warn">
+					<b>{posture.notice}</b>
+				</Notice>
+			)}
 			{incompleteFiles > 0 && (
 				<IncompleteScanNotice coverage={latestEvidence?.coverage} count={incompleteFiles} />
 			)}
@@ -399,13 +406,15 @@ export function ProjectDetailPage() {
 									<dd>
 										{incompleteFiles > 0
 											? `Incomplete · ${incompleteFiles} file${incompleteFiles === 1 ? "" : "s"} could not be read`
-											: faults > 0
-												? `Partial · ${faults} file${faults === 1 ? "" : "s"} failed`
-												: snapshot
-													? "Full inventory read"
-													: latestScan?.status === "succeeded"
-														? "Read from the latest upload"
-														: "Not read yet"}
+											: postureOffBranch && posture
+												? `Not counted · posture follows ${posture.default_branch}`
+												: faults > 0
+													? `Partial · ${faults} file${faults === 1 ? "" : "s"} failed`
+													: snapshot
+														? "Full inventory read"
+														: latestScan?.status === "succeeded"
+															? "Read from the latest upload"
+															: "Not read yet"}
 									</dd>
 								</div>
 								<div>

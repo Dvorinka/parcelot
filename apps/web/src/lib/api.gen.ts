@@ -6422,6 +6422,13 @@ export interface components {
             /** @description When true */
             allow_incomplete?: boolean;
         };
+        /** @description Whether an upload counts toward project posture and, when it does not, the branch and default branch explanation. */
+        ScanPosture: {
+            counts_toward_posture: boolean;
+            branch: string;
+            default_branch: string;
+            notice: string;
+        };
         CIIngestResponse: {
             project: components["schemas"]["Project"];
             project_created: boolean;
@@ -6441,6 +6448,7 @@ export interface components {
                 incomplete_files: number;
                 incomplete_blocked: boolean;
             };
+            posture: components["schemas"]["ScanPosture"];
             project_url: string;
             scan_url: string;
         };
@@ -12628,6 +12636,7 @@ export interface operations {
                             offset: number;
                             total: number;
                         };
+                        posture?: components["schemas"]["ScanPosture"] | null;
                     };
                 };
             };

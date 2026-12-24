@@ -43,3 +43,20 @@ func TestCorruptLockfileRecordsCoverageAndFailsGate(t *testing.T) {
 		t.Fatalf("allow_incomplete gate = %+v coverage = %+v, want passing gate with recorded coverage", allowed.Gate, allowed.Coverage)
 	}
 }
+
+func TestRenderMarkdownSummaryIncludesPostureNotice(t *testing.T) {
+	notice := "Latest scan is from branch v1.2.3; posture follows main."
+	md := RenderMarkdownSummary(Report{
+		Schema:        "hexu.ciscan.v1",
+		Gate:          GateResult{Passed: true},
+		PostureNotice: notice,
+		Coverage:      Coverage{Failed: []CoverageFile{}, Skipped: []CoverageFile{}},
+	})
+	if !strings.Contains(md, "- **Posture**: "+notice) {
+		t.Fatalf("markdown missing posture notice:\n%s", md)
+	}
+	raw, err := RenderJSON(Report{Schema: "hexu.ciscan.v1", PostureNotice: notice, Coverage: Coverage{Failed: []CoverageFile{}, Skipped: []CoverageFile{}}})
+	if err != nil || !strings.Contains(string(raw), `"posture_notice": "Latest scan is from branch v1.2.3; posture follows main."`) {
+		t.Fatalf("json missing posture notice: err=%v body=%s", err, raw)
+	}
+}

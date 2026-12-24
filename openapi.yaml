@@ -1818,7 +1818,7 @@ paths:
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 200 } }
         - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
       responses:
-        '200': { description: Latest evidence and findings page, content: { application/json: { schema: { type: object, required: [evidence, findings, page], properties: { project_id: { type: string, format: uuid }, evidence: { allOf: [{ $ref: '#/components/schemas/ScanEvidence' }], nullable: true }, findings: { type: array, items: { $ref: '#/components/schemas/ScanFinding' } }, page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } } } } } } }
+        '200': { description: Latest evidence and findings page, content: { application/json: { schema: { type: object, required: [evidence, findings, page], properties: { project_id: { type: string, format: uuid }, evidence: { allOf: [{ $ref: '#/components/schemas/ScanEvidence' }], nullable: true }, findings: { type: array, items: { $ref: '#/components/schemas/ScanFinding' } }, page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } }, posture: { allOf: [{ $ref: '#/components/schemas/ScanPosture' }], nullable: true } } } } } }
         '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /projects/{id}/finding-assessments:
     get:
@@ -5766,9 +5766,18 @@ components:
         warnings: { type: array, items: { type: string } }
         coverage: { $ref: '#/components/schemas/ScanCoverage' }
         allow_incomplete: { type: boolean, description: When true, incomplete lockfile coverage is recorded but does not fail the gate. }
+    ScanPosture:
+      type: object
+      description: Whether an upload counts toward project posture and, when it does not, the branch and default branch explanation.
+      required: [counts_toward_posture, branch, default_branch, notice]
+      properties:
+        counts_toward_posture: { type: boolean }
+        branch: { type: string }
+        default_branch: { type: string }
+        notice: { type: string }
     CIIngestResponse:
       type: object
-      required: [project, project_created, scans, summary, gate, project_url, scan_url]
+      required: [project, project_created, scans, summary, gate, posture, project_url, scan_url]
       properties:
         project: { $ref: '#/components/schemas/Project' }
         project_created: { type: boolean }
@@ -5792,6 +5801,7 @@ components:
             suppressed_by_vex: { type: integer }
             incomplete_files: { type: integer }
             incomplete_blocked: { type: boolean }
+        posture: { $ref: '#/components/schemas/ScanPosture' }
         project_url: { type: string }
         scan_url: { type: string }
     SeveritySource:
