@@ -163,11 +163,11 @@
       "id": "T-17",
       "title": "Settings, integrations, notifications, jobs",
       "phase": 13,
-      "status": "pending",
+      "status": "completed",
       "needs": [
         "T-01"
       ],
-      "evidence": ""
+      "evidence": "Settings, Integrations, Notifications and Jobs now share left sub-navigation: Integrations sections (Connections, Providers, CI/CD & CLI, Registries, Webhooks) with the old stat row removed, Notifications sections (Destinations, Rules, Alerts & digests, Deliveries), Jobs sections (Queue & history, Telemetry & fleet replacing Segmented tabs), and Settings existing Sections nav verified, with all API actions preserved. New e2e/settings-ops.spec.ts 12 passed at 1440/390 ink/paper covering route health, URL-synced sub-nav switching, jobs lanes and preserved token/destination/connection controls; pnpm typecheck, oxlint and vite build clean."
     },
     {
       "id": "T-29",

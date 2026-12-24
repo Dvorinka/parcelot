@@ -4,6 +4,10 @@
 ## Unreleased
 
 ### Added
+- Settings, Integrations, Notifications and Jobs now share a left
+  sub-navigation: Integrations sections, Notification sections, Jobs queue and
+  telemetry lanes, and the existing Settings navigation, with the old tab
+  strips and stat row gone and all API-backed actions retained.
 - Updates and Agents now open on approval inboxes. Proposed update requests
   and proposed agent tasks appear as parcels with diffs, risk wording, proposal
   steps and approve/reject actions; Planning, Workers, History and Tasks keep
