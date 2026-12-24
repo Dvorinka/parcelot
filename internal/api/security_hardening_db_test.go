@@ -12,9 +12,9 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/dvorinka/hexu/internal/auth"
-	"github.com/dvorinka/hexu/internal/config"
-	"github.com/dvorinka/hexu/internal/secrets"
+	"github.com/dvorinka/parcelot/internal/auth"
+	"github.com/dvorinka/parcelot/internal/config"
+	"github.com/dvorinka/parcelot/internal/secrets"
 )
 
 func TestAuthHardeningTokenScopesDaysAndPasswordCapsDB(t *testing.T) {

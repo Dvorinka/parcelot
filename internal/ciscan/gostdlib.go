@@ -12,7 +12,7 @@ import (
 	packageurl "github.com/package-url/packageurl-go"
 	"golang.org/x/mod/semver"
 
-	"github.com/dvorinka/hexu/internal/deps"
+	"github.com/dvorinka/parcelot/internal/deps"
 )
 
 // goModule is a parsed go.mod whose standard library the scan assesses.

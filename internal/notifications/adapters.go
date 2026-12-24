@@ -68,7 +68,7 @@ func AlertDedupKey(eventType string, projectID uuid.UUID, identity string) strin
 // scan/test) notification. Adapters shape it per destination format.
 func alertTitleDetail(eventType, severity string, scan *ScanContext, destinationName string, occurredAt time.Time) (string, string) {
 	if scan == nil {
-		return "HEXU test notification", "destination " + destinationName + " is configured"
+		return "Parcelot test notification", "destination " + destinationName + " is configured"
 	}
 	repo := scan.RepoFullName
 	if repo == "" {
@@ -77,17 +77,17 @@ func alertTitleDetail(eventType, severity string, scan *ScanContext, destination
 	a := scan.Alert
 	if a == nil {
 		if scan.ScanRequestID != uuid.Nil {
-			return "HEXU scan " + scan.Status + ": " + repo,
+			return "Parcelot scan " + scan.Status + ": " + repo,
 				scan.ScanType + " scan " + scan.ScanRequestID.String()
 		}
-		return "HEXU test notification", "destination " + destinationName + " is configured"
+		return "Parcelot test notification", "destination " + destinationName + " is configured"
 	}
 	switch eventType {
 	case EventIntelKEVMatched:
-		return "HEXU KEV finding: " + repo + " — " + a.VulnerabilityID,
+		return "Parcelot KEV finding: " + repo + " — " + a.VulnerabilityID,
 			trimDetail(a.PackageName+" "+a.PackagePURL+" in "+a.SourcePath, "Known-exploited vulnerability matched on the default branch.")
 	case EventIntelMaliciousDetected:
-		return "HEXU malicious package: " + repo + " — " + a.VulnerabilityID,
+		return "Parcelot malicious package: " + repo + " — " + a.VulnerabilityID,
 			trimDetail(a.PackageName+" "+a.PackagePURL+" in "+a.SourcePath, "Malicious package advisory matched on the default branch.")
 	case EventRiskAcceptanceExpiring:
 		title := a.Title
@@ -98,19 +98,19 @@ func alertTitleDetail(eventType, severity string, scan *ScanContext, destination
 		if a.ExpiresAt != nil {
 			exp = " expires " + a.ExpiresAt.UTC().Format(time.RFC3339) + "."
 		}
-		return "HEXU risk acceptance expiring: " + title, trimDetail(a.Summary, "Approved risk acceptance for "+repo+" expires within 7 days."+exp)
+		return "Parcelot risk acceptance expiring: " + title, trimDetail(a.Summary, "Approved risk acceptance for "+repo+" expires within 7 days."+exp)
 	case EventPolicySLABreached:
-		return "HEXU SLA breached: " + repo + " — " + a.VulnerabilityID,
+		return "Parcelot SLA breached: " + repo + " — " + a.VulnerabilityID,
 			trimDetail(a.Summary, a.PackageName+" "+a.PackagePURL+" in "+a.SourcePath+" is older than the organisation SLA.")
 	case EventDigestSummary:
-		return "HEXU posture digest",
+		return "Parcelot posture digest",
 			trimDetail(a.Summary, fmt.Sprintf("Active findings: %d (KEV %d, SLA breached %d, expiring acceptances %d).",
 				a.Counts["active_findings"], a.Counts["kev_count"], a.Counts["sla_breached_count"], a.Counts["expiring_risk_acceptances"]))
 	default:
 		if a.Title != "" {
-			return "HEXU alert: " + a.Title, trimDetail(a.Summary, "Event "+eventType+" in "+repo+".")
+			return "Parcelot alert: " + a.Title, trimDetail(a.Summary, "Event "+eventType+" in "+repo+".")
 		}
-		return "HEXU alert: " + eventType, trimDetail(a.Summary, "Event "+eventType+" in "+repo+".")
+		return "Parcelot alert: " + eventType, trimDetail(a.Summary, "Event "+eventType+" in "+repo+".")
 	}
 }
 
@@ -148,7 +148,7 @@ func severityThemeColor(severity string) string {
 	}
 }
 
-// pagerDutySeverity maps HEXU severities onto PagerDuty's scale.
+// pagerDutySeverity maps Parcelot severities onto PagerDuty's scale.
 func pagerDutySeverity(severity string) string {
 	switch strings.ToLower(severity) {
 	case "critical":
@@ -162,7 +162,7 @@ func pagerDutySeverity(severity string) string {
 	}
 }
 
-// linearPriority maps HEXU severities onto Linear issue priorities
+// linearPriority maps Parcelot severities onto Linear issue priorities
 // (1 urgent, 2 high, 3 medium, 4 low; 0 = no priority is avoided here).
 func linearPriority(severity string) int {
 	switch strings.ToLower(severity) {
@@ -199,7 +199,7 @@ func pagerDutyDedupKey(eventType string, scan *ScanContext, occurredAt time.Time
 // the handler injects it before sending (see handlers_notifications.go).
 func BuildPagerDutyPayload(eventType, severity string, scan *ScanContext, destinationName string, occurredAt time.Time, routingKey string) ([]byte, error) {
 	title, detail := alertTitleDetail(eventType, severity, scan, destinationName, occurredAt)
-	source := "hexu"
+	source := "parcelot"
 	if scan != nil && scan.RepoFullName != "" {
 		source = scan.RepoFullName
 	}
@@ -286,14 +286,14 @@ func buildAdapterPayload(mode, eventType, severity string, scan *ScanContext, de
 			fields = append(fields, map[string]any{"name": "Vulnerability", "value": scan.Alert.VulnerabilityID, "inline": false})
 		}
 		return json.Marshal(map[string]any{
-			"username": "HEXU",
+			"username": "Parcelot",
 			"content":  title,
 			"embeds": []any{map[string]any{
 				"title":       title,
 				"description": detail,
 				"color":       severityColorDiscord(severity),
 				"timestamp":   ts,
-				"footer":      map[string]any{"text": "HEXU · " + eventType},
+				"footer":      map[string]any{"text": "Parcelot · " + eventType},
 				"fields":      fields,
 			}},
 		})
@@ -323,7 +323,7 @@ func buildAdapterPayload(mode, eventType, severity string, scan *ScanContext, de
 		if scan != nil && scan.RepoFullName != "" {
 			project = scan.RepoFullName
 		}
-		labels := []string{"hexu", eventType}
+		labels := []string{"parcelot", eventType}
 		return json.Marshal(map[string]any{
 			"title":       title,
 			"description": detail,
@@ -339,7 +339,7 @@ func buildAdapterPayload(mode, eventType, severity string, scan *ScanContext, de
 		if scan != nil {
 			project = scan.RepoFullName
 		}
-		labels := []string{"hexu", "hexu-" + strings.ReplaceAll(eventType, ".", "-")}
+		labels := []string{"parcelot", "parcelot-" + strings.ReplaceAll(eventType, ".", "-")}
 		return json.Marshal(map[string]any{
 			"fields": map[string]any{
 				"summary": title,

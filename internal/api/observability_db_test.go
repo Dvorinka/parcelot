@@ -15,8 +15,8 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/dvorinka/hexu/internal/config"
-	"github.com/dvorinka/hexu/internal/telemetry"
+	"github.com/dvorinka/parcelot/internal/config"
+	"github.com/dvorinka/parcelot/internal/telemetry"
 )
 
 func TestObservabilityMetricsAuthAndOTLPTraceDB(t *testing.T) {

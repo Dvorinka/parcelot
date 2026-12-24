@@ -1,0 +1,202 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const EMAIL = process.env.E2E_EMAIL ?? "refresh@local.test";
+const PASSWORD = process.env.E2E_PASSWORD ?? "refresh-local-password";
+
+const OPS_ROUTES = ["/settings", "/integrations", "/notifications", "/jobs"] as const;
+
+async function login(page: Page) {
+	const res = await page.request.post("/api/v1/auth/login", {
+		headers: { Origin: process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:18080" },
+		data: { email: EMAIL, password: PASSWORD },
+	});
+	expect(res.ok(), `login ${res.status()}`).toBeTruthy();
+}
+
+async function attachErrorWatch(page: Page): Promise<string[]> {
+	const errors: string[] = [];
+	page.on("pageerror", (err) => errors.push(err.message));
+	return errors;
+}
+
+async function assertHealthy(page: Page, label: string, errors: string[]) {
+	await expect(page.getByText("Something went wrong on this page")).toHaveCount(0);
+	const overflow = await page.evaluate(
+		() => document.documentElement.scrollWidth - window.innerWidth,
+	);
+	expect(overflow, `${label} horizontal overflow`).toBeLessThanOrEqual(1);
+	expect(errors, `${label} page errors`).toEqual([]);
+}
+
+test.describe("settings and operations pages stay healthy", () => {
+	for (const theme of ["ink", "paper"] as const) {
+		for (const width of [1440, 390] as const) {
+			test(`${theme} at ${width}px`, async ({ page }) => {
+				await login(page);
+				await page.setViewportSize({ width, height: width > 800 ? 900 : 844 });
+				await page.addInitScript((t) => {
+					localStorage.setItem("hexu-theme", t);
+				}, theme);
+				const errors = await attachErrorWatch(page);
+				for (const route of OPS_ROUTES) {
+					await page.goto(route, { waitUntil: "networkidle" });
+					await expect(page.locator("main").first()).toBeVisible();
+					await assertHealthy(page, `${route} ${width} ${theme}`, errors);
+				}
+			});
+		}
+	}
+});
+
+test.describe("left sub-navigation on every operations page", () => {
+	test("settings sub-nav switches topics via URL param", async ({ page }) => {
+		await login(page);
+		await page.goto("/settings", { waitUntil: "networkidle" });
+		const nav = page.getByRole("navigation", { name: "Settings sections" });
+		await expect(nav).toBeVisible();
+		await expect(nav.getByRole("button", { name: /API tokens/ })).toHaveAttribute(
+			"aria-current",
+			"page",
+		);
+		await nav.getByRole("button", { name: /Sessions/ }).click();
+		await expect(page).toHaveURL(/tab=sessions/);
+		await expect(nav.getByRole("button", { name: /Sessions/ })).toHaveAttribute(
+			"aria-current",
+			"page",
+		);
+		await nav.getByRole("button", { name: /Members & teams/ }).click();
+		await expect(page).toHaveURL(/tab=access/);
+		await expect(page.getByTestId("org-members-card")).toBeVisible();
+	});
+
+	test("integrations sub-nav switches topics, no stat row", async ({ page }) => {
+		await login(page);
+		await page.goto("/integrations", { waitUntil: "networkidle" });
+		const nav = page.getByRole("navigation", { name: "Integrations sections" });
+		await expect(nav).toBeVisible();
+
+		// No stat row: the old four-box Stats strip is gone.
+		await expect(page.locator(".stats")).toHaveCount(0);
+
+		await expect(nav.getByRole("button", { name: /Connections/ })).toHaveAttribute(
+			"aria-current",
+			"page",
+		);
+		await nav.getByRole("button", { name: /Providers/ }).click();
+		await expect(page).toHaveURL(/tab=providers/);
+		await expect(page.getByTestId("provider-connect-form")).toBeVisible();
+		await nav.getByRole("button", { name: /CI\/CD/ }).click();
+		await expect(page).toHaveURL(/tab=cicd/);
+		await expect(page.getByText("CI/CD & CLI Quick-Connect")).toBeVisible();
+		await nav.getByRole("button", { name: /Registries/ }).click();
+		await expect(page).toHaveURL(/tab=registries/);
+		await nav.getByRole("button", { name: /Webhooks/ }).click();
+		await expect(page).toHaveURL(/tab=webhooks/);
+	});
+
+	test("notifications sub-nav switches topics", async ({ page }) => {
+		await login(page);
+		await page.goto("/notifications", { waitUntil: "networkidle" });
+		const nav = page.getByRole("navigation", { name: "Notifications sections" });
+		await expect(nav).toBeVisible();
+		await expect(nav.getByRole("button", { name: /Destinations/ })).toHaveAttribute(
+			"aria-current",
+			"page",
+		);
+		await nav.getByRole("button", { name: /^Rules/ }).click();
+		await expect(page).toHaveURL(/tab=rules/);
+		// Either the rules table or the honest empty state.
+		await expect(page.getByTestId("rules-table").or(page.getByText("No rules"))).toBeVisible();
+		await nav.getByRole("button", { name: /Deliveries/ }).click();
+		await expect(page).toHaveURL(/tab=deliveries/);
+		await expect(
+			page.getByTestId("deliveries-table").or(page.getByText("No deliveries yet")),
+		).toBeVisible();
+	});
+
+	test("jobs sub-nav switches between queue and fleet", async ({ page }) => {
+		await login(page);
+		await page.goto("/jobs", { waitUntil: "networkidle" });
+		const nav = page.getByRole("navigation", { name: "Jobs sections" });
+		await expect(nav).toBeVisible();
+		await expect(nav.getByRole("button", { name: /Queue & history/ })).toHaveAttribute(
+			"aria-current",
+			"page",
+		);
+		await nav.getByRole("button", { name: /Telemetry & fleet/ }).click();
+		await expect(page).toHaveURL(/tab=fleet/);
+		await expect(nav.getByRole("button", { name: /Telemetry & fleet/ })).toHaveAttribute(
+			"aria-current",
+			"page",
+		);
+		await nav.getByRole("button", { name: /Queue & history/ }).click();
+		await expect(page).toHaveURL(/\/jobs$/);
+	});
+});
+
+test.describe("jobs lanes timeline", () => {
+	test("lanes render with failures first when jobs exist", async ({ page }) => {
+		await login(page);
+		await page.goto("/jobs", { waitUntil: "networkidle" });
+		const lanes = page.locator(".pn-lanes-wrap");
+		const jobCount = await page.locator(".pn-lane button").count();
+		if (jobCount === 0) {
+			// No jobs in the seeded database; empty state is honest.
+			await expect(page.getByText("No jobs yet")).toBeVisible();
+			return;
+		}
+		await expect(lanes).toBeVisible();
+		// Axis labels are present.
+		await expect(page.locator(".pn-axis")).toBeVisible();
+		// At least one lane is rendered.
+		await expect(page.locator(".pn-lane").first()).toBeVisible();
+		// Clicking a lane block selects it and shows detail.
+		await page.locator(".pn-lane button").first().click();
+		await expect(page.locator(".pn-parcel[aria-live='polite']")).toBeVisible();
+	});
+});
+
+test.describe("preserved workflow controls", () => {
+	test("create and revoke an API token from settings", async ({ page }) => {
+		await login(page);
+		const name = `e2e-ops-${Date.now()}`;
+		await page.goto("/settings", { waitUntil: "networkidle" });
+		await page.getByLabel("Token name").fill(name);
+		await page.getByRole("button", { name: "Create token" }).click();
+		await expect(page.getByText("Copy now; it is shown once.")).toBeVisible();
+		const row = page.locator("tr", { hasText: name });
+		await expect(row).toBeVisible();
+		page.once("dialog", (dialog) => void dialog.accept());
+		await row.getByRole("button", { name: "Revoke" }).click();
+		await expect(row).toContainText("revoked");
+	});
+
+	test("notifications destinations table and form render", async ({ page }) => {
+		await login(page);
+		await page.goto("/notifications", { waitUntil: "networkidle" });
+		// Either the destinations table or the honest empty state.
+		await expect(
+			page.getByTestId("destinations-table").or(page.getByText("No destinations")),
+		).toBeVisible();
+		await expect(page.getByTestId("destination-form")).toBeVisible();
+		await page
+			.getByRole("navigation", { name: "Notifications sections" })
+			.getByRole("button", { name: /^Rules/ })
+			.click();
+		await expect(page.getByTestId("rules-table").or(page.getByText("No rules"))).toBeVisible();
+	});
+
+	test("integrations connections table and provider form render", async ({ page }) => {
+		await login(page);
+		await page.goto("/integrations", { waitUntil: "networkidle" });
+		// Connections is the default tab.
+		const nav = page.getByRole("navigation", { name: "Integrations sections" });
+		await nav.getByRole("button", { name: /Providers/ }).click();
+		await expect(page.getByTestId("provider-connect-form")).toBeVisible();
+		await nav.getByRole("button", { name: /Connections/ }).click();
+		// Either the connections table or the honest empty state.
+		const table = page.locator(".table-wrap");
+		const empty = page.getByText("No provider connection registered");
+		await expect(table.or(empty)).toBeVisible();
+	});
+});

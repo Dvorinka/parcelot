@@ -23,11 +23,11 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	"github.com/dvorinka/hexu/internal/artifacts"
-	"github.com/dvorinka/hexu/internal/blobintegrity"
-	"github.com/dvorinka/hexu/internal/config"
-	"github.com/dvorinka/hexu/internal/secrets"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/artifacts"
+	"github.com/dvorinka/parcelot/internal/blobintegrity"
+	"github.com/dvorinka/parcelot/internal/config"
+	"github.com/dvorinka/parcelot/internal/secrets"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 func TestPortfolioFindingsQuickScanAndGitHubAutomationDB(t *testing.T) {
@@ -218,7 +218,7 @@ func TestPortfolioFindingsQuickScanAndGitHubAutomationDB(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"number":   12,
 				"state":    issueState,
-				"title":    "[HEXU][CRITICAL] Security vulnerability in github.com/jackc/pgx/v5",
+				"title":    "[Parcelot][CRITICAL] Security vulnerability in github.com/jackc/pgx/v5",
 				"html_url": "https://github.com/acme/demo/issues/12",
 			})
 		case r.Method == http.MethodGet && r.URL.Path == "/repos/acme/demo/issues/12":
@@ -239,7 +239,7 @@ func TestPortfolioFindingsQuickScanAndGitHubAutomationDB(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"number":   12,
 				"state":    issueState,
-				"title":    "[HEXU][CRITICAL] Security vulnerability",
+				"title":    "[Parcelot][CRITICAL] Security vulnerability",
 				"html_url": "https://github.com/acme/demo/issues/12",
 			})
 		default:
@@ -251,7 +251,7 @@ func TestPortfolioFindingsQuickScanAndGitHubAutomationDB(t *testing.T) {
 	pemCT, pemN, _ := cipher.Encrypt(pemText)
 	secCT, secN, _ := cipher.Encrypt("webhook-secret")
 	ghApp, err := st.PutGitHubApp(ctx, store.GitHubApp{
-		OrgID: owner.OrgID, AppID: 6099111, Slug: "hexu-auto-test", Name: "HEXU Auto Test",
+		OrgID: owner.OrgID, AppID: 6099111, Slug: "hexu-auto-test", Name: "Parcelot Auto Test",
 		PEMCiphertext: pemCT, PEMNonce: pemN, SecretCiphertext: secCT, SecretNonce: secN, CreatedBy: owner.ID,
 	})
 	if err != nil {
@@ -635,7 +635,7 @@ func TestGroupedPRSupersedeReconcileQuickAllAndMavenDB(t *testing.T) {
 	pemCT, pemN, _ := cipher.Encrypt(pemText)
 	secCT, secN, _ := cipher.Encrypt("webhook-secret-2")
 	ghApp, _ := st.PutGitHubApp(ctx, store.GitHubApp{
-		OrgID: owner.OrgID, AppID: 6099112, Slug: "hexu-grp-test", Name: "HEXU Group Test",
+		OrgID: owner.OrgID, AppID: 6099112, Slug: "hexu-grp-test", Name: "Parcelot Group Test",
 		PEMCiphertext: pemCT, PEMNonce: pemN, SecretCiphertext: secCT, SecretNonce: secN, CreatedBy: owner.ID,
 	})
 	conn, _ := st.UpsertInstallationConnection(ctx, owner.OrgID, ghApp.ID, 888002, "acme", "Organization", "selected", []byte(`{"permissions":{"contents":"write","pull_requests":"write","issues":"write"}}`))
@@ -1088,7 +1088,7 @@ func TestDependabotParityWebhooksCommandsAutoCloseAndPortfolioPolicyDB(t *testin
 	pemCT, pemN, _ := cipher.Encrypt(pemText)
 	secCT, secN, _ := cipher.Encrypt(webhookSecret)
 	ghApp, err := st.PutGitHubApp(ctx, store.GitHubApp{
-		OrgID: owner.OrgID, AppID: 6099113, Slug: "hexu-parity-test", Name: "HEXU Parity Test",
+		OrgID: owner.OrgID, AppID: 6099113, Slug: "hexu-parity-test", Name: "Parcelot Parity Test",
 		PEMCiphertext: pemCT, PEMNonce: pemN, SecretCiphertext: secCT, SecretNonce: secN, CreatedBy: owner.ID,
 	})
 	if err != nil {
@@ -1199,7 +1199,7 @@ func TestDependabotParityWebhooksCommandsAutoCloseAndPortfolioPolicyDB(t *testin
 	}
 	drainOrgJobs(t, ctx, st, srv, owner.OrgID)
 
-	// 2. Quick scan automatically opens PR #31 (with @hexu commands footer) and digest Issue #32.
+	// 2. Quick scan automatically opens PR #31 (with @parcelot commands footer) and digest Issue #32.
 	if err := srv.performProjectQuickScan(ctx, owner.OrgID, project.ID, owner.ID, uuid.Nil); err != nil {
 		t.Fatalf("first performProjectQuickScan: %v", err)
 	}
@@ -1210,10 +1210,10 @@ func TestDependabotParityWebhooksCommandsAutoCloseAndPortfolioPolicyDB(t *testin
 		mu.Unlock()
 		t.Fatalf("expected PR #31 and Issue #32 opened, got items=%+v", items)
 	}
-	if !strings.Contains(pr31.body, "@hexu rebase") || !strings.Contains(pr31.body, "@hexu close") || !strings.Contains(pr31.body, "@hexu ignore") {
+	if !strings.Contains(pr31.body, "@parcelot rebase") || !strings.Contains(pr31.body, "@parcelot close") || !strings.Contains(pr31.body, "@parcelot ignore") {
 		prBody := pr31.body
 		mu.Unlock()
-		t.Fatalf("expected PR body to document @hexu commands, got:\n%s", prBody)
+		t.Fatalf("expected PR body to document @parcelot commands, got:\n%s", prBody)
 	}
 	mu.Unlock()
 

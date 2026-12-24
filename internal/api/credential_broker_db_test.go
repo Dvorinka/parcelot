@@ -26,13 +26,13 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	"github.com/dvorinka/hexu/internal/artifacts"
-	"github.com/dvorinka/hexu/internal/blobintegrity"
-	"github.com/dvorinka/hexu/internal/config"
-	"github.com/dvorinka/hexu/internal/scancontract"
-	"github.com/dvorinka/hexu/internal/secrets"
-	"github.com/dvorinka/hexu/internal/store"
-	"github.com/dvorinka/hexu/internal/updatecontract"
+	"github.com/dvorinka/parcelot/internal/artifacts"
+	"github.com/dvorinka/parcelot/internal/blobintegrity"
+	"github.com/dvorinka/parcelot/internal/config"
+	"github.com/dvorinka/parcelot/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/secrets"
+	"github.com/dvorinka/parcelot/internal/store"
+	"github.com/dvorinka/parcelot/internal/updatecontract"
 )
 
 func gitBlobSHA1(content []byte) string {
@@ -118,7 +118,7 @@ func TestCredentialBrokerAndUpdateMaterializationDB(t *testing.T) {
 
 	appRow, err := st.PutGitHubApp(ctx, store.GitHubApp{
 		OrgID: user.OrgID, AppID: 77701, Slug: "hexu-broker-" + uuid.NewString()[:6],
-		Name: "HEXU Broker Test", PEMCiphertext: pemCT, PEMNonce: pemNonce,
+		Name: "Parcelot Broker Test", PEMCiphertext: pemCT, PEMNonce: pemNonce,
 		SecretCiphertext: secCT, SecretNonce: secNonce, HTMLURL: mockGH.URL, CreatedBy: user.ID,
 	})
 	if err != nil {

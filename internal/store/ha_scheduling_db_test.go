@@ -14,7 +14,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/scancontract"
 )
 
 func TestHASchedulerLeaderElectionAndFailoverDB(t *testing.T) {

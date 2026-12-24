@@ -46,7 +46,7 @@ func TestSentryScrubAndFlush(t *testing.T) {
 		t.Fatal("must be enabled")
 	}
 	c.Capture(Event{
-		Message: "failed Authorization: Bearer supersecretvalue token=abc123",
+		Message: "failed Authorization: Bearer supersecretvalue token=abc123 parcelot_live_secret123",
 		TraceID: "trace-1",
 		URLPath: "/api/v1/things",
 		Query:   "token=supersecret&x=1",
@@ -59,7 +59,7 @@ func TestSentryScrubAndFlush(t *testing.T) {
 		t.Fatal("expected envelope posted")
 	}
 	body := bodies[0]
-	for _, secret := range []string{"supersecretvalue", "supersecret", "abc123"} {
+	for _, secret := range []string{"supersecretvalue", "supersecret", "abc123", "parcelot_live_secret123"} {
 		if strings.Contains(body, secret) {
 			t.Fatalf("body leaked secret %q: %s", secret, body)
 		}

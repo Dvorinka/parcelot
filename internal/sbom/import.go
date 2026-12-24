@@ -13,8 +13,8 @@ import (
 
 	packageurl "github.com/package-url/packageurl-go"
 
-	"github.com/dvorinka/hexu/internal/scanner/evidence"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 const (
@@ -85,7 +85,7 @@ type spdxImportDocument struct {
 }
 
 // ParseImport strictly validates and normalizes an uploaded CycloneDX (1.4-1.7)
-// or SPDX (2.2-2.3) JSON SBOM into HEXU's scan evidence schema without
+// or SPDX (2.2-2.3) JSON SBOM into Parcelot's scan evidence schema without
 // fabricating vulnerabilities or unverified metadata.
 func ParseImport(raw []byte) (ImportedSBOM, error) {
 	if len(raw) == 0 {

@@ -10,8 +10,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/buildinfo"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/buildinfo"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 type spdxCreationInfo struct {
@@ -80,7 +80,7 @@ func SPDX(evidence store.ScanEvidence, request store.ScanRequest, packages []sto
 		DocumentNamespace: "https://hexu.local/spdx/" + serial.String(),
 		CreationInfo: spdxCreationInfo{
 			Created:  evidence.FinishedAt.UTC().Format("2006-01-02T15:04:05Z"),
-			Creators: []string{"Tool: HEXU-" + buildinfo.Current().Version, "Tool: " + grouped.engineName + "-" + grouped.engineVersion},
+			Creators: []string{"Tool: Parcelot-" + buildinfo.Current().Version, "Tool: " + grouped.engineName + "-" + grouped.engineVersion},
 			Comment: fmt.Sprintf("scan_request_id=%s scan_run_id=%s normalized_sha256=%s evidence_schema=%s",
 				evidence.ScanRequestID, evidence.ScanRunID, evidence.NormalizedSHA256, evidence.Schema),
 		},

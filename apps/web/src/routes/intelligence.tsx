@@ -21,8 +21,6 @@ import {
 	Pager,
 	Segmented,
 	SlideDrawer,
-	Stat,
-	Stats,
 	StatusTag,
 	Table,
 	Tag,
@@ -46,6 +44,17 @@ type FeedSort = "recent" | "impact" | "due_date" | "epss" | "id";
 type MatchSort = "priority" | "epss" | "severity" | "recent";
 const DEFAULT_PAGE = 25;
 const PAGE_OPTIONS = [25, 50, 100];
+
+/** One-line pitch per feed, from the approved prototype. Shown when a feed has no items yet. */
+const FEED_DESCRIPTIONS: Record<string, string> = {
+	"cisa-kev": "Which advisories are being exploited right now",
+	"first-epss": "How likely each one is to be exploited in 30 days",
+	osv: "Match advisories without calling out, for closed networks",
+	"openssf-malicious": "Packages published to steal or damage",
+};
+
+/** Display order for the getting-started feed cards, matching the prototype. */
+const FEED_ORDER = ["cisa-kev", "first-epss", "osv", "openssf-malicious"];
 
 function likelihoodLabel(value: string): string {
 	switch (value) {
@@ -932,6 +941,13 @@ export function IntelligencePage() {
 		},
 	});
 
+	// T-15: lead with what is exploited. Default the match filter to KEV when any exist.
+	const kevSummaryCount = matches.data?.summary?.kev ?? 0;
+	useEffect(() => {
+		if (kevSummaryCount > 0 && matchMode === "all") setMatchMode("kev");
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [kevSummaryCount]);
+
 	if (sources.isLoading && !sources.data) return <PageLoading />;
 
 	const allSources = sources.data?.sources ?? [];
@@ -953,7 +969,6 @@ export function IntelligencePage() {
 	const highEPSSCount = summary?.high_epss ?? 0;
 	const critHighCount = summary?.crit_high ?? 0;
 	const matchEcosystems = summary?.ecosystems ?? [];
-	const epssThreshold = policyQuery.data?.policy?.epss_high_threshold ?? 0.5;
 
 	const feedItems = feedQuery.data?.items ?? [];
 	const feedTotal = feedQuery.data?.page.total ?? 0;
@@ -973,11 +988,73 @@ export function IntelligencePage() {
 		feedSort !== "recent" ||
 		searchInput.trim() !== "";
 
+	// T-15: when no feed is synced, the getting-started state IS the page — no empty tables below it.
+	if (syncedSources === 0) {
+		const orderedSources = FEED_ORDER.map((key) => allSources.find((x) => x.key === key))
+			.filter((x): x is Source => Boolean(x))
+			.concat(allSources.filter((x) => !FEED_ORDER.includes(x.key)));
+		const firstIdle = orderedSources.find((s) => s.status === "idle");
+		return (
+			<>
+				<PageHeader
+					title="Nobody knows yet which findings are being exploited."
+					desc="Parcelot needs an exploit feed for that. Feeds are copied to your server and matched there, so your package list never leaves it."
+				/>
+				<div className="pn-grid pn-g4" data-testid="intelligence-getting-started">
+					{orderedSources.slice(0, 8).map((source) => {
+						const active = source.status === "queued" || source.status === "running";
+						const highlight = source.key === firstIdle?.key;
+						return (
+							<section
+								key={source.key}
+								className={`pn-parcel${highlight ? " pn-coral" : ""}`}
+								style={{ display: "flex", flexDirection: "column", gap: 6, minHeight: 190 }}
+							>
+								<h2>{source.name}</h2>
+								<p className={highlight ? "" : "pn-muted"}>
+									{source.item_count > 0
+										? `${source.item_count.toLocaleString()} items · ${source.matched_findings.toLocaleString()} match your packages`
+										: (FEED_DESCRIPTIONS[source.key] ??
+											"Not synced yet. Sync to match this feed against your packages.")}
+								</p>
+								<div className="pn-actions pn-push">
+									{canManage && (
+										<Button
+											size="sm"
+											variant={highlight ? "primary" : "default"}
+											disabled={sync.isPending || syncAll.isPending || active}
+											onClick={() => sync.mutate(source.key)}
+										>
+											{active
+												? "Syncing…"
+												: source.status === "failed"
+													? "Retry sync"
+													: "Sync feed"}
+										</Button>
+									)}
+								</div>
+							</section>
+						);
+					})}
+				</div>
+				{(sync.isError || syncAll.isError) && (
+					<Notice tone="err">{(sync.error ?? syncAll.error)?.message}</Notice>
+				)}
+			</>
+		);
+	}
+
 	return (
 		<>
 			<PageHeader
-				title="Intelligence"
-				desc="Matched threat signals, mirrored advisory feeds with upstream source provenance, and scoring policy."
+				title={
+					kevCount > 0
+						? `${kevCount.toLocaleString()} matched finding${kevCount === 1 ? " is" : "s are"} known to be exploited in the wild.`
+						: matchTotal > 0
+							? `${matchTotal.toLocaleString()} findings match the intelligence feeds.`
+							: "Feeds are synced. Nothing matches your packages yet."
+				}
+				desc={`${syncedSources} of ${allSources.length} feeds are synced with ${indexedAdvisories.toLocaleString()} items. Matches and provenance stay on your server.`}
 				actions={
 					<div className="projects-toolbar">
 						<Segmented<IntelligenceTab>
@@ -987,7 +1064,7 @@ export function IntelligencePage() {
 								updateParams({ tab: nextTab === "matches" ? null : nextTab });
 							}}
 							options={[
-								{ id: "matches", label: "Threat matches", count: matchTotal },
+								{ id: "matches", label: "Exploited & matched", count: matchTotal },
 								{
 									id: "feed",
 									label: "Advisory feed",
@@ -1011,22 +1088,6 @@ export function IntelligencePage() {
 					</div>
 				}
 			/>
-
-			<Stats label="Intelligence correlation summary">
-				<Stat label="Matched findings" value={matchTotal} tone={matchTotal > 0 ? "warn" : "ok"} />
-				<Stat label="KEV exploited" value={kevCount} tone={kevCount > 0 ? "err" : undefined} />
-				<Stat
-					label={`High EPSS (>= ${(epssThreshold * 100).toFixed(0)}%)`}
-					value={highEPSSCount}
-					tone={highEPSSCount > 0 ? "warn" : undefined}
-				/>
-				<Stat
-					label="Synced mirrors"
-					value={`${syncedSources}/${allSources.length}`}
-					hint={`${indexedAdvisories.toLocaleString()} indexed items`}
-					tone={syncedSources > 0 ? "ok" : undefined}
-				/>
-			</Stats>
 
 			{(sync.isError || syncAll.isError) && (
 				<Notice tone="err">{(sync.error ?? syncAll.error)?.message}</Notice>

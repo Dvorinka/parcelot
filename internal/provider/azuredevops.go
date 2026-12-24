@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/github"
+	"github.com/dvorinka/parcelot/internal/github"
 )
 
 const azureAPIVersion = "7.1-preview.1"

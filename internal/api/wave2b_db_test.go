@@ -13,8 +13,8 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	"github.com/dvorinka/hexu/internal/config"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/config"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 func TestWave2BWebhookAdminReplayAuditAndJobGatingDB(t *testing.T) {

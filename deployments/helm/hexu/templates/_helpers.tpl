@@ -28,7 +28,10 @@ app.kubernetes.io/name: {{ include "hexu.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 {{- define "hexu.apiImage" -}}
-{{- $repo := .repo | default .root.Values.image.repository | default (printf "%s-api" .root.Values.image.repository) }}
+{{- $repo := .repo | default "" }}
+{{- if not $repo }}
+{{- $repo = printf "%s-api" .root.Values.image.repository }}
+{{- end }}
 {{- $tag := .tag | default .root.Values.image.tag | default .root.Chart.AppVersion }}
 {{- printf "%s:%s" $repo $tag }}
 {{- end }}

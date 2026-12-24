@@ -16,8 +16,12 @@ import (
 const (
 	// SessionCookie carries the opaque web session token.
 	SessionCookie = "hexu_session"
-	// APIPrefix identifies HEXU API tokens without making the token itself readable.
-	APIPrefix = "hexu_"
+	// APIPrefix identifies Parcelot API tokens without making the token itself readable.
+	// New tokens use the parcelot_ prefix; existing hexu_ tokens remain valid until
+	// expiry because validation is hash-based and does not inspect the prefix.
+	APIPrefix = "parcelot_"
+	// LegacyAPIPrefix is the previous token prefix, still accepted for validation.
+	LegacyAPIPrefix = "hexu_"
 	// MaxPasswordBytes bounds password inputs to avoid Argon2id CPU DoS.
 	MaxPasswordBytes = 1024
 	// dummyArgon2Hash matches HashPassword parameters (64 MiB, t=3, p=2) so

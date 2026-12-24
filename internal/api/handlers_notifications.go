@@ -18,9 +18,10 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	"github.com/dvorinka/hexu/internal/notifications"
-	"github.com/dvorinka/hexu/internal/scancontract"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/notifications"
+	"github.com/dvorinka/parcelot/internal/ownership"
+	"github.com/dvorinka/parcelot/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 const notificationMaxAttempts = 5
@@ -173,7 +174,7 @@ func (s *Server) prepareDestination(req destinationRequest, withSecret bool) (st
 		return d, "", err
 	}
 	d.URL = redactedURL(d.URL)
-	// Generic and the Wave 6A adapters carry an optional HEXU signing secret
+	// Generic and the Wave 6A adapters carry an optional Parcelot signing secret
 	// (generic requires one per the database CHECK); slack/email never do.
 	if withSecret && d.PayloadMode != notifications.ModeSlack {
 		secret, err := newSigningSecret()
@@ -335,11 +336,13 @@ type ruleRequest struct {
 	ScanTypes     []string   `json:"scan_types"`
 	Events        []string   `json:"events"`
 	MinSeverity   string     `json:"min_severity"`
+	Owner         string     `json:"owner"`
 }
 
 func (s *Server) buildRule(ctx context.Context, orgID uuid.UUID, req ruleRequest) (store.NotificationRule, error) {
 	r := store.NotificationRule{OrgID: orgID, DestinationID: req.DestinationID, ProjectID: req.ProjectID,
-		Name: strings.TrimSpace(req.Name), Enabled: true, ScanTypes: req.ScanTypes, Events: req.Events, MinSeverity: req.MinSeverity}
+		Name: strings.TrimSpace(req.Name), Enabled: true, ScanTypes: req.ScanTypes, Events: req.Events,
+		MinSeverity: req.MinSeverity, Owner: strings.TrimSpace(req.Owner)}
 	if req.Enabled != nil {
 		r.Enabled = *req.Enabled
 	}
@@ -354,6 +357,9 @@ func (s *Server) buildRule(ctx context.Context, orgID uuid.UUID, req ruleRequest
 	}
 	if r.Name == "" || len(r.Name) > 80 {
 		return r, errors.New("name is required and must be at most 80 characters")
+	}
+	if len(r.Owner) > 160 {
+		return r, errors.New("owner must be at most 160 characters")
 	}
 	if !validNotificationSeverity[r.MinSeverity] {
 		return r, errors.New("min_severity must be info, warning, error or critical")
@@ -529,10 +535,14 @@ func (s *Server) performScanNotificationEvent(ctx context.Context, job store.Job
 		return err
 	}
 	occurred := scan.UpdatedAt.UTC()
+	owners := s.scanOwnerTokens(ctx, job.OrgID, project, scan.ScanType)
 	scanCtx := &notifications.ScanContext{ScanRequestID: scan.ID, ProjectID: project.ID, ProjectName: project.Name,
-		RepoFullName: project.RepoFullName, ScanType: scan.ScanType, Status: scan.Status, OccurredAt: occurred}
+		RepoFullName: project.RepoFullName, ScanType: scan.ScanType, Status: scan.Status, OccurredAt: occurred, Owners: owners}
 	for _, rule := range rules {
 		if !notifications.RuleMatches(&project.ID, rule.ProjectID, rule.ScanTypes, rule.Events, rule.MinSeverity, scan.ScanType, eventType, severity) {
+			continue
+		}
+		if !ownership.MatchesOwner(rule.Owner, owners) {
 			continue
 		}
 		dest := destinations[rule.DestinationID]
@@ -637,7 +647,7 @@ func (s *Server) performNotificationDelivery(ctx context.Context, job store.Job)
 		return record("permanent_failure", nil, "build request: "+err.Error(), "failed", nil)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "HEXU-Notifications/1")
+	req.Header.Set("User-Agent", "Parcelot-Notifications/1")
 	req.Header.Set("X-Hexu-Event", delivery.EventType)
 	req.Header.Set("X-Hexu-Delivery", delivery.ID.String())
 	if dest.PayloadMode == notifications.ModePagerDuty {
@@ -802,6 +812,7 @@ func (s *Server) loadPosture(ctx context.Context, orgID uuid.UUID, now time.Time
 func findingAlertContext(f store.AlertFinding) *notifications.AlertContext {
 	return &notifications.AlertContext{
 		VulnerabilityID: f.VulnerabilityID,
+		Owner:           f.Owner,
 		PackageName:     f.PackageName,
 		PackagePURL:     f.PackagePURL,
 		SourcePath:      f.SourcePath,
@@ -817,6 +828,7 @@ type alertCandidate struct {
 	fingerprint string
 	scanDerived bool
 	scanCtx     *notifications.ScanContext
+	owners      []string
 }
 
 // runAlertSweep evaluates KEV, malicious, SLA, and expiring-acceptance
@@ -840,25 +852,25 @@ func (s *Server) runAlertSweep(ctx context.Context, orgID uuid.UUID, now time.Ti
 		base := &notifications.ScanContext{
 			ProjectID: f.ProjectID, ProjectName: f.ProjectName, RepoFullName: f.RepoFullName,
 			ScanType: "dependency-vulnerabilities", OccurredAt: now,
-			Alert: findingAlertContext(f),
+			Alert: findingAlertContext(f), Owners: splitOwnerDisplay(f.Owner),
 		}
 		fingerprint := f.VulnerabilityID + "|" + f.PackagePURL + "|" + f.SourcePath
 		if f.KEV {
 			candidates = append(candidates, alertCandidate{
 				event: notifications.EventIntelKEVMatched, severity: notificationSeverity(f.Severity),
-				projectID: f.ProjectID, fingerprint: fingerprint, scanDerived: true, scanCtx: base,
+				projectID: f.ProjectID, fingerprint: fingerprint, scanDerived: true, scanCtx: base, owners: splitOwnerDisplay(f.Owner),
 			})
 		}
 		if isMaliciousFinding(f) {
 			candidates = append(candidates, alertCandidate{
 				event: notifications.EventIntelMaliciousDetected, severity: "critical",
-				projectID: f.ProjectID, fingerprint: fingerprint, scanDerived: true, scanCtx: base,
+				projectID: f.ProjectID, fingerprint: fingerprint, scanDerived: true, scanCtx: base, owners: splitOwnerDisplay(f.Owner),
 			})
 		}
 		if slaBreached(f, pol.SLADays, now) {
 			candidates = append(candidates, alertCandidate{
 				event: notifications.EventPolicySLABreached, severity: notificationSeverity(f.Severity),
-				projectID: f.ProjectID, fingerprint: fingerprint, scanDerived: true, scanCtx: base,
+				projectID: f.ProjectID, fingerprint: fingerprint, scanDerived: true, scanCtx: base, owners: splitOwnerDisplay(f.Owner),
 			})
 		}
 	}
@@ -886,6 +898,9 @@ func (s *Server) runAlertSweep(ctx context.Context, orgID uuid.UUID, now time.Ti
 				scanTypes = nil // scan-type filters only constrain scan-derived events
 			}
 			if !notifications.RuleMatches(&cand.projectID, rule.ProjectID, scanTypes, rule.Events, rule.MinSeverity, "dependency-vulnerabilities", cand.event, cand.severity) {
+				continue
+			}
+			if !ownership.MatchesOwner(rule.Owner, cand.owners) {
 				continue
 			}
 			dest := destinations[rule.DestinationID]

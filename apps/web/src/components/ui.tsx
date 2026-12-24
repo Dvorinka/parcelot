@@ -11,7 +11,8 @@ import {
 } from "react";
 import { Link } from "react-router-dom";
 import { Skeleton } from "boneyard-js/react";
-import { Check, Copy, Inbox, X } from "lucide-react";
+import { Check, Copy, X } from "lucide-react";
+import { Knight } from "./brand";
 
 export type ThemeMode = "paper" | "ink";
 
@@ -24,7 +25,7 @@ export function useTheme(): [ThemeMode, () => void] {
 		document.documentElement.dataset.theme = next;
 		localStorage.setItem("hexu-theme", next);
 		const meta = document.querySelector('meta[name="theme-color"]');
-		if (meta) meta.setAttribute("content", next === "ink" ? "#09090b" : "#fafafa");
+		if (meta) meta.setAttribute("content", next === "ink" ? "#1c1e22" : "#d8dadf");
 		setTheme(next);
 	};
 	return [theme, toggle];
@@ -340,9 +341,13 @@ export function EmptyState({
 }) {
 	return (
 		<div className="empty">
-			<span className="empty-icon" aria-hidden>
-				{icon ?? <Inbox size={18} strokeWidth={1.6} />}
-			</span>
+			{icon ? (
+				<span className="empty-icon" aria-hidden>
+					{icon}
+				</span>
+			) : (
+				<Knight size={88} calm />
+			)}
 			<b>{title}</b>
 			{hint && <p>{hint}</p>}
 			{action}
@@ -579,34 +584,95 @@ export function SlideDrawer({
 	testId?: string;
 	children: ReactNode;
 }) {
+	const panelRef = useRef<HTMLElement>(null);
+	const titleId = useRef(`drawer-title-${Math.random().toString(36).slice(2, 9)}`);
+	const restoreFocusRef = useRef<HTMLElement | null>(null);
+
 	useEffect(() => {
 		if (!open) return;
+		// Remember what had focus so we can restore it on close.
+		restoreFocusRef.current = document.activeElement as HTMLElement | null;
+
+		const panel = panelRef.current;
+		if (panel) {
+			// Move focus into the dialog: first focusable element, or the panel itself.
+			const focusable = panel.querySelector<HTMLElement>(
+				'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+			);
+			(focusable ?? panel).focus();
+		}
+
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Escape") onClose();
+			if (e.key === "Escape") {
+				e.preventDefault();
+				onClose();
+				return;
+			}
+			if (e.key !== "Tab" || !panel) return;
+			// Focus trap: keep Tab / Shift+Tab cycling inside the dialog.
+			const focusableEls = Array.from(
+				panel.querySelectorAll<HTMLElement>(
+					'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+				),
+			).filter((el) => el.offsetParent !== null || el === document.activeElement);
+			if (focusableEls.length === 0) {
+				e.preventDefault();
+				panel.focus();
+				return;
+			}
+			const first = focusableEls[0]!;
+			const last = focusableEls[focusableEls.length - 1]!;
+			const active = document.activeElement as HTMLElement | null;
+			if (e.shiftKey) {
+				if (active === first || !panel.contains(active)) {
+					e.preventDefault();
+					last.focus();
+				}
+			} else {
+				if (active === last || !panel.contains(active)) {
+					e.preventDefault();
+					first.focus();
+				}
+			}
 		};
 		const prevOverflow = document.body.style.overflow;
 		document.body.style.overflow = "hidden";
-		window.addEventListener("keydown", onKey);
+		window.addEventListener("keydown", onKey, true);
 		return () => {
 			document.body.style.overflow = prevOverflow;
-			window.removeEventListener("keydown", onKey);
+			window.removeEventListener("keydown", onKey, true);
+			// Restore focus to the element that opened the drawer.
+			const restore = restoreFocusRef.current;
+			if (restore && typeof restore.focus === "function") {
+				restore.focus();
+			}
+			restoreFocusRef.current = null;
 		};
 	}, [open, onClose]);
 
 	if (!open) return null;
 
 	return (
-		<div className="drawer-layer" role="dialog" aria-modal="true" data-testid={testId}>
+		<div
+			className="drawer-layer"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby={titleId.current}
+			data-testid={testId}
+		>
 			<button
 				type="button"
 				className="drawer-backdrop"
 				aria-label="Close inspector"
+				tabIndex={-1}
 				onClick={onClose}
 			/>
-			<aside className="drawer-panel">
+			<aside className="drawer-panel" ref={panelRef} tabIndex={-1}>
 				<header className="drawer-head">
 					<div className="drawer-heading">
-						<h2 className="drawer-title">{title}</h2>
+						<h2 className="drawer-title" id={titleId.current}>
+							{title}
+						</h2>
 						{subtitle && <div className="drawer-sub">{subtitle}</div>}
 					</div>
 					<div className="drawer-head-actions">

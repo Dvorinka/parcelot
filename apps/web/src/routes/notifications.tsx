@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { APIError, api, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import {
@@ -11,8 +12,6 @@ import {
 	Notice,
 	PageHeader,
 	PageLoading,
-	Stat,
-	Stats,
 	StatusTag,
 	Table,
 	Time,
@@ -70,6 +69,19 @@ const EVENT_CHOICES = [
 ];
 const SEVERITY_CHOICES = ["info", "warning", "error", "critical"] as const;
 
+type NotificationsTab = "destinations" | "rules" | "alerts" | "deliveries";
+
+function parseNotificationsTab(raw: string | null): NotificationsTab {
+	switch (raw) {
+		case "rules":
+		case "alerts":
+		case "deliveries":
+			return raw;
+		default:
+			return "destinations";
+	}
+}
+
 function message(error: unknown): string {
 	return error instanceof APIError ? error.message : "Request failed.";
 }
@@ -78,6 +90,9 @@ export function NotificationsPage() {
 	const qc = useQueryClient();
 	const { user } = useAuth();
 	const canAdmin = user?.role === "owner" || user?.role === "admin";
+	const [searchParams, setSearchParams] = useSearchParams();
+	const activeTab = parseNotificationsTab(searchParams.get("tab"));
+
 	const destinations = useQuery({
 		queryKey: ["notification-destinations"],
 		queryFn: () => api.get<Destinations>("/notifications/destinations"),
@@ -163,6 +178,8 @@ export function NotificationsPage() {
 	const [ruleDestination, setRuleDestination] = useState("");
 	const [ruleEvent, setRuleEvent] = useState("");
 	const [ruleSeverity, setRuleSeverity] = useState<(typeof SEVERITY_CHOICES)[number]>("info");
+	const [ruleProject, setRuleProject] = useState("");
+	const [ruleOwner, setRuleOwner] = useState("");
 	const createRule = useMutation({
 		mutationFn: () =>
 			api.post("/notifications/rules", {
@@ -171,9 +188,11 @@ export function NotificationsPage() {
 				events: ruleEvent ? [ruleEvent] : [],
 				min_severity: ruleSeverity,
 				...(ruleProject ? { project_id: ruleProject } : {}),
+				...(ruleOwner.trim() ? { owner: ruleOwner.trim() } : {}),
 			}),
 		onSuccess: () => {
 			setRuleName("");
+			setRuleOwner("");
 			refresh();
 		},
 	});
@@ -182,7 +201,6 @@ export function NotificationsPage() {
 		onSuccess: refresh,
 	});
 
-	const [ruleProject, setRuleProject] = useState("");
 	const [sweepFeedback, setSweepFeedback] = useState<string | null>(null);
 	const [digestFeedback, setDigestFeedback] = useState<string | null>(null);
 	const sweep = useMutation({
@@ -225,22 +243,24 @@ export function NotificationsPage() {
 		createRule.mutate();
 	};
 
+	const headerTitle =
+		destinationRows.length === 0
+			? "Who should hear about what?"
+			: `${destinationRows.length} destination${destinationRows.length === 1 ? "" : "s"}, ${ruleRows.length} rule${ruleRows.length === 1 ? "" : "s"}${failedDeliveries > 0 ? `, ${failedDeliveries} failed deliver${failedDeliveries === 1 ? "y" : "ies"}.` : ", every delivery healthy."}`;
+
+	const TABS: { id: NotificationsTab; label: string; count?: number }[] = [
+		{ id: "destinations", label: "Destinations", count: destinationRows.length },
+		{ id: "rules", label: "Rules", count: ruleRows.length },
+		{ id: "alerts", label: "Alerts & digests" },
+		{ id: "deliveries", label: "Deliveries", count: deliveryRows.length },
+	];
+
 	return (
 		<>
 			<PageHeader
-				title="Notifications"
-				desc="Signed JSON, Slack, email, PagerDuty, Discord, Teams, Linear, and Jira alert destinations and delivery rules."
+				title={headerTitle}
+				desc="Each rule is one sentence. Signed JSON, Slack, email, PagerDuty, Discord, Teams, Linear and Jira stay on your server until a rule matches."
 			/>
-			<Stats label="Notification summary">
-				<Stat label="Destinations" value={destinationRows.length} />
-				<Stat label="Rules" value={ruleRows.length} />
-				<Stat label="Recent deliveries" value={deliveryRows.length} />
-				<Stat
-					label="Failed deliveries"
-					value={failedDeliveries}
-					tone={failedDeliveries > 0 ? "err" : undefined}
-				/>
-			</Stats>
 			{issuedSecret && (
 				<Notice tone="warn">
 					<div className="stack-sm">
@@ -258,426 +278,467 @@ export function NotificationsPage() {
 					</div>
 				</Notice>
 			)}
-			<Card
-				title="Destinations"
-				sub="HTTPS webhooks (generic, Slack, PagerDuty, Discord, Teams, Linear, Jira) and SMTP/TLS email relays"
-			>
-				{destinationRows.length === 0 ? (
-					<EmptyState
-						title="No destinations"
-						hint="Add a webhook endpoint to receive terminal scan events."
-					/>
-				) : (
-					<Table<Destination>
-						rows={destinationRows}
-						rowKey={(d) => d.id}
-						testId="destinations-table"
-						minWidth={0}
-						columns={[
-							{
-								key: "name",
-								label: "Destination",
-								primary: true,
-								render: (d) => (
-									<>
-										<span className="cell-main">{d.name}</span>
-										<div className="cell-sub">
-											{d.url_display} · {d.payload_mode}
-											{d.has_signing_secret ? " · signed" : ""}
-										</div>
-									</>
-								),
-							},
-							{
-								key: "enabled",
-								label: "State",
-								nowrap: true,
-								render: (d) => <StatusTag status={d.enabled ? "active" : "disabled"} />,
-							},
-							{
-								key: "actions",
-								label: "Actions",
-								hideLabel: true,
-								align: "right",
-								render: (d) =>
-									canAdmin && (
-										<span className="row-actions">
-											<Button
-												size="sm"
-												disabled={test.isPending || !d.enabled}
-												onClick={() => test.mutate(d.id)}
-											>
-												Send test
-											</Button>
-											<Button
-												size="sm"
-												variant="danger"
-												onClick={() => {
-													if (window.confirm("Delete this webhook destination?")) {
-														remove.mutate(d.id);
-													}
-												}}
-											>
-												Delete
-											</Button>
-										</span>
-									),
-							},
-						]}
-					/>
-				)}
-				{canAdmin && (
-					<form
-						className="pad stack-sm"
-						onSubmit={submitDestination}
-						data-testid="destination-form"
-					>
-						<div className="inline-form">
-							<Input
-								value={name}
-								onChange={(e) => setName(e.target.value)}
-								placeholder="Name"
-								aria-label="Destination name"
-								required
-								maxLength={80}
-							/>
-							{mode !== "email" ? (
-								<Input
-									value={url}
-									onChange={(e) => setURL(e.target.value)}
-									placeholder={MODE_URL_PLACEHOLDERS[mode] ?? "https://hooks.example.com/…"}
-									aria-label="Webhook URL"
-									type="url"
-									spellCheck={false}
-									required
+			<div className="pn-set">
+				<nav className="pn-setnav" aria-label="Notifications sections">
+					{TABS.map((x) => (
+						<button
+							key={x.id}
+							type="button"
+							aria-current={activeTab === x.id ? "page" : undefined}
+							onClick={() => setSearchParams(x.id === "destinations" ? {} : { tab: x.id })}
+						>
+							{x.label}
+							{x.count !== undefined && <span className="pn-n">{x.count.toLocaleString()}</span>}
+						</button>
+					))}
+				</nav>
+				<div className="pn">
+					{activeTab === "destinations" && (
+						<Card
+							title="Destinations"
+							sub="HTTPS webhooks (generic, Slack, PagerDuty, Discord, Teams, Linear, Jira) and SMTP/TLS email relays"
+						>
+							{destinationRows.length === 0 ? (
+								<EmptyState
+									title="No destinations"
+									hint="Add a webhook endpoint to receive terminal scan events."
 								/>
 							) : (
-								<Input
-									value={smtpHost}
-									onChange={(e) => setSmtpHost(e.target.value)}
-									placeholder="smtp.example.com"
-									aria-label="SMTP host"
-									spellCheck={false}
-									required
+								<Table<Destination>
+									rows={destinationRows}
+									rowKey={(d) => d.id}
+									testId="destinations-table"
+									minWidth={0}
+									columns={[
+										{
+											key: "name",
+											label: "Destination",
+											primary: true,
+											render: (d) => (
+												<>
+													<span className="cell-main">{d.name}</span>
+													<div className="cell-sub">
+														{d.url_display} · {d.payload_mode}
+														{d.has_signing_secret ? " · signed" : ""}
+													</div>
+												</>
+											),
+										},
+										{
+											key: "enabled",
+											label: "State",
+											nowrap: true,
+											render: (d) => <StatusTag status={d.enabled ? "active" : "disabled"} />,
+										},
+										{
+											key: "actions",
+											label: "Actions",
+											hideLabel: true,
+											align: "right",
+											render: (d) =>
+												canAdmin && (
+													<span className="row-actions">
+														<Button
+															size="sm"
+															disabled={test.isPending || !d.enabled}
+															onClick={() => test.mutate(d.id)}
+														>
+															Send test
+														</Button>
+														<Button
+															size="sm"
+															variant="danger"
+															onClick={() => {
+																if (window.confirm("Delete this webhook destination?")) {
+																	remove.mutate(d.id);
+																}
+															}}
+														>
+															Delete
+														</Button>
+													</span>
+												),
+										},
+									]}
 								/>
 							)}
-							<select
-								className="input"
-								value={mode}
-								onChange={(e) => {
-									const next = e.target.value as PayloadMode;
-									setMode(PAYLOAD_MODES.includes(next) ? next : "generic");
-								}}
-								aria-label="Payload mode"
-							>
-								{PAYLOAD_MODES.map((m) => (
-									<option key={m} value={m}>
-										{MODE_LABELS[m]}
-									</option>
-								))}
-							</select>
-							<Button type="submit" variant="primary" disabled={create.isPending}>
-								{create.isPending ? "Adding…" : "Add"}
-							</Button>
-						</div>
-						{mode === "email" && (
-							<div className="inline-form">
-								<Input
-									value={smtpPort}
-									onChange={(e) => setSmtpPort(e.target.value)}
-									placeholder="587"
-									aria-label="SMTP port"
-									type="number"
-									min={1}
-									max={65535}
-									required
-								/>
-								<select
-									className="input"
-									value={smtpTLS}
-									onChange={(e) => {
-										const tls =
-											e.target.value === "smtps" || e.target.value === "none"
-												? e.target.value
-												: "starttls";
-										setSmtpTLS(tls);
-										if (smtpPort === "587" || smtpPort === "465" || smtpPort === "25") {
-											setSmtpPort(tls === "smtps" ? "465" : tls === "none" ? "25" : "587");
-										}
-									}}
-									aria-label="TLS mode"
+							{canAdmin && (
+								<form
+									className="pad stack-sm"
+									onSubmit={submitDestination}
+									data-testid="destination-form"
 								>
-									<option value="starttls">STARTTLS (587)</option>
-									<option value="smtps">SMTPS TLS (465)</option>
-									<option value="none">Plaintext (local dev only)</option>
-								</select>
-								<Input
-									value={smtpFrom}
-									onChange={(e) => setSmtpFrom(e.target.value)}
-									placeholder="hexu@example.com"
-									aria-label="From email"
-									type="email"
-									spellCheck={false}
-									required
-								/>
-								<Input
-									value={smtpTo}
-									onChange={(e) => setSmtpTo(e.target.value)}
-									placeholder="sec@example.com, ops@example.com"
-									aria-label="To recipients"
-									spellCheck={false}
-									required
-								/>
-								<Input
-									value={smtpUser}
-									onChange={(e) => setSmtpUser(e.target.value)}
-									placeholder="SMTP username (optional)"
-									aria-label="SMTP username"
-									spellCheck={false}
-								/>
-								<Input
-									value={smtpPass}
-									onChange={(e) => setSmtpPass(e.target.value)}
-									placeholder="SMTP password (optional)"
-									aria-label="SMTP password"
-									type="password"
-									autoComplete="new-password"
-								/>
-							</div>
-						)}
-						{create.isError && <Notice tone="err">{message(create.error)}</Notice>}
-						{test.isError && <Notice tone="err">{message(test.error)}</Notice>}
-					</form>
-				)}
-			</Card>
-			<Card
-				title="Rules"
-				sub="Which scan, intelligence, SLA, expiry, and digest events reach which destination"
-			>
-				{ruleRows.length === 0 ? (
-					<EmptyState
-						title="No rules"
-						hint="Without a rule, no scan event is sent. Test deliveries always work."
-					/>
-				) : (
-					<Table<Rule>
-						rows={ruleRows}
-						rowKey={(r) => r.id}
-						testId="rules-table"
-						minWidth={0}
-						columns={[
-							{
-								key: "name",
-								label: "Rule",
-								primary: true,
-								render: (r) => (
-									<>
-										<span className="cell-main">{r.name}</span>
-										<div className="cell-sub">
-											to {nameOf(r.destination_id)} · {projectNameOf(r.project_id)} ·{" "}
-											{r.events.join(", ") || "all events"} · min {r.min_severity}
-										</div>
-									</>
-								),
-							},
-							{
-								key: "enabled",
-								label: "State",
-								nowrap: true,
-								render: (r) => <StatusTag status={r.enabled ? "active" : "disabled"} />,
-							},
-							{
-								key: "actions",
-								label: "Actions",
-								hideLabel: true,
-								align: "right",
-								render: (r) =>
-									canAdmin && (
-										<Button
-											size="sm"
-											variant="danger"
-											onClick={() => {
-												if (window.confirm("Delete this notification rule?")) {
-													removeRule.mutate(r.id);
-												}
+									<div className="inline-form">
+										<Input
+											value={name}
+											onChange={(e) => setName(e.target.value)}
+											placeholder="Name"
+											aria-label="Destination name"
+											required
+											maxLength={80}
+										/>
+										{mode !== "email" ? (
+											<Input
+												value={url}
+												onChange={(e) => setURL(e.target.value)}
+												placeholder={MODE_URL_PLACEHOLDERS[mode] ?? "https://hooks.example.com/…"}
+												aria-label="Webhook URL"
+												type="url"
+												spellCheck={false}
+												required
+											/>
+										) : (
+											<Input
+												value={smtpHost}
+												onChange={(e) => setSmtpHost(e.target.value)}
+												placeholder="smtp.example.com"
+												aria-label="SMTP host"
+												spellCheck={false}
+												required
+											/>
+										)}
+										<select
+											className="input"
+											value={mode}
+											onChange={(e) => {
+												const next = e.target.value as PayloadMode;
+												setMode(PAYLOAD_MODES.includes(next) ? next : "generic");
 											}}
+											aria-label="Payload mode"
 										>
-											Delete
+											{PAYLOAD_MODES.map((m) => (
+												<option key={m} value={m}>
+													{MODE_LABELS[m]}
+												</option>
+											))}
+										</select>
+										<Button type="submit" variant="primary" disabled={create.isPending}>
+											{create.isPending ? "Adding…" : "Add"}
 										</Button>
-									),
-							},
-						]}
-					/>
-				)}
-				{canAdmin && destinationRows.length > 0 && (
-					<form className="pad stack-sm" onSubmit={submitRule} data-testid="rule-form">
-						<div className="inline-form">
-							<Input
-								value={ruleName}
-								onChange={(e) => setRuleName(e.target.value)}
-								placeholder="Rule name"
-								aria-label="Rule name"
-								required
-								maxLength={80}
-							/>
-							<select
-								className="input"
-								value={ruleDestination || destinationRows[0]?.id}
-								onChange={(e) => setRuleDestination(e.target.value)}
-								aria-label="Rule destination"
-							>
-								{destinationRows.map((d) => (
-									<option key={d.id} value={d.id}>
-										{d.name}
-									</option>
-								))}
-							</select>
-							<select
-								className="input"
-								value={ruleProject}
-								onChange={(e) => setRuleProject(e.target.value)}
-								aria-label="Rule project"
-							>
-								<option value="">All projects</option>
-								{projectRows.map((p) => (
-									<option key={p.id} value={p.id}>
-										{p.repo_full_name}
-									</option>
-								))}
-							</select>
-							<select
-								className="input"
-								value={ruleEvent}
-								onChange={(e) => setRuleEvent(e.target.value)}
-								aria-label="Rule event"
-							>
-								{EVENT_CHOICES.map((c) => (
-									<option key={c.value} value={c.value}>
-										{c.label}
-									</option>
-								))}
-							</select>
-							<select
-								className="input"
-								value={ruleSeverity}
-								onChange={(e) =>
-									setRuleSeverity(SEVERITY_CHOICES.find((s) => s === e.target.value) ?? "info")
-								}
-								aria-label="Minimum severity"
-							>
-								{SEVERITY_CHOICES.map((s) => (
-									<option key={s} value={s}>
-										min {s}
-									</option>
-								))}
-							</select>
-							<Button type="submit" variant="primary" disabled={createRule.isPending}>
-								{createRule.isPending ? "Adding…" : "Add rule"}
-							</Button>
-						</div>
-						{createRule.isError && <Notice tone="err">{message(createRule.error)}</Notice>}
-					</form>
-				)}
-			</Card>
-			{canAdmin && (
-				<Card
-					title="Alerts & digests"
-					sub="Evaluate KEV, malicious, SLA, and expiring-acceptance alerts now, or queue today's posture digest. Repeated runs are deduplicated per rule."
-				>
-					<div className="pad stack-sm">
-						<div className="inline-form">
-							<Button
-								variant="primary"
-								disabled={sweep.isPending}
-								onClick={() => {
-									setSweepFeedback(null);
-									sweep.mutate();
-								}}
-							>
-								{sweep.isPending ? "Running sweep…" : "Run alert sweep"}
-							</Button>
-							<Button
-								disabled={digest.isPending}
-								onClick={() => {
-									setDigestFeedback(null);
-									digest.mutate();
-								}}
-							>
-								{digest.isPending ? "Sending digest…" : "Send digest"}
-							</Button>
-						</div>
-						{sweepFeedback && <Notice tone={sweep.isError ? "err" : "ok"}>{sweepFeedback}</Notice>}
-						{digestFeedback && (
-							<Notice tone={digest.isError ? "err" : "ok"}>{digestFeedback}</Notice>
-						)}
-					</div>
-				</Card>
-			)}
-			<Card
-				title="Recent deliveries"
-				sub="Each attempt is recorded; failures keep their HTTP status"
-			>
-				{deliveryRows.length === 0 ? (
-					<EmptyState title="No deliveries yet" hint="Send a test or wait for a scan to finish." />
-				) : (
-					<Table<Delivery>
-						rows={deliveryRows}
-						rowKey={(d) => d.id}
-						testId="deliveries-table"
-						minWidth={0}
-						columns={[
-							{
-								key: "event",
-								label: "Event",
-								primary: true,
-								render: (d) => (
-									<>
-										<code>{d.event_type}</code>
-										<div className="cell-sub">to {nameOf(d.destination_id)}</div>
-									</>
-								),
-							},
-							{
-								key: "status",
-								label: "Status",
-								nowrap: true,
-								render: (d) => <StatusTag status={d.status} />,
-							},
-							{
-								key: "attempts",
-								label: "Attempts",
-								nowrap: true,
-								render: (d) => (
-									<>
-										{d.attempts}/{d.max_attempts}
-										{d.response_status ? ` · Status ${d.response_status}` : ""}
-									</>
-								),
-							},
-							{
-								key: "detail",
-								label: "Detail",
-								render: (d) =>
-									d.error ? (
-										<span className="errtext wrap">{d.error}</span>
-									) : d.next_retry_at ? (
-										<span className="muted">
-											retry <Time value={d.next_retry_at} />
-										</span>
-									) : (
-										<span className="muted">-</span>
-									),
-							},
-							{
-								key: "when",
-								label: "Created",
-								nowrap: true,
-								render: (d) => <Time value={d.created_at} />,
-							},
-						]}
-					/>
-				)}
-			</Card>
+									</div>
+									{mode === "email" && (
+										<div className="inline-form">
+											<Input
+												value={smtpPort}
+												onChange={(e) => setSmtpPort(e.target.value)}
+												placeholder="587"
+												aria-label="SMTP port"
+												type="number"
+												min={1}
+												max={65535}
+												required
+											/>
+											<select
+												className="input"
+												value={smtpTLS}
+												onChange={(e) => {
+													const tls =
+														e.target.value === "smtps" || e.target.value === "none"
+															? e.target.value
+															: "starttls";
+													setSmtpTLS(tls);
+													if (smtpPort === "587" || smtpPort === "465" || smtpPort === "25") {
+														setSmtpPort(tls === "smtps" ? "465" : tls === "none" ? "25" : "587");
+													}
+												}}
+												aria-label="TLS mode"
+											>
+												<option value="starttls">STARTTLS (587)</option>
+												<option value="smtps">SMTPS TLS (465)</option>
+												<option value="none">Plaintext (local dev only)</option>
+											</select>
+											<Input
+												value={smtpFrom}
+												onChange={(e) => setSmtpFrom(e.target.value)}
+												placeholder="parcelot@example.com"
+												aria-label="From email"
+												type="email"
+												spellCheck={false}
+												required
+											/>
+											<Input
+												value={smtpTo}
+												onChange={(e) => setSmtpTo(e.target.value)}
+												placeholder="sec@example.com, ops@example.com"
+												aria-label="To recipients"
+												spellCheck={false}
+												required
+											/>
+											<Input
+												value={smtpUser}
+												onChange={(e) => setSmtpUser(e.target.value)}
+												placeholder="SMTP username (optional)"
+												aria-label="SMTP username"
+												spellCheck={false}
+											/>
+											<Input
+												value={smtpPass}
+												onChange={(e) => setSmtpPass(e.target.value)}
+												placeholder="SMTP password (optional)"
+												aria-label="SMTP password"
+												type="password"
+												autoComplete="new-password"
+											/>
+										</div>
+									)}
+									{create.isError && <Notice tone="err">{message(create.error)}</Notice>}
+									{test.isError && <Notice tone="err">{message(test.error)}</Notice>}
+								</form>
+							)}
+						</Card>
+					)}
+
+					{activeTab === "rules" && (
+						<Card
+							title="Rules"
+							sub="Which scan, intelligence, SLA, expiry, and digest events reach which destination"
+						>
+							{ruleRows.length === 0 ? (
+								<EmptyState
+									title="No rules"
+									hint="Without a rule, no scan event is sent. Test deliveries always work."
+								/>
+							) : (
+								<Table<Rule>
+									rows={ruleRows}
+									rowKey={(r) => r.id}
+									testId="rules-table"
+									minWidth={0}
+									columns={[
+										{
+											key: "name",
+											label: "Rule",
+											primary: true,
+											render: (r) => (
+												<>
+													<span className="cell-main">{r.name}</span>
+													<div className="cell-sub">
+														to {nameOf(r.destination_id)} · {projectNameOf(r.project_id)} ·{" "}
+														{r.events.join(", ") || "all events"} · min {r.min_severity}
+														{r.owner ? ` · owner ${r.owner}` : ""}
+													</div>
+												</>
+											),
+										},
+										{
+											key: "enabled",
+											label: "State",
+											nowrap: true,
+											render: (r) => <StatusTag status={r.enabled ? "active" : "disabled"} />,
+										},
+										{
+											key: "actions",
+											label: "Actions",
+											hideLabel: true,
+											align: "right",
+											render: (r) =>
+												canAdmin && (
+													<Button
+														size="sm"
+														variant="danger"
+														onClick={() => {
+															if (window.confirm("Delete this notification rule?")) {
+																removeRule.mutate(r.id);
+															}
+														}}
+													>
+														Delete
+													</Button>
+												),
+										},
+									]}
+								/>
+							)}
+							{canAdmin && destinationRows.length > 0 && (
+								<form className="pad stack-sm" onSubmit={submitRule} data-testid="rule-form">
+									<div className="inline-form">
+										<Input
+											value={ruleName}
+											onChange={(e) => setRuleName(e.target.value)}
+											placeholder="Rule name"
+											aria-label="Rule name"
+											required
+											maxLength={80}
+										/>
+										<select
+											className="input"
+											value={ruleDestination || destinationRows[0]?.id}
+											onChange={(e) => setRuleDestination(e.target.value)}
+											aria-label="Rule destination"
+										>
+											{destinationRows.map((d) => (
+												<option key={d.id} value={d.id}>
+													{d.name}
+												</option>
+											))}
+										</select>
+										<select
+											className="input"
+											value={ruleProject}
+											onChange={(e) => setRuleProject(e.target.value)}
+											aria-label="Rule project"
+										>
+											<option value="">All projects</option>
+											{projectRows.map((p) => (
+												<option key={p.id} value={p.id}>
+													{p.repo_full_name}
+												</option>
+											))}
+										</select>
+										<Input
+											value={ruleOwner}
+											onChange={(e) => setRuleOwner(e.target.value)}
+											placeholder="@team or owner (optional)"
+											aria-label="Route by owner"
+											maxLength={160}
+										/>
+										<select
+											className="input"
+											value={ruleEvent}
+											onChange={(e) => setRuleEvent(e.target.value)}
+											aria-label="Rule event"
+										>
+											{EVENT_CHOICES.map((c) => (
+												<option key={c.value} value={c.value}>
+													{c.label}
+												</option>
+											))}
+										</select>
+										<select
+											className="input"
+											value={ruleSeverity}
+											onChange={(e) =>
+												setRuleSeverity(
+													SEVERITY_CHOICES.find((s) => s === e.target.value) ?? "info",
+												)
+											}
+											aria-label="Minimum severity"
+										>
+											{SEVERITY_CHOICES.map((s) => (
+												<option key={s} value={s}>
+													min {s}
+												</option>
+											))}
+										</select>
+										<Button type="submit" variant="primary" disabled={createRule.isPending}>
+											{createRule.isPending ? "Adding…" : "Add rule"}
+										</Button>
+									</div>
+									{createRule.isError && <Notice tone="err">{message(createRule.error)}</Notice>}
+								</form>
+							)}
+						</Card>
+					)}
+
+					{activeTab === "alerts" && canAdmin && (
+						<Card
+							title="Alerts & digests"
+							sub="Evaluate KEV, malicious, SLA, and expiring-acceptance alerts now, or queue today's posture digest. Repeated runs are deduplicated per rule."
+						>
+							<div className="pad stack-sm">
+								<div className="inline-form">
+									<Button
+										variant="primary"
+										disabled={sweep.isPending}
+										onClick={() => {
+											setSweepFeedback(null);
+											sweep.mutate();
+										}}
+									>
+										{sweep.isPending ? "Running sweep…" : "Run alert sweep"}
+									</Button>
+									<Button
+										disabled={digest.isPending}
+										onClick={() => {
+											setDigestFeedback(null);
+											digest.mutate();
+										}}
+									>
+										{digest.isPending ? "Sending digest…" : "Send digest"}
+									</Button>
+								</div>
+								{sweepFeedback && (
+									<Notice tone={sweep.isError ? "err" : "ok"}>{sweepFeedback}</Notice>
+								)}
+								{digestFeedback && (
+									<Notice tone={digest.isError ? "err" : "ok"}>{digestFeedback}</Notice>
+								)}
+							</div>
+						</Card>
+					)}
+
+					{activeTab === "deliveries" && (
+						<Card
+							title="Recent deliveries"
+							sub="Each attempt is recorded; failures keep their HTTP status"
+						>
+							{deliveryRows.length === 0 ? (
+								<EmptyState
+									title="No deliveries yet"
+									hint="Send a test or wait for a scan to finish."
+								/>
+							) : (
+								<Table<Delivery>
+									rows={deliveryRows}
+									rowKey={(d) => d.id}
+									testId="deliveries-table"
+									minWidth={0}
+									columns={[
+										{
+											key: "event",
+											label: "Event",
+											primary: true,
+											render: (d) => (
+												<>
+													<code>{d.event_type}</code>
+													<div className="cell-sub">to {nameOf(d.destination_id)}</div>
+												</>
+											),
+										},
+										{
+											key: "status",
+											label: "Status",
+											nowrap: true,
+											render: (d) => <StatusTag status={d.status} />,
+										},
+										{
+											key: "attempts",
+											label: "Attempts",
+											nowrap: true,
+											render: (d) => (
+												<>
+													{d.attempts}/{d.max_attempts}
+													{d.response_status ? ` · Status ${d.response_status}` : ""}
+												</>
+											),
+										},
+										{
+											key: "detail",
+											label: "Detail",
+											render: (d) =>
+												d.error ? (
+													<span className="errtext wrap">{d.error}</span>
+												) : d.next_retry_at ? (
+													<span className="muted">
+														retry <Time value={d.next_retry_at} />
+													</span>
+												) : (
+													<span className="muted">-</span>
+												),
+										},
+										{
+											key: "when",
+											label: "Created",
+											nowrap: true,
+											render: (d) => <Time value={d.created_at} />,
+										},
+									]}
+								/>
+							)}
+						</Card>
+					)}
+				</div>
+			</div>
 		</>
 	);
 }

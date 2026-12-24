@@ -223,7 +223,7 @@ func SendEmail(ctx context.Context, cfg EmailConfig, rawPayload []byte, eventTyp
 	}
 	subject := sanitizeHeaderValue(parsed.Subject)
 	if subject == "" {
-		subject = fmt.Sprintf("[HEXU][%s] %s", strings.ToUpper(severity), eventType)
+		subject = fmt.Sprintf("[Parcelot][%s] %s", strings.ToUpper(severity), eventType)
 	}
 	body := parsed.Body
 	if body == "" {
@@ -289,7 +289,7 @@ func SendEmail(ctx context.Context, cfg EmailConfig, rawPayload []byte, eventTyp
 	}
 	defer func() { _ = client.Close() }()
 
-	if err := client.Hello("hexu.local"); err != nil {
+	if err := client.Hello("parcelot.local"); err != nil {
 		return smtpErrorCode(err), err
 	}
 	if norm.TLSMode == TLSModeStartTLS {
@@ -324,7 +324,7 @@ func SendEmail(ctx context.Context, cfg EmailConfig, rawPayload []byte, eventTyp
 	fmt.Fprintf(&msg, "To: %s\r\n", strings.Join(norm.To, ", "))
 	fmt.Fprintf(&msg, "Subject: %s\r\n", subject)
 	fmt.Fprintf(&msg, "Date: %s\r\n", time.Now().UTC().Format(time.RFC1123Z))
-	fmt.Fprintf(&msg, "Message-ID: <%s@hexu.local>\r\n", deliveryID.String())
+	fmt.Fprintf(&msg, "Message-ID: <%s@parcelot.local>\r\n", deliveryID.String())
 	fmt.Fprintf(&msg, "MIME-Version: 1.0\r\n")
 	fmt.Fprintf(&msg, "Content-Type: text/plain; charset=utf-8\r\n")
 	fmt.Fprintf(&msg, "X-Hexu-Event: %s\r\n", sanitizeHeaderValue(eventType))

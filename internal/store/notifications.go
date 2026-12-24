@@ -120,19 +120,20 @@ type NotificationRule struct {
 	ScanTypes     []string   `json:"scan_types"`
 	Events        []string   `json:"events"`
 	MinSeverity   string     `json:"min_severity"`
+	Owner         string     `json:"owner"`
 	CreatedBy     *uuid.UUID `json:"created_by"`
 	CreatedAt     time.Time  `json:"created_at"`
 	UpdatedAt     time.Time  `json:"updated_at"`
 }
 
 const notificationRuleCols = `id, org_id, destination_id, project_id, name, enabled,
-	scan_types, events, min_severity, created_by, created_at, updated_at`
+	scan_types, events, min_severity, created_by, created_at, updated_at, owner`
 
 func scanNotificationRule(row interface{ Scan(...any) error }) (NotificationRule, error) {
 	var r NotificationRule
 	var scanTypes, events []byte
 	err := row.Scan(&r.ID, &r.OrgID, &r.DestinationID, &r.ProjectID, &r.Name, &r.Enabled,
-		&scanTypes, &events, &r.MinSeverity, &r.CreatedBy, &r.CreatedAt, &r.UpdatedAt)
+		&scanTypes, &events, &r.MinSeverity, &r.CreatedBy, &r.CreatedAt, &r.UpdatedAt, &r.Owner)
 	if err != nil {
 		return r, err
 	}
@@ -163,9 +164,9 @@ func (s *Store) CreateNotificationRule(ctx context.Context, r NotificationRule) 
 		return NotificationRule{}, err
 	}
 	out, err := scanNotificationRule(s.pool.QueryRow(ctx, `
-		INSERT INTO notification_rules (org_id, destination_id, project_id, name, enabled, scan_types, events, min_severity, created_by)
-		VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8,$9) RETURNING `+notificationRuleCols,
-		r.OrgID, r.DestinationID, r.ProjectID, r.Name, r.Enabled, scanTypes, events, r.MinSeverity, r.CreatedBy))
+		INSERT INTO notification_rules (org_id, destination_id, project_id, name, enabled, scan_types, events, min_severity, created_by, owner)
+		VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8,$9,$10) RETURNING `+notificationRuleCols,
+		r.OrgID, r.DestinationID, r.ProjectID, r.Name, r.Enabled, scanTypes, events, r.MinSeverity, r.CreatedBy, r.Owner))
 	if isUniqueViolation(err) {
 		return NotificationRule{}, ErrExists
 	}
@@ -196,9 +197,9 @@ func (s *Store) UpdateNotificationRule(ctx context.Context, r NotificationRule) 
 	}
 	out, err := scanNotificationRule(s.pool.QueryRow(ctx, `
 		UPDATE notification_rules SET destination_id=$3, project_id=$4, name=$5, enabled=$6,
-			scan_types=$7::jsonb, events=$8::jsonb, min_severity=$9, updated_at=now()
+			scan_types=$7::jsonb, events=$8::jsonb, min_severity=$9, owner=$10, updated_at=now()
 		WHERE org_id=$1 AND id=$2 RETURNING `+notificationRuleCols,
-		r.OrgID, r.ID, r.DestinationID, r.ProjectID, r.Name, r.Enabled, scanTypes, events, r.MinSeverity))
+		r.OrgID, r.ID, r.DestinationID, r.ProjectID, r.Name, r.Enabled, scanTypes, events, r.MinSeverity, r.Owner))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return NotificationRule{}, ErrNotFound
 	}
@@ -235,7 +236,7 @@ func (s *Store) EnabledNotificationRules(ctx context.Context, orgID uuid.UUID, p
 		var scanTypes, events []byte
 		var d NotificationDestination
 		if err := rows.Scan(&r.ID, &r.OrgID, &r.DestinationID, &r.ProjectID, &r.Name, &r.Enabled,
-			&scanTypes, &events, &r.MinSeverity, &r.CreatedBy, &r.CreatedAt, &r.UpdatedAt,
+			&scanTypes, &events, &r.MinSeverity, &r.CreatedBy, &r.CreatedAt, &r.UpdatedAt, &r.Owner,
 			&d.ID, &d.OrgID, &d.Name, &d.URL, &d.URLCiphertext, &d.URLNonce, &d.PayloadMode, &d.Enabled,
 			&d.SigningSecretCiphertext, &d.SigningSecretNonce, &d.CreatedBy, &d.CreatedAt, &d.UpdatedAt); err != nil {
 			return nil, nil, err
@@ -467,6 +468,7 @@ type AlertFinding struct {
 	PackageName     string    `json:"package_name"`
 	PackagePURL     string    `json:"package_purl"`
 	SourcePath      string    `json:"source_path"`
+	Owner           string    `json:"owner"`
 	Published       string    `json:"published"`
 	KEV             bool      `json:"kev_exploited"`
 	FinishedAt      time.Time `json:"finished_at"`
@@ -519,7 +521,19 @@ func (s *Store) AlertFindings(ctx context.Context, orgID uuid.UUID) ([]AlertFind
 		}
 		out = append(out, f)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(out) > 0 {
+		resolver, err := s.NewOwnerResolver(ctx, orgID)
+		if err != nil {
+			return nil, err
+		}
+		for i := range out {
+			out[i].Owner = resolver.Owner(out[i].ProjectID, out[i].SourcePath)
+		}
+	}
+	return out, nil
 }
 
 // ExpiringRiskAcceptance is one approved risk acceptance inside the alert

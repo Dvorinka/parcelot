@@ -35,6 +35,9 @@ if ! cmp -s "$generated_tmp" apps/web/src/lib/api.gen.ts; then
 fi
 rm -f "$generated_tmp"
 
+echo '== version consistency =='
+./scripts/check-version
+
 echo '== shell and workflow static checks =='
 shellcheck_bin="$(scripts/ensure-shellcheck)"
 actionlint_bin="$(scripts/ensure-actionlint)"
@@ -96,10 +99,21 @@ if ! command -v docker >/dev/null 2>&1; then
 fi
 
 echo '== sandbox isolation probes =='
-HEXU_TEST_SANDBOX=1 HEXU_TEST_SANDBOX_NETWORK=1 GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" go test -count=1 -run 'TestSandbox' ./internal/scanworker
+osv_scanner="$(scripts/ensure-osv-scanner)"
+probe_log=".cache/sandbox-probes.log"
+HEXU_TEST_SANDBOX=1 HEXU_TEST_SANDBOX_NETWORK=1 GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" \
+  go test -v -count=1 -run 'TestSandbox' ./internal/scanworker 2>&1 | tee "$probe_log"
+if grep -q -- '--- SKIP' "$probe_log"; then
+  echo 'runtime verification failed: a sandbox probe was skipped' >&2
+  grep -- '--- SKIP' "$probe_log" >&2
+  exit 1
+fi
+if ! grep -q -- '--- PASS' "$probe_log"; then
+  echo 'runtime verification failed: no sandbox probe ran' >&2
+  exit 1
+fi
 
 echo '== runtime smoke =='
-osv_scanner="$(scripts/ensure-osv-scanner)"
 syft="$(scripts/ensure-syft)"
 grype="$(scripts/ensure-grype)"
 grype_db="$(scripts/ensure-grype-db 2>.cache/ensure-grype-db.log)" || {
@@ -113,7 +127,23 @@ trivy_db="$(scripts/ensure-trivy-db 2>.cache/ensure-trivy-db.log)" || {
   tail -20 .cache/ensure-trivy-db.log >&2 || true
   exit 1
 }
-docker compose -f deployments/docker-compose.yml up -d postgres >/dev/null
+docker compose -f deployments/docker-compose.yml up -d --wait --wait-timeout 90 postgres >/dev/null
+postgres_ready=''
+for _ in $(seq 1 60); do
+  if docker exec hexu-postgres psql -U hexu -d hexu -Atc 'select 1' >/dev/null 2>&1; then
+    sleep 2
+    if docker exec hexu-postgres psql -U hexu -d hexu -Atc 'select 1' >/dev/null 2>&1; then
+      postgres_ready=1
+      break
+    fi
+  fi
+  sleep 1
+done
+if [ -z "$postgres_ready" ]; then
+  echo 'PostgreSQL did not become ready in hexu-postgres; last log lines:' >&2
+  docker logs hexu-postgres >&2 || true
+  exit 1
+fi
 
 echo '== PostgreSQL-backed store tests =='
 # `just backend-dbtest` always uses hexu_dbtest, so a DATABASE_URL_TEST set
@@ -194,7 +224,7 @@ if [ -z "$ready" ]; then
   exit 1
 fi
 curl -fsS "http://127.0.0.1:$port/healthz" | grep -q '"ok":true'
-curl -fsS "http://127.0.0.1:$port/api/v1/meta" | grep -q '"name":"HEXU"'
+curl -fsS "http://127.0.0.1:$port/api/v1/meta" | grep -q '"name":"Parcelot"'
 HEXU_VERIFY_API_URL="http://127.0.0.1:$port" HEXU_VERIFY_ARTIFACT_DIR="$artifact_dir" HEXU_VERIFY_OSV_SCANNER="$osv_scanner" HEXU_VERIFY_SYFT="$syft" HEXU_VERIFY_GRYPE="$grype" HEXU_VERIFY_GRYPE_DB_DIR="$grype_db" HEXU_VERIFY_TRIVY="$trivy" HEXU_VERIFY_TRIVY_DB_DIR="$trivy_db" python3 scripts/verify_scan_artifacts.py
 HEXU_VERIFY_API_URL="http://127.0.0.1:$port" python3 scripts/verify_finding_assessments.py
 HEXU_VERIFY_API_URL="http://127.0.0.1:$port" python3 scripts/verify_intelligence.py

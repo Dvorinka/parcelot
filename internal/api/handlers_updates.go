@@ -14,12 +14,19 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/auth"
-	"github.com/dvorinka/hexu/internal/store"
-	"github.com/dvorinka/hexu/internal/updatecontract"
+	"github.com/dvorinka/parcelot/internal/auth"
+	"github.com/dvorinka/parcelot/internal/store"
+	"github.com/dvorinka/parcelot/internal/updatecontract"
 )
 
-const updateWorkerTokenPrefix = "hexu_updateworker_"
+const (
+	updateWorkerTokenPrefix       = "parcelot_updateworker_"
+	legacyUpdateWorkerTokenPrefix = "hexu_updateworker_"
+)
+
+func hasUpdateWorkerTokenPrefix(token string) bool {
+	return strings.HasPrefix(token, updateWorkerTokenPrefix) || strings.HasPrefix(token, legacyUpdateWorkerTokenPrefix)
+}
 
 func currentUpdateWorker(c *gin.Context) (store.UpdateWorker, bool) {
 	v, ok := c.Get("hexu.update_worker")
@@ -33,7 +40,7 @@ func currentUpdateWorker(c *gin.Context) (store.UpdateWorker, bool) {
 func (s *Server) requireUpdateWorker() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		token := bearer(c)
-		if token == "" || !strings.HasPrefix(token, updateWorkerTokenPrefix) {
+		if token == "" || !hasUpdateWorkerTokenPrefix(token) {
 			fail(c, http.StatusUnauthorized, "unauthenticated", "update worker token required")
 			return
 		}

@@ -1,4 +1,4 @@
-import "@fontsource-variable/ibm-plex-sans/wght.css";
+import "@fontsource-variable/instrument-sans/wght.css";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import "@fontsource/ibm-plex-mono/latin-500.css";
 import "@fontsource/ibm-plex-mono/latin-600.css";
@@ -17,6 +17,7 @@ const LoginPage = lazy(() => import("./routes/login").then((m) => ({ default: m.
 const CLIAuthPage = lazy(() =>
 	import("./routes/cli-auth").then((m) => ({ default: m.CLIAuthPage })),
 );
+const DocsPage = lazy(() => import("./routes/docs").then((m) => ({ default: m.DocsPage })));
 const OverviewPage = lazy(() =>
 	import("./routes/overview").then((m) => ({ default: m.OverviewPage })),
 );
@@ -69,6 +70,7 @@ const load = (el: React.ReactNode) => (
 const router = createBrowserRouter([
 	{ path: "/login", element: load(<LoginPage />), errorElement: <RouteErrorBoundary /> },
 	{ path: "/cli-auth", element: load(<CLIAuthPage />), errorElement: <RouteErrorBoundary /> },
+	{ path: "/docs", element: load(<DocsPage />), errorElement: <RouteErrorBoundary /> },
 	{
 		path: "/",
 		element: <Layout />,

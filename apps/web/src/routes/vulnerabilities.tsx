@@ -5,13 +5,11 @@ import { Download, ExternalLink, GitPullRequest, RefreshCw, ShieldCheck } from "
 import { api, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useDebouncedValue } from "../lib/hooks";
-import { EcosystemSpectrum, ecosystemLabel } from "../components/telemetry";
 import {
 	Button,
 	ButtonLink,
 	Card,
 	EmptyState,
-	Input,
 	Notice,
 	PageHeader,
 	PageLoading,
@@ -27,18 +25,17 @@ import {
 import {
 	BulkDock,
 	EvidenceExportCard,
-	GroupedPackagesTable,
 	PackageInspectorDrawer,
 	usePortfolioQueries,
 	useVulnerabilityActions,
-	SeverityPills,
-	TriagePresets,
 	type Exposure,
 	type PackageGroup,
 	type PackageSort,
 	type AdvisorySort,
 	type FindingSort,
 } from "../components/vulnerabilities/package-drawer";
+import { FilterBar } from "../components/vulnerabilities/filter-bar";
+import { GroupedParcelList, TriageDeck } from "../components/vulnerabilities/parcel-list";
 import { RemediationPlansSection } from "../components/vulnerabilities/remediation-plans";
 import { RiskAcceptancesSection } from "../components/vulnerabilities/risk-acceptances";
 
@@ -48,61 +45,7 @@ type IntelligenceSourcesResponse = ResponseOf<"/intelligence/sources", "get">;
 type ViewMode = "grouped" | "advisories" | "findings";
 type Reachability = "reachable" | "imported" | "unreachable" | "unknown";
 
-const reachabilityOptions: {
-	value: Reachability;
-	label: string;
-	count:
-		| "reachability_reachable"
-		| "reachability_imported"
-		| "reachability_unreachable"
-		| "reachability_unknown";
-}[] = [
-	{ value: "reachable", label: "Reachable", count: "reachability_reachable" },
-	{ value: "imported", label: "Imported", count: "reachability_imported" },
-	{ value: "unreachable", label: "Unreachable", count: "reachability_unreachable" },
-	{ value: "unknown", label: "Unknown", count: "reachability_unknown" },
-];
-
-const exposureOptions: {
-	value: Exposure;
-	label: string;
-	count: "exposure_runtime" | "exposure_development" | "exposure_unknown";
-}[] = [
-	{ value: "runtime", label: "Runtime", count: "exposure_runtime" },
-	{ value: "development", label: "Dev, test & build only", count: "exposure_development" },
-	{ value: "unknown", label: "Scope unknown", count: "exposure_unknown" },
-];
 const PAGE_OPTIONS = [25, 50, 100];
-
-function FilterSelect({
-	ariaLabel,
-	value,
-	onChange,
-	options,
-	title,
-}: {
-	ariaLabel: string;
-	value: string;
-	onChange: (value: string) => void;
-	options: { value: string; label: string }[];
-	title?: string;
-}) {
-	return (
-		<select
-			className="input"
-			aria-label={ariaLabel}
-			title={title}
-			value={value}
-			onChange={(e) => onChange(e.target.value)}
-		>
-			{options.map((o) => (
-				<option key={o.value} value={o.value}>
-					{o.label}
-				</option>
-			))}
-		</select>
-	);
-}
 
 export function VulnerabilitiesPage() {
 	const qc = useQueryClient();
@@ -118,6 +61,7 @@ export function VulnerabilitiesPage() {
 	const [selectedGroups, setSelectedGroups] = useState<Record<string, PackageGroup>>({});
 	const [focusedRow, setFocusedRow] = useState(0);
 	const [showKeysHelp, setShowKeysHelp] = useState(false);
+	const [triageMode, setTriageMode] = useState(false);
 
 	const selectedProjectId = params.get("project") ?? "";
 	const severityFilter = (params.get("severity") ?? "").toUpperCase();
@@ -142,18 +86,36 @@ export function VulnerabilitiesPage() {
 		rawReachability === "unknown"
 			? rawReachability
 			: "";
+	const rawEnvironment = params.get("environment");
+	const environmentFilter: string =
+		rawEnvironment === "production" ||
+		rawEnvironment === "staging" ||
+		rawEnvironment === "development" ||
+		rawEnvironment === "unknown"
+			? rawEnvironment
+			: "";
 	const rawView = params.get("view");
 	const viewMode: ViewMode =
 		rawView === "advisories" || rawView === "findings" ? rawView : "grouped";
 	const rawSort = params.get("sort");
 	const packageSortBy: PackageSort =
-		rawSort === "impact" || rawSort === "epss" || rawSort === "package" ? rawSort : "risk";
+		rawSort === "impact" || rawSort === "epss" || rawSort === "package" || rawSort === "environment"
+			? rawSort
+			: "risk";
 	const advisorySortBy: AdvisorySort =
-		rawSort === "repos" || rawSort === "packages" || rawSort === "epss" || rawSort === "advisory"
+		rawSort === "repos" ||
+		rawSort === "packages" ||
+		rawSort === "epss" ||
+		rawSort === "advisory" ||
+		rawSort === "environment"
 			? rawSort
 			: "risk";
 	const findingSortBy: FindingSort =
-		rawSort === "epss" || rawSort === "severity" || rawSort === "package" || rawSort === "repo"
+		rawSort === "epss" ||
+		rawSort === "severity" ||
+		rawSort === "package" ||
+		rawSort === "repo" ||
+		rawSort === "environment"
 			? rawSort
 			: "risk";
 	const sortBy =
@@ -182,6 +144,7 @@ export function VulnerabilitiesPage() {
 		sourceFilter,
 		exposureFilter,
 		reachabilityFilter,
+		environmentFilter,
 		sortBy,
 		viewMode,
 		debouncedSearch,
@@ -222,6 +185,7 @@ export function VulnerabilitiesPage() {
 			sourceFilter,
 			exposureFilter,
 			reachabilityFilter,
+			environmentFilter,
 			debouncedSearch,
 			pageSize,
 			offset,
@@ -256,34 +220,18 @@ export function VulnerabilitiesPage() {
 			onGroupedOpened: () => setSelectedGroups({}),
 		});
 
-	if (projects.isLoading) return <PageLoading />;
-
 	const header = (actions?: React.ReactNode, desc?: React.ReactNode) => (
 		<PageHeader
-			title="Vulnerabilities"
-			desc={desc ?? "Affected packages prioritized by CISA KEV, EPSS, and OpenVEX state."}
+			title={triageMode ? "Decide one package at a time." : summaryHeadline}
+			desc={
+				desc ??
+				(triageMode
+					? "Inspect a fix, open a pull request, or skip for now. Use the keyboard and your hands never leave it."
+					: "They carry real advisories. The coral row is the next package to look at.")
+			}
 			actions={actions}
 		/>
 	);
-	if (list.length === 0) {
-		return (
-			<>
-				{header()}
-				<Card>
-					<EmptyState
-						title="No repositories imported"
-						hint="Findings belong to scans of imported repositories."
-						action={
-							<ButtonLink to="/integrations" variant="primary">
-								Open integrations
-							</ButtonLink>
-						}
-					/>
-				</Card>
-			</>
-		);
-	}
-
 	const csvParams = new URLSearchParams({ format: "csv" });
 	appendSharedFilterParams(csvParams);
 	if (viewMode === "findings" && findingSortBy !== "risk") {
@@ -295,19 +243,29 @@ export function VulnerabilitiesPage() {
 
 	const picker = (
 		<div className="projects-toolbar">
-			<Segmented<ViewMode>
-				label="Vulnerabilities view mode"
-				value={viewMode}
-				onChange={(v) => {
-					setSelectedGroups({});
-					updateParams({ view: v === "grouped" ? null : v, sort: null });
-				}}
-				options={[
-					{ id: "grouped", label: "By package" },
-					{ id: "advisories", label: "By advisory" },
-					{ id: "findings", label: "Individual findings" },
-				]}
-			/>
+			<div className="pn-lens" role="group" aria-label="Vulnerability view style">
+				<button type="button" aria-pressed={!triageMode} onClick={() => setTriageMode(false)}>
+					List
+				</button>
+				<button type="button" aria-pressed={triageMode} onClick={() => setTriageMode(true)}>
+					One at a time
+				</button>
+			</div>
+			{!triageMode && (
+				<Segmented<ViewMode>
+					label="Vulnerabilities view mode"
+					value={viewMode}
+					onChange={(v) => {
+						setSelectedGroups({});
+						updateParams({ view: v === "grouped" ? null : v, sort: null });
+					}}
+					options={[
+						{ id: "grouped", label: "By package" },
+						{ id: "advisories", label: "By advisory" },
+						{ id: "findings", label: "Individual findings" },
+					]}
+				/>
+			)}
 			{canAdmin && (
 				<Button
 					size="sm"
@@ -318,7 +276,7 @@ export function VulnerabilitiesPage() {
 					{syncAutomation.isPending ? "Syncing…" : "Sync PRs & issues"}
 				</Button>
 			)}
-			<a className="btn btn-sm" href={csvExportUrl} download="hexu-findings.csv">
+			<a className="btn btn-sm" href={csvExportUrl} download="parcelot-findings.csv">
 				<Download size={13} strokeWidth={1.8} aria-hidden="true" />
 				Export CSV
 			</a>
@@ -362,6 +320,12 @@ export function VulnerabilitiesPage() {
 		high: e.high,
 	}));
 
+	const summaryHeadline =
+		viewMode === "grouped"
+			? `${totalPackages.toLocaleString()} packages need attention. ${(activeSummary?.fixable ?? 0).toLocaleString()} have a fix.`
+			: viewMode === "advisories"
+				? `${totalAdvisories.toLocaleString()} advisories affect your repositories.`
+				: `${totalFindings.toLocaleString()} findings across your repositories.`;
 	const singleData = singleProjectQuery.data;
 	const singleEvidence = singleData?.evidence ?? null;
 	const encodedProjectId = encodeURIComponent(selectedProjectId);
@@ -379,19 +343,6 @@ export function VulnerabilitiesPage() {
 		selectedProjectId !== "" &&
 		ecosystemFilter !== "" &&
 		groups.some((g) => g.can_try_pr);
-	const anyFilterActive =
-		selectedProjectId !== "" ||
-		severityFilter !== "" ||
-		ecosystemFilter !== "" ||
-		fixableOnly ||
-		kevOnly ||
-		unassessedOnly ||
-		hasPRFilter !== "" ||
-		sourceFilter !== "" ||
-		exposureFilter !== "" ||
-		reachabilityFilter !== "" ||
-		sortBy !== "risk" ||
-		searchInput.trim() !== "";
 	const mutationBusy = openPR.isPending || openGroupedPR.isPending || openIssue.isPending;
 
 	const selectableOnPage = groups.filter((g) => g.can_try_pr);
@@ -463,9 +414,9 @@ export function VulnerabilitiesPage() {
 		const rows = root.querySelectorAll("tbody tr");
 		rows.forEach((row, idx) => {
 			const el = row as HTMLElement;
-			el.style.boxShadow = idx === focusedRow ? "inset 3px 0 0 var(--accent, #2563eb)" : "";
+			el.style.boxShadow = idx === focusedRow ? "inset 3px 0 0 var(--text)" : "";
 			el.style.background =
-				idx === focusedRow ? "color-mix(in srgb, var(--accent, #2563eb) 8%, transparent)" : "";
+				idx === focusedRow ? "color-mix(in srgb, var(--text) 7%, transparent)" : "";
 		});
 		const focused = rows[focusedRow] as HTMLElement | undefined;
 		focused?.scrollIntoView({ block: "nearest" });
@@ -529,16 +480,124 @@ export function VulnerabilitiesPage() {
 		inspectedAdvisory,
 	]);
 
+	if (projects.isLoading) return <PageLoading />;
+	if (list.length === 0) {
+		return (
+			<>
+				{header()}
+				<Card>
+					<EmptyState
+						title="No repositories imported"
+						hint="Findings belong to scans of imported repositories."
+						action={
+							<ButtonLink to="/integrations" variant="primary">
+								Open integrations
+							</ButtonLink>
+						}
+					/>
+				</Card>
+			</>
+		);
+	}
+
 	return (
 		<>
-			{header(picker, subtitle)}
-			<TriagePresets
-				activePreset={activePreset}
-				showKeysHelp={showKeysHelp}
-				onApply={(patch) => applyPreset(patch)}
-				onReset={() => applyPreset({ exposure: null, kev: null, fixable: null, severity: null })}
-				onToggleHelp={() => setShowKeysHelp((v) => !v)}
-			/>
+			{header(picker, viewMode === "grouped" && !triageMode ? subtitle : undefined)}
+			{!triageMode && (
+				<>
+					<FilterBar
+						searchInput={searchInput}
+						onSearchInput={setSearchInput}
+						severityFilter={severityFilter}
+						severityCount={severityCount}
+						onSeveritySelect={(key) => {
+							setSelectedGroups({});
+							updateParams({ severity: key || null });
+						}}
+						ecosystemFilter={ecosystemFilter}
+						exposureFilter={exposureFilter}
+						reachabilityFilter={reachabilityFilter}
+						environmentFilter={environmentFilter}
+						selectedProjectId={selectedProjectId}
+						sourceFilter={sourceFilter}
+						hasPRFilter={hasPRFilter}
+						sortBy={sortBy}
+						fixableOnly={fixableOnly}
+						kevOnly={kevOnly}
+						unassessedOnly={unassessedOnly}
+						ecoItems={ecoItems}
+						projects={list}
+						intelSources={intelSources}
+						sortOptions={
+							viewMode === "grouped"
+								? [
+										{ value: "risk", label: "Sort: Risk priority" },
+										{ value: "impact", label: "Sort: Advisory count" },
+										{ value: "epss", label: "Sort: Highest EPSS" },
+										{ value: "package", label: "Sort: Package A-Z" },
+										{ value: "environment", label: "Sort: Production first" },
+									]
+								: viewMode === "advisories"
+									? [
+											{ value: "risk", label: "Sort: Risk priority" },
+											{ value: "repos", label: "Sort: Most repos" },
+											{ value: "packages", label: "Sort: Most packages" },
+											{ value: "epss", label: "Sort: Highest EPSS" },
+											{ value: "advisory", label: "Sort: Advisory ID" },
+											{ value: "environment", label: "Sort: Production first" },
+										]
+									: [
+											{ value: "risk", label: "Sort: Risk priority" },
+											{ value: "epss", label: "Sort: Highest EPSS" },
+											{ value: "severity", label: "Sort: Severity" },
+											{ value: "package", label: "Sort: Package A-Z" },
+											{ value: "repo", label: "Sort: Repository A-Z" },
+											{ value: "environment", label: "Sort: Production first" },
+										]
+						}
+						activeSummary={activeSummary}
+						activePreset={activePreset}
+						showKeysHelp={showKeysHelp}
+						onToggleKeysHelp={() => setShowKeysHelp((v) => !v)}
+						onPatch={(patch) => {
+							setSelectedGroups({});
+							updateParams(patch);
+						}}
+						onApplyPreset={(patch) => applyPreset(patch)}
+						onResetAll={() => {
+							setSearchInput("");
+							setSelectedGroups({});
+							setParams(
+								viewMode === "grouped"
+									? new URLSearchParams()
+									: new URLSearchParams({ view: viewMode }),
+								{ replace: true },
+							);
+						}}
+					/>
+					{showKeysHelp && (
+						<Notice>
+							<span className="row-actions" data-testid="keyboard-help">
+								<span>
+									<kbd>j</kbd>/<kbd>k</kbd> move row
+								</span>
+								<span>
+									<kbd>Enter</kbd> inspect
+								</span>
+								<span>
+									<kbd>x</kbd> select (packages)
+								</span>
+								<span>
+									<kbd>/</kbd> search
+								</span>
+								<span>
+									<kbd>?</kbd> toggle this help
+								</span>
+							</span>
+						</Notice>
+					)}
+				</>
+			)}
 			{actionFeedback && (
 				<Notice tone={actionFeedback.tone}>
 					<div className="row-actions">
@@ -558,350 +617,141 @@ export function VulnerabilitiesPage() {
 				</Notice>
 			)}
 
-			<Card
-				title={
-					<SeverityPills
-						severityFilter={severityFilter}
-						severityCount={severityCount}
-						onSelect={(key) => {
-							setSelectedGroups({});
-							updateParams({ severity: key || null });
-						}}
-					/>
-				}
-				actions={
-					<div className="projects-toolbar">
-						{canOpenEcosystemPR && (
-							<Button
-								size="sm"
-								variant={selectedList.length === 0 ? "primary" : "default"}
-								disabled={mutationBusy}
-								onClick={() =>
-									openGroupedPR.mutate({
-										projectId: selectedProjectId,
-										projectName: selectedProjectName,
-										groupEcosystem: ecosystemFilter,
+			{triageMode ? (
+				<TriageDeck
+					groups={groups}
+					canAdmin={canAdmin}
+					onInspect={(g) => setInspectedGroup(g)}
+					onOpenPR={(g) => openPR.mutate(g)}
+				/>
+			) : (
+				<Card
+					title={subtitle}
+					actions={
+						<div className="projects-toolbar">
+							{canOpenEcosystemPR && (
+								<Button
+									size="sm"
+									variant={selectedList.length === 0 ? "primary" : "default"}
+									disabled={mutationBusy}
+									onClick={() =>
+										openGroupedPR.mutate({
+											projectId: selectedProjectId,
+											projectName: selectedProjectName,
+											groupEcosystem: ecosystemFilter,
+										})
+									}
+								>
+									<GitPullRequest size={13} strokeWidth={1.8} aria-hidden="true" />
+									{activeActionKey === `pr:eco:${ecosystemFilter}`
+										? "Opening…"
+										: `Open ${ecosystemFilter} PR`}
+								</Button>
+							)}
+							<Pager
+								offset={offset}
+								total={activeTotal}
+								page={pageSize}
+								onChange={setOffset}
+								pageSizeOptions={PAGE_OPTIONS}
+								onPageSizeChange={(n) => {
+									setOffset(0);
+									setPageSize(n);
+								}}
+							/>
+						</div>
+					}
+				>
+					{viewMode === "grouped" ? (
+						packagesQuery.isLoading && !packagesQuery.data ? (
+							<PageLoading />
+						) : packagesQuery.isError ? (
+							<EmptyState
+								title="Vulnerable packages unavailable"
+								hint="The control plane could not read grouped portfolio vulnerabilities."
+							/>
+						) : groups.length === 0 ? (
+							<EmptyState
+								icon={<ShieldCheck size={18} strokeWidth={1.6} />}
+								title="No matching vulnerable packages"
+								hint="Adjust filters above or run Quick OSV Scan from Projects to refresh dependency evidence."
+							/>
+						) : (
+							<GroupedParcelList
+								groups={groups}
+								canAdmin={canAdmin}
+								selectedGroups={selectedGroups}
+								selectableOnPage={selectableOnPage}
+								allPageSelected={allPageSelected}
+								somePageSelected={somePageSelected}
+								mutationBusy={mutationBusy}
+								activeActionKey={activeActionKey}
+								focusedRow={focusedRow}
+								onToggleGroup={(g, checked) =>
+									setSelectedGroups((prev) => {
+										if (checked) return { ...prev, [g.key]: g };
+										const next = { ...prev };
+										delete next[g.key];
+										return next;
 									})
 								}
-							>
-								<GitPullRequest size={13} strokeWidth={1.8} aria-hidden="true" />
-								{activeActionKey === `pr:eco:${ecosystemFilter}`
-									? "Opening…"
-									: `Open ${ecosystemFilter} PR`}
-							</Button>
-						)}
-						<Pager
-							offset={offset}
-							total={activeTotal}
-							page={pageSize}
-							onChange={setOffset}
-							pageSizeOptions={PAGE_OPTIONS}
-							onPageSizeChange={(n) => {
-								setOffset(0);
-								setPageSize(n);
-							}}
-						/>
-					</div>
-				}
-			>
-				{ecoItems.length > 0 && (
-					<EcosystemSpectrum
-						items={ecoItems}
-						active={ecosystemFilter || undefined}
-						unitLabel="findings"
-						onSelect={(eco) => {
-							setSelectedGroups({});
-							updateParams({ ecosystem: eco || null });
-						}}
-					/>
-				)}
-				<div className="card-toolbar">
-					<div className="toolbar-row">
-						<Input
-							id="vuln-search"
-							type="search"
-							className="toolbar-search"
-							aria-label="Search vulnerabilities"
-							placeholder="Search CVE, GHSA, package, or repository…"
-							value={searchInput}
-							onChange={(e) => setSearchInput(e.target.value)}
-						/>
-						{ecoItems.length > 0 && (
-							<FilterSelect
-								ariaLabel="Filter by ecosystem"
-								value={ecosystemFilter}
-								onChange={(v) => {
-									setSelectedGroups({});
-									updateParams({ ecosystem: v || null });
-								}}
-								options={[
-									{ value: "", label: "All ecosystems" },
-									...ecoItems.map((eco) => ({
-										value: eco.ecosystem,
-										label: `${ecosystemLabel(eco.ecosystem)} (${eco.count.toLocaleString()})`,
-									})),
-								]}
+								onTogglePage={(checked) =>
+									setSelectedGroups((prev) => {
+										const next = { ...prev };
+										for (const g of selectableOnPage) {
+											if (checked) next[g.key] = g;
+											else delete next[g.key];
+										}
+										return next;
+									})
+								}
+								onInspect={(g) => setInspectedGroup(g)}
+								onOpenPR={(g) => openPR.mutate(g)}
+								onOpenIssue={(g) => openIssue.mutate(g)}
 							/>
-						)}
-						<FilterSelect
-							ariaLabel="Filter by dependency exposure"
-							title="Runtime: shipped with the app, including optional and peer dependencies. Dev, test & build: never shipped. Unknown: the lockfile does not record a scope."
-							value={exposureFilter}
-							onChange={(v) => {
-								setSelectedGroups({});
-								updateParams({ exposure: v || null });
-							}}
-							options={[
-								{ value: "", label: "All dependency scopes" },
-								...exposureOptions.map((opt) => ({
-									value: opt.value,
-									label: `${opt.label}${activeSummary && exposureFilter === "" ? ` (${activeSummary[opt.count].toLocaleString()})` : ""}`,
-								})),
-							]}
-						/>
-						<FilterSelect
-							ariaLabel="Filter by reachability"
-							title="Static and callgraph evidence: Reachable has callstack proof, Imported has an import edge, Unreachable is absent from analyzed code, Unknown lacks analysis."
-							value={reachabilityFilter}
-							onChange={(v) => {
-								setSelectedGroups({});
-								updateParams({ reachability: v || null });
-							}}
-							options={[
-								{ value: "", label: "All reachability" },
-								...reachabilityOptions.map((opt) => ({
-									value: opt.value,
-									label: `${opt.label}${activeSummary && reachabilityFilter === "" ? ` (${activeSummary[opt.count].toLocaleString()})` : ""}`,
-								})),
-							]}
-						/>
-						<FilterSelect
-							ariaLabel="Repository scope"
-							value={selectedProjectId}
-							onChange={(v) => {
-								setSelectedGroups({});
-								updateParams({ project: v || null });
-							}}
-							options={[
-								{ value: "", label: `All repositories (${list.length})` },
-								...list.map((p) => ({ value: p.id, label: p.repo_full_name })),
-							]}
-						/>
-						{intelSources.length > 0 && (
-							<FilterSelect
-								ariaLabel="Filter by intelligence source"
-								value={sourceFilter}
-								onChange={(v) => {
-									setSelectedGroups({});
-									updateParams({ source: v || null });
-								}}
-								options={[
-									{ value: "", label: "All intel sources" },
-									...intelSources.map((src) => ({
-										value: src.key,
-										label: `${src.name}${src.matched_findings > 0 ? ` (${src.matched_findings.toLocaleString()})` : ""}`,
-									})),
-								]}
+						)
+					) : viewMode === "advisories" ? (
+						advisoriesQuery.isLoading && !advisoriesQuery.data ? (
+							<PageLoading />
+						) : advisoriesQuery.isError ? (
+							<EmptyState
+								title="Advisories unavailable"
+								hint="The control plane could not aggregate portfolio findings by advisory."
 							/>
-						)}
-						<FilterSelect
-							ariaLabel="Filter by PR status"
-							value={hasPRFilter}
-							onChange={(v) => {
-								setSelectedGroups({});
-								updateParams({ has_pr: v || null });
-							}}
-							options={[
-								{ value: "", label: "All PR states" },
-								{ value: "false", label: "Needs PR" },
-								{ value: "true", label: "Has open PR" },
-							]}
-						/>
-						<FilterSelect
-							ariaLabel="Sort results"
-							value={sortBy}
-							onChange={(v) => updateParams({ sort: v === "risk" ? null : v })}
-							options={
-								viewMode === "grouped"
-									? [
-											{ value: "risk", label: "Sort: Risk priority" },
-											{ value: "impact", label: "Sort: Advisory count" },
-											{ value: "epss", label: "Sort: Highest EPSS" },
-											{ value: "package", label: "Sort: Package A-Z" },
-										]
-									: viewMode === "advisories"
-										? [
-												{ value: "risk", label: "Sort: Risk priority" },
-												{ value: "repos", label: "Sort: Most repos" },
-												{ value: "packages", label: "Sort: Most packages" },
-												{ value: "epss", label: "Sort: Highest EPSS" },
-												{ value: "advisory", label: "Sort: Advisory ID" },
-											]
-										: [
-												{ value: "risk", label: "Sort: Risk priority" },
-												{ value: "epss", label: "Sort: Highest EPSS" },
-												{ value: "severity", label: "Sort: Severity" },
-												{ value: "package", label: "Sort: Package A-Z" },
-												{ value: "repo", label: "Sort: Repository A-Z" },
-											]
-							}
-						/>
-					</div>
-					<div className="toolbar-facets">
-						{[
-							{
-								label: "Fixable",
-								pressed: fixableOnly,
-								count: activeSummary?.fixable,
-								onClick: () => updateParams({ fixable: fixableOnly ? null : "true" }),
-							},
-							{
-								label: "KEV",
-								pressed: kevOnly,
-								count: activeSummary?.kev,
-								onClick: () => updateParams({ kev: kevOnly ? null : "true" }),
-							},
-							{
-								label: "Reachable",
-								pressed: reachabilityFilter === "reachable",
-								count: activeSummary?.reachability_reachable,
-								onClick: () =>
-									updateParams({
-										reachability: reachabilityFilter === "reachable" ? null : "reachable",
-									}),
-							},
-							{
-								label: "Unassessed",
-								pressed: unassessedOnly,
-								count: activeSummary?.unassessed,
-								onClick: () => updateParams({ unassessed: unassessedOnly ? null : "true" }),
-							},
-						].map((chip) => (
-							<button
-								key={chip.label}
-								type="button"
-								className="facet-chip"
-								aria-pressed={chip.pressed}
-								onClick={() => {
+						) : advisoryGroups.length === 0 ? (
+							<EmptyState
+								icon={<ShieldCheck size={18} strokeWidth={1.6} />}
+								title="No matching advisories"
+								hint="Adjust filters above or run Quick OSV Scan from Projects to refresh dependency evidence."
+							/>
+						) : (
+							<AdvisoryGroupsTable
+								advisoryGroups={advisoryGroups}
+								onInspect={(a) => setInspectedAdvisory(a)}
+								onFilterToPackages={(a) => {
 									setSelectedGroups({});
-									chip.onClick();
+									updateParams({ view: null, sort: null, q: a.vulnerability_id });
 								}}
-							>
-								<span>{chip.label}</span>
-								{activeSummary && chip.count !== undefined && (
-									<span className="facet-count">{chip.count.toLocaleString()}</span>
-								)}
-							</button>
-						))}
-						{anyFilterActive && (
-							<Button
-								size="sm"
-								variant="ghost"
-								onClick={() => {
-									setSearchInput("");
-									setSelectedGroups({});
-									setParams(
-										viewMode === "grouped"
-											? new URLSearchParams()
-											: new URLSearchParams({ view: viewMode }),
-										{ replace: true },
-									);
-								}}
-							>
-								Reset
-							</Button>
-						)}
-					</div>
-				</div>
-
-				{viewMode === "grouped" ? (
-					packagesQuery.isLoading && !packagesQuery.data ? (
+							/>
+						)
+					) : findingsQuery.isLoading && !findingsQuery.data ? (
 						<PageLoading />
-					) : packagesQuery.isError ? (
+					) : findingsQuery.isError ? (
 						<EmptyState
-							title="Vulnerable packages unavailable"
-							hint="The control plane could not read grouped portfolio vulnerabilities."
+							title="Findings unavailable"
+							hint="The control plane could not load portfolio vulnerability findings."
 						/>
-					) : groups.length === 0 ? (
+					) : findings.length === 0 ? (
 						<EmptyState
 							icon={<ShieldCheck size={18} strokeWidth={1.6} />}
-							title="No matching vulnerable packages"
-							hint="Adjust filters above or run Quick OSV Scan from Projects to refresh dependency evidence."
+							title="No findings match"
+							hint="Clear filters or run a Quick OSV Scan from Projects to inspect latest dependencies."
 						/>
 					) : (
-						<GroupedPackagesTable
-							groups={groups}
-							canAdmin={canAdmin}
-							selectedGroups={selectedGroups}
-							selectableOnPage={selectableOnPage}
-							allPageSelected={allPageSelected}
-							somePageSelected={somePageSelected}
-							mutationBusy={mutationBusy}
-							activeActionKey={activeActionKey}
-							onToggleGroup={(g, checked) =>
-								setSelectedGroups((prev) => {
-									if (checked) return { ...prev, [g.key]: g };
-									const next = { ...prev };
-									delete next[g.key];
-									return next;
-								})
-							}
-							onTogglePage={(checked) =>
-								setSelectedGroups((prev) => {
-									const next = { ...prev };
-									for (const g of selectableOnPage) {
-										if (checked) next[g.key] = g;
-										else delete next[g.key];
-									}
-									return next;
-								})
-							}
-							onInspect={(g) => setInspectedGroup(g)}
-							onOpenPR={(g) => openPR.mutate(g)}
-							onOpenIssue={(g) => openIssue.mutate(g)}
-						/>
-					)
-				) : viewMode === "advisories" ? (
-					advisoriesQuery.isLoading && !advisoriesQuery.data ? (
-						<PageLoading />
-					) : advisoriesQuery.isError ? (
-						<EmptyState
-							title="Advisories unavailable"
-							hint="The control plane could not aggregate portfolio findings by advisory."
-						/>
-					) : advisoryGroups.length === 0 ? (
-						<EmptyState
-							icon={<ShieldCheck size={18} strokeWidth={1.6} />}
-							title="No matching advisories"
-							hint="Adjust filters above or run Quick OSV Scan from Projects to refresh dependency evidence."
-						/>
-					) : (
-						<AdvisoryGroupsTable
-							advisoryGroups={advisoryGroups}
-							onInspect={(a) => setInspectedAdvisory(a)}
-							onFilterToPackages={(a) => {
-								setSelectedGroups({});
-								updateParams({ view: null, sort: null, q: a.vulnerability_id });
-							}}
-						/>
-					)
-				) : findingsQuery.isLoading && !findingsQuery.data ? (
-					<PageLoading />
-				) : findingsQuery.isError ? (
-					<EmptyState
-						title="Findings unavailable"
-						hint="The control plane could not load portfolio vulnerability findings."
-					/>
-				) : findings.length === 0 ? (
-					<EmptyState
-						icon={<ShieldCheck size={18} strokeWidth={1.6} />}
-						title="No findings match"
-						hint="Clear filters or run a Quick OSV Scan from Projects to inspect latest dependencies."
-					/>
-				) : (
-					<FindingsTable findings={findings} onSaved={invalidateAll} />
-				)}
-			</Card>
+						<FindingsTable findings={findings} onSaved={invalidateAll} />
+					)}
+				</Card>
+			)}
 
 			{canAdmin && viewMode === "grouped" && (
 				<BulkDock

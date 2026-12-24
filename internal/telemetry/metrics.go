@@ -236,7 +236,7 @@ func (m *Metrics) WritePrometheus(w io.Writer, started time.Time, tracerStats Tr
 		return jobKeys[i].outcome < jobKeys[j].outcome
 	})
 
-	_, _ = fmt.Fprintln(w, "# HELP hexu_http_requests_total Total HTTP requests handled by hexu-api.")
+	_, _ = fmt.Fprintln(w, "# HELP hexu_http_requests_total Total HTTP requests handled by parcelot-api.")
 	_, _ = fmt.Fprintln(w, "# TYPE hexu_http_requests_total counter")
 	for _, k := range httpKeys {
 		_, _ = fmt.Fprintf(w, "hexu_http_requests_total{method=%q,route=%q,status_class=%q} %d\n",
@@ -266,7 +266,7 @@ func (m *Metrics) WritePrometheus(w io.Writer, started time.Time, tracerStats Tr
 			jobDurations[k])
 	}
 
-	_, _ = fmt.Fprintln(w, "# HELP hexu_telemetry_spans_recorded_total Total spans recorded by hexu-api.")
+	_, _ = fmt.Fprintln(w, "# HELP hexu_telemetry_spans_recorded_total Total spans recorded by parcelot-api.")
 	_, _ = fmt.Fprintln(w, "# TYPE hexu_telemetry_spans_recorded_total counter")
 	_, _ = fmt.Fprintf(w, "hexu_telemetry_spans_recorded_total %d\n", tracerStats.SpansRecorded)
 
@@ -317,7 +317,7 @@ func (m *Metrics) WritePrometheus(w io.Writer, started time.Time, tracerStats Tr
 	_, _ = fmt.Fprintf(w, "hexu_scheduler_is_leader %d\n", leaderFlag)
 
 	if artifactBackend != "" {
-		_, _ = fmt.Fprintln(w, "# HELP hexu_artifact_storage_info Active HEXU artifact byte-plane storage configuration.")
+		_, _ = fmt.Fprintln(w, "# HELP hexu_artifact_storage_info Active Parcelot artifact byte-plane storage configuration.")
 		_, _ = fmt.Fprintln(w, "# TYPE hexu_artifact_storage_info gauge")
 		_, _ = fmt.Fprintf(w, "hexu_artifact_storage_info{backend=%q,control_plane_enabled=%q,object_store_enabled=%q} 1\n",
 			artifactBackend, strconv.FormatBool(artifactCP), strconv.FormatBool(artifactS3))

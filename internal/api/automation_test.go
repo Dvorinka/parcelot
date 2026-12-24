@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 func TestAutomationHelpersLabelsSanitizationAndMarkdown(t *testing.T) {
@@ -21,7 +21,7 @@ func TestAutomationHelpersLabelsSanitizationAndMarkdown(t *testing.T) {
 
 	labels := buildAutomationLabels([]string{"security", "dependencies"}, "CRITICAL", true)
 	joined := strings.Join(labels, ",")
-	for _, want := range []string{"security", "dependencies", "hexu", "severity:critical", "kev"} {
+	for _, want := range []string{"security", "dependencies", "parcelot", "severity:critical", "kev"} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("missing expected label %q in %v", want, labels)
 		}
@@ -80,5 +80,25 @@ func TestAutomationHelpersLabelsSanitizationAndMarkdown(t *testing.T) {
 		!strings.Contains(groupedBody, "Skipped Packages") ||
 		!strings.Contains(groupedBody, "github.com/missing/pkg") {
 		t.Fatalf("unexpected grouped PR body:\n%s", groupedBody)
+	}
+}
+
+func TestParcelotPRCommandPrefixes(t *testing.T) {
+	cases := []struct {
+		body string
+		want string
+	}{
+		{"@parcelot close", "close"},
+		{"@parcelot: rebase", "rebase"},
+		{"@Parcelot ignore", "ignore"},
+		{"@hexu close", "close"},
+		{"@hexu: rebase", "rebase"},
+		{"@hexu-other close", ""},
+		{"please @parcelot close", ""},
+	}
+	for _, tc := range cases {
+		if got := parseParcelotPRCommand(tc.body, "parcelot"); got != tc.want {
+			t.Errorf("parseParcelotPRCommand(%q) = %q, want %q", tc.body, got, tc.want)
+		}
 	}
 }

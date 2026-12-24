@@ -1,0 +1,475 @@
+#!/usr/bin/env python3
+"""Verify Parcelot's manifest/lockfile parsers against a real-world corpus.
+
+Every case is pinned to a 40-hex commit and every file is checked against its
+SHA-256. Package counts are checked-in expected counts; known-vulnerable cases
+must produce at least one OSV finding when run without --offline. The script
+also assembles the corpus into one monorepo and proves incremental rescans
+match full scans before and after changing one workspace lockfile.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CACHE = ROOT / ".cache" / "parser-corpus"
+MANIFEST = ROOT / "scripts" / "parser-corpus.json"
+MAX_FILE_BYTES = 32 * 1024 * 1024
+FEATURES = {
+    "yarn-classic-aliases",
+    "bundler-multi-platform",
+    "nuget-multiple-target-frameworks",
+    "maven-multi-module",
+}
+
+
+def fail(message: str) -> "NoReturn":
+    raise AssertionError(message)
+
+
+def safe_relpath(raw: str) -> str:
+    path = Path(raw)
+    if not raw or path.is_absolute() or ".." in path.parts or "\x00" in raw:
+        fail(f"unsafe corpus path {raw!r}")
+    if str(path) != raw:
+        fail(f"non-canonical corpus path {raw!r}")
+    return raw
+
+
+def sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def fetch_file(url: str, limit: int = MAX_FILE_BYTES) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": "parcelot-parser-corpus"})
+    with urllib.request.urlopen(req, timeout=45) as resp:
+        data = resp.read(limit + 1)
+    if len(data) > limit:
+        fail(f"file {url} exceeds {limit} bytes")
+    return data
+
+
+def load_corpus_files(case: dict) -> dict[str, bytes]:
+    files = {}
+    case_dir = CACHE / case["id"]
+    for spec in case["files"]:
+        rel = safe_relpath(spec["path"])
+        expected = spec["sha256"]
+        if not re.fullmatch(r"[0-9a-f]{64}", expected):
+            fail(f"{case['id']} {rel}: invalid sha256")
+        target = case_dir.joinpath(*Path(rel).parts)
+        data = None
+        if target.exists():
+            existing = target.read_bytes()
+            if sha256(existing) == expected:
+                data = existing
+        if data is None:
+            source_path = spec.get("source_path", rel)
+            url = f"https://raw.githubusercontent.com/{case['repository']}/{case['revision']}/{source_path}"
+            try:
+                data = fetch_file(url)
+            except Exception as exc:
+                fail(f"{case['id']} {rel}: fetch {url} failed: {exc}")
+            if sha256(data) != expected:
+                fail(f"{case['id']} {rel}: sha256 mismatch for {url} (got {sha256(data)}, want {expected})")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            tmp = target.with_name(target.name + ".tmp")
+            tmp.write_bytes(data)
+            tmp.replace(target)
+        files[rel] = data
+    return files
+
+
+def validate_manifest(manifest: dict) -> None:
+    if manifest.get("schema") != "hexu.parser-corpus.v1":
+        fail("corpus schema must be hexu.parser-corpus.v1")
+    ecosystems = manifest.get("ecosystems")
+    cases = manifest.get("cases")
+    if not isinstance(ecosystems, list) or not ecosystems or not isinstance(cases, list) or not cases:
+        fail("corpus manifest requires non-empty ecosystems and cases")
+    seen_ids = set()
+    counts = {eco: 0 for eco in ecosystems}
+    vulnerable = {eco: 0 for eco in ecosystems}
+    for case in cases:
+        cid = case.get("id", "")
+        if not cid or cid in seen_ids:
+            fail(f"duplicate or missing case id {cid!r}")
+        seen_ids.add(cid)
+        eco = case.get("ecosystem")
+        if eco not in counts:
+            fail(f"{cid}: unknown ecosystem {eco!r}")
+        if not re.fullmatch(r"[0-9a-f]{40}", case.get("revision", "")):
+            fail(f"{cid}: revision must be a 40-hex commit")
+        if not isinstance(case.get("expected_packages"), int) or case["expected_packages"] <= 0:
+            fail(f"{cid}: expected_packages must be a positive integer")
+        if not isinstance(case.get("min_findings"), int) or case["min_findings"] < 0:
+            fail(f"{cid}: min_findings must be a non-negative integer")
+        files = case.get("files")
+        if not isinstance(files, list) or not files:
+            fail(f"{cid}: files must be a non-empty list")
+        for spec in files:
+            safe_relpath(spec.get("path", ""))
+            if not re.fullmatch(r"[0-9a-f]{64}", spec.get("sha256", "")):
+                fail(f"{cid}: invalid file sha256 for {spec.get('path')}")
+        for feature in case.get("features", []):
+            if feature not in FEATURES:
+                fail(f"{cid}: unknown feature {feature!r}")
+        counts[eco] += 1
+        if case["min_findings"] >= 1:
+            vulnerable[eco] += 1
+    for eco in ecosystems:
+        if counts[eco] < 2:
+            fail(f"ecosystem {eco} has {counts[eco]} projects, need at least 2")
+        if vulnerable[eco] < 1:
+            fail(f"ecosystem {eco} has no known-vulnerable fixture (min_findings >= 1)")
+
+
+def check_features(case: dict, files: dict[str, bytes], report: dict) -> None:
+    packages = report.get("packages") or []
+    for feature in case.get("features", []):
+        if feature == "yarn-classic-aliases":
+            locks = [data for path, data in files.items() if path.endswith("yarn.lock")]
+            if not locks:
+                fail(f"{case['id']}: no yarn.lock fixture")
+            lock = locks[0].decode("utf-8", "replace")
+            if "@npm:" not in lock:
+                fail(f"{case['id']}: yarn.lock fixture has no @npm: alias entries")
+            if any("@npm:" in pkg.get("name", "") for pkg in packages):
+                fail(f"{case['id']}: alias selector leaked into package names")
+        elif feature == "bundler-multi-platform":
+            locks = [data for path, data in files.items() if Path(path).name == "Gemfile.lock"]
+            if not locks:
+                fail(f"{case['id']}: no Gemfile.lock fixture")
+            lock = locks[0].decode("utf-8", "replace")
+            match = re.search(r"^PLATFORMS\n((?:  \S.*\n?)+)", lock, re.M)
+            platforms = [line.strip() for line in match.group(1).splitlines()] if match else []
+            if len(platforms) < 2:
+                fail(f"{case['id']}: expected a multi-platform Gemfile.lock, got platforms={platforms}")
+        elif feature == "nuget-multiple-target-frameworks":
+            locks = [data for path, data in files.items() if Path(path).name == "packages.lock.json"]
+            if not locks:
+                fail(f"{case['id']}: no packages.lock.json fixture")
+            doc = json.loads(locks[0])
+            frameworks = list((doc.get("dependencies") or {}).keys())
+            if len(frameworks) < 2:
+                fail(f"{case['id']}: expected several target frameworks, got {frameworks}")
+        elif feature == "maven-multi-module":
+            poms = [p for p in files if Path(p).name == "pom.xml"]
+            if len(poms) < 2:
+                fail(f"{case['id']}: expected multi-module pom.xml files, got {poms}")
+
+
+def ensure_binary(path: Path) -> None:
+    if path.exists():
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ)
+    env.setdefault("GOTMPDIR", str(ROOT / ".cache" / "go-tmp"))
+    Path(env["GOTMPDIR"]).mkdir(parents=True, exist_ok=True)
+    completed = subprocess.run(
+        ["go", "build", "-o", str(path), "./cmd/hexu"],
+        cwd=ROOT,
+        env=env,
+        text=True,
+        capture_output=True,
+    )
+    if completed.returncode != 0:
+        fail(f"go build failed: {completed.stderr}")
+
+
+def run_scan_report(
+    binary: Path,
+    target: Path,
+    report_path: Path,
+    offline: bool,
+    tmpdir: Path,
+    extra_args: list[str] | None = None,
+    label: str | None = None,
+) -> dict:
+    if report_path.exists():
+        report_path.unlink()
+    cmd = [
+        str(binary),
+        "ci",
+        "scan",
+        target.as_posix(),
+        "--no-secrets",
+        "--no-misconfig",
+        "--json",
+        str(report_path),
+        "--quiet",
+    ]
+    if offline:
+        cmd.append("--offline")
+    if os.environ.get("HEXU_OSV_URL"):
+        cmd.extend(["--osv-url", os.environ["HEXU_OSV_URL"]])
+    if extra_args:
+        cmd.extend(extra_args)
+    env = dict(os.environ)
+    env["TMPDIR"] = str(tmpdir)
+    completed = subprocess.run(cmd, cwd=ROOT, env=env, text=True, capture_output=True, timeout=180)
+    if completed.returncode != 0:
+        fail(f"{label or target.name}: scan failed exit={completed.returncode}: {completed.stderr.strip()}")
+    if not report_path.exists():
+        fail(f"{label or target.name}: scan did not write {report_path}")
+    return json.loads(report_path.read_text())
+
+
+def scan_case(binary: Path, case: dict, target: Path, offline: bool, tmpdir: Path) -> dict:
+    report_path = CACHE / f"{case['id']}-report.json"
+    return run_scan_report(binary, target, report_path, offline, tmpdir, label=case["id"])
+
+
+def normalize_report_for_incremental(report: dict) -> dict:
+    """Strip fields that legitimately differ between a full scan and an incremental rescan."""
+    normalized = json.loads(json.dumps(report))
+    normalized.pop("generated_at", None)
+    normalized.pop("incremental", None)
+    return normalized
+
+
+def verify_incremental_monorepo(
+    binary: Path, selected: list[dict], loaded_files: dict[str, dict[str, bytes]], tmpdir: Path
+) -> dict:
+    """Prove incremental monorepo rescans match full scans on the real corpus.
+
+    Builds one monorepo from the checked-in corpus fixtures, runs a full scan,
+    then verifies: (1) an unchanged incremental rescan matches a full scan and
+    reuses every dependency file, and (2) changing one workspace lockfile
+    rescans only the changed workspace while results still match a full scan.
+    Runs offline so it tests parsing/diffing without duplicating live OSV calls.
+    """
+    incremental_dir = CACHE / "incremental"
+    incremental_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=tmpdir, prefix="monorepo-") as raw_dir:
+        mono = Path(raw_dir)
+        workspace_dirs: set[str] = set()
+        for case in selected:
+            cid = case["id"]
+            for rel, data in loaded_files[cid].items():
+                target = mono / "workspaces" / cid / Path(*Path(rel).parts)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data)
+                workspace_dirs.add((Path("workspaces") / cid / Path(rel)).parent.as_posix())
+
+        full_path = incremental_dir / "full-report.json"
+        full = run_scan_report(binary, mono, full_path, True, tmpdir, label="incremental full baseline")
+        digests = full.get("file_digests") or {}
+        if not digests:
+            fail("incremental full baseline did not record file_digests")
+
+        unchanged_path = incremental_dir / "unchanged-report.json"
+        unchanged = run_scan_report(
+            binary,
+            mono,
+            unchanged_path,
+            True,
+            tmpdir,
+            extra_args=["--incremental", str(full_path)],
+            label="incremental unchanged rescan",
+        )
+        unchanged_info = unchanged.get("incremental") or {}
+        if unchanged_info.get("fallback_reason"):
+            fail(f"unchanged incremental rescan fell back: {unchanged_info['fallback_reason']}")
+        if unchanged_info.get("rescanned_files", -1) != 0:
+            fail(f"unchanged incremental rescan reparsed files: {unchanged_info}")
+        if unchanged_info.get("reused_files", 0) != len(digests):
+            fail(
+                f"unchanged incremental reused {unchanged_info.get('reused_files')} of {len(digests)} dependency files"
+            )
+        if normalize_report_for_incremental(full) != normalize_report_for_incremental(unchanged):
+            fail("unchanged incremental report differs from a full scan")
+
+        # Change one real lockfile version in one workspace.
+        changed_cid = None
+        changed_rel = None
+        if "nuget-trivy" in loaded_files and "packages.lock.json" in loaded_files["nuget-trivy"]:
+            changed_cid, changed_rel = "nuget-trivy", "packages.lock.json"
+        else:
+            for case in selected:
+                for rel in sorted(loaded_files[case["id"]]):
+                    lower = rel.lower()
+                    if lower.endswith((".lock", ".lock.json", ".json", ".yaml", ".toml", ".mod", ".sum")):
+                        changed_cid, changed_rel = case["id"], rel
+                        break
+                if changed_cid:
+                    break
+        if not changed_cid or not changed_rel:
+            fail("incremental corpus proof could not choose a lockfile workspace")
+
+        changed_file = mono / "workspaces" / changed_cid / Path(*Path(changed_rel).parts)
+        if changed_rel == "packages.lock.json":
+            doc = json.loads(changed_file.read_text())
+            frameworks = doc.get("dependencies") or {}
+            mutated = False
+            for deps in frameworks.values():
+                for dep in deps.values():
+                    if dep.get("type") == "Direct":
+                        dep["resolved"] = "13.0.0"
+                        dep["requested"] = "[13.0.0, )"
+                        mutated = True
+                        break
+                if mutated:
+                    break
+            if not mutated:
+                fail("incremental corpus proof could not mutate a NuGet dependency version")
+            expected_change = "13.0.0"
+            changed_file.write_text(json.dumps(doc, indent=4) + "\n")
+        else:
+            expected_change = ""
+            changed_file.write_bytes(changed_file.read_bytes() + b"\n")
+
+        full_after_path = incremental_dir / "full-after-change-report.json"
+        full_after = run_scan_report(
+            binary, mono, full_after_path, True, tmpdir, label="incremental full after change"
+        )
+        changed_path = incremental_dir / "changed-report.json"
+        changed = run_scan_report(
+            binary,
+            mono,
+            changed_path,
+            True,
+            tmpdir,
+            extra_args=["--incremental", str(full_path)],
+            label="incremental changed rescan",
+        )
+        changed_info = changed.get("incremental") or {}
+        if changed_info.get("fallback_reason"):
+            fail(f"changed incremental rescan fell back: {changed_info['fallback_reason']}")
+        if changed_info.get("rescanned_files", 0) <= 0:
+            fail(f"changed incremental rescan did not rescan the changed workspace: {changed_info}")
+        if len(workspace_dirs) > 1 and changed_info.get("reused_files", 0) <= 0:
+            fail(f"changed incremental rescan did not reuse unchanged workspaces: {changed_info}")
+        if len(workspace_dirs) > 1 and changed_info.get("reused_workspaces", 0) <= 0:
+            fail(f"changed incremental rescan did not report reused workspaces: {changed_info}")
+        if changed_info.get("rescanned_workspaces", 0) <= 0:
+            fail(f"changed incremental rescan did not report rescanned workspaces: {changed_info}")
+        if normalize_report_for_incremental(full_after) != normalize_report_for_incremental(changed):
+            fail("changed incremental report differs from a full scan")
+        if expected_change and not any(
+            pkg.get("name") == "Newtonsoft.Json" and pkg.get("version") == expected_change
+            for pkg in changed.get("packages") or []
+        ):
+            fail("changed incremental report did not reflect the modified workspace lockfile")
+
+        summary = {
+            "workspaces": len(workspace_dirs),
+            "dependency_files": len(digests),
+            "unchanged_reused_files": unchanged_info.get("reused_files", 0),
+            "unchanged_rescanned_files": unchanged_info.get("rescanned_files", 0),
+            "unchanged_reused_workspaces": unchanged_info.get("reused_workspaces", 0),
+            "changed_workspace": changed_cid,
+            "changed_reused_files": changed_info.get("reused_files", 0),
+            "changed_rescanned_files": changed_info.get("rescanned_files", 0),
+            "changed_reused_workspaces": changed_info.get("reused_workspaces", 0),
+            "changed_rescanned_workspaces": changed_info.get("rescanned_workspaces", 0),
+            "identical_to_full_scan": True,
+        }
+        print(
+            "parser-corpus incremental: "
+            f"workspaces={summary['workspaces']} files={summary['dependency_files']} "
+            f"unchanged_rescanned={summary['unchanged_rescanned_files']} "
+            f"changed_workspace={summary['changed_workspace']} "
+            f"changed_rescanned_workspaces={summary['changed_rescanned_workspaces']} "
+            "identical_to_full=true"
+        )
+        return summary
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--offline", action="store_true", help="skip live OSV lookup (counts/features only)")
+    parser.add_argument("--case", action="append", default=[], help="limit to case id (repeatable)")
+    parser.add_argument("--bin", default=str(ROOT / "bin" / "parcelot"), help="path to parcelot CLI binary")
+    args = parser.parse_args()
+
+    manifest = json.loads(MANIFEST.read_text())
+    validate_manifest(manifest)
+    CACHE.mkdir(parents=True, exist_ok=True)
+    tmpdir = ROOT / ".cache" / "parser-corpus-tmp"
+    tmpdir.mkdir(parents=True, exist_ok=True)
+    binary = Path(args.bin)
+    ensure_binary(binary)
+
+    selected = [c for c in manifest["cases"] if not args.case or c["id"] in args.case]
+    if not selected:
+        fail("no corpus cases selected")
+
+    results = []
+    loaded_files: dict[str, dict[str, bytes]] = {}
+    for case in selected:
+        files = load_corpus_files(case)
+        loaded_files[case["id"]] = files
+        target = CACHE / case["id"]
+        report = scan_case(binary, case, target, args.offline, tmpdir)
+        coverage = report.get("coverage") or {}
+        if coverage.get("files_failed", 0) != 0 or coverage.get("files_skipped", 0) != 0:
+            fail(f"{case['id']}: unexpected incomplete coverage {coverage}")
+        packages = report.get("packages") or []
+        package_count = report["summary"]["packages_count"]
+        if package_count != len(packages):
+            fail(f"{case['id']}: summary packages_count {package_count} != {len(packages)} rows")
+        if package_count != case["expected_packages"]:
+            fail(f"{case['id']}: package count {package_count} != expected {case['expected_packages']}")
+        ecosystems_found = {pkg.get("ecosystem") for pkg in packages}
+        if ecosystems_found != {case["ecosystem"]}:
+            fail(f"{case['id']}: package ecosystems {sorted(ecosystems_found)} != {case['ecosystem']!r}")
+        findings = report.get("findings") or []
+        if not args.offline and len(findings) < case["min_findings"]:
+            fail(f"{case['id']}: findings {len(findings)} < required {case['min_findings']}")
+        check_features(case, files, report)
+        results.append(
+            {
+                "id": case["id"],
+                "ecosystem": case["ecosystem"],
+                "packages": package_count,
+                "findings": len(findings),
+                "min_findings": case["min_findings"],
+                "repository": case["repository"],
+                "revision": case["revision"],
+            }
+        )
+        print(
+            f"parser-corpus {case['id']}: ecosystem={case['ecosystem']} "
+            f"packages={package_count} findings={len(findings)}"
+        )
+
+    incremental = verify_incremental_monorepo(binary, selected, loaded_files, tmpdir)
+
+    by_ecology = {}
+    for row in results:
+        entry = by_ecology.setdefault(row["ecosystem"], {"projects": 0, "vulnerable": 0})
+        entry["projects"] += 1
+        if row["findings"] >= 1:
+            entry["vulnerable"] += 1
+    if not args.case and not args.offline:
+        for eco in manifest["ecosystems"]:
+            entry = by_ecology.get(eco, {"projects": 0, "vulnerable": 0})
+            if entry["projects"] < 2 or entry["vulnerable"] < 1:
+                fail(f"ecosystem {eco} coverage incomplete: {entry}")
+    out_path = ROOT / ".cache" / "parser-corpus-report.json"
+    out_path.write_text(
+        json.dumps(
+            {"schema": "hexu.parser-corpus-report.v1", "cases": results, "incremental": incremental},
+            indent=2,
+        )
+        + "\n"
+    )
+    print(f"parser-corpus: {len(results)} cases passed; report {out_path}")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as exc:
+        print(f"parser-corpus FAILED: {exc}", file=sys.stderr)
+        sys.exit(1)

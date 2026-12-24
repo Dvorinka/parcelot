@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dvorinka/hexu/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/scancontract"
 )
 
 func refFor(key string, data []byte) scancontract.ArtifactRef {

@@ -13,8 +13,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/dvorinka/hexu/internal/intel"
-	"github.com/dvorinka/hexu/internal/scanner/evidence"
+	"github.com/dvorinka/parcelot/internal/intel"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 )
 
 const (
@@ -338,8 +338,8 @@ func QueryOSVBatch(ctx context.Context, client *http.Client, baseURL string, pkg
 }
 
 // evaluateOSVAffected re-checks OSV's match independently: the record's
-// affected entries for this package feed HEXU's own range evaluation, so the
-// stored verdict says what HEXU verified, not what the service asserted.
+// affected entries for this package feed Parcelot's own range evaluation, so the
+// stored verdict says what Parcelot verified, not what the service asserted.
 func evaluateOSVAffected(v osvVulnRecord, pkg Package) ([]evidence.AffectedRange, string) {
 	entries := []evidence.AffectedEntry{}
 	for _, aff := range v.Affected {
@@ -367,7 +367,7 @@ func evaluateOSVAffected(v osvVulnRecord, pkg Package) ([]evidence.AffectedRange
 // FindingsFromOSVRecords converts full OSV records (raw JSON, as a local OSV
 // mirror stores them) naming pkg's package into findings with the same
 // severity and range evaluation the API path applies. Withdrawn records and
-// records whose ranges HEXU cannot confirm against pkg.Version are skipped:
+// records whose ranges Parcelot cannot confirm against pkg.Version are skipped:
 // name-only matches are not findings. Callers pass every record indexed
 // under the package name so alias severity enrichment stays local.
 func FindingsFromOSVRecords(rawRecords [][]byte, pkg Package) ([]Finding, error) {
@@ -557,7 +557,7 @@ func fetchSingleOSVVuln(ctx context.Context, client *http.Client, base, id strin
 // these is UNKNOWN with an empty source.
 func osvSeverity(v osvVulnRecord) (string, string) {
 	// OSV malicious-package reports carry no CVSS. Installing one is already a
-	// compromise, so HEXU rates them critical rather than unknown.
+	// compromise, so Parcelot rates them critical rather than unknown.
 	if strings.HasPrefix(strings.ToUpper(strings.TrimSpace(v.ID)), "MAL-") {
 		return "CRITICAL", evidence.SeverityMaliciousPackage
 	}
@@ -600,7 +600,7 @@ func osvSeverity(v osvVulnRecord) (string, string) {
 	return "UNKNOWN", ""
 }
 
-// rustsecCategorySeverity is HEXU's estimate for RustSec advisories that carry
+// rustsecCategorySeverity is Parcelot's estimate for RustSec advisories that carry
 // no CVSS score. RustSec maintainers classify every advisory into categories;
 // the estimate takes the most severe class an advisory names. It never claims
 // CRITICAL: that needs a scored vector.
@@ -617,7 +617,7 @@ var rustsecCategorySeverity = map[string]string{
 }
 
 // osvCategorySeverity estimates a severity from RustSec categories, or
-// returns UNKNOWN when the record names none HEXU maps.
+// returns UNKNOWN when the record names none Parcelot maps.
 func osvCategorySeverity(v osvVulnRecord) string {
 	best := "UNKNOWN"
 	for _, aff := range v.Affected {
@@ -794,7 +794,7 @@ func DeduplicateFindingsByAlias(findings []Finding) []Finding {
 			}
 
 			for _, it := range items {
-				// An upstream rating beats a HEXU estimate whatever its rank.
+				// An upstream rating beats a Parcelot estimate whatever its rank.
 				itEstimated := evidence.SeverityEstimated(it.SeveritySource)
 				bestEstimated := evidence.SeverityEstimated(bestSource)
 				switch {

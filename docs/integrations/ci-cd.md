@@ -1,6 +1,6 @@
-# CI/CD & Dual-Mode `hexu` CLI Integration
+# CI/CD & Dual-Mode `parcelot` CLI Integration
 
-HEXU ships as a single static CLI binary (`cmd/hexu`) that operates cleanly
+Parcelot ships as a single static CLI binary (`cmd/hexu`) that operates cleanly
 in two modes:
 
 1. **Standalone Serverless CI Mode** - runs in GitHub Actions, GitLab CI,
@@ -13,9 +13,9 @@ in two modes:
    diffs, and emits JSON, SARIF 2.1.0, CycloneDX/SPDX SBOMs, and Markdown
    step summaries.
 2. **Connected Control-Plane Mode** - authenticates once via browser device
-   authorization (`hexu connect`) or a CI token (`HEXU_TOKEN`) and streams
+   authorization (`parcelot connect`) or a CI token (`PARCELOT_TOKEN`, legacy `PARCELOT_TOKEN`) and streams
    normalized evidence + redacted observations to
-   `POST /api/v1/ci/ingest`, where HEXU persists immutable artifacts,
+   `POST /api/v1/ci/ingest`, where Parcelot persists immutable artifacts,
    correlates KEV/EPSS/OSV-mirror intelligence, evaluates active OpenVEX
    assessments, and enforces the server gate.
 
@@ -28,7 +28,7 @@ resolves against a network.
 | Ecosystem | Files |
 | --- | --- |
 | npm | `package.json`, `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml` (v6/v9/v12, multi-document), `yarn.lock` (Classic & Berry), `bun.lock` |
-| Go | `go.mod` (`replace` directives applied), `go.sum`; `hexu ci` also reports `pkg:golang/stdlib` at the build toolchain version |
+| Go | `go.mod` (`replace` directives applied), `go.sum`; `parcelot ci` also reports `pkg:golang/stdlib` at the build toolchain version |
 | Python | `requirements*.txt`, `requirements.in`, `pyproject.toml`, `Pipfile.lock`, `poetry.lock`, `uv.lock`, `pdm.lock` |
 | Cargo | `Cargo.toml` (incl. workspaces), `Cargo.lock` |
 | Ruby | `Gemfile`, `Gemfile.lock` |
@@ -45,29 +45,30 @@ empty inventory. Lockfile scope/exposure for `yarn.lock`/`Cargo.lock` (and
 pnpm/bun graphs) is derived from graph reachability from the declaring
 manifests (`internal/deps/lockscope.go`).
 
-## Developer Authentication (`hexu connect`)
+## Developer Authentication (`parcelot connect`)
 
 ```sh
-hexu connect --url https://hexu.example.invalid
+parcelot connect --url https://parcelot.example.invalid
 ```
 
-`hexu connect` initiates an OAuth2-style device flow
+`parcelot connect` initiates an OAuth2-style device flow
 (`POST /api/v1/auth/device`), displays a one-time verification code and
 approval URL (`/cli-auth?code=...`), waits for an interactive browser
 session to approve scopes at `/api/v1/auth/device/approve` (rejecting
 non-interactive API tokens), performs single-use AES-GCM token pickup at
 `/api/v1/auth/device/poll`, verifies `/api/v1/auth/me`, and saves the named
-profile under `~/.config/hexu/config.json` (mode `0600`). For automated
-environments use `HEXU_URL`/`HEXU_TOKEN` (or `--url`/`--token` flags).
+profile under `~/.config/hexu/config.json` (compatibility default path, R-01;
+mode `0600`). For automated environments use `PARCELOT_URL`/`PARCELOT_TOKEN`
+(legacy `HEXU_URL`/`HEXU_TOKEN` accepted) or `--url`/`--token` flags.
 
 ## Standalone CI Scan
 
 ```sh
-hexu ci scan . \
+parcelot ci scan . \
   --fail-on high \
-  --sarif hexu.sarif \
-  --sbom hexu.cdx.json \
-  --vex hexu.vex.json \
+  --sarif parcelot.sarif \
+  --sbom parcelot.cdx.json \
+  --vex parcelot.vex.json \
   --baseline previous.sarif \
   --only-new
 ```
@@ -93,17 +94,43 @@ module directory, never below the module's `go`/`toolchain` minimum; without
 a Go toolchain on `PATH` the scan warns instead of guessing. `--offline`
 sets `GOTOOLCHAIN=local`.
 
+### Incremental monorepo rescans
+
+Save a full report and reuse unchanged workspaces on the next scan:
+
+```sh
+parcelot ci scan . --json prior.json --offline
+parcelot ci scan . --incremental prior.json --json next.json --offline
+```
+
+Reports record a SHA-256 `file_digests` map and `file_warnings`. With
+`--incremental prior.json`, a dependency file whose content digest matches the
+prior report is not parsed again: its prior packages and parser warnings are
+reused for the same source path. Changed, new, deleted and previously failed
+files are rescanned; Maven POMs are reused only when the complete POM set is
+unchanged because resolution crosses modules. All post-walk processing, graph
+scopes, authoritative file filtering, OSV queries, VEX/baseline filtering and
+the gate rerun over the merged set, so incremental reports match a full scan.
+Secret and misconfiguration rules still inspect every eligible file.
+
+The additive `incremental` block reports `reused_files`, `rescanned_files`,
+`reused_workspaces` and `rescanned_workspaces`; a workspace counts as rescanned
+if any of its dependency files changed. An unusable prior report (wrong schema,
+no digests, or combined with `--only-new`) falls back to a full scan and names
+the reason. `scripts/verify-parser-corpus` proves unchanged and changed-workspace
+incremental rescans equal full scans across the pinned real-world corpus.
+
 ## Connected CI Scan (`--upload`)
 
 ```sh
-HEXU_URL=https://hexu.example.invalid \
-HEXU_TOKEN=hexu_... \
-hexu ci scan . --upload --fail-on high --sarif hexu.sarif --sbom hexu.cdx.json
+PARCELOT_URL=https://parcelot.example.invalid \
+PARCELOT_TOKEN=parcelot_... \
+parcelot ci scan . --upload --fail-on high --sarif parcelot.sarif --sbom parcelot.cdx.json
 ```
 
 1. Normalized packages, OSV findings, and strictly `[redacted]` secret/
    misconfig observations are submitted to `POST /api/v1/ci/ingest`.
-2. HEXU resolves the repository (or creates an org project for admin/owner
+2. Parcelot resolves the repository (or creates an org project for admin/owner
    tokens), stores immutable normalized evidence artifacts, persists scan
    runs, rebuilds intelligence matches (including the local OSV mirror),
    evaluates OpenVEX assessments, and returns `project_url` + gate result.
@@ -114,9 +141,9 @@ hexu ci scan . --upload --fail-on high --sarif hexu.sarif --sbom hexu.cdx.json
    the project's default branch and it is not a pull-request run
    (`0042_scan_evidence_branch.sql`).
 
-## Configuration File (`.hexu.yml`)
+## Configuration File (`.parcelot.yml`)
 
-Place `.hexu.yml` at the repository root (CLI flags override file values):
+Place `.parcelot.yml` (or legacy `.hexu.yml`) at the repository root (CLI flags override file values):
 
 ```yaml
 fail_on: high
@@ -131,7 +158,7 @@ ignore_rules:
   - HEXU-GHA-002
 ignore_vulns:
   - GHSA-example-1234
-vex: hexu.vex.json
+vex: parcelot.vex.json
 baseline: baseline.sarif
 offline: false
 ```
@@ -139,36 +166,36 @@ offline: false
 ## GitHub Actions
 
 ```yaml
-- uses: Dvorinka/hexu@main
+- uses: Dvorinka/parcelot@main
   with:
     fail-on: "high"
-    sarif: "hexu.sarif"
-    sbom: "hexu.cdx.json"
+    sarif: "parcelot.sarif"
+    sbom: "parcelot.cdx.json"
     upload: "true"
-    url: ${{ vars.HEXU_URL }}
-    token: ${{ secrets.HEXU_TOKEN }}
+    url: ${{ vars.PARCELOT_URL }}
+    token: ${{ secrets.PARCELOT_TOKEN }}
 ```
 
 ## GitLab CI
 
 ```yaml
-hexu_scan:
+parcelot_scan:
   image:
-    name: hexu-ci:latest
+    name: parcelot-ci:latest
     entrypoint: [""]
   script:
-    - hexu ci scan . --fail-on high --json hexu-report.json --sbom hexu.cdx.json
+    - parcelot ci scan . --fail-on high --json parcelot-report.json --sbom parcelot.cdx.json
   artifacts:
     when: always
     paths:
-      - hexu-report.json
-      - hexu.cdx.json
+      - parcelot-report.json
+      - parcelot.cdx.json
 ```
 
 ## KERN CI
 
 ```sh
-hexu ci scan . --upload --url "$HEXU_URL" --token "$HEXU_TOKEN" --fail-on high --sarif hexu.sarif
+parcelot ci scan . --upload --url "$PARCELOT_URL" --token "$PARCELOT_TOKEN" --fail-on high --sarif parcelot.sarif
 ```
 
 The CLI writes the Markdown summary to `$KERN_STEP_SUMMARY` automatically
@@ -176,7 +203,7 @@ when exported. See [docs/operations/performance.md](../operations/performance.md
 for offline/OSV-mirror tuning of CI scans.
 
 
-## Reachability (`hexu ci scan`)
+## Reachability (`parcelot ci scan`)
 
 CI findings carry `reachability` (`reachable`/`imported`/`unreachable`/
 `unknown`, migration `0049`) alongside exposure, computed locally in
@@ -210,13 +237,13 @@ confidential disclosure (`effectiveDisclosure`, the default for public
 repositories) the gate text omits advisory IDs, severities, and KEV/EPSS
 detail. See [notifications.md](notifications.md).
 
-## Signed air-gap bundles (`hexu airgap`)
+## Signed air-gap bundles (`parcelot airgap`)
 
 ```sh
-hexu airgap keygen --out-dir <dir> [--force]
-hexu airgap export --source <dir> --out <bundle.tar.gz> --private-key <key.pem>
-hexu airgap verify --bundle <bundle.tar.gz> --public-key <key.pem>
-hexu airgap import --bundle <bundle.tar.gz> --public-key <key.pem> --dest <dir>
+parcelot airgap keygen --out-dir <dir> [--force]
+parcelot airgap export --source <dir> --out <bundle.tar.gz> --private-key <key.pem>
+parcelot airgap verify --bundle <bundle.tar.gz> --public-key <key.pem>
+parcelot airgap import --bundle <bundle.tar.gz> --public-key <key.pem> --dest <dir>
 ```
 
 `keygen` creates an Ed25519 key pair (`airgap-private.pem` /

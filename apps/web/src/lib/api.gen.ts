@@ -759,6 +759,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dependency-packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Cross-project dependency index grouped by package identity (ecosystem, namespace, name), with every exact version as segments sized by the repositories using it. */
+        get: operations["dependencyPackages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects": {
         parameters: {
             query?: never;
@@ -983,6 +1000,23 @@ export interface paths {
         post?: never;
         /** @description Delete an OCI registry connection. Admin role with write scope required. */
         delete: operations["deleteRegistryConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deployments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List repository deployments and environments extracted from Docker Compose and Kubernetes configuration, production first, with linked registry image digests when resolved. */
+        get: operations["listDeployments"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1733,7 +1767,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List tracked GitHub security pull requests and advisory tracking issues managed by HEXU. */
+        /** @description List tracked GitHub security pull requests and advisory tracking issues managed by Parcelot. */
         get: operations["listAutomationItems"];
         put?: never;
         post?: never;
@@ -1752,7 +1786,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Synchronize open GitHub PR/Issue states and auto-close resolved HEXU PRs and tracking issues after verification scans. */
+        /** @description Synchronize open GitHub PR/Issue states and auto-close resolved Parcelot PRs and tracking issues after verification scans. */
         post: operations["syncAutomationItems"];
         delete?: never;
         options?: never;
@@ -2232,7 +2266,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Publish the latest policy evaluation verdict for a commit as a native GitHub Check Run (or a commit status on GitLab/Gitea/Forgejo), optionally commenting on a pull/merge request. Confidential-disclosure projects (public repositories by default) receive only the neutral verdict plus a link back to HEXU; violation detail never leaves HEXU. Read-only providers return 409 provider_write_unsupported. Set pr_gate_enabled to opt the project into automatic gating on CI ingest. */
+        /** @description Publish the latest policy evaluation verdict for a commit as a native GitHub Check Run (or a commit status on GitLab/Gitea/Forgejo), optionally commenting on a pull/merge request. Confidential-disclosure projects (public repositories by default) receive only the neutral verdict plus a link back to Parcelot; violation detail never leaves Parcelot. Read-only providers return 409 provider_write_unsupported. Set pr_gate_enabled to opt the project into automatic gating on CI ingest. */
         post: operations["publishProjectGate"];
         delete?: never;
         options?: never;
@@ -2382,7 +2416,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Settings and per-ecosystem sync state of the opt-in local OSV mirror (HEXU_OSV_MIRROR_ECOSYSTEMS). The mirror holds public advisory data shared by every organisation. */
+        /** @description Settings and per-ecosystem sync state of the opt-in local OSV mirror (PARCELOT_OSV_MIRROR_ECOSYSTEMS, legacy HEXU_OSV_MIRROR_ECOSYSTEMS). The mirror holds public advisory data shared by every organisation. */
         get: operations["getOSVMirrorStatus"];
         put?: never;
         post?: never;
@@ -2837,6 +2871,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["cancelUpdateRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/upgrade-confidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Factual upgrade-confidence signals for one package upgrade: semver distance, target release age (registry timestamp, cached), and whether the same upgrade has a PR opened or merged in another tracked repository. Facts only; unknown fields stay null/empty. */
+        get: operations["getUpgradeConfidence"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3575,7 +3626,7 @@ export interface components {
             /** Format: uuid */
             org_id: string;
             /** @enum {string} */
-            ecosystem: "npm" | "golang" | "pypi" | "cargo";
+            ecosystem: "npm" | "golang" | "pypi" | "cargo" | "maven" | "gem" | "composer" | "nuget" | "pub" | "docker" | "githubactions" | "terraform";
             namespace: string;
             name: string;
             version: string;
@@ -3609,6 +3660,38 @@ export interface components {
             total_packages: number;
             vulnerable_packages: number;
             ecosystems: components["schemas"]["DependencyEcosystemCount"][];
+        };
+        DependencyPackageGroup: {
+            ecosystem: string;
+            namespace: string;
+            name: string;
+            version_count: number;
+            project_count: number;
+            occurrences: number;
+            direct_count: number;
+            transitive_count: number;
+            unknown_count: number;
+            vuln_count: number;
+            max_severity: string;
+            kev_exploited: boolean;
+            sprawled: boolean;
+            /** Format: date-time */
+            last_updated_at: string;
+            versions: components["schemas"]["DependencyIndexEntry"][];
+        };
+        DependencyPackageEcosystemCount: {
+            ecosystem: string;
+            packages: number;
+            versions: number;
+            vulnerable: number;
+            sprawled: number;
+        };
+        DependencyPackageIndexSummary: {
+            total_packages: number;
+            total_versions: number;
+            vulnerable_packages: number;
+            sprawled_packages: number;
+            ecosystems: components["schemas"]["DependencyPackageEcosystemCount"][];
         };
         DependencyOccurrence: {
             /** Format: uuid */
@@ -3890,6 +3973,8 @@ export interface components {
             events: ("scan.succeeded" | "scan.failed" | "intel.kev_matched" | "intel.malicious_detected" | "risk_acceptance.expiring" | "policy.sla_breached" | "digest.summary")[];
             /** @enum {string} */
             min_severity: "info" | "warning" | "error" | "critical";
+            /** @description Optional CODEOWNERS owner filter for routing; empty matches all owners. */
+            owner?: string;
             /** Format: uuid */
             created_by: string | null;
             /** Format: date-time */
@@ -3912,6 +3997,8 @@ export interface components {
              * @enum {string}
              */
             min_severity: "info" | "warning" | "error" | "critical";
+            /** @description Optional CODEOWNERS owner filter for routing; empty matches all owners. */
+            owner?: string;
         };
         NotificationDelivery: {
             /** Format: uuid */
@@ -4095,6 +4182,19 @@ export interface components {
                 warnings?: string[];
             } | null;
         };
+        ScanCoverageFile: {
+            path: string;
+            kind?: string;
+            reason: string;
+        };
+        /** @description Structured file coverage from the scan. Counts equal the listed entries. */
+        ScanCoverage: {
+            files_read: number;
+            files_skipped: number;
+            files_failed: number;
+            skipped: components["schemas"]["ScanCoverageFile"][];
+            failed: components["schemas"]["ScanCoverageFile"][];
+        };
         ScanEvidence: {
             /** Format: uuid */
             scan_run_id: string;
@@ -4110,6 +4210,9 @@ export interface components {
             finding_count: number;
             truncated: boolean;
             warnings: string[];
+            coverage: components["schemas"]["ScanCoverage"];
+            /** @description Files that could not be read or parsed; incomplete repositories are never shown clean. */
+            incomplete_file_count: number;
             /** Format: date-time */
             finished_at: string;
             /** @description Git commit the evidence describes; empty when unknown. Never an archive digest. */
@@ -4411,6 +4514,8 @@ export interface components {
             package_version: string;
             ecosystem: string;
             source_path: string;
+            /** @description CODEOWNERS owner for source_path */
+            owner?: string;
             assessment?: components["schemas"]["FindingAssessment"];
         };
         ScanRangeEvent: {
@@ -4581,6 +4686,8 @@ export interface components {
             package_version: string;
             ecosystem: string;
             source_path: string;
+            /** @description CODEOWNERS owner for source_path */
+            owner?: string;
             assessment?: components["schemas"]["FindingAssessment"];
             intelligence?: components["schemas"]["FindingIntelligenceSummary"];
         };
@@ -4618,6 +4725,7 @@ export interface components {
             kev_exploited_findings: number;
             assessed_findings: number;
             active_assessments: number;
+            incomplete_projects: number;
         };
         PortfolioProjectRow: {
             /** Format: uuid */
@@ -4644,6 +4752,8 @@ export interface components {
             kev_exploited: number;
             assessed: number;
             truncated: boolean;
+            /** @description Files the latest dependency scan could not read or parse. */
+            incomplete_file_count: number;
         };
         PortfolioEcosystemRow: {
             ecosystem: string;
@@ -4759,6 +4869,51 @@ export interface components {
             package_name: string;
             target_version: string;
             source_path: string;
+        };
+        SemverDistance: {
+            /** @enum {string} */
+            update_type: "major" | "minor" | "patch" | "none" | "downgrade" | "unknown";
+            from_version: string;
+            to_version: string;
+            from_major: number;
+            from_minor: number;
+            from_patch: number;
+            to_major: number;
+            to_minor: number;
+            to_patch: number;
+            majors_behind: number;
+            minors_behind: number;
+            patches_behind: number;
+            parseable: boolean;
+        };
+        ReleaseInfo: {
+            ecosystem: string;
+            package_name: string;
+            version: string;
+            /** Format: date-time */
+            released_at: string | null;
+            source: string;
+        };
+        OtherRepositoryRecord: {
+            /** Format: uuid */
+            project_id: string;
+            repo_full_name: string;
+            /** @enum {string} */
+            status: "pr_opened" | "merged";
+            pr_url: string;
+            /** Format: date-time */
+            recorded_at: string | null;
+            /** @enum {string} */
+            source: "update_requests" | "github_automation_items";
+        };
+        UpgradeConfidenceFacts: {
+            ecosystem: string;
+            package_name: string;
+            from_version: string;
+            to_version: string;
+            semver_distance: components["schemas"]["SemverDistance"];
+            release_age: components["schemas"]["ReleaseInfo"] | null;
+            other_repositories: components["schemas"]["OtherRepositoryRecord"][];
         };
         UpdatePlanArtifact: {
             /** @enum {string} */
@@ -5265,6 +5420,52 @@ export interface components {
             resolved_at: string;
             /** Format: date-time */
             updated_at: string;
+            environments?: string[];
+            production?: boolean;
+            deployments?: components["schemas"]["DeploymentRef"][];
+        };
+        DeploymentRef: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id: string;
+            project_name: string;
+            source_path: string;
+            workload: string;
+            /** @enum {string} */
+            environment: "production" | "staging" | "development" | "unknown";
+        };
+        Deployment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            org_id: string;
+            /** Format: uuid */
+            project_id: string;
+            project_name: string;
+            repo_full_name: string;
+            source_path: string;
+            workload: string;
+            /** @enum {string} */
+            environment: "production" | "staging" | "development" | "unknown";
+            image_reference: string;
+            image_repository: string;
+            image_tag: string;
+            image_digest: string;
+            matched_digest?: string;
+            matched_tag?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        DeploymentListResponse: {
+            deployments: components["schemas"]["Deployment"][];
+            page: {
+                limit: number;
+                offset: number;
+                total: number;
+            };
         };
         RegistryImageListResponse: {
             images: components["schemas"]["RegistryImageDigest"][];
@@ -6399,6 +6600,16 @@ export interface components {
             secrets?: components["schemas"]["CIIngestObservation"][];
             misconfigs?: components["schemas"]["CIIngestObservation"][];
             warnings?: string[];
+            coverage?: components["schemas"]["ScanCoverage"];
+            /** @description When true */
+            allow_incomplete?: boolean;
+        };
+        /** @description Whether an upload counts toward project posture and, when it does not, the branch and default branch explanation. */
+        ScanPosture: {
+            counts_toward_posture: boolean;
+            branch: string;
+            default_branch: string;
+            notice: string;
         };
         CIIngestResponse: {
             project: components["schemas"]["Project"];
@@ -6416,17 +6627,20 @@ export interface components {
                 passed: boolean;
                 blocking_count: number;
                 suppressed_by_vex: number;
+                incomplete_files: number;
+                incomplete_blocked: boolean;
             };
+            posture: components["schemas"]["ScanPosture"];
             project_url: string;
             scan_url: string;
         };
         /**
-         * @description Where the severity came from. advisory is the advisory database's own rating, cvss is computed from a CVSS vector, affected is a per-package rating, alias is taken from an alias record, and informational marks notices (unmaintained, unsound) ranked LOW. estimated_category is HEXU's estimate from the RustSec category when no upstream rating exists; it never claims CRITICAL. malicious_package is HEXU's CRITICAL rating for OSV malicious-package reports (MAL-), which carry none. Empty means no rating exists or the finding predates source tracking.
+         * @description Where the severity came from. advisory is the advisory database's own rating, cvss is computed from a CVSS vector, affected is a per-package rating, alias is taken from an alias record, and informational marks notices (unmaintained, unsound) ranked LOW. estimated_category is Parcelot's estimate from the RustSec category when no upstream rating exists; it never claims CRITICAL. malicious_package is Parcelot's CRITICAL rating for OSV malicious-package reports (MAL-), which carry none. Empty means no rating exists or the finding predates source tracking.
          * @enum {string}
          */
         SeveritySource: "" | "advisory" | "cvss" | "affected" | "alias" | "informational" | "estimated_category" | "malicious_package";
         /**
-         * @description How the vulnerable package is used, from its scan package's dependency groups. runtime means it ships with the application (runtime, optional, or peer dependency). development means every group is development, test, or build. unknown means the scan recorded no groups or an unknown group, so HEXU does not claim either.
+         * @description How the vulnerable package is used, from its scan package's dependency groups. runtime means it ships with the application (runtime, optional, or peer dependency). development means every group is development, test, or build. unknown means the scan recorded no groups or an unknown group, so Parcelot does not claim either.
          * @enum {string}
          */
         Exposure: "runtime" | "development" | "unknown";
@@ -6435,6 +6649,11 @@ export interface components {
          * @enum {string}
          */
         Reachability: "reachable" | "imported" | "unreachable" | "unknown";
+        /**
+         * @description Deployment environment extracted from repository Docker Compose or Kubernetes configuration. production means the project deploys to a production environment; unknown means no deployment configuration was found or the environment could not be determined.
+         * @enum {string}
+         */
+        Environment: "production" | "staging" | "development" | "unknown";
         SupplyChainSignal: {
             /** Format: uuid */
             id: string;
@@ -6495,8 +6714,14 @@ export interface components {
             package_version: string;
             ecosystem: string;
             source_path: string;
+            /** @description CODEOWNERS owner for source_path */
+            owner?: string;
             dependency_groups: string[];
             exposure: components["schemas"]["Exposure"];
+            /** @description Deployment environments of the finding's project */
+            environments: components["schemas"]["Environment"][];
+            /** @description True when the finding's project has at least one production deployment. */
+            production: boolean;
             /** Format: date-time */
             finished_at: string;
             kev_exploited: boolean;
@@ -6506,7 +6731,7 @@ export interface components {
             assessment_state: string;
             /**
              * Format: date-time
-             * @description Set when the active assessment is time-boxed, such as an @hexu ignore deferral.
+             * @description Set when the active assessment is time-boxed, such as an @parcelot ignore deferral.
              */
             assessment_expires_at?: string;
             open_pr_url: string;
@@ -6531,6 +6756,10 @@ export interface components {
             reachability_imported: number;
             reachability_unreachable: number;
             reachability_unknown: number;
+            environment_production: number;
+            environment_staging: number;
+            environment_development: number;
+            environment_unknown: number;
         };
         PortfolioEcosystemStat: {
             ecosystem: string;
@@ -6560,6 +6789,10 @@ export interface components {
             reachability_imported: number;
             reachability_unreachable: number;
             reachability_unknown: number;
+            environment_production: number;
+            environment_staging: number;
+            environment_development: number;
+            environment_unknown: number;
         };
         PortfolioPackageGroup: {
             key: string;
@@ -6572,6 +6805,10 @@ export interface components {
             package_purl: string;
             source_path: string;
             exposure: components["schemas"]["Exposure"];
+            /** @description Deployment environments of the package's project */
+            environments: components["schemas"]["Environment"][];
+            /** @description True when the package's project has at least one production deployment. */
+            production: boolean;
             reachability: components["schemas"]["Reachability"];
             reachability_source: string;
             finding_count: number;
@@ -6642,7 +6879,7 @@ export interface components {
             disclosure?: components["schemas"]["AutomationDisclosure"];
         };
         /**
-         * @description How much vulnerability detail HEXU writes to GitHub. confidential opens fix PRs that read as dependency bumps (no advisory IDs, severities, KEV or EPSS, or security labels) and opens no tracking issues; open HEXU issues are rewritten and closed. public writes full detail. auto (default) is confidential for public repositories and public for private ones.
+         * @description How much vulnerability detail Parcelot writes to GitHub. confidential opens fix PRs that read as dependency bumps (no advisory IDs, severities, KEV or EPSS, or security labels) and opens no tracking issues; open Parcelot issues are rewritten and closed. public writes full detail. auto (default) is confidential for public repositories and public for private ones.
          * @enum {string}
          */
         AutomationDisclosure: "auto" | "public" | "confidential";
@@ -6754,7 +6991,7 @@ export interface components {
             opened_issues: number;
             updated_issues: number;
             skipped: number;
-            /** @description Open HEXU issues closed and PRs neutralized because the project is confidential */
+            /** @description Open Parcelot issues closed and PRs neutralized because the project is confidential */
             redacted: number;
             errors: string[];
         };
@@ -9237,7 +9474,7 @@ export interface operations {
     dependencyIndex: {
         parameters: {
             query?: {
-                ecosystem?: "npm" | "golang" | "pypi" | "cargo" | "maven" | "gem" | "composer";
+                ecosystem?: "npm" | "golang" | "pypi" | "cargo" | "maven" | "gem" | "composer" | "nuget" | "pub" | "docker" | "githubactions" | "terraform";
                 project_id?: string;
                 relationship?: "direct" | "transitive" | "unknown";
                 q?: string;
@@ -9271,6 +9508,54 @@ export interface operations {
                 };
             };
             /** @description Invalid ecosystem or pagination */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    dependencyPackages: {
+        parameters: {
+            query?: {
+                ecosystem?: "npm" | "golang" | "pypi" | "cargo" | "maven" | "gem" | "composer" | "nuget" | "pub" | "docker" | "githubactions" | "terraform";
+                project_id?: string;
+                relationship?: "direct" | "transitive" | "unknown";
+                q?: string;
+                vulnerable_only?: boolean;
+                kev_only?: boolean;
+                sprawl_only?: boolean;
+                sort?: "projects" | "vulns" | "occurrences" | "name";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Package identity page with versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        packages: components["schemas"]["DependencyPackageGroup"][];
+                        summary: components["schemas"]["DependencyPackageIndexSummary"];
+                        page: {
+                            limit: number;
+                            offset: number;
+                            total: number;
+                        };
+                    };
+                };
+            };
+            /** @description Invalid ecosystem */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -9880,6 +10165,41 @@ export interface operations {
                     "application/json": components["schemas"]["APIError"];
                 };
             };
+        };
+    };
+    listDeployments: {
+        parameters: {
+            query?: {
+                environment?: "production" | "staging" | "development" | "unknown";
+                project_id?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deployments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentListResponse"];
+                };
+            };
+            /** @description Invalid filter or pagination */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     listRegistryImages: {
@@ -11902,7 +12222,8 @@ export interface operations {
                 source_path?: string;
                 exposure?: components["schemas"]["Exposure"];
                 reachability?: components["schemas"]["Reachability"];
-                sort?: "risk" | "epss" | "severity" | "package" | "repo";
+                environment?: components["schemas"]["Environment"];
+                sort?: "risk" | "epss" | "severity" | "package" | "repo" | "environment";
                 format?: "json" | "csv";
                 q?: string;
                 limit?: number;
@@ -11958,7 +12279,8 @@ export interface operations {
                 source_path?: string;
                 exposure?: components["schemas"]["Exposure"];
                 reachability?: components["schemas"]["Reachability"];
-                sort?: "risk" | "impact" | "epss" | "package";
+                environment?: components["schemas"]["Environment"];
+                sort?: "risk" | "impact" | "epss" | "package" | "environment";
                 q?: string;
                 limit?: number;
                 offset?: number;
@@ -12012,7 +12334,8 @@ export interface operations {
                 source_path?: string;
                 exposure?: components["schemas"]["Exposure"];
                 reachability?: components["schemas"]["Reachability"];
-                sort?: "risk" | "repos" | "packages" | "epss" | "advisory";
+                environment?: components["schemas"]["Environment"];
+                sort?: "risk" | "repos" | "packages" | "epss" | "advisory" | "environment";
                 q?: string;
                 limit?: number;
                 offset?: number;
@@ -12604,6 +12927,7 @@ export interface operations {
                             offset: number;
                             total: number;
                         };
+                        posture?: components["schemas"]["ScanPosture"] | null;
                     };
                 };
             };
@@ -15283,6 +15607,43 @@ export interface operations {
             };
             /** @description Update request cannot be cancelled in its current state */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getUpgradeConfidence: {
+        parameters: {
+            query: {
+                ecosystem: string;
+                package_name: string;
+                from_version: string;
+                to_version: string;
+                exclude_project_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Upgrade confidence facts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        facts: components["schemas"]["UpgradeConfidenceFacts"];
+                    };
+                };
+            };
+            /** @description Missing or invalid query parameters */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/deps"
+	"github.com/dvorinka/parcelot/internal/deps"
 )
 
 func deduplicateCIScanPackages(pkgs []Package) []Package {
@@ -133,6 +133,12 @@ type Options struct {
 	GovulncheckPath string
 	// GovulncheckData optionally supplies govulncheck JSON in memory.
 	GovulncheckData []byte
+	// PriorReport optionally supplies a previous scan report for incremental
+	// rescans. When set and usable, dependency files whose SHA-256
+	// content digest matches the prior report reuse prior packages and
+	// findings instead of re-parsing and re-querying OSV. Falls back to a
+	// full scan when the prior report is missing, corrupt, or incompatible.
+	PriorReport *Report
 }
 
 // SeveritySummary aggregates active severity counts across vulnerabilities,
@@ -159,32 +165,89 @@ type ReportSummary struct {
 	Severity          SeveritySummary `json:"severity"`
 }
 
-// GateResult summarizes policy pass/fail evaluation and CI process exit code.
-type GateResult struct {
-	FailOn        string `json:"fail_on,omitempty"`
-	Passed        bool   `json:"passed"`
-	BlockingCount int    `json:"blocking_count"`
-	ExitCode      int    `json:"exit_code"`
+// CoverageFile records one dependency file that could not be read or parsed.
+// Failed means reading or parsing returned an error; Skipped means a
+// recognized dependency format has no high-confidence parser yet.
+type CoverageFile struct {
+	Path   string `json:"path"`
+	Kind   string `json:"kind,omitempty"`
+	Reason string `json:"reason"`
 }
 
-// Report is HEXU's complete deterministic CI scan result payload.
+// Coverage is the structured file-level coverage of one scan. Additive: older
+// consumers ignore it, and the counts always equal the listed entries.
+type Coverage struct {
+	FilesRead    int            `json:"files_read"`
+	FilesSkipped int            `json:"files_skipped"`
+	FilesFailed  int            `json:"files_failed"`
+	Skipped      []CoverageFile `json:"skipped"`
+	Failed       []CoverageFile `json:"failed"`
+}
+
+// IncompleteFiles counts every file that could not contribute evidence.
+func (c Coverage) IncompleteFiles() int { return len(c.Failed) + len(c.Skipped) }
+
+// LockfileIncomplete reports whether any incomplete file is a lockfile.
+func (c Coverage) LockfileIncomplete() bool {
+	for _, f := range append(append([]CoverageFile{}, c.Failed...), c.Skipped...) {
+		if f.Kind == "lockfile" {
+			return true
+		}
+	}
+	return false
+}
+
+// GateResult summarizes policy pass/fail evaluation and CI process exit code.
+type GateResult struct {
+	FailOn            string `json:"fail_on,omitempty"`
+	Passed            bool   `json:"passed"`
+	BlockingCount     int    `json:"blocking_count"`
+	IncompleteFiles   int    `json:"incomplete_files"`
+	IncompleteBlocked bool   `json:"incomplete_blocked,omitempty"`
+	ExitCode          int    `json:"exit_code"`
+}
+
+// Report is Parcelot's complete deterministic CI scan result payload.
 type Report struct {
-	Schema       string        `json:"schema"`
-	GeneratedAt  string        `json:"generated_at"`
-	Offline      bool          `json:"offline"`
-	Repo         string        `json:"repo,omitempty"`
-	Provider     string        `json:"provider,omitempty"`
-	Branch       string        `json:"branch,omitempty"`
-	CommitSHA    string        `json:"commit_sha,omitempty"`
-	DashboardURL string        `json:"dashboard_url,omitempty"`
-	Manifests    []string      `json:"manifests"`
-	Packages     []Package     `json:"packages"`
-	Findings     []Finding     `json:"findings"`
-	Secrets      []Observation `json:"secrets"`
-	Misconfigs   []Observation `json:"misconfigs"`
-	Warnings     []string      `json:"warnings,omitempty"`
-	Summary      ReportSummary `json:"summary"`
-	Gate         GateResult    `json:"gate"`
+	Schema        string        `json:"schema"`
+	GeneratedAt   string        `json:"generated_at"`
+	Offline       bool          `json:"offline"`
+	Repo          string        `json:"repo,omitempty"`
+	Provider      string        `json:"provider,omitempty"`
+	Branch        string        `json:"branch,omitempty"`
+	CommitSHA     string        `json:"commit_sha,omitempty"`
+	DashboardURL  string        `json:"dashboard_url,omitempty"`
+	Manifests     []string      `json:"manifests"`
+	Packages      []Package     `json:"packages"`
+	Findings      []Finding     `json:"findings"`
+	Secrets       []Observation `json:"secrets"`
+	Misconfigs    []Observation `json:"misconfigs"`
+	Warnings      []string      `json:"warnings,omitempty"`
+	PostureNotice string        `json:"posture_notice,omitempty"`
+	Coverage      Coverage      `json:"coverage"`
+	Summary       ReportSummary `json:"summary"`
+	Gate          GateResult    `json:"gate"`
+	// FileDigests records the SHA-256 content digest of every recognized
+	// dependency file read during the scan, keyed by repository-relative
+	// path. Additive: older consumers ignore it. Enables incremental
+	// rescan by detecting which workspaces changed since a prior scan.
+	FileDigests map[string]string `json:"file_digests,omitempty"`
+	// FileWarnings records parser warnings per dependency file, keyed by
+	// repository-relative path. Additive: older consumers ignore it. Enables
+	// incremental rescan to reproduce prior warnings for reused files.
+	FileWarnings map[string][]string `json:"file_warnings,omitempty"`
+	// Incremental describes how this scan reused prior results. Nil for a
+	// full scan; set when PriorReport was supplied and usable.
+	Incremental *IncrementalInfo `json:"incremental,omitempty"`
+}
+
+// IncrementalInfo records how an incremental scan reused prior results.
+type IncrementalInfo struct {
+	ReusedWorkspaces    int    `json:"reused_workspaces"`
+	RescannedWorkspaces int    `json:"rescanned_workspaces"`
+	ReusedFiles         int    `json:"reused_files"`
+	RescannedFiles      int    `json:"rescanned_files"`
+	FallbackReason      string `json:"fallback_reason,omitempty"`
 }
 
 var supportedDependencyFiles = map[string]string{
@@ -304,7 +367,7 @@ func misconfigObservationsForFile(rel, base string, raw []byte, cfg Config) []Ob
 	return nil
 }
 
-// ScanDirectory executes HEXU's self-contained dependency, OSV vulnerability,
+// ScanDirectory executes Parcelot's self-contained dependency, OSV vulnerability,
 // redacted secret, misconfiguration, OpenVEX, and baseline analysis over opts.Root.
 func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 	root := strings.TrimSpace(opts.Root)
@@ -369,12 +432,17 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 		Findings:     []Finding{},
 		Secrets:      []Observation{},
 		Misconfigs:   []Observation{},
+		Coverage: Coverage{
+			Skipped: []CoverageFile{},
+			Failed:  []CoverageFile{},
+		},
 	}
 
 	var manifests []string
 	var warnings []string
 	var pkgs []Package
 	var goModules []goModule
+	pomFiles := map[string][]byte{}
 	jsPreferredByDir := map[string]string{}
 	// yarn.lock and Cargo.lock record no dependency scope; keep them and their
 	// manifests so the lockfile graph can derive one after the walk.
@@ -386,6 +454,68 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 	// eligibility rules it satisfies.
 	var secretObs []Observation
 	var misconfigObs []Observation
+
+	// Incremental rescan state. When opts.PriorReport is usable,
+	// dependency files whose SHA-256 digest matches the prior report skip
+	// re-parsing and reuse prior packages for the same source path. All
+	// post-walk processing (POM resolution, graph scopes, dedup, authoritative
+	// filtering, OSV, VEX, baseline, gate) re-runs on the merged set exactly
+	// as in a full scan, so incremental and full scans produce identical
+	// normalized results.
+	fileDigests := map[string]string{}
+	fileWarnings := map[string][]string{}
+	var incrementalInfo *IncrementalInfo
+	priorPackagesByPath := map[string][]Package{}
+	priorManifestSet := map[string]bool{}
+	incrementalActive := false
+	if opts.PriorReport != nil {
+		prior := opts.PriorReport
+		switch {
+		case prior.Schema != "hexu.ciscan.v1":
+			incrementalInfo = &IncrementalInfo{FallbackReason: "prior report schema is not hexu.ciscan.v1"}
+		case len(prior.FileDigests) == 0:
+			incrementalInfo = &IncrementalInfo{FallbackReason: "prior report has no file digests"}
+		case opts.OnlyNew:
+			incrementalInfo = &IncrementalInfo{FallbackReason: "incremental rescan is not supported with only-new baseline filtering"}
+		default:
+			incrementalActive = true
+			incrementalInfo = &IncrementalInfo{}
+			for _, p := range prior.Packages {
+				priorPackagesByPath[p.SourcePath] = append(priorPackagesByPath[p.SourcePath], p)
+			}
+			for _, rel := range prior.Manifests {
+				priorManifestSet[rel] = true
+			}
+		}
+	}
+	type workspaceIncrementalStats struct {
+		reusedFiles    int
+		rescannedFiles int
+	}
+	workspaceStats := map[string]*workspaceIncrementalStats{}
+	markIncrementalFile := func(rel string, reused bool) {
+		if !incrementalActive {
+			return
+		}
+		dir := workspaceDir(rel)
+		st := workspaceStats[dir]
+		if st == nil {
+			st = &workspaceIncrementalStats{}
+			workspaceStats[dir] = st
+		}
+		if reused {
+			st.reusedFiles++
+			incrementalInfo.ReusedFiles++
+		} else {
+			st.rescannedFiles++
+			incrementalInfo.RescannedFiles++
+		}
+	}
+	priorSuccessful := func(rel string, digest string) bool {
+		return incrementalActive &&
+			priorManifestSet[rel] &&
+			opts.PriorReport.FileDigests[rel] == digest
+	}
 
 	err = filepath.WalkDir(absRoot, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -433,8 +563,13 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 		if err != nil {
 			if recognized {
 				warnings = append(warnings, fmt.Sprintf("read %s: %v", rel, err))
+				report.Coverage.Failed = append(report.Coverage.Failed, CoverageFile{Path: rel, Kind: sourceType, Reason: err.Error()})
 			}
 			return nil
+		}
+		if recognized {
+			report.Coverage.FilesRead++
+			fileDigests[rel] = computeFileDigest(raw)
 		}
 		if secretEligible && bytes.IndexByte(raw, 0) < 0 {
 			secretObs = append(secretObs, secretObservationsForFile(rel, raw, cfg)...)
@@ -454,16 +589,50 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 		if deps.IsGraphScopeInput(rel) {
 			graphFiles[rel] = raw
 		}
+		if strings.EqualFold(filepath.Base(rel), "pom.xml") {
+			pomFiles[rel] = raw
+			return nil
+		}
+		// Incremental rescan: when the prior report recorded the same
+		// content digest for this exact file, skip re-parsing and reuse the
+		// prior packages and parser warnings for this source path. Cross-file
+		// concerns (go.mod detection, graph scope inputs, JS lockfile
+		// preference) are still collected above so post-walk processing sees
+		// identical inputs.
+		if incrementalActive {
+			if priorSuccessful(rel, fileDigests[rel]) {
+				pkgs = append(pkgs, priorPackagesByPath[rel]...)
+				manifests = append(manifests, rel)
+				if priorWarns, hasWarns := opts.PriorReport.FileWarnings[rel]; hasWarns {
+					warnings = append(warnings, priorWarns...)
+					fileWarnings[rel] = priorWarns
+				}
+				markIncrementalFile(rel, true)
+				if strings.EqualFold(d.Name(), "go.mod") {
+					goModules = append(goModules, goModule{
+						rel: rel, dir: filepath.Dir(path), sourceType: sourceType, minimum: deps.GoModToolchainMinimum(raw),
+					})
+				}
+				return nil
+			}
+			markIncrementalFile(rel, false)
+		}
 		parsed, err := deps.Parse(rel, raw)
 		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("parse %s: %v", rel, err))
+			report.Coverage.Failed = append(report.Coverage.Failed, CoverageFile{Path: rel, Kind: sourceType, Reason: err.Error()})
 			return nil
 		}
 		if !parsed.Supported {
+			warnings = append(warnings, parsed.Warnings...)
+			report.Coverage.Skipped = append(report.Coverage.Skipped, CoverageFile{Path: rel, Kind: sourceType, Reason: "no high-confidence parser yet"})
 			return nil
 		}
 		manifests = append(manifests, rel)
 		warnings = append(warnings, parsed.Warnings...)
+		if len(parsed.Warnings) > 0 {
+			fileWarnings[rel] = parsed.Warnings
+		}
 		if strings.EqualFold(d.Name(), "go.mod") {
 			goModules = append(goModules, goModule{
 				rel: rel, dir: filepath.Dir(path), sourceType: sourceType, minimum: deps.GoModToolchainMinimum(raw),
@@ -497,6 +666,85 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
+	if len(pomFiles) > 0 {
+		pomPaths := make([]string, 0, len(pomFiles))
+		for rel := range pomFiles {
+			pomPaths = append(pomPaths, rel)
+		}
+		sort.Strings(pomPaths)
+		// Maven resolution is cross-file (parents and modules can live in
+		// different directories), so reuse prior resolved POM output only when
+		// the complete POM file set and every POM digest match the prior run.
+		// If any POM changed, added, deleted or failed before, resolve all.
+		pomReuse := incrementalActive && len(pomPaths) > 0
+		if pomReuse {
+			priorPOMs := 0
+			for rel := range opts.PriorReport.FileDigests {
+				if strings.EqualFold(filepath.Base(rel), "pom.xml") {
+					priorPOMs++
+				}
+			}
+			if priorPOMs != len(pomPaths) {
+				pomReuse = false
+			}
+			for _, rel := range pomPaths {
+				if !priorSuccessful(rel, fileDigests[rel]) {
+					pomReuse = false
+					break
+				}
+			}
+		}
+		if pomReuse {
+			for _, rel := range pomPaths {
+				manifests = append(manifests, rel)
+				pkgs = append(pkgs, priorPackagesByPath[rel]...)
+				if priorWarns, hasWarns := opts.PriorReport.FileWarnings[rel]; hasWarns {
+					warnings = append(warnings, priorWarns...)
+					fileWarnings[rel] = priorWarns
+				}
+				markIncrementalFile(rel, true)
+			}
+		} else {
+			pomResults, pomErrs := deps.ResolvePOMFiles(pomFiles)
+			for _, rel := range pomPaths {
+				markIncrementalFile(rel, false)
+				if parseErr := pomErrs[rel]; parseErr != nil {
+					warnings = append(warnings, fmt.Sprintf("parse %s: %v", rel, parseErr))
+					report.Coverage.Failed = append(report.Coverage.Failed, CoverageFile{Path: rel, Kind: "manifest", Reason: parseErr.Error()})
+					continue
+				}
+				parsed := pomResults[rel]
+				manifests = append(manifests, rel)
+				warnings = append(warnings, parsed.Warnings...)
+				if len(parsed.Warnings) > 0 {
+					fileWarnings[rel] = parsed.Warnings
+				}
+				for _, dep := range parsed.Dependencies {
+					fullName := dep.Name
+					if dep.Namespace != "" {
+						fullName = dep.Namespace + "/" + dep.Name
+					}
+					var groups []string
+					if dep.Scope != "" {
+						groups = []string{dep.Scope}
+					}
+					ecosystem := dep.Ecosystem
+					if ecosystem == "" {
+						ecosystem = EcosystemFromPURL(dep.PURL)
+					}
+					pkgs = append(pkgs, Package{
+						Ecosystem:        NormalizeEcosystemName(ecosystem),
+						Name:             fullName,
+						Version:          dep.Version,
+						PURL:             dep.PURL,
+						SourcePath:       rel,
+						SourceType:       "manifest",
+						DependencyGroups: groups,
+					})
+				}
+			}
+		}
+	}
 	if opts.ScanVulns && len(goModules) > 0 {
 		lookup := opts.GoVersion
 		if lookup == nil {
@@ -513,6 +761,10 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 		}
 	}
 
+	sort.Slice(report.Coverage.Failed, func(i, j int) bool { return report.Coverage.Failed[i].Path < report.Coverage.Failed[j].Path })
+	sort.Slice(report.Coverage.Skipped, func(i, j int) bool { return report.Coverage.Skipped[i].Path < report.Coverage.Skipped[j].Path })
+	report.Coverage.FilesFailed = len(report.Coverage.Failed)
+	report.Coverage.FilesSkipped = len(report.Coverage.Skipped)
 	sort.Strings(manifests)
 	sort.Slice(pkgs, func(i, j int) bool {
 		if pkgs[i].SourcePath != pkgs[j].SourcePath {
@@ -715,19 +967,42 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 
 	report.Warnings = dedupeSortedStrings(warnings)
 	report.Summary = summary
+	incompleteFiles := report.Coverage.IncompleteFiles()
+	incompleteBlocked := !cfg.AllowIncomplete && report.Coverage.LockfileIncomplete()
 	report.Gate = GateResult{
-		FailOn:        cfg.FailOn,
-		Passed:        failRank == 0 || blocking == 0,
-		BlockingCount: blocking,
-		ExitCode:      0,
+		FailOn:            cfg.FailOn,
+		Passed:            (failRank == 0 || blocking == 0) && !incompleteBlocked,
+		BlockingCount:     blocking,
+		IncompleteFiles:   incompleteFiles,
+		IncompleteBlocked: incompleteBlocked,
+		ExitCode:          0,
 	}
 	if !report.Gate.Passed {
 		report.Gate.ExitCode = 2
 	}
+	if len(fileDigests) > 0 {
+		report.FileDigests = fileDigests
+	}
+	if len(fileWarnings) > 0 {
+		report.FileWarnings = fileWarnings
+	}
+	if incrementalInfo != nil {
+		if incrementalActive {
+			for _, st := range workspaceStats {
+				switch {
+				case st.rescannedFiles > 0:
+					incrementalInfo.RescannedWorkspaces++
+				case st.reusedFiles > 0:
+					incrementalInfo.ReusedWorkspaces++
+				}
+			}
+		}
+		report.Incremental = incrementalInfo
+	}
 	return report, nil
 }
 
-// RenderJSON renders the canonical HEXU CI report with indentation.
+// RenderJSON renders the canonical Parcelot CI report with indentation.
 func RenderJSON(report Report) ([]byte, error) {
 	return json.MarshalIndent(report, "", "  ")
 }
@@ -865,7 +1140,7 @@ func RenderSARIF(report Report) ([]byte, error) {
 				"tool": map[string]any{
 					"driver": map[string]any{
 						"name":           "hexu",
-						"informationUri": "https://github.com/Dvorinka/hexu",
+						"informationUri": "https://github.com/dvorinka/parcelot",
 						"version":        "0.1.0",
 						"rules":          rules,
 					},
@@ -919,7 +1194,7 @@ func RenderSBOM(report Report, format string) ([]byte, error) {
 			"metadata": map[string]any{
 				"timestamp": report.GeneratedAt,
 				"tools": []map[string]string{
-					{"vendor": "HEXU", "name": "hexu-ci", "version": "0.1.0"},
+					{"vendor": "Parcelot", "name": "hexu-ci", "version": "0.1.0"},
 				},
 			},
 			"components": components,
@@ -970,9 +1245,15 @@ func RenderMarkdownSummary(report Report) string {
 	var b strings.Builder
 	gateLabel := "PASS"
 	if !report.Gate.Passed {
-		gateLabel = fmt.Sprintf("FAIL (%d blocking at %s+)", report.Gate.BlockingCount, strings.ToUpper(report.Gate.FailOn))
+		if report.Gate.IncompleteBlocked && report.Gate.BlockingCount == 0 {
+			gateLabel = fmt.Sprintf("FAIL (incomplete scan: %d files could not be read)", report.Coverage.IncompleteFiles())
+		} else if report.Gate.IncompleteBlocked {
+			gateLabel = fmt.Sprintf("FAIL (%d blocking at %s+ and incomplete scan: %d files could not be read)", report.Gate.BlockingCount, strings.ToUpper(report.Gate.FailOn), report.Coverage.IncompleteFiles())
+		} else {
+			gateLabel = fmt.Sprintf("FAIL (%d blocking at %s+)", report.Gate.BlockingCount, strings.ToUpper(report.Gate.FailOn))
+		}
 	}
-	b.WriteString("## HEXU Security Scan — " + gateLabel + "\n\n")
+	b.WriteString("## Parcelot Security Scan — " + gateLabel + "\n\n")
 	if report.Repo != "" || report.CommitSHA != "" {
 		fmt.Fprintf(&b, "- **Target**: `%s`", report.Repo)
 		if report.Branch != "" {
@@ -990,6 +1271,9 @@ func RenderMarkdownSummary(report Report) string {
 	if report.DashboardURL != "" {
 		fmt.Fprintf(&b, "- **Dashboard**: %s\n", report.DashboardURL)
 	}
+	if report.PostureNotice != "" {
+		fmt.Fprintf(&b, "- **Posture**: %s\n", report.PostureNotice)
+	}
 	fmt.Fprintf(&b, "- **Mode**: `%s`\n\n", map[bool]string{true: "offline", false: "osv-live"}[report.Offline])
 
 	b.WriteString("| Metric | Count |\n|---|---:|\n")
@@ -999,8 +1283,20 @@ func RenderMarkdownSummary(report Report) string {
 	fmt.Fprintf(&b, "| Suppressed by VEX / Ignore | %d |\n", report.Summary.SuppressedByVEX)
 	fmt.Fprintf(&b, "| Secrets (Redacted) | %d |\n", report.Summary.SecretsCount)
 	fmt.Fprintf(&b, "| Misconfigurations | %d |\n", report.Summary.MisconfigsCount)
-	fmt.Fprintf(&b, "| Critical / High / Medium / Low | %d / %d / %d / %d |\n\n",
-		report.Summary.Severity.Critical, report.Summary.Severity.High, report.Summary.Severity.Medium, report.Summary.Severity.Low)
+	fmt.Fprintf(&b, "| Critical / High / Medium / Low | %d / %d / %d / %d |\n", report.Summary.Severity.Critical, report.Summary.Severity.High, report.Summary.Severity.Medium, report.Summary.Severity.Low)
+	fmt.Fprintf(&b, "| Files Read / Skipped / Failed | %d / %d / %d |\n\n", report.Coverage.FilesRead, report.Coverage.FilesSkipped, report.Coverage.FilesFailed)
+
+	if report.Coverage.IncompleteFiles() > 0 {
+		fmt.Fprintf(&b, "### Incomplete scan: %d files could not be read\n\n", report.Coverage.IncompleteFiles())
+		b.WriteString("| File | Kind | Status | Reason |\n|---|---|---|---|\n")
+		for _, f := range report.Coverage.Failed {
+			fmt.Fprintf(&b, "| `%s` | %s | failed | %s |\n", f.Path, f.Kind, strings.ReplaceAll(f.Reason, "|", "\\|"))
+		}
+		for _, f := range report.Coverage.Skipped {
+			fmt.Fprintf(&b, "| `%s` | %s | skipped | %s |\n", f.Path, f.Kind, strings.ReplaceAll(f.Reason, "|", "\\|"))
+		}
+		b.WriteString("\n")
+	}
 
 	if report.Summary.VulnsActive > 0 {
 		b.WriteString("### Top Vulnerabilities\n\n")

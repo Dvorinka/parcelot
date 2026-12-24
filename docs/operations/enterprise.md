@@ -16,22 +16,22 @@ Providers are per-org database records (Settings -> SSO), not env vars:
 | `issuer_url`, `client_id`, `client_secret` | Standard OIDC discovery; the secret is AES-256-GCM sealed at rest and never returned by the API. |
 | `scopes` | Requested OIDC scopes (default `openid profile email`). |
 | `jit_enabled`, `default_role` | Just-in-time provisioning: first SSO login creates the user (and org membership) with the configured default role when JIT is on; otherwise unknown users are refused. |
-| `group_claim`, `group_team_map` | Map a claims-array group value (e.g. Keycloak `groups`, Okta groups) to HEXU teams, e.g. `{"hexu-admins":"<team-uuid>"}`. Membership is synced at login. |
+| `group_claim`, `group_team_map` | Map a claims-array group value (e.g. Keycloak `groups`, Okta groups) to Parcelot teams, e.g. `{"parcelot-admins":"<team-uuid>"}`. Membership is synced at login. |
 | `enabled` | Disabled providers cannot start flows. |
 
 Flow: authorization-code + PKCE (S256) with single-use, expiring
 `oidc_auth_states` (state, code verifier, nonce consumed atomically on
 callback). Works with Keycloak, Okta, Authentik, Microsoft Entra ID, and
 Google as generic OIDC issuers - register the redirect URI
-`https://<your-hexu>/api/v1/auth/oidc/{slug}/callback` (or the bare
+`https://<your-parcelot>/api/v1/auth/oidc/{slug}/callback` (or the bare
 `/api/v1/auth/oidc/callback` form the handler also accepts) with the
-provider. ` HEXU_PUBLIC_URL` must be the public HTTPS base.
+provider. ` PARCELOT_PUBLIC_URL` must be the public HTTPS base.
 
 ## Sessions
 
 Cookie sessions (hashed, opaque) are inventoried per user
 (`GET /api/v1/auth/sessions`): revoke one session or all other sessions
-from Settings/Account. `HEXU_SESSION_TTL` defaults to 14 days. API tokens
+from Settings/Account. `PARCELOT_SESSION_TTL` defaults to 14 days. API tokens
 are scoped (`read`/`write`/`admin`/`agent:write`), hashed at rest, and
 show `last_used_at`; token scopes are enforced server-side on every route.
 
@@ -73,8 +73,9 @@ project and feed Phase 8 PR gating comments.
 Bulk risk acceptances (`0025`) separate requester from approver: members
 propose (with reason, scope = finding set, expiry), admins approve/reject,
 and approval atomically materializes OpenVEX `affected` assessments.
-Requesters cannot self-approve; admins can revoke. `@hexu ignore` records
-a 90-day `affected` acceptance, never a false `not_affected` claim.
+Requesters cannot self-approve; admins can revoke. `@parcelot ignore` (legacy
+`@hexu ignore` accepted) records a 90-day `affected` acceptance, never a false
+`not_affected` claim.
 
 ## Audit Log export
 
@@ -82,7 +83,7 @@ a 90-day `affected` acceptance, never a false `not_affected` claim.
 `hexu_list_audit_events` requires an admin/owner token) supports
 `action`, `user_id`, `subject`, `q` (action/subject/actor text), and
 RFC3339 `since`/`until` filters, JSON paging or
-`?format=csv` download (`hexu-audit-events.csv`, spreadsheet-safe cell
+`?format=csv` download (`parcelot-audit-events.csv`, spreadsheet-safe cell
 neutralization). SIEM streaming (webhook/syslog_tls/otlp_logs) shipped in
 `0051` — see "SIEM audit streaming" below.
 
@@ -127,7 +128,7 @@ Alongside OIDC, orgs can configure SAML 2.0 SP providers (`0051`,
   = ACS URL), with JIT provisioning and group-to-team mapping mirroring OIDC.
   IdP certificates are sealed at rest.
 
-Register the ACS URL `https://<your-hexu>/api/v1/auth/saml/{slug}/acs` (your
+Register the ACS URL `https://<your-parcelot>/api/v1/auth/saml/{slug}/acs` (your
 SP entity ID is `/api/v1/auth/saml/{slug}`) with the IdP. A final smoke
 test against your production IdP is recommended at rollout time (subject
 to Method/Destination/Recipient matching your IdP's configuration).
@@ -141,9 +142,10 @@ lifecycle management:
   `Users`/`Groups` CRUD (`GET`/`POST`/`PUT`/`PATCH`/`DELETE`, list with
   `filter=userName eq "..."`, `startIndex`/`count` paging), served as
   `application/scim+json`.
-- Auth: per-org bearer tokens prefixed `hexu_scim_` (shown once on create at
+- Auth: per-org bearer tokens prefixed `parcelot_scim_` (shown once on create at
   `POST /api/v1/scim/tokens`, stored hashed, revocable; mismatched/revoked
-  tokens are 401). The token's org scopes every SCIM operation.
+  tokens are 401). Legacy `hexu_scim_` tokens remain accepted until expiry
+  (roadmap R-01). The token's org scopes every SCIM operation.
 - SCIM `userName` is the email; unknown users are created as org members
   under the token's org — there is no cross-org provisioning.
 

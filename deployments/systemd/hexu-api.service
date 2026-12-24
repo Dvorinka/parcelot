@@ -1,5 +1,5 @@
 [Unit]
-Description=HEXU control plane API
+Description=Parcelot control plane API
 After=network.target postgresql.service
 Wants=postgresql.service
 

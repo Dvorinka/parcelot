@@ -11,8 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/dvorinka/hexu/internal/intel"
-	"github.com/dvorinka/hexu/internal/scanner/evidence"
+	"github.com/dvorinka/parcelot/internal/intel"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 )
 
 func TestScanDirectoryEndToEndRedactionOSVVEXBaselineSARIFAndSBOM(t *testing.T) {
@@ -588,7 +588,7 @@ func TestOSVFindingsCarryIndependentRangeEvaluation(t *testing.T) {
 			}},
 		},
 		"GHSA-semver-miss": map[string]any{
-			"id": "GHSA-semver-miss", "summary": "service match HEXU cannot confirm",
+			"id": "GHSA-semver-miss", "summary": "service match Parcelot cannot confirm",
 			"affected": []any{map[string]any{
 				"package": map[string]string{"name": "left-pad", "ecosystem": "npm"},
 				"ranges":  []any{map[string]any{"type": "SEMVER", "events": []any{map[string]string{"introduced": "2.0.0"}, map[string]string{"fixed": "2.1.0"}}}},

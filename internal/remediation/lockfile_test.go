@@ -14,6 +14,14 @@ func TestLockfileGate(t *testing.T) {
 		{"services/api/go.mod", "services/api/go.sum", true},
 		{"Cargo.lock", "Cargo.lock", true},
 		{"poetry.lock", "poetry.lock", true},
+		{"Gemfile", "", false},
+		{"Gemfile.lock", "Gemfile.lock", true},
+		{"composer.json", "", false},
+		{"composer.lock", "composer.lock", true},
+		{"pubspec.yaml", "", false},
+		{"pubspec.lock", "pubspec.lock", true},
+		{"packages.lock.json", "packages.lock.json", true},
+		{"src/App/App.csproj", "", false},
 		{"requirements.txt", "", false},
 		{"package.json", "", false},
 		{"pom.xml", "", false},
@@ -60,11 +68,26 @@ func TestPRBlocker(t *testing.T) {
 	if PRBlocker("apps/web/package.json") != "" {
 		t.Error("manifest sources must not be blocked")
 	}
+	if PRBlocker("Gemfile") != "" {
+		t.Error("Gemfile is a direct-patch manifest, must not be blocked")
+	}
+	if PRBlocker("composer.json") != "" {
+		t.Error("composer.json is a direct-patch manifest, must not be blocked")
+	}
+	if PRBlocker("pubspec.yaml") != "" {
+		t.Error("pubspec.yaml is a direct-patch manifest, must not be blocked")
+	}
+	if PRBlocker("src/App/App.csproj") != "" {
+		t.Error(".csproj is a direct-patch manifest, must not be blocked")
+	}
 	if got := PRBlocker("apps/web/package-lock.json"); got != "apps/web/package-lock.json needs regeneration or verification (npm install)" {
 		t.Errorf("unexpected blocker %q", got)
 	}
-	if PRBlocker("Gemfile.lock") == "" || PRBlocker("") == "" {
-		t.Error("unsupported or missing sources must not be offered for a manifest-only PR")
+	if got := PRBlocker("Gemfile.lock"); got != "Gemfile.lock needs regeneration or verification (bundle lock --update)" {
+		t.Errorf("unexpected blocker %q", got)
+	}
+	if PRBlocker("") == "" {
+		t.Error("missing sources must not be offered for a manifest-only PR")
 	}
 }
 
@@ -88,6 +111,14 @@ func TestRegenCommandsSelection(t *testing.T) {
 		{"cargo", "Cargo.lock", "serde", "1.0.219", "cargo update -p serde --precise 1.0.219"},
 		{"uv", "uv.lock", "requests", "2.32.3", "uv lock"},
 		{"poetry", "poetry.lock", "requests", "2.32.3", "poetry lock --no-update"},
+		{"rubygems", "Gemfile.lock", "nokogiri", "1.15.0", "bundle lock --update"},
+		{"gem", "Gemfile.lock", "rack", "3.0.0", "bundle lock --update"},
+		{"bundler", "Gemfile", "rake", "13.0.0", "bundle lock --update"},
+		{"composer", "composer.lock", "monolog/monolog", "3.0.0", "composer update --with-dependencies --no-install --no-scripts"},
+		{"packagist", "composer.lock", "symfony/http-foundation", "6.4.0", "composer update --with-dependencies --no-install --no-scripts"},
+		{"nuget", "packages.lock.json", "Newtonsoft.Json", "13.0.3", "dotnet restore --force-evaluate"},
+		{"nuget", "src/App/App.csproj", "Newtonsoft.Json", "13.0.3", "dotnet restore --force-evaluate"},
+		{"pub", "pubspec.lock", "http", "1.2.0", "dart pub upgrade"},
 	} {
 		cmds, lockfile, ok := RegenCommands(tc.eco, tc.src, tc.pkg, tc.ver)
 		if !ok || len(cmds) == 0 {
@@ -104,7 +135,7 @@ func TestRegenCommandsSelection(t *testing.T) {
 			t.Errorf("%s %s: got %q want %q (lockfile %q)", tc.eco, tc.src, got, tc.want, lockfile)
 		}
 	}
-	if _, _, ok := RegenCommands("gem", "Gemfile.lock", "rake", "13.0.0"); ok {
+	if _, _, ok := RegenCommands("maven", "pom.xml", "com.google.guava:guava", "33.4.0"); ok {
 		t.Error("unsupported ecosystem accepted")
 	}
 	if cmds, _, ok := RegenCommands("golang", "go.sum", "golang.org/x/net", "0.38.0"); !ok || len(cmds) != 2 || cmds[1][1] != "mod" {

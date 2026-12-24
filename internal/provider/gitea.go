@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/github"
+	"github.com/dvorinka/parcelot/internal/github"
 )
 
 // GiteaClient accesses Gitea and Forgejo REST API v1 repositories, trees, blobs, and archives.

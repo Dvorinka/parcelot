@@ -1,128 +1,376 @@
 {
-  "schema": 1,
-  "updated_at": "2026-12-15T00:00:00Z",
-  "current_focus": "v1.0.3-shipped",
-  "build_version": "1.0.3",
-  "migrations": "0001..0055",
-  "binaries": [
-    "hexu",
-    "hexu-api",
-    "hexu-mcp",
-    "hexu-sandbox",
-    "hexu-scan-worker",
-    "hexu-update-worker",
-    "hexu-agent-worker"
+  "schema": 2,
+  "updated_at": "2026-12-24",
+  "product": "Parcelot",
+  "build_version": "2.0.0",
+  "migrations": "0001..0059",
+  "statuses": [
+    "pending",
+    "in_progress",
+    "completed",
+    "blocked_user"
   ],
-  "mcp_tools": {
-    "total": 52,
-    "read_only": 45,
-    "opt_in_write": 7
-  },
-  "parser_version": "hexu-dependency-parser/5",
   "tasks": [
     {
-      "id": "phase-0-foundation",
-      "priority": 10,
+      "id": "T-01",
+      "title": "Browser tests in CI",
+      "phase": 11,
       "status": "completed",
-      "phase": "Phase 0",
-      "summary": "Identity, app shell, GitHub App manifest/install/reconcile, repository sync, webhook durability, internal jobs, tree inventory, bounded manifest ingestion, Package URL dependency rows, project inventory UI, CLI foundation.",
-      "notes": "Shipped. See docs/product/roadmap.md Phase 0."
+      "needs": [],
+      "evidence": "apps/web/e2e/app.spec.ts + playwright.config.ts; just web-e2e; e2e job in .github/workflows/ci.yml; local run 10 passed, 1 skipped."
     },
     {
-      "id": "phase-1-connection-maturity",
-      "priority": 20,
+      "id": "T-02",
+      "title": "A failed lockfile must not pass as clean",
+      "phase": 11,
       "status": "completed",
-      "phase": "Phase 1",
-      "summary": "Multi-installation reconciliation, repository selection, GitHub Enterprise hosts, provider capability interface, webhook delivery logs, GitLab/Gitea/Forgejo adapters.",
-      "notes": "Webhook replay UI item superseded by atomic webhook replay admin API (handlers_webhook_admin.go) in Phase 7."
+      "needs": [],
+      "evidence": "ciscan Coverage (failed/skipped files, gate incomplete_blocked, allow_incomplete); CLI upload payload + exit naming Gemfile.lock (TestCorruptLockfileRecordsCoverageAndFailsGate, TestCIScanFailsOnCorruptLockfileUnlessAllowed); scan_evidence coverage migration 0056; API ingest validation/gate/storage + portfolio incomplete flag (TestCIIngestIncompleteCoverageFailsGateAndMarksProjectIncompleteDB); board/projects/project/scan show 'Incomplete scan: N files could not be read' and Gemfile.lock at 1440/390 ink/paper (Playwright t02 check); real parcelot ci scan corrupt Gemfile.lock exit 2, server gate passed=false; full go test ./..., go vet ./..., dbtest store/api pass with TMPDIR=.cache/tmp; playwright e2e recheck ink 1440 pass."
     },
     {
-      "id": "phase-2-inventory-and-updates",
-      "priority": 30,
+      "id": "T-03",
+      "title": "Real-world parser corpus",
+      "phase": 11,
       "status": "completed",
-      "phase": "Phase 2",
-      "summary": "Static parsers through hexu-dependency-parser/5 (npm, Go, Python, Cargo, Ruby, PHP, Maven/Gradle, NuGet, Dart/Pub, Terraform lock, GitHub Actions, Dockerfile/Compose); dependency graph and index; hexu.update.v1 approval-gated updates with isolated hexu-update-worker (ADR 0002).",
-      "notes": "Lockfile scope/exposure derived from lockfile graphs (lockscope.go). Phase 8 adds sandboxed MIT lockfile-regen."
+      "needs": [
+        "T-02"
+      ],
+      "evidence": "scripts/verify-parser-corpus + scripts/parser-corpus.json (22 commit-pinned SHA-256 cases across 9 ecosystems, >=2 projects each, all ecosystems have vulnerable fixtures); weekly/workflow_dispatch/PR .github/workflows/parser-corpus.yml + just parser-corpus; fixed Yarn Classic @npm aliases (TestParseYarnClassicAliasResolvesRealPackage), NuGet lock `resolved` field + multi-framework (TestParseNuGetLockSupportsResolvedAndMultiFrameworks), Maven parent dependencyManagement/properties/multi-module resolution (TestResolvePOMFilesInheritsDependencyManagement, ciscan resolves POMs together); online corpus 22/22 pass (e.g. mastodon 263 findings, maven 7, nuget-hangfire 6, localsend 3, react-yarn 164); ./scripts/verify passed after fixing two pre-existing lint issues."
     },
     {
-      "id": "phase-3-scanning-sbom",
-      "priority": 40,
+      "id": "T-04",
+      "title": "Dependencies page must include CI scans",
+      "phase": 11,
       "status": "completed",
-      "phase": "Phase 3",
-      "summary": "hexu.scan.v1 isolated workers (bubblewrap default), credential broker, local + S3 object-store artifacts, pinned OSV-Scanner/Grype/Trivy/Syft, full-repository archive scans, CycloneDX 1.6/SPDX 2.3 export and import.",
-      "notes": "NTIA/CRA SBOM enrichment and buildinfo stamping added in Phase 7."
+      "needs": [],
+      "evidence": "internal/store/scan_inventory.go + handlers_inventory.go + TestDependencyIndexIncludesCIScanWithoutSnapshot (dbtest); e2e /dependencies ecosystem filter and project Packages tab pass."
     },
     {
-      "id": "phase-4-intelligence",
-      "priority": 50,
+      "id": "T-05",
+      "title": "Explain scans that do not count",
+      "phase": 11,
       "status": "completed",
-      "phase": "Phase 4",
-      "summary": "Customer-local KEV/EPSS/OSV/GHSA/NVD/RustSec/GoVulnDB/OpenSSF-malicious/PyPA mirrors, bidirectional exact/alias matching, severity policies, Advisory Feed Explorer.",
-      "notes": "Scoped matching, streaming imports, OSV dedup/pagination and local streaming OSV mirror (0043) shipped in Phase 7."
+      "needs": [],
+      "evidence": "buildScanPosture in /ci/ingest + /projects/{id}/findings via LatestScanUploadEvidence; CLI names detached tag and prints posture notice to stderr/Markdown/JSON; project page shows 'Latest scan is from branch v1.2.3; posture follows main.' at 1440/390 ink/paper with fix action. TestCIIngestOffDefaultBranchPostureNoticeDB, TestBuildScanPostureMessages, TestDetectCIMetadataNamesDetachedTag, TestRenderMarkdownSummaryIncludesPostureNotice; real tag checkout upload exit 0 with CLI notice + project notice."
     },
     {
-      "id": "phase-5-remediation-agents-mcp",
-      "priority": 60,
+      "id": "T-06",
+      "title": "Runtime verification in CI",
+      "phase": 11,
       "status": "completed",
-      "phase": "Phase 5",
-      "summary": "OpenVEX lifecycle, compliance reports, confidential-disclosure automation (0040), severity provenance (0041), governed remediation plans and risk acceptances, isolated remediation agents, stdio MCP server.",
-      "notes": "MCP now 52 tools (45 read-only + 7 opt-in write); was 44 read-only at the Phase 5 snapshot."
+      "needs": [],
+      "evidence": "runtime-verify workflow run 51611816093 (https://github.com/Dvorinka/parcelot/actions/runs/51611816093) passed on commit b2c6894: ./scripts/verify --runtime green with all sandbox probes run (fail on any skipped probe), ha scheduling, ci/cd dual-mode CLI and live runtime smoke passed. Workflow triggers on nightly cron 03:47 UTC and v* tags; the nightly schedule takes effect on the default branch once PR #78 merges."
     },
     {
-      "id": "phase-6-scale-enterprise-ops",
-      "priority": 70,
+      "id": "T-07",
+      "title": "Publish images",
+      "phase": 12,
       "status": "completed",
-      "phase": "Phase 6",
-      "summary": "CI gates, production runbook, Hard Protect hardening, teams/ACLs (0027), OTLP tracing + Prometheus, HA leases and multi-worker pools (0030), dual-mode CLI (0031), composite indexes (0039), scripts/verify runtime proof.",
-      "notes": "All planned phases 0-6 delivered at build 0.3.0; superseded by v1.0.0 (schema 0001..0052)."
+      "needs": [],
+      "evidence": "release-images.yml builds linux/amd64+arm64 images for api/scan/update/agent on v* tags to ghcr.io/dvorinka/parcelot-* with SBOM + provenance (actionlint clean); Helm values default repository ghcr.io/dvorinka/parcelot and helpers render parcelot-api/-scan-worker/-update-worker/-agent-worker:1.0.3 (helm lint + template); docker-compose.prod.yml sets image and resets build for all four services, verified with docker compose config; README/runbook updated."
     },
     {
-      "id": "phase-7-engine-enterprise-depth",
-      "priority": 80,
+      "id": "T-08",
+      "title": "Publish binaries",
+      "phase": 12,
       "status": "completed",
-      "phase": "Phase 7 (v0.4.0)",
-      "summary": "Waves 1-3: scoped intel matching & streaming imports, OSV dedup/pagination, parser/5 ecosystems, NTIA/CRA SBOM + buildinfo, bulk COPY ingestion, streaming local OSV mirror (0043) + quick-scan matching, LISTEN/NOTIFY + lease fencing, scoped repo identity, atomic webhook replay, broker retry, audit events API + compliance profiles (cra/nis2/soc2/iso27001/ntia), multi-forge connections/OCI/writes (0045), OIDC SSO & sessions + org policy engine (0046), prod Compose/systemd fleet ops, opt-in Sentry.",
-      "notes": "Schema through 0046_sso_and_org_policies.sql. Verified against internal/osvmirror, internal/policy, internal/provider, handlers_sso/policies/registries/osv_mirror/audit/webhook_admin/reports."
+      "needs": [
+        "T-07"
+      ],
+      "evidence": "release-binaries.yml run 51606365969 (c290533) succeeded: linux/darwin amd64+arm64 archives include all 7 binaries, LICENSE, SHA256SUMS, keyless Sigstore bundle and install.sh; assets published to release v1.0.3 (7 assets). Clean-HOME README install command (curl releases/latest/download/install.sh | sh) checksum-verified and installed parcelot v1.0.3 (c290533); PARCELOT_INSTALL_ALL=1 installed all binaries. Temp v1.0.3+build release/tag deleted; workflow fixed to stage LICENSE."
     },
     {
-      "id": "phase-7-wave4-ui-craft",
-      "priority": 90,
+      "id": "T-09",
+      "title": "First-run setup",
+      "phase": 12,
       "status": "completed",
-      "phase": "Phase 7 (v0.4.0)",
-      "summary": "Layered paper/ink UI completion: Field/FormGrid/CheckRow/Disclosure/Subpanel primitives, SlideDrawer rollout, FleetCapacityMeter/ScanCadenceChart/LicenseBreakdownBar telemetry additions; browser verification desktop + mobile.",
-      "notes": "Shipped in the v0.4.0 lane: SlideDrawer, form primitives, telemetry additions, lazy route chunks; included in v1.0.0."
+      "needs": [
+        "T-07"
+      ],
+      "evidence": "Overview first-run guide (components/first-run.tsx) shows live state for provider, repositories, first scan and feeds with dismiss; Quick OSV Scan defaults without a worker and falls back to uploaded dependency-scan evidence when no snapshot exists (preserving branch posture). Playwright e2e (fresh DB + real dev-seed OSV scans, fixture feeds) reaches new real findings in 11.5s (whole suite 11 passed, 1 skipped); 1440/390 ink/paper screenshots show no overflow or page errors; tsc/oxlint/oxfmt/vite build clean."
     },
     {
-      "id": "phase-7-wave4b-docs-guides-roadmap",
-      "priority": 91,
+      "id": "T-10",
+      "title": "Version consistency",
+      "phase": 12,
       "status": "completed",
-      "phase": "Phase 7 (v0.4.0)",
-      "summary": "Wave 4B docs overhaul: README/AGENTS/TODO/CHANGELOG/roadmap/execution-state rewritten; new providers/workers/enterprise/performance guides; MCP 52-tool reference; parser matrix; historical banners on Dec 4 scanning docs.",
-      "notes": "Docs-only lane (markdown/JSON). JSON validated; relative links verified."
+      "needs": [],
+      "evidence": "scripts/check-version (called from scripts/verify) checks buildinfo Version + fallback, apps/web package version, api.Dockerfile PARCELOT_VERSION preferred / HEXU_VERSION fallback, Helm appVersion, production Compose default tags, README build/schema status against the newest migration, and Node 24 parity across workflows and Dockerfile. Version 2.0.0 across buildinfo, package.json, api.Dockerfile, Helm Chart.yaml, production Compose tags, README and execution-state; static verify passes with versions consistent: build 2.0.0, schema 0001..0059, node 24."
     },
     {
-      "id": "phase-8-v0.5.0",
-      "priority": 100,
+      "id": "T-11",
+      "title": "Vulnerabilities",
+      "phase": 13,
       "status": "completed",
-      "phase": "Phase 8 (v0.5.0)",
-      "summary": "Sandboxed MIT lockfile-regen remediation worker (npm/pnpm/yarn/bun/go/cargo/uv) for 1-click green Fix PRs; native GitHub Check Runs + GitLab/Gitea PR gating comments; event-driven alerting (KEV, MAL-*, expiring risk acceptances, SLA breaches, digests) + PagerDuty/Discord/Teams/Linear/Jira adapters.",
-      "notes": "Shipped in v1.0.0: migrations 0047 (event alerts/PR gating, 8 payload modes) and 0048 (MIT lockfile-regen, POST /projects/:id/updates/security-fix, AllowApply=false default). Streamed archive spooling and engine version probe caching shipped alongside."
+      "needs": [
+        "T-01"
+      ],
+      "evidence": "apps/web/src/components/vulnerabilities/filter-bar.tsx replaces the seven dropdowns, facet row, TriagePresets bar, EcosystemSpectrum and severity card title with one bar: search, severity toggles, Filters menu (ecosystem, scope, reachability, repository, intel source, PR status, sort, quick toggles, saved triage presets, keyboard help) with Escape close/focus restore and 390px bottom sheet, plus removable active-filter chips and Reset all. Headline sentence carries live numbers; table starts above the fold at 1440x900 (table y=342, first row y=380); One at a time deck retains A/R/S keys. Playwright e2e 16 passed, 1 skipped (E2E_EMAIL=e2e@parcelot.local, PLAYWRIGHT_BASE_URL=http://127.0.0.1:18081) including 'vulnerabilities filter bar: search, severity toggles, Filters menu, chips'; ink/paper at 1440 and 390 screenshots (.cache/t11shots) show no overflow and no page errors; tsc, oxlint (0 errors), vite build and ./scripts/verify clean."
     },
     {
-      "id": "phase-9-v0.6.0",
-      "priority": 110,
+      "id": "T-12",
+      "title": "Project detail",
+      "phase": 13,
       "status": "completed",
-      "phase": "Phase 9 (v0.6.0)",
-      "summary": "govulncheck symbol reachability + JS/TS/Python import reachability; OCI image scanning workers (Trivy/Grype/Syft); endoflife.date EOL tracking; OpenSSF Scorecard adapter (revisit ADR 0003) + npm/PyPI install-script/typosquat signals.",
-      "notes": "Shipped in v1.0.0: migrations 0049 (govulncheck/AST reachability, EOL/install-script/typosquat signals, opt-in Scorecard via include_scorecard=true; ADR 0003 superseded for opt-in lane) and 0050 (registry_image_digests, digest-pinned TargetContainerImage scans via Trivy/Grype/Syft)."
+      "needs": [
+        "T-01"
+      ],
+      "evidence": "Project detail leads with the repository's zoomed board (MiniMap) beside the Latest scan panel (status, branch, coverage, critical/high, policy) above five ParcelTabs tabs: Fixes, Packages, Scans, Automation, Settings. Fixes table testId project-fixes; Packages holds normalized dependencies plus scan input files; Scans holds history/scan panel; Settings holds synchronization metadata. Playwright e2e/project-detail.spec.ts 9 passed (1440/390 ink/paper all tabs healthy, fixes/packages/scans/settings, not-found); app.spec project and scan detail route updated and passed; typecheck/oxlint/oxfmt/vite build clean; screenshots .cache/t12-after show no overflow/pageerrors."
     },
     {
-      "id": "phase-10-v1.0.0",
-      "priority": 120,
+      "id": "T-13",
+      "title": "Dependencies",
+      "phase": 13,
       "status": "completed",
-      "phase": "Phase 10 (v1.0.0)",
-      "summary": "SAML 2.0 + SCIM provisioning; historical posture snapshots + executive SLA/MTTR trend packs; signed offline air-gap bundles; SIEM audit streaming (Syslog/OTLP/Webhook); multi-tenant hardening + Helm chart.",
-      "notes": "Shipped in v1.0.0: migrations 0051 (SAML 2.0 SP /auth/saml/:slug/{metadata,start,acs} hexu_saml_state Strict DOM; SCIM 2.0 /scim/v2 hexu_scim_ tokens; SIEM webhook/syslog_tls/otlp_logs) and 0052 (org_posture_snapshots /reports/{trends,executive}; Ed25519 hexu airgap bundles; Helm chart deployments/helm/hexu/)."
+      "needs": [
+        "T-01",
+        "T-04"
+      ],
+      "evidence": "Dependencies page now groups rows by package identity with versions as segments sized by repositories using it (flexGrow = project_count) and advisory counts in brackets; ecosystem blocks filter the list via GET /api/v1/dependency-packages (new store DependencyPackagesFiltered; summary has 1041 packages, 1123 versions, 75 sprawled), with a single search + Filters menu (repository, relationship, sort, vulnerable, KEV, sprawl) and removable chips; package drawer lists all versions, repositories and advisories. Store dbtest TestDependencyPackagesFilteredGroupsVersionsSprawlAndSummary; API dbtest /dependency-packages assertions; Playwright filter-by-ecosystem test; manual .cache/t13-check script and ink/paper 1440/390 screenshots show 0 errors/overflow; ./scripts/verify and just backend-dbtest green."
+    },
+    {
+      "id": "T-14",
+      "title": "Scan detail",
+      "phase": 13,
+      "status": "completed",
+      "needs": [
+        "T-01",
+        "T-02"
+      ],
+      "evidence": "Scan detail now leads with a live-number sentence and the four-step Scan story (Read, skipped/could-not-read, Found, changed vs previous scan) in apps/web/src/components/scan-story.tsx/.css wired into routes/scans.tsx; incomplete coverage keeps its coral marker and notice, severity mix only appears for a full page, per-file counts state caps, and evidence/diff/SBOM/cancel/artifacts are preserved with shared react-query keys. Playwright e2e/scan-detail.spec.ts 5 passed, 2 skipped (no incomplete/non-succeeded fixture) at 1440/390 ink/paper (cold-start route flake passed on rerun); just web-test typecheck+oxlint+vite build clean."
+    },
+    {
+      "id": "T-15",
+      "title": "Intelligence",
+      "phase": 13,
+      "status": "completed",
+      "needs": [
+        "T-01"
+      ],
+      "evidence": "Intelligence now lets the getting-started state own the page when no feed is synced: header sentence and ordered feed cards with prototype descriptions, first idle feed highlighted coral as the next action, sync actions, and no empty tables. With synced feeds, the Exploited & matched tab leads, the risk-signal filter defaults to KEV when exploited matches exist, and source cards live in the Sources & mirrors tab. New e2e/intelligence.spec.ts covers 1440/390 ink/paper page health, getting-started grid, sync queueing, tab navigation and inspector drawers; 9 passed, 1 skipped (no KEV seed match). Test picks a built-in syncable idle feed because community-research is opt-in behind HEXU_INTEL_RESEARCH_URL. pnpm typecheck, oxlint and vite build clean."
+    },
+    {
+      "id": "T-16",
+      "title": "Updates and agents",
+      "phase": 13,
+      "status": "completed",
+      "needs": [
+        "T-01"
+      ],
+      "evidence": "Updates and Agents pages now open on approval inboxes. Updates defaults to Inbox parcels (diff, risk sentence, Approve/Reject where supported, decided items below, calm knight when empty) with Planning (dry-run queue, MIT lockfile-regen fix, recurring schedule, portfolio sweeps, GitHub automation), Workers (registration/list/brokered credential grants) and History (full requests table, status filter, run detail) preserving existing API actions. Agents defaults to Inbox parcels with Read/Plan/Change/Seal/Waiting-for-you steps, diff and propose-first Approve/Reject, plus Tasks (composer + list) and Workers tabs. New e2e/updates-agents.spec.ts 15 passed at 1440/390 ink/paper covering page health, inboxes, tabs and empty states; pnpm typecheck, oxlint and vite build clean."
+    },
+    {
+      "id": "T-17",
+      "title": "Settings, integrations, notifications, jobs",
+      "phase": 13,
+      "status": "completed",
+      "needs": [
+        "T-01"
+      ],
+      "evidence": "Settings, Integrations, Notifications and Jobs now share left sub-navigation: Integrations sections (Connections, Providers, CI/CD & CLI, Registries, Webhooks) with the old stat row removed, Notifications sections (Destinations, Rules, Alerts & digests, Deliveries), Jobs sections (Queue & history, Telemetry & fleet replacing Segmented tabs), and Settings existing Sections nav verified, with all API actions preserved. New e2e/settings-ops.spec.ts 12 passed at 1440/390 ink/paper covering route health, URL-synced sub-nav switching, jobs lanes and preserved token/destination/connection controls; pnpm typecheck, oxlint and vite build clean."
+    },
+    {
+      "id": "T-29",
+      "title": "Projects",
+      "phase": 13,
+      "status": "completed",
+      "needs": [
+        "T-01"
+      ],
+      "evidence": "Projects tiles already show one tile per repository with MiniMap copy of its own map and coral pn-go best-next-upgrade block; refined parcel.tsx MiniMap to the 160x100 squarify box with calc() 2px gaps matching the prototype thumb. Playwright e2e/projects.spec.ts 10/10 passed: 1440/390 ink/paper tile maps with no overflow/page errors, coral rgb(255,90,80) block, filter tabs Narrow tiles, search filter + clear, tile navigates to project detail, calm knight empty state, keyboard focus. Screenshots in .cache/t29-after; typecheck/oxlint/oxfmt/vite build clean."
+    },
+    {
+      "id": "T-18",
+      "title": "Accessibility",
+      "phase": 13,
+      "status": "completed",
+      "needs": [
+        "T-01"
+      ],
+      "evidence": "Added @axe-core/playwright + axe-core devDependencies and e2e/accessibility.spec.ts covering every authenticated route plus /welcome and /docs at 1440 and 390 with zero serious/critical axe violations. Fixed real issues: SlideDrawer focus trap/restore and aria-labelledby, command palette focus trap/restore, label-content-name-mismatch aria-label removals (rail-search, cmdk-trigger, board and welcome cells), .pn-hot contrast overrides, .pn-count opacity 0.85, scrollable docs pre/table focusability, welcome main landmark, empty-table-header sr-only column in project detail, scan-story heading order. Keyboard tests cover focus trap/restore, visible focus rings, skip link, sidebar navigation and login. Playwright accessibility spec 13 passed; pnpm typecheck, oxlint and vite build clean."
+    },
+    {
+      "id": "T-19",
+      "title": "CSS cleanup",
+      "phase": 13,
+      "status": "completed",
+      "needs": [
+        "T-11",
+        "T-12",
+        "T-13",
+        "T-14",
+        "T-15",
+        "T-16",
+        "T-17",
+        "T-29"
+      ],
+      "evidence": "Removed every dead selector from the old look (posture-* including responsive rules, onboarding-*, sev-dot, facet-strip, topbar-context, and unused pn utilities) after verifying dynamic classes btn-danger and pn-t1..t4 are generated from variant/tone templates; a source scan reports zero unused class selectors remain. Merged brand.css (cleaned from 2,621 to 2,526 lines before merge) into index.css in the same cascade position, removed the separate import and deleted brand.css (single stylesheet 5,841 lines after format), and updated visual-system docs. Also fixed facet-chip accessible names to include the count separator; ./scripts/verify static passed; accessibility spec 13/13, app.spec route health ink/paper 1440/390 healthy, filter-bar test passed after fix."
+    },
+    {
+      "id": "T-20",
+      "title": "Regenerate more lockfiles",
+      "phase": 14,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Bundler, Composer, NuGet and Pub lockfile regeneration landed. RegenCommands and LockfileGate map Gemfile.lock to bundle lock --update, composer.lock to composer update --with-dependencies --no-install --no-scripts, pubspec.lock to dart pub upgrade and packages.lock.json/paket.lock/.csproj to dotnet restore --force-evaluate; PatchManifest and ResolvePatchCandidates patch Gemfile, composer.json, pubspec.yaml and .csproj/.fsproj/.vbproj. The isolated update worker extracts current versions, discovers .csproj for packages.lock.json sources and runs regen with script-blocking env; board.tsx REGEN_FILES/REGEN_ECOSYSTEMS extended. Go tests internal/remediation and internal/updateworker green (new fixture-repo tests assert exact argv/env and regenerated lockfile diffs for all four ecosystems); pnpm typecheck, oxlint and vite build clean."
+    },
+    {
+      "id": "T-21",
+      "title": "Bitbucket and Azure DevOps writes",
+      "phase": 14,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Both hosts are now write-capable. internal/provider/bitbucket_write.go implements Bitbucket Cloud and Data Center branches/file commits, PR create/update/get/close/comment, branch delete and commit status/check-run fallback; Cloud adds issue list/get/create/update/comment and Data Center returns ErrWriteUnsupported for issues. internal/provider/azuredevops_write.go implements branch refs/pushes, PR create/update/abandon, comment threads, commit status/check-run fallback, branch delete and GetFileContent; Azure issues return ErrWriteUnsupported. WriteSupportedProvider includes Bitbucket and Azure DevOps; README and provider docs updated. Recorded-fixture tests (internal/provider/testdata + provider_write_bitbucket_azure_test.go) cover Cloud/DC/Azure PR, issue and commit-status flows, and wave3a dbtest publishes Bitbucket DC and Azure statuses. ./scripts/verify static passed; just backend-dbtest green (store 27.169s, api 49.587s)."
+    },
+    {
+      "id": "T-22",
+      "title": "Missing controls in the UI",
+      "phase": 14,
+      "status": "completed",
+      "needs": [
+        "T-01"
+      ],
+      "evidence": "Added UI controls for four working endpoints: project detail Org Policy verdict card Publish gate with optional PR number, confirm step, pending-disabled button, honest 400/403/404/409 errors and success notice with check-run link; Jobs fleet Disable action beside Drain/Enable on scan-worker rows with confirm and success/error notices; Overview Findings over time Capture snapshot (POST /reports/trends/snapshot) with confirm, pending, success and trends invalidation; Project Scans schedule save/enable/disable with explicit confirm, success/error notices and inputs disabled while pending. New e2e/controls.spec.ts 8 passed at 1440/390 ink/paper including live interactions; pnpm typecheck, oxlint and vite build clean."
+    },
+    {
+      "id": "T-23",
+      "title": "Split `handlers_automation.go`",
+      "phase": 14,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Split internal/api/handlers_automation.go (2,945 lines) into 8 files by concern: forge 459, format 293, issues 261, policies 365, portfolio 366, pr 311, pr_grouped 503, sync 495; largest file 503 lines (all <=900), zero behaviour change. just backend-test green (go test ./... + vet); just backend-dbtest green (store 20.418s, api 102.506s) with api dbtests untouched."
+    },
+    {
+      "id": "T-24",
+      "title": "Ownership",
+      "phase": 15,
+      "status": "completed",
+      "needs": [
+        "T-20"
+      ],
+      "evidence": "Added internal/ownership CODEOWNERS parser/matcher (last match wins, ** and * globs, @/case-normalized owner comparison, repository namespace fallback) with unit tests. Migration 0057 adds project_codeowners (source path, commit, parsed rules) and notification_rules.owner. Inventory captures .github/CODEOWNERS, CODEOWNERS or docs/CODEOWNERS through provider FileContentReader or GitHub client per commit. Store resolves owners on PortfolioFinding and ScanFinding (findings API, project findings, scan evidence, scan diff and alert findings) and every finding falls back to the repo namespace owner; vulnerabilities findings table and scan findings table show an Owner column. Notifications scan events and alert sweeps include resolved owners and filter rules by optional owner; notifications UI adds a Route by owner input and rule display; OpenAPI regenerated. Tests: ownership unit tests and store dbtest TestProjectCodeownersAndOwnerResolverDB; ./scripts/verify static passed; just web-test clean."
+    },
+    {
+      "id": "T-25",
+      "title": "Where it runs",
+      "phase": 15,
+      "status": "completed",
+      "needs": [
+        "T-20"
+      ],
+      "evidence": "Added internal/deployments parsers for Docker Compose and multi-document Kubernetes configuration (Deployment/StatefulSet/DaemonSet/ReplicaSet/Pod/Job/CronJob; production/staging/development/unknown from environment vars, labels, namespaces and paths) with tests. Migration 0058 adds deployments; inventory extracts deployment rows from fetched config blobs after every snapshot; GET /api/v1/deployments returns them production-first with environment/project filters and matched digest links (by explicit digest or repository:tag, with registry host normalization). Registry image digest rows include environments, production flag, deployments and sort production-linked digests first; Registries panel shows Where it runs tags/workloads and a deployments table. Store dbtest TestDeploymentsLinkRegistryDigestsDB passed; ./scripts/verify static and just web-test clean."
+    },
+    {
+      "id": "T-26",
+      "title": "Incremental monorepo scans",
+      "phase": 15,
+      "status": "completed",
+      "needs": [
+        "T-20"
+      ],
+      "evidence": "Added internal/ciscan incremental rescans: reports record additive file_digests and file_warnings; `hexu ci scan --incremental prior.json` reuses prior parsed packages and warnings for unchanged dependency files, rescans changed/new/deleted files and workspaces, reuses Maven POM output only when the complete POM set is unchanged, and reruns graph scopes, authoritative filtering, OSV, VEX, baseline and gate over the merged set. Unusable prior reports or --only-new fall back to a full scan and explain why. scripts/verify-parser-corpus now builds a monorepo from all 22 pinned corpus cases: unchanged incremental rescan reused 30 files/workspaces with 0 rescanned and matched the full report; after changing nuget-trivy packages.lock.json, 29 files and workspaces were reused, 1 workspace rescanned, and the report matched a full scan of the changed tree (identical_to_full=true). go test ./internal/ciscan ./cmd/hexu passed including unchanged/changed/overlap counts/empty manifest/Maven POM/fallback/offline/new/deleted tests; python3 scripts/verify-parser-corpus --offline passed 22/22 cases plus incremental proof. GitHub Actions parser-corpus workflow is green on d26e524 (run 51646525007) and on e9d9b22/dfdc9f1/b40a237, including the incremental monorepo proof."
+    },
+    {
+      "id": "T-27",
+      "title": "Upgrade confidence",
+      "phase": 15,
+      "status": "completed",
+      "needs": [
+        "T-20"
+      ],
+      "evidence": "Added internal/upgradeconfidence semver distance (major/minor/patch/none/downgrade/unknown with numeric distance, pre-1.0 minor-as-major) and bounded credential-free public registry release timestamps for npm/pnpm/yarn/bun, PyPI/uv/Poetry/PDM, Go proxy (case-encoded module paths), Cargo, RubyGems/Bundler, Composer/Packagist (slash-preserving), NuGet, Pub/Dart via pub.dev versions[].published and Maven Central via Search Maven, with fake-transport unit tests covering paths/queries, response cap, unsupported ecosystems and misses; live Pub and Maven endpoints returned real timestamps. Migration 0059 adds package_release_meta cache; GET /api/v1/upgrade-confidence returns semver_distance, cached release_age (one bounded HTTPS fetch on miss) and other_repositories evidence from visible update_requests pr_opened (target_patches or Renovate plan candidates) and merged github_automation_items pull_request records, excluding the current project and labeling PR open as not merged (facts only, no invented score). OpenAPI + generated TS client updated; shared ConfidenceFacts component appears in the board inspector and Updates inbox candidate list with explicit unknown version/release and no-merged wording. Tests: go test ./internal/upgradeconfidence ./internal/store; targeted dbtest TestUpgradeConfidenceFacts*/TestReleaseInfoCacheRoundTrip/TestFindOtherRepositories*/TestGetUpgradeConfidenceDB passed; full just backend-dbtest passed (store 19.840s, api 65.871s); ./scripts/verify static passed; web typecheck/lint/build passed; Playwright e2e confidence-facts.spec.ts (4 passed) plus updates-agents.spec.ts (15 passed) cover board inspector and Updates inbox facts at 1440/390 ink/paper with no overflow or page errors."
+    },
+    {
+      "id": "T-28",
+      "title": "Public site and docs",
+      "phase": 15,
+      "status": "completed",
+      "needs": [
+        "T-20"
+      ],
+      "evidence": "welcome.html at /welcome loads its interactive knight/plan/files/offline JS from external welcome.js (fixes CSP blocking inline scripts, verified in browser); added real seeded screenshots apps/web/public/screens/{board,project,scan}.jpg served at /screens via API route, with interactive tabs and lightbox. Added public /docs React route bundling repo markdown + README with offline client-side search, categories, TOC, pager, theme toggle and keyboard focus. e2e public.spec.ts 4 passed at 1440/390; manual Playwright checks showed 0 overflow and 0 page/console errors at 1440/390 ink/paper, search 'SAML' returns 2 articles and opens enterprise doc; tsc/oxlint/vite build clean."
+    },
+    {
+      "id": "T-30",
+      "title": "Production queue context",
+      "phase": 16,
+      "status": "completed",
+      "needs": [
+        "T-25"
+      ],
+      "evidence": "Deployment environments now project onto portfolio findings and package groups (`environments` array + `production` bool), with summary environment counts. Added `environment` filter (production/staging/development/unknown) and `sort=environment` production-first ordering across findings, package groups and advisories in store/API/OpenAPI/generated client, CSV columns, vulnerabilities FilterBar menu with environment chips and sort options, and package/advisory drawer tags. Tests: new isolated dbtests TestPortfolioFindingEnvironmentsDB and TestPortfolioFindingsEnvironmentParamsDB; web typecheck/lint/build; Playwright e2e/vulnerabilities-environment.spec.ts at 1440/390 ink/paper covering filter menu/options, chips, remove, sort and combined params with no overflow/page errors."
+    },
+    {
+      "id": "T-31",
+      "title": "Confidence facts follow-ups",
+      "phase": 16,
+      "status": "completed",
+      "needs": [
+        "T-27"
+      ],
+      "evidence": "Added Pub release-age lookup from pub.dev api/packages/<name> versions[].published and Maven Central search timestamp lookup with fake-transport unit tests (real endpoints returned 2024-07-16T20:09:47Z for http@1.2.2 and epoch timestamp for guice@4.2.3). Documented supported registries in docs/integrations/upgrade-confidence.md; unknown/unsupported still explicit null. Added e2e/confidence-facts.spec.ts covering ConfidenceFacts on the board inspector and Updates inbox candidate list at 1440/390 ink/paper with mocked public facts, including explicit unknown release/version and no-merged plus PR-opened-not-merged states. Verified go test ./internal/upgradeconfidence ./internal/store ./internal/api; Playwright e2e/confidence-facts.spec.ts 4 passed and e2e/updates-agents.spec.ts 15 passed (19 total) with no overflow/page errors; ./scripts/verify static passed. Updated T-27 ledger evidence and CHANGELOG."
+    },
+    {
+      "id": "T-32",
+      "title": "Fixture draft-PR proof for lockfile regeneration",
+      "phase": 16,
+      "status": "completed",
+      "needs": [
+        "T-20"
+      ],
+      "evidence": "Lockfile-regen now opens draft PRs (`draft: true` in GitHub PR payload) and runs the real plan+apply path end to end against fixture git repositories plus an httptest GitHub forge for Bundler, Composer, NuGet and Pub. Fixture tests assert exact manager argv, script-blocking env, no HEXU_* env leak, real clone/branch/commit/push and PR title/body/head/base/draft with main untouched; manager failure leaves no PR/branch and forge rejection records retryable pr_open_failed. docs/operations/workers.md lists all supported manager commands and the github.com-only apply limitation. `go test ./internal/updateworker ./internal/remediation` and go vet passed."
+    },
+    {
+      "id": "T-33",
+      "title": "Parser corpus and incremental verification",
+      "phase": 16,
+      "status": "completed",
+      "needs": [
+        "T-26"
+      ],
+      "evidence": "GitHub Actions parser-corpus workflow is green on d26e524 (run 51646525007) and on e9d9b22/dfdc9f1/b40a237. scripts/verify-parser-corpus runs all 22 pinned corpus cases plus the incremental monorepo proof: unchanged workspace rescan reused 30 files with 0 rescanned, changed nuget-trivy workspace rescanned 1 workspace while reusing 29 files, and both incremental reports matched full scans (identical_to_full=true). Local --offline run also passed 22/22 with incremental proof."
+    },
+    {
+      "id": "T-34",
+      "title": "Parcelot rebrand and compatibility identifiers",
+      "phase": 16,
+      "status": "completed",
+      "needs": [],
+      "evidence": "PARCELOT_* environment variables are read first with legacy HEXU_* fallback across internal/config, worker configs, CLI and MCP; new API, scan/update/agent worker and SCIM tokens use parcelot_* prefixes while legacy hexu_* prefixes remain accepted until expiry; .parcelot.yml is preferred with .hexu.yml fallback; @parcelot GitHub PR/issue commands are accepted with @hexu legacy; default automation labels, Sentry/telemetry metadata, CLI/MCP user agents and deployment env vars say Parcelot. Intentional compatibility identifiers stay unchanged: stored hexu.*.v1 contracts, HEXU-* rule ids, hexu-dependency-parser/5, cmd/hexu* directories, applied migrations, DB identifiers, X-Hexu-*/X-HEXU-* headers, S3 X-Amz-Meta-Hexu-* metadata, hexu_* cookies/token prefixes (plus legacy hxd_ device-code prefix), Gin context keys, MCP hexu_* tool names, localStorage keys, default dev credentials, Helm chart dir/helpers, Compose container/volume/network names, Prometheus hexu_* metrics, NOTIFY hexu_jobs, hexu_event/hexu.notification.v1 payload fields, automation hexu/security/ and hexu/deps/ branch prefixes, hexu/security-scan commit contexts, hexu:pr-key/hexu:issue-key markers, ~/.config/hexu* / ~/.cache/hexu* paths, SIEM app name hexu-audit, hexu-scan workflow/check names and the hexu-ci scan-engine id, and SBOM hexu:* properties/serial namespaces/filenames. Go tests across affected packages pass. `go test ./...`, `go vet`, parser-corpus and full Playwright suite green."
+    },
+    {
+      "id": "T-35",
+      "title": "Documentation and deployment rebrand sweep",
+      "phase": 16,
+      "status": "completed",
+      "needs": [
+        "T-34"
+      ],
+      "evidence": "README, AGENTS.md, CONTRIBUTING.md, all non-archive docs/*.md, OpenAPI descriptions and UI copy rebranded to Parcelot and build/schema status 2.0.0 / 0001..0059; compatibility matrix documents legacy names. Deployment Compose, Helm templates/values and Dockerfiles use PARCELOT_* env vars with HEXU_* fallbacks, guard image/workdir paths for compatibility, and carry version 2.0.0; release-images workflow passes PARCELOT_* and HEXU_* build args; version consistency script verifies Dockerfile/Helm/Compose/README/web/buildinfo. Final gates on this tree: `./scripts/verify` static passed (gofmt/oxfmt, OpenAPI client freshness, check-version 2.0.0/schema 0001..0059/node 24, shellcheck, actionlint, golangci-lint, go test ./..., go vet, 7-binary build, web typecheck/lint/build); isolated dbtest on fresh `hexu_dbtest_release2` passed (store 224s, api 102s); parser corpus passed online 22/22 plus incremental proof; full Playwright suite passed on a fresh seeded e2e DB (106 passed, 4 skipped) at 1440/390 ink/paper; `docker compose config` verified for PARCELOT_* and legacy HEXU_* env inputs."
+    },
+    {
+      "id": "R-01",
+      "title": "Rename the technical identifiers",
+      "phase": null,
+      "status": "blocked_user",
+      "needs": [],
+      "evidence": "T-34/T-35 completed on refresh/parcelot: Parcelot naming, PARCELOT_* env vars with HEXU_* fallback, parcelot_* token prefixes with legacy hexu_* acceptance, .parcelot.yml with .hexu.yml fallback, @parcelot commands with @hexu legacy, and full README/docs/UI/OpenAPI/deployment sweep to build 2.0.0. Intentional compatibility exceptions (unchanged until the compatibility window closes): stored hexu.*.v1 contracts, HEXU-* rule ids, hexu-dependency-parser/5, cmd/hexu* dirs, applied migrations 0001..0059, DB names/user/schema, X-Hexu-*/X-HEXU-* headers, S3 X-Amz-Meta-Hexu-* metadata, hexu_* cookies/token prefixes (plus legacy hxd_ device-code prefix), Gin context keys, MCP hexu_* tool names, localStorage keys, default dev credentials and org, Helm chart dir/helpers, Compose container/volume/network names, Prometheus hexu_* metric names, NOTIFY/hexu_jobs, hexu_event/hexu.notification.v1 payload fields, SIEM syslog app name hexu-audit, automation hexu/security/ and hexu/deps/ branch prefixes, hexu/security-scan commit contexts, hexu:pr-key/hexu:issue-key markers, ~/.config/hexu* / ~/.cache/hexu* paths, hexu-scan workflow/check names and hexu-ci scan-engine id, and SBOM hexu:* properties/serial namespaces/filenames. Still open: production migration with backup and rollback, MCP tool name aliases, and Helm chart rename; tracked in roadmap R-01."
+    },
+    {
+      "id": "R-02",
+      "title": "Agent apply in production",
+      "phase": null,
+      "status": "blocked_user",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "R-03",
+      "title": "Name clearance",
+      "phase": null,
+      "status": "blocked_user",
+      "needs": [],
+      "evidence": ""
     }
   ]
 }

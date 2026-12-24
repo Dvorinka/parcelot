@@ -8,8 +8,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/dvorinka/hexu/internal/policy"
-	"github.com/dvorinka/hexu/internal/supplychain"
+	"github.com/dvorinka/parcelot/internal/policy"
+	"github.com/dvorinka/parcelot/internal/supplychain"
 )
 
 // SupplyChainSignal is one persisted project supply-chain signal.

@@ -12,8 +12,6 @@ import {
 	PageHeader,
 	PageLoading,
 	Segmented,
-	Stat,
-	Stats,
 	StatusTag,
 	Table,
 } from "../components/ui";
@@ -83,7 +81,7 @@ const PROVIDER_DEFAULTS: Record<
 		defaultBaseURL: "https://gitlab.com",
 		placeholderURL: "https://gitlab.com",
 		tokenHint: "Personal or Group Access Token with read_api scope.",
-		envHint: "HEXU_GITLAB_CLIENT_ID / HEXU_GITLAB_CLIENT_SECRET",
+		envHint: "PARCELOT_GITLAB_CLIENT_ID / PARCELOT_GITLAB_CLIENT_SECRET",
 		webhookHeader: "X-Gitlab-Token",
 		oauth: true,
 		needsUsername: false,
@@ -93,7 +91,7 @@ const PROVIDER_DEFAULTS: Record<
 		defaultBaseURL: "",
 		placeholderURL: "https://gitea.example.com",
 		tokenHint: "Personal Access Token with read:repository, read:user, and read:organization.",
-		envHint: "HEXU_GITEA_URL / HEXU_GITEA_CLIENT_ID / HEXU_GITEA_CLIENT_SECRET",
+		envHint: "PARCELOT_GITEA_URL / PARCELOT_GITEA_CLIENT_ID / PARCELOT_GITEA_CLIENT_SECRET",
 		webhookHeader: "X-Gitea-Signature (HMAC-SHA256)",
 		oauth: true,
 		needsUsername: false,
@@ -103,7 +101,7 @@ const PROVIDER_DEFAULTS: Record<
 		defaultBaseURL: "https://codeberg.org",
 		placeholderURL: "https://codeberg.org",
 		tokenHint: "Personal Access Token with read:repository and read:user scopes.",
-		envHint: "HEXU_FORGEJO_URL / HEXU_FORGEJO_CLIENT_ID / HEXU_FORGEJO_CLIENT_SECRET",
+		envHint: "PARCELOT_FORGEJO_URL / PARCELOT_FORGEJO_CLIENT_ID / PARCELOT_FORGEJO_CLIENT_SECRET",
 		webhookHeader: "X-Forgejo-Signature (HMAC-SHA256)",
 		oauth: true,
 		needsUsername: false,
@@ -146,12 +144,27 @@ const PROVIDER_DEFAULTS: Record<
 	},
 };
 
+type IntegrationsTab = "connections" | "providers" | "cicd" | "registries" | "webhooks";
+
+function parseIntegrationsTab(raw: string | null): IntegrationsTab {
+	switch (raw) {
+		case "providers":
+		case "cicd":
+		case "registries":
+		case "webhooks":
+			return raw;
+		default:
+			return "connections";
+	}
+}
+
 export function IntegrationsPage() {
 	const qc = useQueryClient();
-	const [searchParams] = useSearchParams();
+	const [searchParams, setSearchParams] = useSearchParams();
 	const connectedParam = searchParams.get("connected");
 	const connectedAccountParam = searchParams.get("account");
 	const githubInstallParam = searchParams.get("github_install");
+	const activeTab = parseIntegrationsTab(searchParams.get("tab"));
 
 	const [providerKind, setProviderKind] = useState<TokenProvider>("gitlab");
 	const [baseURL, setBaseURL] = useState<string>(PROVIDER_DEFAULTS.gitlab.defaultBaseURL);
@@ -261,14 +274,21 @@ export function IntegrationsPage() {
 			? sortedConnections
 			: sortedConnections.filter((c) => c.status !== "disconnected");
 	const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:18080";
-	const connectCmd = `hexu connect --url ${origin}`;
-	const standaloneCmd = "hexu ci scan . --fail-on high --sarif hexu.sarif --sbom hexu.cdx.json";
-	const ghaSnippet = `- uses: Dvorinka/hexu@main\n  with:\n    upload: "true"\n    url: \${{ vars.HEXU_URL }}\n    token: \${{ secrets.HEXU_TOKEN }}\n    fail-on: "high"`;
+	const connectCmd = `parcelot connect --url ${origin}`;
+	const standaloneCmd =
+		"parcelot ci scan . --fail-on high --sarif parcelot.sarif --sbom parcelot.cdx.json";
+	const ghaSnippet = `- uses: Dvorinka/parcelot@main\n  with:\n    upload: "true"\n    url: \${{ vars.PARCELOT_URL }}\n    token: \${{ secrets.PARCELOT_TOKEN }}\n    fail-on: "high"`;
+
+	const headerTitle =
+		rows.length === 0
+			? "Connect what you run."
+			: `${connected} of ${rows.length} connection${rows.length === 1 ? "" : "s"} healthy${errors > 0 ? `, ${errors} in error` : ""}${pending > 0 ? `, ${pending} pending` : ""}.`;
+
 	const cliCard = (
 		<Card title="CI/CD & CLI Quick-Connect" sub="Serverless or connected">
 			<div className="pad stack-sm">
 				<p className="note">
-					Run <code>hexu ci scan</code> standalone in any pipeline with zero infrastructure, or
+					Run <code>parcelot ci scan</code> standalone in any pipeline with zero infrastructure, or
 					connect the CLI via browser device auth to stream CI results, SARIF/SBOM evidence, and
 					OpenVEX policy gates into this dashboard.
 				</p>
@@ -331,7 +351,7 @@ export function IntegrationsPage() {
 									onChange={(e) => setSharedAppMode(e.target.checked)}
 								/>
 								<span>
-									Shared multi-org mode (create a public GitHub App reusable across HEXU
+									Shared multi-org mode (create a public GitHub App reusable across Parcelot
 									organizations)
 								</span>
 							</label>
@@ -364,7 +384,7 @@ export function IntegrationsPage() {
 											<div className="cell-sub">
 												Opens security PRs, verified commits, and issues under{" "}
 												<code className="mono">@{a.slug}[bot]</code> and accepts{" "}
-												<code className="mono">@hexu</code> PR comment commands when{" "}
+												<code className="mono">@parcelot</code> PR comment commands when{" "}
 												<code className="mono">pull_request</code>,{" "}
 												<code className="mono">issues</code>, and{" "}
 												<code className="mono">issue_comment</code> events are enabled.
@@ -398,7 +418,9 @@ export function IntegrationsPage() {
 													disabled={removeGitHubApp.isPending}
 													onClick={() => {
 														if (
-															window.confirm(`Remove GitHub App "${a.name || a.slug}" from HEXU?`)
+															window.confirm(
+																`Remove GitHub App "${a.name || a.slug}" from Parcelot?`,
+															)
 														) {
 															removeGitHubApp.mutate(a.id);
 														}
@@ -584,7 +606,7 @@ export function IntegrationsPage() {
 			{sortedConnections.length === 0 ? (
 				<EmptyState
 					title="No provider connection registered"
-					hint="Click Connect GitHub above or connect any supported repository provider instance."
+					hint="Open the Providers topic to connect GitHub or any supported repository provider instance."
 				/>
 			) : (
 				<Table<Connection>
@@ -625,7 +647,7 @@ export function IntegrationsPage() {
 										{missingEvents.length > 0 && (
 											<div className="cell-sub wrap">
 												Webhook events <code className="mono">{missingEvents.join(", ")}</code> are
-												not subscribed yet for instant <code className="mono">@hexu</code> PR
+												not subscribed yet for instant <code className="mono">@parcelot</code> PR
 												commands (15m background sync remains active)
 												{permsURL ? (
 													<>
@@ -694,11 +716,19 @@ export function IntegrationsPage() {
 		</Card>
 	);
 
+	const TABS: { id: IntegrationsTab; label: string; count?: number }[] = [
+		{ id: "connections", label: "Connections", count: rows.length },
+		{ id: "providers", label: "Providers" },
+		{ id: "cicd", label: "CI/CD & CLI" },
+		{ id: "registries", label: "Registries" },
+		{ id: "webhooks", label: "Webhooks" },
+	];
+
 	return (
 		<>
 			<PageHeader
-				title="Integrations"
-				desc="GitHub, GitLab, Gitea, Forgejo, Bitbucket, Azure DevOps, generic Git, OCI registries, and CI/CD connections."
+				title={headerTitle}
+				desc="GitHub, GitLab, Gitea, Forgejo, Bitbucket, Azure DevOps, generic Git, OCI registries and CI/CD. Connections stay on your server; keys never reach the browser."
 			/>
 			{connectedParam && (
 				<Notice tone="ok">
@@ -749,27 +779,28 @@ export function IntegrationsPage() {
 					</div>
 				</Notice>
 			)}
-			<Stats label="Integration summary">
-				<Stat label="Connections" value={rows.length} />
-				<Stat label="Connected" value={connected} tone={connected > 0 ? "ok" : undefined} />
-				<Stat label="Pending install" value={pending} tone={pending > 0 ? "warn" : undefined} />
-				<Stat label="Errors" value={errors} tone={errors > 0 ? "err" : undefined} />
-			</Stats>
-			{rows.length > 0 ? (
-				<>
-					{connectionsCard}
-					{providersGrid}
-					{cliCard}
-				</>
-			) : (
-				<>
-					{providersGrid}
-					{cliCard}
-					{connectionsCard}
-				</>
-			)}
-			<RegistriesPanel />
-			<WebhookInspector />
+			<div className="pn-set">
+				<nav className="pn-setnav" aria-label="Integrations sections">
+					{TABS.map((x) => (
+						<button
+							key={x.id}
+							type="button"
+							aria-current={activeTab === x.id ? "page" : undefined}
+							onClick={() => setSearchParams(x.id === "connections" ? {} : { tab: x.id })}
+						>
+							{x.label}
+							{x.count !== undefined && <span className="pn-n">{x.count.toLocaleString()}</span>}
+						</button>
+					))}
+				</nav>
+				<div className="pn">
+					{activeTab === "connections" && connectionsCard}
+					{activeTab === "providers" && providersGrid}
+					{activeTab === "cicd" && cliCard}
+					{activeTab === "registries" && <RegistriesPanel />}
+					{activeTab === "webhooks" && <WebhookInspector />}
+				</div>
+			</div>
 		</>
 	);
 }

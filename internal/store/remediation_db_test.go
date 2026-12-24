@@ -12,8 +12,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/artifacts"
-	"github.com/dvorinka/hexu/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/artifacts"
+	"github.com/dvorinka/parcelot/internal/scancontract"
 )
 
 func seedBaselineScanRequest(t *testing.T, st *Store, ctx context.Context, orgID, userID, projectID uuid.UUID, worker ScanWorker, key string, truncated bool, findings []ScanFinding) ScanRequest {

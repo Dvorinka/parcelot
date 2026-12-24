@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Moon, ShieldCheck, Sun, Terminal, XCircle } from "lucide-react";
 import { APIError, api, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { TorqueMark } from "../components/brand";
+import { BrandMark } from "../components/brand";
 import { Button, ButtonLink, Input, KV, Notice, StatusTag, Time, useTheme } from "../components/ui";
 
 type DeviceInfoResponse = ResponseOf<"/auth/device/info", "get">;
@@ -95,7 +95,7 @@ export function CLIAuthPage() {
 	if (loading || !user) {
 		return (
 			<div className="boot">
-				<TorqueMark size={40} title="Loading HEXU" />
+				<BrandMark size={64} title="Loading Parcelot" />
 			</div>
 		);
 	}
@@ -124,9 +124,9 @@ export function CLIAuthPage() {
 				)}
 			</button>
 			<div className="login-inner">
-				<div className="brand justify-self-center" aria-label="HEXU">
-					<TorqueMark size={26} />
-					<span>HEXU</span>
+				<div className="brand justify-self-center" aria-label="Parcelot">
+					<BrandMark size={26} />
+					<span>Parcelot</span>
 				</div>
 				<div className="login-card">
 					<header>
@@ -136,7 +136,7 @@ export function CLIAuthPage() {
 						</div>
 						<p>
 							Signed in as <strong>{user.email}</strong> ({user.role}). Verify the code printed by{" "}
-							<code>hexu connect</code> before granting an API token.
+							<code>parcelot connect</code> before granting an API token.
 						</p>
 					</header>
 
@@ -200,7 +200,7 @@ export function CLIAuthPage() {
 										<Input
 											value={tokenName}
 											onChange={(e) => setTokenName(e.target.value)}
-											placeholder="hexu-cli"
+											placeholder="parcelot-cli"
 										/>
 									</label>
 

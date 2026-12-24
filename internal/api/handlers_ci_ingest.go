@@ -18,11 +18,11 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	"github.com/dvorinka/hexu/internal/artifacts"
-	"github.com/dvorinka/hexu/internal/intel"
-	"github.com/dvorinka/hexu/internal/scancontract"
-	"github.com/dvorinka/hexu/internal/scanner/evidence"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/artifacts"
+	"github.com/dvorinka/parcelot/internal/intel"
+	"github.com/dvorinka/parcelot/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 const maxCIIngestBytes int64 = 16 << 20
@@ -30,33 +30,107 @@ const maxCIIngestBytes int64 = 16 << 20
 var validCIEngineName = regexp.MustCompile(`^[a-z0-9][a-z0-9.+_-]{1,63}$`)
 
 type ciIngestRequest struct {
-	ProjectID      *uuid.UUID              `json:"project_id,omitempty"`
-	Provider       string                  `json:"provider"`
-	InstanceKey    string                  `json:"instance_key,omitempty"`
-	RepoFullName   string                  `json:"repo_full_name"`
-	RepoURL        string                  `json:"repo_url,omitempty"`
-	DefaultBranch  string                  `json:"default_branch,omitempty"`
-	CommitSHA      string                  `json:"commit_sha,omitempty"`
-	Branch         string                  `json:"branch,omitempty"`
-	PRNumber       int                     `json:"pr_number,omitempty"`
-	CISource       string                  `json:"ci_source,omitempty"`
-	RunURL         string                  `json:"run_url,omitempty"`
-	IdempotencyKey string                  `json:"idempotency_key,omitempty"`
-	FailOn         string                  `json:"fail_on,omitempty"`
-	ScanTypes      []string                `json:"scan_types,omitempty"`
-	EngineName     string                  `json:"engine_name,omitempty"`
-	EngineVersion  string                  `json:"engine_version,omitempty"`
-	InputScope     string                  `json:"input_scope,omitempty"`
-	Packages       []store.ScanPackage     `json:"packages"`
-	Findings       []store.ScanFinding     `json:"findings"`
-	Secrets        []store.ScanObservation `json:"secrets"`
-	Misconfigs     []store.ScanObservation `json:"misconfigs"`
-	Warnings       []string                `json:"warnings,omitempty"`
+	ProjectID       *uuid.UUID              `json:"project_id,omitempty"`
+	Provider        string                  `json:"provider"`
+	InstanceKey     string                  `json:"instance_key,omitempty"`
+	RepoFullName    string                  `json:"repo_full_name"`
+	RepoURL         string                  `json:"repo_url,omitempty"`
+	DefaultBranch   string                  `json:"default_branch,omitempty"`
+	CommitSHA       string                  `json:"commit_sha,omitempty"`
+	Branch          string                  `json:"branch,omitempty"`
+	PRNumber        int                     `json:"pr_number,omitempty"`
+	CISource        string                  `json:"ci_source,omitempty"`
+	RunURL          string                  `json:"run_url,omitempty"`
+	IdempotencyKey  string                  `json:"idempotency_key,omitempty"`
+	FailOn          string                  `json:"fail_on,omitempty"`
+	ScanTypes       []string                `json:"scan_types,omitempty"`
+	EngineName      string                  `json:"engine_name,omitempty"`
+	EngineVersion   string                  `json:"engine_version,omitempty"`
+	InputScope      string                  `json:"input_scope,omitempty"`
+	Packages        []store.ScanPackage     `json:"packages"`
+	Findings        []store.ScanFinding     `json:"findings"`
+	Secrets         []store.ScanObservation `json:"secrets"`
+	Misconfigs      []store.ScanObservation `json:"misconfigs"`
+	Warnings        []string                `json:"warnings,omitempty"`
+	Coverage        store.ScanCoverage      `json:"coverage"`
+	AllowIncomplete bool                    `json:"allow_incomplete,omitempty"`
+}
+
+func validateCICoverage(c store.ScanCoverage) (store.ScanCoverage, error) {
+	if c.FilesRead < 0 || c.FilesSkipped < 0 || c.FilesFailed < 0 {
+		return store.ScanCoverage{}, fmt.Errorf("coverage counts must be non-negative")
+	}
+	if len(c.Failed) > 1024 || len(c.Skipped) > 1024 {
+		return store.ScanCoverage{}, fmt.Errorf("coverage lists at most 1024 files each")
+	}
+	if c.FilesFailed != len(c.Failed) || c.FilesSkipped != len(c.Skipped) {
+		return store.ScanCoverage{}, fmt.Errorf("coverage counts must equal the listed files")
+	}
+	check := func(rows []store.ScanCoverageFile, status string) error {
+		for _, f := range rows {
+			if strings.TrimSpace(f.Path) == "" || len(f.Path) > 1024 || strings.ContainsRune(f.Path, 0) {
+				return fmt.Errorf("coverage %s file has an invalid path", status)
+			}
+			if len(f.Kind) > 64 || strings.ContainsRune(f.Kind, 0) {
+				return fmt.Errorf("coverage %s file has an invalid kind", status)
+			}
+			if strings.TrimSpace(f.Reason) == "" || len(f.Reason) > 1024 || strings.ContainsRune(f.Reason, 0) {
+				return fmt.Errorf("coverage %s file has an invalid reason", status)
+			}
+		}
+		return nil
+	}
+	if err := check(c.Failed, "failed"); err != nil {
+		return store.ScanCoverage{}, err
+	}
+	if err := check(c.Skipped, "skipped"); err != nil {
+		return store.ScanCoverage{}, err
+	}
+	if c.Failed == nil {
+		c.Failed = []store.ScanCoverageFile{}
+	}
+	if c.Skipped == nil {
+		c.Skipped = []store.ScanCoverageFile{}
+	}
+	return c, nil
 }
 
 func unmarshalJSONStrict(raw []byte, dst any) error {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	return dec.Decode(dst)
+}
+
+// scanPostureInfo explains whether one scan upload counts toward project
+// posture and, when it does not, names the branch and the default branch.
+type scanPostureInfo struct {
+	CountsTowardPosture bool   `json:"counts_toward_posture"`
+	Branch              string `json:"branch"`
+	DefaultBranch       string `json:"default_branch"`
+	Notice              string `json:"notice"`
+}
+
+func buildScanPosture(branch, defaultBranch string, prNumber int, offDefault bool) scanPostureInfo {
+	defaultBranch = strings.TrimSpace(defaultBranch)
+	if defaultBranch == "" {
+		defaultBranch = "main"
+	}
+	branch = strings.TrimSpace(branch)
+	branchLabel := branch
+	if branchLabel == "" || branchLabel == "HEAD" {
+		branchLabel = "detached HEAD"
+	}
+	info := scanPostureInfo{
+		CountsTowardPosture: !offDefault,
+		Branch:              branch,
+		DefaultBranch:       defaultBranch,
+	}
+	if offDefault {
+		info.Notice = fmt.Sprintf("Latest scan is from branch %s; posture follows %s. Parcelot only counts uploads from the default branch in posture; check out %s and upload again, or set the project's default branch to %s.", branchLabel, defaultBranch, defaultBranch, branchLabel)
+		if prNumber > 0 {
+			info.Notice = fmt.Sprintf("Latest scan is from branch %s; posture follows %s. This upload is for pull request #%d; Parcelot only counts uploads from the default branch in posture. Check out %s and upload again, or set the project's default branch to %s.", branchLabel, defaultBranch, prNumber, defaultBranch, branchLabel)
+		}
+	}
+	return info
 }
 
 func ciSeverityRank(sev string) int {
@@ -250,6 +324,11 @@ func (s *Server) ingestCIScan(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "unredacted_secret", err.Error())
 		return
 	}
+	coverage, err := validateCICoverage(req.Coverage)
+	if err != nil {
+		fail(c, http.StatusBadRequest, "invalid_coverage", err.Error())
+		return
+	}
 
 	ctx := c.Request.Context()
 	var project store.Project
@@ -328,8 +407,10 @@ func (s *Server) ingestCIScan(c *gin.Context) {
 		defaultBranch = strings.TrimSpace(req.DefaultBranch)
 	}
 	offDefaultBranch := req.PRNumber > 0 || req.Branch == "" || req.Branch != defaultBranch
+	posture := buildScanPosture(req.Branch, defaultBranch, req.PRNumber, offDefaultBranch)
 	ciEvidence := func(in store.ScanEvidenceInput) store.ScanEvidenceInput {
 		in.CommitSHA, in.Branch, in.OffDefaultBranch = req.CommitSHA, req.Branch, offDefaultBranch
+		in.Coverage = coverage
 		return in
 	}
 
@@ -352,7 +433,7 @@ func (s *Server) ingestCIScan(c *gin.Context) {
 		Version:      engineVersion,
 		ConfigSHA256: hex.EncodeToString(cfgSum[:]),
 	}
-	// The scan ran on the client's CI runner; HEXU only enforces the upload size.
+	// The scan ran on the client's CI runner; Parcelot only enforces the upload size.
 	isolation := scancontract.IsolationPolicy{
 		NetworkPolicy:    scancontract.NetworkClientAttested,
 		CredentialMode:   scancontract.CredentialClientAttested,
@@ -371,7 +452,7 @@ func (s *Server) ingestCIScan(c *gin.Context) {
 	req.Misconfigs = store.DeduplicateScanObservations(req.Misconfigs)
 
 	for i := range req.Findings {
-		// Keep a client verdict only when it is one HEXU defines; never invent a
+		// Keep a client verdict only when it is one Parcelot defines; never invent a
 		// confirmation the client did not report (older CLIs send none).
 		if rv := strings.TrimSpace(req.Findings[i].RangeEvaluation); rv == "" || !evidence.ValidRangeEvaluation(rv) {
 			req.Findings[i].RangeEvaluation = evidence.RangeUnauditedNoEvidence
@@ -615,7 +696,9 @@ func (s *Server) ingestCIScan(c *gin.Context) {
 		addSeverity(mObs.Severity)
 	}
 
-	gatePassed := failRank == 0 || blockingCount == 0
+	incompleteFiles := coverage.IncompleteFiles()
+	incompleteBlocked := !req.AllowIncomplete && coverage.LockfileIncomplete()
+	gatePassed := (failRank == 0 || blockingCount == 0) && !incompleteBlocked
 
 	base := strings.TrimRight(s.Cfg.PublicBaseURL, "/")
 	projectURL := base + "/projects/" + project.ID.String()
@@ -633,14 +716,18 @@ func (s *Server) ingestCIScan(c *gin.Context) {
 			"misconfigs_count":  len(req.Misconfigs),
 			"suppressed_by_vex": suppressedByVEX,
 			"active_findings":   activeFindings,
+			"incomplete_files":  incompleteFiles,
 			"severity":          counts,
 		},
 		"gate": gin.H{
-			"fail_on":           failThreshold,
-			"passed":            gatePassed,
-			"blocking_count":    blockingCount,
-			"suppressed_by_vex": suppressedByVEX,
+			"fail_on":            failThreshold,
+			"passed":             gatePassed,
+			"blocking_count":     blockingCount,
+			"suppressed_by_vex":  suppressedByVEX,
+			"incomplete_files":   incompleteFiles,
+			"incomplete_blocked": incompleteBlocked,
 		},
+		"posture":     posture,
 		"project_url": projectURL,
 		"scan_url":    scanURL,
 	})

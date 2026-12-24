@@ -11,8 +11,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/dvorinka/hexu/internal/auth"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/auth"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 const (
@@ -97,7 +97,7 @@ func (s *Server) startCLIDeviceAuth(c *gin.Context) {
 	}
 	clientName := strings.TrimSpace(req.ClientName)
 	if clientName == "" {
-		clientName = "hexu-cli"
+		clientName = "parcelot-cli"
 	}
 	if len(clientName) > 80 {
 		clientName = clientName[:80]

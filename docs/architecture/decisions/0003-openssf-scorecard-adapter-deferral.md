@@ -6,7 +6,7 @@ Status: superseded by opt-in supply-chain signal lane (migration 0049, `internal
 
 ## Context
 
-The scanning roadmap required an explicit OpenSSF Scorecard evaluation/adapter decision. Scorecard is useful repository-health evidence, but it is not a dependency vulnerability scanner and does not fit HEXU's currently verified scanner input boundary. The implemented scan adapters consume immutable manifest/lockfile-only repository snapshot materialization. Scorecard's useful checks generally require a full repository checkout, repository-host API metadata, or a GitHub token; several checks also depend on live hosting-provider state rather than immutable source bytes alone.
+The scanning roadmap required an explicit OpenSSF Scorecard evaluation/adapter decision. Scorecard is useful repository-health evidence, but it is not a dependency vulnerability scanner and does not fit Parcelot's currently verified scanner input boundary. The implemented scan adapters consume immutable manifest/lockfile-only repository snapshot materialization. Scorecard's useful checks generally require a full repository checkout, repository-host API metadata, or a GitHub token; several checks also depend on live hosting-provider state rather than immutable source bytes alone.
 
 Adding Scorecard now would either produce a weak partial check set mislabeled as repository health, or require broadening scanner input, credential, and egress policy before the credential broker and provider-abstraction lanes exist.
 
@@ -24,7 +24,7 @@ Re-evaluate Scorecard as a separate repository-health evidence lane after all of
 
 ## Consequences
 
-- HEXU does not fabricate partial Scorecard evidence from manifest-only input.
+- Parcelot does not fabricate partial Scorecard evidence from manifest-only input.
 - Scanner sandbox egress and credential boundaries remain narrow.
 - Scorecard remains a candidate adapter, not a rejected technology; the deferral is architectural rather than a judgement against the project.
 - Grype and Trivy remain the correct next scanner adapters because they operate on the existing dependency-evidence model.

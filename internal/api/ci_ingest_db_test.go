@@ -14,11 +14,11 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	"github.com/dvorinka/hexu/internal/artifacts"
-	"github.com/dvorinka/hexu/internal/auth"
-	"github.com/dvorinka/hexu/internal/config"
-	"github.com/dvorinka/hexu/internal/secrets"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/artifacts"
+	"github.com/dvorinka/parcelot/internal/auth"
+	"github.com/dvorinka/parcelot/internal/config"
+	"github.com/dvorinka/parcelot/internal/secrets"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 func newCIDBTestServer(t *testing.T, st *store.Store) *Server {
@@ -482,5 +482,190 @@ func TestCIIngestPostureFollowsDefaultBranchDB(t *testing.T) {
 	code, noCommitEv, _ := ingest("main", "", 0, "GHSA-nocommit-0004")
 	if code != http.StatusCreated || noCommitEv.CommitSHA != "" || !noCommitEv.OnDefaultBranch {
 		t.Fatalf("upload without commit = %d %+v", code, noCommitEv)
+	}
+}
+
+func TestCIIngestIncompleteCoverageFailsGateAndMarksProjectIncompleteDB(t *testing.T) {
+	st, ctx := openAPIDBTestStore(t)
+	password := "hexu-dbtest-pass-1234"
+	owner := seedAuthOrgUser(t, st, ctx, password)
+	srv := newCIDBTestServer(t, st)
+	ownerCookie := sessionCookieFromLogin(t, srv, owner.Email, password)
+
+	repoFullName := "dvorinka/ci-incomplete-" + uuid.NewString()[:6]
+	body := map[string]any{
+		"provider":       "github",
+		"repo_full_name": repoFullName,
+		"default_branch": "main",
+		"branch":         "main",
+		"commit_sha":     strings.Repeat("a", 40),
+		"packages": []store.ScanPackage{{
+			Ecosystem: "npm", Name: "lodash", Version: "4.17.20", PURL: "pkg:npm/lodash@4.17.20", SourcePath: "package-lock.json", SourceType: "lockfile",
+		}},
+		"coverage": map[string]any{
+			"files_read": 1, "files_skipped": 0, "files_failed": 1,
+			"skipped": []any{},
+			"failed": []map[string]any{{
+				"path": "Gemfile.lock", "kind": "lockfile", "reason": "parse gemfile lockfile: malformed specs",
+			}},
+		},
+	}
+	rec := doJSONRequest(srv, http.MethodPost, "/api/v1/ci/ingest", body, nil, ownerCookie)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("incomplete CI ingest status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var resp struct {
+		Project struct {
+			ID uuid.UUID `json:"id"`
+		} `json:"project"`
+		Scans []struct {
+			Evidence store.ScanEvidence `json:"evidence"`
+		} `json:"scans"`
+		Gate struct {
+			Passed            bool `json:"passed"`
+			BlockingCount     int  `json:"blocking_count"`
+			IncompleteFiles   int  `json:"incomplete_files"`
+			IncompleteBlocked bool `json:"incomplete_blocked"`
+		} `json:"gate"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(resp.Scans) != 1 {
+		t.Fatalf("scans = %d, want 1", len(resp.Scans))
+	}
+	ev := resp.Scans[0].Evidence
+	if ev.IncompleteFileCount != 1 || ev.Coverage.FilesFailed != 1 || len(ev.Coverage.Failed) != 1 || ev.Coverage.Failed[0].Path != "Gemfile.lock" {
+		t.Fatalf("evidence coverage = %+v (count %d), want Gemfile.lock recorded", ev.Coverage, ev.IncompleteFileCount)
+	}
+	if resp.Gate.Passed || !resp.Gate.IncompleteBlocked || resp.Gate.IncompleteFiles != 1 || resp.Gate.BlockingCount != 0 {
+		t.Fatalf("gate = %+v, want incomplete gate failure", resp.Gate)
+	}
+
+	// Project findings endpoint exposes the same persisted coverage.
+	pf := doJSONRequest(srv, http.MethodGet, "/api/v1/projects/"+resp.Project.ID.String()+"/findings?limit=1", nil, nil, ownerCookie)
+	if pf.Code != http.StatusOK || !strings.Contains(pf.Body.String(), "Gemfile.lock") || !strings.Contains(pf.Body.String(), `"incomplete_file_count":1`) {
+		t.Fatalf("project findings coverage readback: %d %s", pf.Code, pf.Body.String())
+	}
+	// Portfolio posture marks the project incomplete rather than clean.
+	portfolio, err := st.PortfolioReport(ctx, owner.OrgID)
+	if err != nil {
+		t.Fatalf("PortfolioReport: %v", err)
+	}
+	if portfolio.Summary.IncompleteProjects != 1 {
+		t.Fatalf("summary incomplete_projects = %d, want 1", portfolio.Summary.IncompleteProjects)
+	}
+	found := false
+	for _, row := range portfolio.Projects {
+		if row.ProjectID == resp.Project.ID {
+			found = true
+			if !row.Scanned || row.IncompleteFileCount != 1 || row.FindingCount != 0 {
+				t.Fatalf("portfolio row = %+v, want scanned incomplete with 0 findings", row)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("project missing from portfolio report")
+	}
+
+	// allow_incomplete: true records coverage but passes the gate.
+	body["allow_incomplete"] = true
+	rec2 := doJSONRequest(srv, http.MethodPost, "/api/v1/ci/ingest", body, nil, ownerCookie)
+	if rec2.Code != http.StatusCreated {
+		t.Fatalf("allow_incomplete ingest status=%d body=%s", rec2.Code, rec2.Body.String())
+	}
+	var resp2 struct {
+		Gate struct {
+			Passed            bool `json:"passed"`
+			IncompleteFiles   int  `json:"incomplete_files"`
+			IncompleteBlocked bool `json:"incomplete_blocked"`
+		} `json:"gate"`
+	}
+	_ = json.Unmarshal(rec2.Body.Bytes(), &resp2)
+	if !resp2.Gate.Passed || resp2.Gate.IncompleteBlocked || resp2.Gate.IncompleteFiles != 1 {
+		t.Fatalf("allow_incomplete gate = %+v, want pass with 1 recorded incomplete file", resp2.Gate)
+	}
+}
+
+func TestCIIngestOffDefaultBranchPostureNoticeDB(t *testing.T) {
+	st, ctx := openAPIDBTestStore(t)
+	password := "hexu-dbtest-pass-1234"
+	owner := seedAuthOrgUser(t, st, ctx, password)
+	srv := newCIDBTestServer(t, st)
+	ownerCookie := sessionCookieFromLogin(t, srv, owner.Email, password)
+	repoFullName := "dvorinka/ci-tag-posture-" + uuid.NewString()[:6]
+
+	type postureResp struct {
+		CountsTowardPosture bool   `json:"counts_toward_posture"`
+		Branch              string `json:"branch"`
+		DefaultBranch       string `json:"default_branch"`
+		Notice              string `json:"notice"`
+	}
+	ingest := func(branch, commit string) (uuid.UUID, postureResp, store.ScanEvidence) {
+		t.Helper()
+		rec := doJSONRequest(srv, http.MethodPost, "/api/v1/ci/ingest", map[string]any{
+			"provider":       "github",
+			"repo_full_name": repoFullName,
+			"default_branch": "main",
+			"branch":         branch,
+			"commit_sha":     commit,
+			"packages":       []store.ScanPackage{{Ecosystem: "npm", Name: "debug", Version: "2.6.9", PURL: "pkg:npm/debug@2.6.9", SourcePath: "package-lock.json"}},
+		}, nil, ownerCookie)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("ingest branch=%q status=%d body=%s", branch, rec.Code, rec.Body.String())
+		}
+		var resp struct {
+			Project struct {
+				ID uuid.UUID `json:"id"`
+			} `json:"project"`
+			Scans []struct {
+				Evidence store.ScanEvidence `json:"evidence"`
+			} `json:"scans"`
+			Posture postureResp `json:"posture"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil || len(resp.Scans) != 1 {
+			t.Fatalf("decode ingest (%v): %s", err, rec.Body.String())
+		}
+		return resp.Project.ID, resp.Posture, resp.Scans[0].Evidence
+	}
+
+	tagCommit := strings.Repeat("a", 40)
+	projectID, tagPosture, _ := ingest("v1.2.3", tagCommit)
+	if tagPosture.CountsTowardPosture || tagPosture.Branch != "v1.2.3" || tagPosture.DefaultBranch != "main" {
+		t.Fatalf("tag posture = %+v, want off-default branch v1.2.3 following main", tagPosture)
+	}
+	if !strings.Contains(tagPosture.Notice, "Latest scan is from branch v1.2.3; posture follows main.") || !strings.Contains(tagPosture.Notice, "upload again") {
+		t.Fatalf("tag posture notice = %q, want explanation and next action", tagPosture.Notice)
+	}
+	pf := doJSONRequest(srv, http.MethodGet, "/api/v1/projects/"+projectID.String()+"/findings?limit=1", nil, nil, ownerCookie)
+	if pf.Code != http.StatusOK {
+		t.Fatalf("project findings status=%d body=%s", pf.Code, pf.Body.String())
+	}
+	var pfResp struct {
+		Evidence *store.ScanEvidence `json:"evidence"`
+		Posture  *postureResp        `json:"posture"`
+	}
+	if err := json.Unmarshal(pf.Body.Bytes(), &pfResp); err != nil {
+		t.Fatalf("decode project findings: %v", err)
+	}
+	if pfResp.Evidence != nil || pfResp.Posture == nil || pfResp.Posture.CountsTowardPosture || !strings.Contains(pfResp.Posture.Notice, "Latest scan is from branch v1.2.3; posture follows main.") {
+		t.Fatalf("project findings posture = evidence %+v posture %+v, want off-default notice with no posture evidence", pfResp.Evidence, pfResp.Posture)
+	}
+
+	mainCommit := strings.Repeat("b", 40)
+	_, mainPosture, mainEv := ingest("main", mainCommit)
+	if !mainPosture.CountsTowardPosture || mainPosture.Notice != "" || !mainEv.OnDefaultBranch || mainEv.CommitSHA != mainCommit {
+		t.Fatalf("default-branch posture = %+v evidence=%+v, want counted without notice", mainPosture, mainEv)
+	}
+	pf2 := doJSONRequest(srv, http.MethodGet, "/api/v1/projects/"+projectID.String()+"/findings?limit=1", nil, nil, ownerCookie)
+	var pf2Resp struct {
+		Evidence *store.ScanEvidence `json:"evidence"`
+		Posture  *postureResp        `json:"posture"`
+	}
+	if err := json.Unmarshal(pf2.Body.Bytes(), &pf2Resp); err != nil {
+		t.Fatalf("decode project findings 2: %v", err)
+	}
+	if pf2Resp.Evidence == nil || pf2Resp.Evidence.CommitSHA != mainCommit || pf2Resp.Posture == nil || !pf2Resp.Posture.CountsTowardPosture || pf2Resp.Posture.Notice != "" {
+		t.Fatalf("project findings after default-branch upload = evidence %+v posture %+v", pf2Resp.Evidence, pf2Resp.Posture)
 	}
 }

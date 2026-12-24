@@ -1,15 +1,19 @@
 # Workers: deploying & scaling the isolated executors
 
-HEXU runs untrusted execution in three external workers. The control plane
-(`hexu-api`) never executes scanner, updater, or agent code; workers hold
+Parcelot runs untrusted execution in three external workers. The control plane
+(`parcelot-api`) never executes scanner, updater, or agent code; workers hold
 no PostgreSQL credentials and pull leases, materialization, and short-lived
 brokered credentials over HTTPS with per-pool scoped tokens.
 
 | Worker | Binary | Lease API | Default apply gate |
 | --- | --- | --- | --- |
-| Scan | `hexu-scan-worker` (+ `hexu-sandbox`) | `/api/v1/scan-worker/*` (`hexu_worker_...`) | n/a (read-only brokered tokens) |
-| Update | `hexu-update-worker` | `/api/v1/update-worker/*` (`hexu_updateworker_...`) | `ALLOW_APPLY=false` |
-| Agent | `hexu-agent-worker` | `/api/v1/agent-worker/*` (`hexu_agentworker_...`) | `ALLOW_APPLY=false`, propose-first |
+| Scan | `parcelot-scan-worker` (+ `parcelot-sandbox`) | `/api/v1/scan-worker/*` (`parcelot_scanworker_...`) | n/a (read-only brokered tokens) |
+| Update | `parcelot-update-worker` | `/api/v1/update-worker/*` (`parcelot_updateworker_...`) | `ALLOW_APPLY=false` |
+| Agent | `parcelot-agent-worker` | `/api/v1/agent-worker/*` (`parcelot_agentworker_...`) | `ALLOW_APPLY=false`, propose-first |
+
+New worker tokens use the `parcelot_*` prefixes shown above; legacy
+`hexu_scanworker_`, `hexu_updateworker_`, and `hexu_agentworker_` tokens
+remain accepted on the wire until they expire (roadmap R-01).
 
 ## Compose (`--profile scan-worker|update-worker|agent-worker`)
 
@@ -27,15 +31,18 @@ Each profile starts only its service (`deployments/scan-worker.Dockerfile`,
 `update-worker.Dockerfile`, `agent-worker.Dockerfile`). Required env per
 worker (see `deployments/docker-compose*.yml`):
 
-- `HEXU_<KIND>_WORKER_SERVER` (default `http://api:8080` in Compose),
-  `HEXU_<KIND>_WORKER_TOKEN` (mint in Settings -> Workers; never reuse
+- `PARCELOT_<KIND>_WORKER_SERVER` (default `http://api:8080` in Compose),
+  `PARCELOT_<KIND>_WORKER_TOKEN` (mint in Settings -> Workers; never reuse
   across kinds or pools).
-- Update worker only: `HEXU_UPDATE_WORKER_RENOVATE` (binary name inside
-  the container, default `renovate`), `HEXU_UPDATE_WORKER_WORK_DIR=/work`,
-  `HEXU_UPDATE_WORKER_ALLOW_APPLY=false` (keep false until approval flow
+- Update worker only: `PARCELOT_UPDATE_WORKER_RENOVATE` (binary name inside
+  the container, default `renovate`), `PARCELOT_UPDATE_WORKER_WORK_DIR=/work`,
+  `PARCELOT_UPDATE_WORKER_ALLOW_APPLY=false` (keep false until approval flow
   is exercised deliberately).
-- Scan worker only: `HEXU_SCAN_WORKER_CONCURRENCY` (1-16 slots, must match
+- Scan worker only: `PARCELOT_SCAN_WORKER_CONCURRENCY` (1-16 slots, must match
   the registered `max_concurrency`).
+
+`PARCELOT_*` variables are preferred; legacy `HEXU_*` equivalents remain valid
+as fallback (roadmap R-01).
 
 Scale by launching more worker processes/containers with distinct tokens
 in the same `pool` (default `default`) - claiming is capability- and
@@ -55,17 +62,19 @@ systemctl enable --now hexu-api hexu-scan-worker hexu-update-worker hexu-agent-w
 Units run as `User=hexu` with `NoNewPrivileges`, `PrivateTmp`,
 `ProtectSystem=strict`, `ProtectHome`, and `ReadWritePaths=/var/lib/hexu/work`
 (workers) / `/var/lib/hexu` (API). Binaries install to `/usr/local/bin/`
-via `just backend-build` output.
+via `just backend-build` output. The `hexu-*.service` file names, `hexu` user,
+and `/etc/hexu/` / `/var/lib/hexu/` paths are intentional compatibility
+identifiers (roadmap R-01); they are not renamed in this release.
 
 ## Scan worker isolation (`bubblewrap` + seccomp)
 
-`hexu-scan-worker` defaults to the enforced `bubblewrap` backend
+`parcelot-scan-worker` defaults to the enforced `bubblewrap` backend
 (`cmd/hexu-sandbox` supervisor); `development` is an explicit opt-in with
 no enforcement and must never process untrusted input. The startup
 preflight refuses to claim work unless present: `bwrap`,
 `systemd-run --user --scope` with delegated cgroup controllers
 (memory/pids/cpu), rootless user namespaces (`podman unshare`),
-`slirp4netns`, `nft`, CA bundle, and the `hexu-sandbox` binary.
+`slirp4netns`, `nft`, CA bundle, and the `parcelot-sandbox` binary.
 
 Nested-container hosts (LXC/Docker-in-Docker) additionally need: the
 worker's subuid/subgid range inside the outer container's uid mapping,
@@ -73,7 +82,7 @@ worker's subuid/subgid range inside the outer container's uid mapping,
 `ProtectHome=false` on the unit (the user bus breaks under `ProtectHome`).
 Bubblewrap ≥0.12 also requires a writable
 `/proc/sys/user/max_user_namespaces`; where the outer runtime masks it
-read-only, `hexu-sandbox` bind-mounts a writable copy carrying the live
+read-only, `parcelot-sandbox` bind-mounts a writable copy carrying the live
 value inside its private mount namespace and drops bwrap's
 `--disable-userns`/`--assert-userns-disabled` flags only in that case
 (bwrap 0.12 otherwise checks the sysctl after mounting its own `/proc`,
@@ -151,12 +160,27 @@ without a secret pull anonymously as before.
   `deployments/update-worker.Dockerfile` (ADR 0002 legal separation).
 - **MIT `lockfile-regen` engine** (`internal/updateworker/lockfile_regen.go`,
   migration `0048`): the same worker can run the MIT lockfile-regen engine
-  (`engine_name = 'lockfile-regen'`) instead of Renovate — sandboxed
-  `npm`/`pnpm`/`yarn`/`bun`/`go`/`cargo`/`uv` regeneration with scripts
-  disabled, producing green, installable fix commits/PRs for lockfile-pinned
-  ecosystems. Queued via `POST /api/v1/projects/:id/updates/security-fix`;
-  `AllowApply=false` remains the default (`HEXU_UPDATE_WORKER_ALLOW_APPLY`),
+  (`engine_name = 'lockfile-regen'`) instead of Renovate. It patches the
+  manifest, then regenerates the lockfile with install scripts disabled:
+  `npm install --package-lock-only --ignore-scripts`,
+  `pnpm install --lockfile-only --ignore-scripts`,
+  `yarn install --mode=update-lockfile`, `bun install --lockfile-only`,
+  `go get <mod>@<version>` + `go mod tidy`,
+  `cargo update -p <crate> --precise <version>`, `uv lock`,
+  `poetry lock --no-update`, `pdm lock`, `pipenv lock`,
+  `bundle lock --update` (Bundler),
+  `composer update --with-dependencies --no-install --no-scripts` (Composer),
+  `dotnet restore --force-evaluate` (NuGet) and `dart pub upgrade` (Pub).
+  Apply pushes the regenerated branch and opens a **draft** pull request
+  titled `parcelot: lockfile-regen security fix` via the GitHub API, so
+  automated fix branches never request review by default. Lockfile-regen
+  apply currently targets github.com only (clone URL and PR API); other
+  forges use the Renovate engine or the provider write path. Queued via
+  `POST /api/v1/projects/:id/updates/security-fix`;
+  `AllowApply=false` remains the default (`PARCELOT_UPDATE_WORKER_ALLOW_APPLY`),
   so apply still requires deliberate operator enablement plus approval.
+  Fixture proof with real git and real HTTP lives in
+  `internal/updateworker/lockfile_regen_fixture_test.go`.
 - Agent worker runs `command`/`claude-code`/`codex` adapters in fresh
   mode-0700 workspaces (`hexu.agent.v1`): propose phase has zero
   credentials; apply requires digest-pinned human approval and mints
@@ -167,9 +191,9 @@ without a secret pull anonymously as before.
 - Scan workers with `artifact-only`/`none` network policy need no egress:
   provision engine DBs (`ensure-grype-db`, `ensure-trivy-db`) and let the
   control plane auto-sync intelligence mirrors, or point
-  `HEXU_OSV_MIRROR_URL` at a local/file mirror and enable
-  `HEXU_OSV_MIRROR_ECOSYSTEMS` so quick scans match locally.
-- Air-gap bundles ship in v1.0.0: `hexu airgap keygen|export|verify|import`
+  `PARCELOT_OSV_MIRROR_URL` at a local/file mirror and enable
+  `PARCELOT_OSV_MIRROR_ECOSYSTEMS` so quick scans match locally.
+- Air-gap bundles ship in v2.0.0: `parcelot airgap keygen|export|verify|import`
   creates/verifies/imports Ed25519-signed `.tar.gz` bundles
   (`internal/airgap`) for disconnected scanner/intelligence data transfer.
   Mirror the OSV export (`fileSource` in `internal/osvmirror/source.go`) and

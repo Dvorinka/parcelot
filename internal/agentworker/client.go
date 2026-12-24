@@ -14,11 +14,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/agentcontract"
-	"github.com/dvorinka/hexu/internal/telemetry"
+	"github.com/dvorinka/parcelot/internal/agentcontract"
+	"github.com/dvorinka/parcelot/internal/telemetry"
 )
 
-// Client communicates with HEXU's /api/v1/agent-worker routes with zero DB access.
+// Client communicates with Parcelot's /api/v1/agent-worker routes with zero DB access.
 type Client struct {
 	base  string
 	token string
@@ -166,7 +166,7 @@ func (c *Client) RevokeCredential(ctx context.Context, runID uuid.UUID) error {
 	return c.do(ctx, http.MethodPost, "/api/v1/agent-worker/runs/"+runID.String()+"/credentials/revoke", nil, nil, http.StatusOK, &response)
 }
 
-// Complete posts the terminal propose or apply result envelope to HEXU.
+// Complete posts the terminal propose or apply result envelope to Parcelot.
 func (c *Client) Complete(ctx context.Context, result agentcontract.ResultEnvelope) error {
 	body, err := json.Marshal(result)
 	if err != nil {

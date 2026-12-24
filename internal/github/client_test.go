@@ -272,7 +272,7 @@ func TestAppGetMetadataAndPaginatedInstallations(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"id":                  6077904,
 				"slug":                "hexu-control-plane",
-				"name":                "HEXU Control Plane",
+				"name":                "Parcelot Control Plane",
 				"description":         "Self-hosted dependency intelligence",
 				"html_url":            "https://github.com/apps/hexu-control-plane",
 				"external_url":        "https://hexu.example.invalid",
@@ -561,7 +561,7 @@ func TestAutomationGitDataPullRequestsAndIssues(t *testing.T) {
 	if err := cl.EnsureLabel(context.Background(), "acme", "app", "existing-label", "111111", ""); err != nil {
 		t.Fatalf("EnsureLabel 422 idempotency failed: %v", err)
 	}
-	if err := cl.EnsureLabel(context.Background(), "acme", "app", "hexu", "0052cc", "HEXU"); err != nil {
+	if err := cl.EnsureLabel(context.Background(), "acme", "app", "hexu", "0052cc", "Parcelot"); err != nil {
 		t.Fatalf("EnsureLabel failed: %v", err)
 	}
 	pr, err := cl.CreatePullRequest(context.Background(), "acme", "app", CreatePullRequestInput{

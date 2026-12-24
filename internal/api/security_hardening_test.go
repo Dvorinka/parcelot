@@ -11,7 +11,7 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/dvorinka/hexu/internal/config"
+	"github.com/dvorinka/parcelot/internal/config"
 )
 
 func TestRateLimiterBoundedEvictionAndCleanup(t *testing.T) {

@@ -16,11 +16,11 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	"github.com/dvorinka/hexu/internal/agentcontract"
-	"github.com/dvorinka/hexu/internal/github"
-	"github.com/dvorinka/hexu/internal/scancontract"
-	"github.com/dvorinka/hexu/internal/store"
-	"github.com/dvorinka/hexu/internal/updatecontract"
+	"github.com/dvorinka/parcelot/internal/agentcontract"
+	"github.com/dvorinka/parcelot/internal/github"
+	"github.com/dvorinka/parcelot/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/store"
+	"github.com/dvorinka/parcelot/internal/updatecontract"
 )
 
 type brokerError struct {

@@ -5,7 +5,7 @@ package store
 import (
 	"testing"
 
-	"github.com/dvorinka/hexu/internal/intel"
+	"github.com/dvorinka/parcelot/internal/intel"
 )
 
 func TestSeverityPolicyStoreCRUDDB(t *testing.T) {

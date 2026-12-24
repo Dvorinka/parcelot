@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/dvorinka/hexu/internal/github"
+	"github.com/dvorinka/parcelot/internal/github"
 )
 
 var (
@@ -625,15 +625,15 @@ func TestGiteaNamespaceMembershipRequired(t *testing.T) {
 }
 
 func TestProviderWriteCapabilityMatrix(t *testing.T) {
-	for _, p := range []string{ProviderGitHub, ProviderGitHubPAT, ProviderGitLab, ProviderGitea, ProviderForgejo} {
+	for _, p := range []string{ProviderGitHub, ProviderGitHubPAT, ProviderGitLab, ProviderGitea, ProviderForgejo, ProviderBitbucket, ProviderAzureDevOps} {
 		if !WriteSupportedProvider(p) {
 			t.Fatalf("%s should be write-supported", p)
 		}
 	}
+	if WriteSupportedProvider(ProviderGit) {
+		t.Fatal("generic git should remain read-only")
+	}
 	for _, p := range []string{ProviderBitbucket, ProviderAzureDevOps, ProviderGit} {
-		if WriteSupportedProvider(p) {
-			t.Fatalf("%s should be read-only for now", p)
-		}
 		if !ValidTokenProvider(p) || !SupportedProvider(p) {
 			t.Fatalf("%s should be a supported token provider", p)
 		}
@@ -680,7 +680,7 @@ func TestGitLabCheckRunTranslatesToCommitStatusAndComment(t *testing.T) {
 	}
 	res, err := client.CreateOrUpdateCheckRun(context.Background(), CheckRunInput{
 		Owner: "acme", Repo: "app", Name: "hexu/policy-gate", SHA: testCommitSHA,
-		Conclusion: "failure", Title: "HEXU policy gate: fail", Summary: "bad", Text: "details",
+		Conclusion: "failure", Title: "Parcelot policy gate: fail", Summary: "bad", Text: "details",
 	})
 	if err != nil || res.Conclusion != "failure" || res.Status != "completed" {
 		t.Fatalf("CreateOrUpdateCheckRun = %+v, %v", res, err)
@@ -722,7 +722,7 @@ func TestGiteaCheckRunTranslatesToCommitStatusAndComment(t *testing.T) {
 	}
 	res, err := client.CreateOrUpdateCheckRun(context.Background(), CheckRunInput{
 		Owner: "acme", Repo: "app", Name: "hexu/policy-gate", SHA: testCommitSHA,
-		Conclusion: "success", Title: "HEXU policy gate: pass", Summary: "ok",
+		Conclusion: "success", Title: "Parcelot policy gate: pass", Summary: "ok",
 	})
 	if err != nil || res.Conclusion != "success" {
 		t.Fatalf("CreateOrUpdateCheckRun = %+v, %v", res, err)
@@ -761,7 +761,7 @@ func TestGitHubCreateCheckRunViaPATUnderlyingClient(t *testing.T) {
 	}
 	cr, err := client.Client().CreateCheckRun(context.Background(), "acme", "app", github.CheckRunInput{
 		Name: "hexu/policy-gate", HeadSHA: testCommitSHA, Status: "completed", Conclusion: "action_required",
-		Output: github.CheckRunOutput{Title: "HEXU policy gate: warn", Summary: "warn", Text: "details"},
+		Output: github.CheckRunOutput{Title: "Parcelot policy gate: warn", Summary: "warn", Text: "details"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -771,7 +771,7 @@ func TestGitHubCreateCheckRunViaPATUnderlyingClient(t *testing.T) {
 	}
 	output, _ := body["output"].(map[string]any)
 	if body["name"] != "hexu/policy-gate" || body["head_sha"] != testCommitSHA ||
-		body["status"] != "completed" || output["title"] != "HEXU policy gate: warn" {
+		body["status"] != "completed" || output["title"] != "Parcelot policy gate: warn" {
 		t.Fatalf("check-runs body = %+v", body)
 	}
 }

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/blobintegrity"
-	"github.com/dvorinka/hexu/internal/deps"
+	"github.com/dvorinka/parcelot/internal/blobintegrity"
+	"github.com/dvorinka/parcelot/internal/deps"
 )
 
 // Quick scans read packages through SnapshotPackagesWithPaths. yarn.lock and

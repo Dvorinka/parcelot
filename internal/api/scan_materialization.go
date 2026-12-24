@@ -17,9 +17,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/inventory"
-	"github.com/dvorinka/hexu/internal/store"
-	"github.com/dvorinka/hexu/internal/updatecontract"
+	"github.com/dvorinka/parcelot/internal/inventory"
+	"github.com/dvorinka/parcelot/internal/store"
+	"github.com/dvorinka/parcelot/internal/updatecontract"
 )
 
 func (s *Server) streamSnapshotMaterializationTar(c *gin.Context, orgID, projectID uuid.UUID, snapshotID *uuid.UUID, commitSHA string, inputKinds []string, maxBytes int64, subject string) {

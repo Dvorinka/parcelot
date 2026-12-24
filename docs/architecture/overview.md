@@ -1,21 +1,21 @@
-# HEXU architecture overview
+# Parcelot architecture overview
 
-Status: shipped through schema `0046` (build `0.3.0`, `v0.4.0` lane).
-HEXU is a modular monolith control plane with isolated execution at every
+Status: build `2.0.0`, schema `0001`..`0059`.
+Parcelot is a modular monolith control plane with isolated execution at every
 untrusted boundary - no premature microservices, no scanner/updater/agent
-code inside `hexu-api`.
+code inside `parcelot-api`.
 
 ## Processes (7 binaries)
 
 | Binary | Role | Trust boundary |
 | --- | --- | --- |
-| `hexu-api` (`cmd/hexu-api`) | HTTP API + embedded SPA, auth/OIDC SSO, provider connections, webhook ingestion, PostgreSQL job queue, orchestration, reports/SBOM rendering | Holds DB credentials and `HEXU_SECRET_KEY`. Executes trusted control-plane jobs only. |
-| `hexu` (`cmd/hexu`) | Dual-mode CLI: standalone `ci scan` or connected `--upload` | Client-side only; uploads redacted evidence. |
-| `hexu-scan-worker` (`cmd/hexu-scan-worker`) | Leased pinned-scanner runs (OSV-Scanner, Syft, Grype, Trivy) | No DB/provider credentials; per-pool `hexu_worker_...` token. |
-| `hexu-sandbox` (`cmd/hexu-sandbox`) | Isolation supervisor for the `bubblewrap` backend | Runs scanner processes under seccomp/cgroups. |
-| `hexu-update-worker` (`cmd/hexu-update-worker`) | Renovate `hexu.update.v1` plan/apply (ADR 0002) | MIT worker code; `AllowApply=false` default; brokered PR credentials post-approval only. |
-| `hexu-agent-worker` (`cmd/hexu-agent-worker`) | Isolated remediation agents (`hexu.agent.v1`) | Propose-first, zero credentials in propose phase. |
-| `hexu-mcp` (`cmd/hexu-mcp`) | Stdio MCP server (52 tools) | Authenticated HTTP client only; never touches PostgreSQL or artifact bytes. |
+| `parcelot-api` (`cmd/hexu-api`) | HTTP API + embedded SPA, auth/OIDC SSO, provider connections, webhook ingestion, PostgreSQL job queue, orchestration, reports/SBOM rendering | Holds DB credentials and `PARCELOT_SECRET_KEY`. Executes trusted control-plane jobs only. |
+| `parcelot` (`cmd/hexu`) | Dual-mode CLI: standalone `ci scan` or connected `--upload` | Client-side only; uploads redacted evidence. |
+| `parcelot-scan-worker` (`cmd/hexu-scan-worker`) | Leased pinned-scanner runs (OSV-Scanner, Syft, Grype, Trivy) | No DB/provider credentials; per-pool `parcelot_scanworker_...` token. |
+| `parcelot-sandbox` (`cmd/hexu-sandbox`) | Isolation supervisor for the `bubblewrap` backend | Runs scanner processes under seccomp/cgroups. |
+| `parcelot-update-worker` (`cmd/hexu-update-worker`) | Renovate `hexu.update.v1` plan/apply (ADR 0002) | MIT worker code; `AllowApply=false` default; brokered PR credentials post-approval only. |
+| `parcelot-agent-worker` (`cmd/hexu-agent-worker`) | Isolated remediation agents (`hexu.agent.v1`) | Propose-first, zero credentials in propose phase. |
+| `parcelot-mcp` (`cmd/hexu-mcp`) | Stdio MCP server (52 tools) | Authenticated HTTP client only; never touches PostgreSQL or artifact bytes. |
 
 PostgreSQL 16 is the system of record and the job queue
 (`FOR UPDATE SKIP LOCKED` + `LISTEN`/`NOTIFY` wakeup, lease fencing,
@@ -62,8 +62,10 @@ blob ingestion, and full-repo archive scans for GitHub App, GitHub PAT,
 GitLab, Gitea, Forgejo, Bitbucket, Azure DevOps, and generic git.
 `WriteClient` surfaces (`ChangeRequestWriter`, `IssueWriter`,
 `CommitStatusWriter`, `FileContentReader`) are implemented by GitHub,
-GitLab, and Gitea/Forgejo clients; Bitbucket, Azure DevOps, and generic
-git return typed `409 provider_write_unsupported`. OCI v2 registries use
+GitLab, Gitea/Forgejo, Bitbucket, and Azure DevOps clients; generic git
+returns typed `409 provider_write_unsupported`. Bitbucket Data Center and
+Azure DevOps have no in-repo issue tracker, so their issue writes return
+the same typed error. OCI v2 registries use
 the dedicated `OCIClient` (`GET /v2/` ping, Bearer challenge, digest
 resolution). Manual/sync inventory resolves the default-branch head;
 push-driven inventory resolves the immutable pushed `after` commit.
@@ -104,12 +106,12 @@ short-lived credentials with automatic revocation.
 
 ## Security boundaries
 
-- untrusted repository/package code never executes in `hexu-api`;
+- untrusted repository/package code never executes in `parcelot-api`;
   dependency parsing is static file-format parsing only;
 - sessions/API tokens are opaque and stored hashed; OIDC uses PKCE with
   single-use state;
 - provider/SSO/registry/notification secrets are AES-256-GCM encrypted
-  (`HEXU_SECRET_KEY`, exactly 32 bytes);
+  (`PARCELOT_SECRET_KEY`, exactly 32 bytes);
 - webhooks are HMAC-verified (GitHub/GitLab/Gitea/Forgejo/Bitbucket/Azure)
   before processing; replay is atomic and idempotent;
 - org isolation and project ACLs are enforced at every query;
@@ -128,7 +130,7 @@ short-lived credentials with automatic revocation.
   documented deviation, revisit once the schema stabilizes.
 - React 19/Tailwind 4 in `apps/web`; TypeScript pinned by
   `openapi-typescript` peer ranges.
-- MIT license for HEXU itself: maximum self-hosting/adoption
+- MIT license for Parcelot itself: maximum self-hosting/adoption
   compatibility. Integrated tools and data retain separate licenses
   (ADR 0002 for Renovate; `docs/research/licensing.md`).
 - `internal/buildinfo` stamps version/commit/build-time via ldflags with

@@ -15,6 +15,7 @@ import {
 	Notice,
 	StatusTag,
 	Table,
+	Tag,
 	Time,
 } from "../ui";
 
@@ -25,6 +26,7 @@ type ScanResult = ResponseOf<"/connections/registries/{id}/scan", "post">;
 type RegistryImages = ResponseOf<"/connections/registries/{id}/images", "get">;
 type RegistryImage = RegistryImages["images"][number];
 type Projects = ResponseOf<"/projects", "get">;
+type DeploymentsResponse = ResponseOf<"/deployments", "get">;
 
 export function RegistriesPanel() {
 	const { user } = useAuth();
@@ -120,357 +122,472 @@ export function RegistriesPanel() {
 	const rows = registries.data?.connections ?? [];
 
 	return (
-		<Card
-			title="OCI registries"
-			sub="Container registries for image scanning"
-			testId="registries-panel"
-		>
-			<div className="pad stack-sm">
-				{registries.isError && (
-					<Notice tone="err">
-						{registries.error instanceof APIError
-							? registries.error.message
-							: "Could not load registries."}
-					</Notice>
-				)}
-				{isAdmin ? (
-					<form className="stack-sm" onSubmit={submitCreate}>
-						<FormGrid>
-							<Field label="Name" hint="Optional; defaults to the registry URL.">
-								<Input
-									value={name}
-									onChange={(e) => setName(e.target.value)}
-									placeholder="ghcr.io"
-									spellCheck={false}
-								/>
-							</Field>
-							<Field label="Registry URL">
-								<Input
-									type="url"
-									value={registryURL}
-									onChange={(e) => setRegistryURL(e.target.value)}
-									placeholder="https://ghcr.io"
-									required
-									spellCheck={false}
-								/>
-							</Field>
-							<Field label="Username" hint="Optional robot / service account user.">
-								<Input
-									value={username}
-									onChange={(e) => setUsername(e.target.value)}
-									placeholder="robot-user"
-									spellCheck={false}
-									autoComplete="off"
-								/>
-							</Field>
-							<Field
-								label="Password / token"
-								hint="Verified against the registry, then stored encrypted."
+		<>
+			<Card
+				title="OCI registries"
+				sub="Container registries for image scanning"
+				testId="registries-panel"
+			>
+				<div className="pad stack-sm">
+					{registries.isError && (
+						<Notice tone="err">
+							{registries.error instanceof APIError
+								? registries.error.message
+								: "Could not load registries."}
+						</Notice>
+					)}
+					{isAdmin ? (
+						<form className="stack-sm" onSubmit={submitCreate}>
+							<FormGrid>
+								<Field label="Name" hint="Optional; defaults to the registry URL.">
+									<Input
+										value={name}
+										onChange={(e) => setName(e.target.value)}
+										placeholder="ghcr.io"
+										spellCheck={false}
+									/>
+								</Field>
+								<Field label="Registry URL">
+									<Input
+										type="url"
+										value={registryURL}
+										onChange={(e) => setRegistryURL(e.target.value)}
+										placeholder="https://ghcr.io"
+										required
+										spellCheck={false}
+									/>
+								</Field>
+								<Field label="Username" hint="Optional robot / service account user.">
+									<Input
+										value={username}
+										onChange={(e) => setUsername(e.target.value)}
+										placeholder="robot-user"
+										spellCheck={false}
+										autoComplete="off"
+									/>
+								</Field>
+								<Field
+									label="Password / token"
+									hint="Verified against the registry, then stored encrypted."
+								>
+									<Input
+										type="password"
+										value={secret}
+										onChange={(e) => setSecret(e.target.value)}
+										autoComplete="new-password"
+									/>
+								</Field>
+							</FormGrid>
+							<CheckRow
+								label="Skip TLS verification"
+								hint="Only for registries with a self-signed certificate."
 							>
-								<Input
-									type="password"
-									value={secret}
-									onChange={(e) => setSecret(e.target.value)}
-									autoComplete="new-password"
+								<input
+									type="checkbox"
+									checked={insecureSkipVerify}
+									onChange={(e) => setInsecureSkipVerify(e.target.checked)}
 								/>
+							</CheckRow>
+							{create.isSuccess && <Notice tone="ok">Registry connected and verified.</Notice>}
+							{create.isError && (
+								<Notice tone="err">
+									{create.error instanceof APIError
+										? create.error.message
+										: "Registry verification failed."}
+								</Notice>
+							)}
+							<div>
+								<Button
+									type="submit"
+									variant="primary"
+									disabled={create.isPending || !registryURL.trim()}
+								>
+									{create.isPending ? "Verifying…" : "Register registry"}
+								</Button>
+							</div>
+						</form>
+					) : (
+						<p className="note">Registry registration requires an administrator.</p>
+					)}
+					{remove.isError && (
+						<Notice tone="err">
+							{remove.error instanceof APIError
+								? remove.error.message
+								: "Could not delete registry."}
+						</Notice>
+					)}
+					{resolve.isError && (
+						<Notice tone="err">
+							{resolve.error instanceof APIError
+								? resolve.error.message
+								: "Could not resolve image."}
+						</Notice>
+					)}
+					{feedback && <Notice tone="ok">{feedback}</Notice>}
+					{scanImage.isError && (
+						<Notice tone="err">
+							{scanImage.error instanceof APIError
+								? scanImage.error.message
+								: "Could not queue container scan."}
+						</Notice>
+					)}
+				</div>
+				{!registries.isLoading && rows.length === 0 ? (
+					<EmptyState
+						title="No OCI registries"
+						hint="Register a registry to resolve image digests for container scans."
+					/>
+				) : (
+					<Table<Registry>
+						rows={rows}
+						rowKey={(r) => r.id}
+						minWidth={820}
+						columns={[
+							{
+								key: "registry",
+								label: "Registry",
+								primary: true,
+								render: (r) => (
+									<>
+										<span className="cell-main">{r.name}</span>
+										<div className="cell-sub mono">
+											{r.registry_url}
+											{r.username ? ` · ${r.username}` : ""}
+											{r.insecure_skip_verify ? " · insecure" : ""}
+										</div>
+										{r.last_error && <div className="cell-sub wrap errtext">{r.last_error}</div>}
+									</>
+								),
+							},
+							{
+								key: "status",
+								label: "Status",
+								nowrap: true,
+								render: (r) => (
+									<span className="stack-sm">
+										<StatusTag status={r.status} />
+										{r.last_checked_at && <Time value={r.last_checked_at} />}
+									</span>
+								),
+							},
+							{
+								key: "resolve",
+								label: "Resolve image",
+								render: (r) => {
+									const result = resolved[r.id];
+									return (
+										<span className="stack-sm">
+											<span className="row-actions">
+												<Input
+													value={resolveText[r.id] ?? ""}
+													onChange={(e) =>
+														setResolveText((prev) => ({ ...prev, [r.id]: e.target.value }))
+													}
+													placeholder="library/nginx:latest or repo@sha256:…"
+													aria-label={`Image reference for ${r.name}`}
+													spellCheck={false}
+													disabled={!isAdmin}
+												/>
+												<Button
+													size="sm"
+													variant="primary"
+													disabled={
+														!isAdmin ||
+														!(resolveText[r.id] ?? "").trim() ||
+														(resolve.isPending && resolve.variables?.id === r.id)
+													}
+													onClick={() =>
+														resolve.mutate({ id: r.id, image: (resolveText[r.id] ?? "").trim() })
+													}
+												>
+													Resolve
+												</Button>
+												<Button
+													size="sm"
+													variant="ghost"
+													onClick={() => {
+														setFeedback("");
+														setSelectedID((prev) => (prev === r.id ? "" : r.id));
+													}}
+												>
+													{selectedID === r.id ? "Hide images" : "Images"}
+												</Button>
+												{isAdmin && (
+													<Button
+														size="sm"
+														variant="danger"
+														disabled={remove.isPending}
+														onClick={() => {
+															if (window.confirm(`Delete registry "${r.name}"?`)) {
+																remove.mutate(r.id);
+															}
+														}}
+													>
+														Delete
+													</Button>
+												)}
+											</span>
+											{result && (
+												<KV
+													rows={
+														[
+															["Repository", <code key="repo">{result.repository}</code>],
+															["Tag", result.tag || "—"],
+															["Digest", <code key="digest">{result.digest}</code>],
+															["Registry", <code key="url">{result.registry_url}</code>],
+															...(result.scan_request
+																? [["Scan request", result.scan_request.id] as [string, string]]
+																: []),
+														] as [ReactNode, ReactNode][]
+													}
+												/>
+											)}
+										</span>
+									);
+								},
+							},
+						]}
+					/>
+				)}
+				{selectedID !== "" && (
+					<div className="pad stack-sm">
+						<h3>Resolved images</h3>
+						<p className="note">
+							Digest-pinned history for the selected registry. Scans always target the immutable
+							sha256 digest, never the floating tag.
+						</p>
+						<FormGrid>
+							<Field label="Project for new scans">
+								<select
+									className="input"
+									aria-label="Project for container scan"
+									value={scanProjectID}
+									onChange={(e) => {
+										setFeedback("");
+										setScanProjectID(e.target.value);
+									}}
+									disabled={!isAdmin}
+								>
+									<option value="">Select a project</option>
+									{projectList.map((p) => (
+										<option key={p.id} value={p.id}>
+											{p.repo_full_name}
+										</option>
+									))}
+								</select>
+							</Field>
+							<Field label="Engine">
+								<select
+									className="input"
+									aria-label="Container scan engine"
+									value={scanEngine}
+									onChange={(e) => {
+										setFeedback("");
+										setScanEngine(e.target.value as "grype" | "trivy" | "syft");
+									}}
+									disabled={!isAdmin}
+								>
+									<option value="grype">Grype (vulnerabilities)</option>
+									<option value="trivy">Trivy (vulnerabilities)</option>
+									<option value="syft">Syft (SBOM)</option>
+								</select>
 							</Field>
 						</FormGrid>
-						<CheckRow
-							label="Skip TLS verification"
-							hint="Only for registries with a self-signed certificate."
-						>
-							<input
-								type="checkbox"
-								checked={insecureSkipVerify}
-								onChange={(e) => setInsecureSkipVerify(e.target.checked)}
-							/>
-						</CheckRow>
-						{create.isSuccess && <Notice tone="ok">Registry connected and verified.</Notice>}
-						{create.isError && (
+						{images.isLoading && <p className="note">Loading resolved images…</p>}
+						{images.isError && (
 							<Notice tone="err">
-								{create.error instanceof APIError
-									? create.error.message
-									: "Registry verification failed."}
+								{images.error instanceof APIError
+									? images.error.message
+									: "Could not load resolved images."}
 							</Notice>
 						)}
-						<div>
-							<Button
-								type="submit"
-								variant="primary"
-								disabled={create.isPending || !registryURL.trim()}
-							>
-								{create.isPending ? "Verifying…" : "Register registry"}
-							</Button>
-						</div>
-					</form>
-				) : (
-					<p className="note">Registry registration requires an administrator.</p>
-				)}
-				{remove.isError && (
-					<Notice tone="err">
-						{remove.error instanceof APIError ? remove.error.message : "Could not delete registry."}
-					</Notice>
-				)}
-				{resolve.isError && (
-					<Notice tone="err">
-						{resolve.error instanceof APIError ? resolve.error.message : "Could not resolve image."}
-					</Notice>
-				)}
-				{feedback && <Notice tone="ok">{feedback}</Notice>}
-				{scanImage.isError && (
-					<Notice tone="err">
-						{scanImage.error instanceof APIError
-							? scanImage.error.message
-							: "Could not queue container scan."}
-					</Notice>
-				)}
-			</div>
-			{!registries.isLoading && rows.length === 0 ? (
-				<EmptyState
-					title="No OCI registries"
-					hint="Register a registry to resolve image digests for container scans."
-				/>
-			) : (
-				<Table<Registry>
-					rows={rows}
-					rowKey={(r) => r.id}
-					minWidth={820}
-					columns={[
-						{
-							key: "registry",
-							label: "Registry",
-							primary: true,
-							render: (r) => (
-								<>
-									<span className="cell-main">{r.name}</span>
-									<div className="cell-sub mono">
-										{r.registry_url}
-										{r.username ? ` · ${r.username}` : ""}
-										{r.insecure_skip_verify ? " · insecure" : ""}
-									</div>
-									{r.last_error && <div className="cell-sub wrap errtext">{r.last_error}</div>}
-								</>
-							),
-						},
-						{
-							key: "status",
-							label: "Status",
-							nowrap: true,
-							render: (r) => (
-								<span className="stack-sm">
-									<StatusTag status={r.status} />
-									{r.last_checked_at && <Time value={r.last_checked_at} />}
-								</span>
-							),
-						},
-						{
-							key: "resolve",
-							label: "Resolve image",
-							render: (r) => {
-								const result = resolved[r.id];
-								return (
-									<span className="stack-sm">
-										<span className="row-actions">
-											<Input
-												value={resolveText[r.id] ?? ""}
-												onChange={(e) =>
-													setResolveText((prev) => ({ ...prev, [r.id]: e.target.value }))
-												}
-												placeholder="library/nginx:latest or repo@sha256:…"
-												aria-label={`Image reference for ${r.name}`}
-												spellCheck={false}
-												disabled={!isAdmin}
-											/>
+						{!images.isLoading && (images.data?.images.length ?? 0) === 0 && (
+							<EmptyState
+								title="No resolved images"
+								hint="Resolve an image above to record its immutable digest here."
+							/>
+						)}
+						{(images.data?.images.length ?? 0) > 0 && (
+							<Table<RegistryImage>
+								rows={images.data?.images ?? []}
+								rowKey={(im) => im.id}
+								minWidth={760}
+								columns={[
+									{
+										key: "image",
+										label: "Repository:tag -> digest",
+										primary: true,
+										render: (im) => (
+											<>
+												<span className="cell-main mono">
+													{im.repository}
+													{im.tag ? `:${im.tag}` : ""}
+												</span>
+												<div className="cell-sub mono" title={im.digest}>
+													{im.digest}
+												</div>
+											</>
+										),
+									},
+									{
+										key: "runs",
+										label: "Where it runs",
+										render: (im) => {
+											const envs = im.environments ?? [];
+											if (envs.length === 0) {
+												return <span className="note">not deployed</span>;
+											}
+											const workloads = (im.deployments ?? []).map((d) => d.workload);
+											return (
+												<span className="stack-sm">
+													<span className="row-actions">
+														{envs.map((env) => (
+															<Tag key={env} tone={env === "production" ? "err" : "outline"}>
+																{env}
+															</Tag>
+														))}
+													</span>
+													{workloads.length > 0 && (
+														<span className="cell-sub mono" title={workloads.join(", ")}>
+															{workloads.slice(0, 2).join(", ")}
+															{workloads.length > 2 ? ` +${workloads.length - 2}` : ""}
+														</span>
+													)}
+												</span>
+											);
+										},
+									},
+									{
+										key: "resolved",
+										label: "Resolved",
+										nowrap: true,
+										render: (im) => <Time value={im.resolved_at} />,
+									},
+									{
+										key: "scan",
+										label: "Last scan",
+										nowrap: true,
+										render: (im) =>
+											im.last_scan_request_id ? (
+												<span className="stack-sm">
+													{im.scan_status ? <StatusTag status={im.scan_status} /> : null}
+													<Link className="link mono" to={`/scans/${im.last_scan_request_id}`}>
+														{im.last_scan_request_id.slice(0, 8)}
+													</Link>
+												</span>
+											) : (
+												<span className="note">never scanned</span>
+											),
+									},
+									{
+										key: "action",
+										label: "Scan",
+										nowrap: true,
+										render: (im) => (
 											<Button
 												size="sm"
 												variant="primary"
 												disabled={
 													!isAdmin ||
-													!(resolveText[r.id] ?? "").trim() ||
-													(resolve.isPending && resolve.variables?.id === r.id)
+													scanProjectID === "" ||
+													(scanImage.isPending && scanImage.variables?.id === im.id)
 												}
-												onClick={() =>
-													resolve.mutate({ id: r.id, image: (resolveText[r.id] ?? "").trim() })
-												}
-											>
-												Resolve
-											</Button>
-											<Button
-												size="sm"
-												variant="ghost"
 												onClick={() => {
 													setFeedback("");
-													setSelectedID((prev) => (prev === r.id ? "" : r.id));
+													scanImage.mutate(im);
 												}}
 											>
-												{selectedID === r.id ? "Hide images" : "Images"}
+												Scan digest
 											</Button>
-											{isAdmin && (
-												<Button
-													size="sm"
-													variant="danger"
-													disabled={remove.isPending}
-													onClick={() => {
-														if (window.confirm(`Delete registry "${r.name}"?`)) {
-															remove.mutate(r.id);
-														}
-													}}
-												>
-													Delete
-												</Button>
-											)}
-										</span>
-										{result && (
-											<KV
-												rows={
-													[
-														["Repository", <code key="repo">{result.repository}</code>],
-														["Tag", result.tag || "—"],
-														["Digest", <code key="digest">{result.digest}</code>],
-														["Registry", <code key="url">{result.registry_url}</code>],
-														...(result.scan_request
-															? [["Scan request", result.scan_request.id] as [string, string]]
-															: []),
-													] as [ReactNode, ReactNode][]
-												}
-											/>
-										)}
-									</span>
-								);
-							},
+										),
+									},
+								]}
+							/>
+						)}
+					</div>
+				)}
+			</Card>
+			<DeploymentsPanel />
+		</>
+	);
+}
+
+function DeploymentsPanel() {
+	const deployments = useQuery({
+		queryKey: ["deployments"],
+		queryFn: () => api.get<DeploymentsResponse>("/deployments?limit=100"),
+	});
+	const rows = deployments.data?.deployments ?? [];
+	return (
+		<Card
+			title="Where it runs"
+			sub="Deployments and environments extracted from Docker Compose and Kubernetes configuration; production first"
+			testId="deployments-panel"
+		>
+			{deployments.isError && (
+				<Notice tone="err">
+					{deployments.error instanceof APIError
+						? deployments.error.message
+						: "Could not load deployments."}
+				</Notice>
+			)}
+			{!deployments.isLoading && rows.length === 0 ? (
+				<EmptyState
+					title="No deployments found"
+					hint="Commit Docker Compose or Kubernetes manifests with image references to link digests to environments."
+				/>
+			) : rows.length > 0 ? (
+				<Table
+					rows={rows}
+					rowKey={(d) => d.id}
+					testId="deployments-table"
+					minWidth={780}
+					columns={[
+						{
+							key: "workload",
+							label: "Workload",
+							primary: true,
+							render: (d) => (
+								<>
+									<span className="cell-main mono">{d.workload || "workload"}</span>
+									<div className="cell-sub mono">{d.source_path}</div>
+								</>
+							),
+						},
+						{
+							key: "environment",
+							label: "Environment",
+							nowrap: true,
+							render: (d) => (
+								<Tag tone={d.environment === "production" ? "err" : "outline"}>{d.environment}</Tag>
+							),
+						},
+						{
+							key: "image",
+							label: "Image",
+							render: (d) => (
+								<>
+									<div className="mono">{d.image_reference}</div>
+									{d.matched_digest && (
+										<div className="cell-sub mono" title={d.matched_digest}>
+											{d.matched_digest}
+										</div>
+									)}
+								</>
+							),
+						},
+						{
+							key: "project",
+							label: "Project",
+							render: (d) => (
+								<Link className="link" to={`/projects/${d.project_id}`}>
+									{d.repo_full_name}
+								</Link>
+							),
 						},
 					]}
 				/>
-			)}
-			{selectedID !== "" && (
-				<div className="pad stack-sm">
-					<h3>Resolved images</h3>
-					<p className="note">
-						Digest-pinned history for the selected registry. Scans always target the immutable
-						sha256 digest, never the floating tag.
-					</p>
-					<FormGrid>
-						<Field label="Project for new scans">
-							<select
-								className="input"
-								aria-label="Project for container scan"
-								value={scanProjectID}
-								onChange={(e) => {
-									setFeedback("");
-									setScanProjectID(e.target.value);
-								}}
-								disabled={!isAdmin}
-							>
-								<option value="">Select a project</option>
-								{projectList.map((p) => (
-									<option key={p.id} value={p.id}>
-										{p.repo_full_name}
-									</option>
-								))}
-							</select>
-						</Field>
-						<Field label="Engine">
-							<select
-								className="input"
-								aria-label="Container scan engine"
-								value={scanEngine}
-								onChange={(e) => {
-									setFeedback("");
-									setScanEngine(e.target.value as "grype" | "trivy" | "syft");
-								}}
-								disabled={!isAdmin}
-							>
-								<option value="grype">Grype (vulnerabilities)</option>
-								<option value="trivy">Trivy (vulnerabilities)</option>
-								<option value="syft">Syft (SBOM)</option>
-							</select>
-						</Field>
-					</FormGrid>
-					{images.isLoading && <p className="note">Loading resolved images…</p>}
-					{images.isError && (
-						<Notice tone="err">
-							{images.error instanceof APIError
-								? images.error.message
-								: "Could not load resolved images."}
-						</Notice>
-					)}
-					{!images.isLoading && (images.data?.images.length ?? 0) === 0 && (
-						<EmptyState
-							title="No resolved images"
-							hint="Resolve an image above to record its immutable digest here."
-						/>
-					)}
-					{(images.data?.images.length ?? 0) > 0 && (
-						<Table<RegistryImage>
-							rows={images.data?.images ?? []}
-							rowKey={(im) => im.id}
-							minWidth={760}
-							columns={[
-								{
-									key: "image",
-									label: "Repository:tag -> digest",
-									primary: true,
-									render: (im) => (
-										<>
-											<span className="cell-main mono">
-												{im.repository}
-												{im.tag ? `:${im.tag}` : ""}
-											</span>
-											<div className="cell-sub mono" title={im.digest}>
-												{im.digest}
-											</div>
-										</>
-									),
-								},
-								{
-									key: "resolved",
-									label: "Resolved",
-									nowrap: true,
-									render: (im) => <Time value={im.resolved_at} />,
-								},
-								{
-									key: "scan",
-									label: "Last scan",
-									nowrap: true,
-									render: (im) =>
-										im.last_scan_request_id ? (
-											<span className="stack-sm">
-												{im.scan_status ? <StatusTag status={im.scan_status} /> : null}
-												<Link className="link mono" to={`/scans/${im.last_scan_request_id}`}>
-													{im.last_scan_request_id.slice(0, 8)}
-												</Link>
-											</span>
-										) : (
-											<span className="note">never scanned</span>
-										),
-								},
-								{
-									key: "action",
-									label: "Scan",
-									nowrap: true,
-									render: (im) => (
-										<Button
-											size="sm"
-											variant="primary"
-											disabled={
-												!isAdmin ||
-												scanProjectID === "" ||
-												(scanImage.isPending && scanImage.variables?.id === im.id)
-											}
-											onClick={() => {
-												setFeedback("");
-												scanImage.mutate(im);
-											}}
-										>
-											Scan digest
-										</Button>
-									),
-								},
-							]}
-						/>
-					)}
-				</div>
-			)}
+			) : null}
 		</Card>
 	);
 }

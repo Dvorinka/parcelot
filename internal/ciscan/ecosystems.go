@@ -21,7 +21,7 @@ func EcosystemFromPURL(purl string) string {
 }
 
 // NormalizeEcosystemName canonicalizes an ecosystem name (or PURL) to the
-// internal Package URL type vocabulary used across HEXU evidence.
+// internal Package URL type vocabulary used across Parcelot evidence.
 func NormalizeEcosystemName(ecosystemOrPURL string) string {
 	s := strings.TrimSpace(ecosystemOrPURL)
 	if strings.HasPrefix(strings.ToLower(s), "pkg:") {
@@ -103,11 +103,11 @@ func EcosystemDisplayName(ecosystemOrPURL string) string {
 }
 
 // OSVEcosystemSupported reports whether OSV indexes advisories for the
-// ecosystem. Container images, Terraform providers, and Pub packages are
-// discovered and emitted in SBOMs but are not queried as OSV ecosystems.
+// ecosystem. Container images and Terraform providers are discovered and
+// emitted in SBOMs but are not OSV ecosystems.
 func OSVEcosystemSupported(ecosystemOrPURL string) bool {
 	switch NormalizeEcosystemName(ecosystemOrPURL) {
-	case "terraform", "docker", "pub":
+	case "terraform", "docker":
 		return false
 	default:
 		return true

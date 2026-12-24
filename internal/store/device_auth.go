@@ -49,7 +49,7 @@ func (s *Store) CreateCLIDeviceCode(ctx context.Context, deviceHash, userCode, c
 		return CLIDeviceCode{}, fmt.Errorf("device hash and user code are required")
 	}
 	if strings.TrimSpace(clientName) == "" {
-		clientName = "hexu-cli"
+		clientName = "parcelot-cli"
 	}
 	if len(scopes) == 0 {
 		scopes = []string{"read", "write"}

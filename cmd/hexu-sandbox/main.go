@@ -1,4 +1,4 @@
-// hexu-sandbox is the trusted pre-scanner namespace supervisor. It mounts a
+// parcelot-sandbox is the trusted pre-scanner namespace supervisor. It mounts a
 // disk-bounded noexec tmpfs workspace, installs namespace-local egress rules,
 // attaches a seccomp BPF filter, and executes the scanner through bubblewrap.
 package main
@@ -21,7 +21,7 @@ var errOutputTooLarge = errors.New("sandbox output exceeded max output bytes")
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "hexu-sandbox:", err)
+		fmt.Fprintln(os.Stderr, "parcelot-sandbox:", err)
 		os.Exit(70)
 	}
 }
@@ -71,7 +71,7 @@ func run(args []string) error {
 		case strings.HasPrefix(args[i], "--setenv="):
 			scannerEnv = append(scannerEnv, strings.TrimPrefix(args[i], "--setenv="))
 		default:
-			return fmt.Errorf("unknown hexu-sandbox argument %q", args[i])
+			return fmt.Errorf("unknown parcelot-sandbox argument %q", args[i])
 		}
 	}
 	for _, required := range []string{"workspace", "engine", "proxy-port", "max-disk-mib"} {
@@ -251,7 +251,7 @@ func run(args []string) error {
 	if outputFile != "" {
 		err := copyBoundedOutput(filepath.Join(stageDir, outputFile), filepath.Join(workspace, outputFile), maxOutputBytes)
 		if errors.Is(err, errOutputTooLarge) {
-			fmt.Fprintln(os.Stderr, "hexu-sandbox:", err)
+			fmt.Fprintln(os.Stderr, "parcelot-sandbox:", err)
 			os.Exit(outputOversizeExitCode)
 		}
 		if err != nil {

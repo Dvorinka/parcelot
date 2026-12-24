@@ -24,23 +24,24 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version: 1.27.5
-      - name: Run HEXU CI scan
+      - name: Run Parcelot CI scan
         env:
-          HEXU_URL: https://hexu.tdvorak.dev
-          HEXU_TOKEN: ${{ secrets.HEXU_TOKEN }}
+          # Legacy secret name is kept so existing repository configuration works.
+          PARCELOT_URL: https://hexu.tdvorak.dev
+          PARCELOT_TOKEN: ${{ secrets.HEXU_TOKEN }}
         run: |
           mkdir -p .cache bin
-          go build -o bin/hexu ./cmd/hexu
-          if [ -n "${HEXU_TOKEN}" ]; then
-            ./bin/hexu ci scan . \
+          go build -o bin/parcelot ./cmd/hexu
+          if [ -n "${PARCELOT_TOKEN}" ]; then
+            ./bin/parcelot ci scan . \
               --fail-on critical \
               --upload \
-              --sarif .cache/hexu.sarif \
-              --sbom .cache/hexu.cdx.json
+              --sarif .cache/parcelot.sarif \
+              --sbom .cache/parcelot.cdx.json
           else
-            ./bin/hexu ci scan . \
+            ./bin/parcelot ci scan . \
               --offline \
               --fail-on critical \
-              --sarif .cache/hexu.sarif \
-              --sbom .cache/hexu.cdx.json
+              --sarif .cache/parcelot.sarif \
+              --sbom .cache/parcelot.cdx.json
           fi

@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/buildinfo"
+	"github.com/dvorinka/parcelot/internal/buildinfo"
 )
 
 // SentryClient posts opt-in Sentry envelopes. Empty DSN is a complete no-op.
@@ -112,7 +112,7 @@ var (
 	secretPatterns = []*regexp.Regexp{
 		regexp.MustCompile(`(?i)(authorization|cookie|x-api-key|api[-_ ]?key|secret|password|token|bearer)\s*[:=]\s*[^\s,;]+`),
 		regexp.MustCompile(`(?i)bearer\s+[A-Za-z0-9._\-+/=]+`),
-		regexp.MustCompile(`hexu_[A-Za-z0-9._\-]+`),
+		regexp.MustCompile(`(?:hexu|parcelot)_[A-Za-z0-9._\-]+`),
 	}
 )
 
@@ -180,7 +180,7 @@ func (c *SentryClient) post(payload []byte) {
 	keyHeader := "X-Sentry-Auth: Sentry sentry_version=7"
 	if c.publicKey != "" {
 		keyHeader += ", sentry_key=" + c.publicKey
-		keyHeader += ", sentry_client=hexu/1"
+		keyHeader += ", sentry_client=parcelot/1"
 	}
 	req.Header.Set("X-Sentry-Auth", strings.TrimPrefix(keyHeader, "X-Sentry-Auth: "))
 	resp, err := c.httpClient.Do(req)
@@ -269,7 +269,7 @@ func (c *SentryClient) buildEnvelope(ev Event) []byte {
 		}(),
 	}
 	evt, _ := json.Marshal(payload)
-	header, _ := json.Marshal(map[string]any{"event_id": idHex, "dsn": c.dsn, "sdk": map[string]any{"name": "hexu-sentry", "version": "1"}})
+	header, _ := json.Marshal(map[string]any{"event_id": idHex, "dsn": c.dsn, "sdk": map[string]any{"name": "parcelot-sentry", "version": "1"}})
 	// NOTE: dsN in header is standard Sentry envelope header; scrubbed tests check secret not in event.
 	// To avoid leaking DSN key in body beyond envelope header (which Sentry expects), keep it — tests assert message/header scrubbing.
 	itemHeader, _ := json.Marshal(map[string]any{"type": "event", "length": len(evt)})

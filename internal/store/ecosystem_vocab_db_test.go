@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/blobintegrity"
-	"github.com/dvorinka/hexu/internal/deps"
+	"github.com/dvorinka/parcelot/internal/blobintegrity"
+	"github.com/dvorinka/parcelot/internal/deps"
 )
 
 // TestParserVocabularyConstraintsDB is the regression test for migration

@@ -1,14 +1,14 @@
 # Renovate isolated-worker boundary design (`hexu.update.v1`)
 
-Date: 2026-12-06. Status: accepted design (`ADR 0002`) and implemented runtime boundary (`hexu.update.v1` control-plane contract, Postgres store `0017`/`0021`/`0022`, API routes, `cmd/hexu-update-worker` + `internal/updateworker`, opt-in `deployments/update-worker.Dockerfile` + `deployments/docker-compose.update-worker.yml`, 22-tool `hexu-mcp`, `/updates` UI, and `scripts/verify_updates.py` runtime proof executing `./bin/hexu-update-worker`). See [update-worker.md](update-worker.md) for the runtime implementation reference.
+Date: 2026-12-06. Status: accepted design (`ADR 0002`) and implemented runtime boundary (`hexu.update.v1` control-plane contract, Postgres store `0017`/`0021`/`0022`, API routes, `cmd/hexu-update-worker` + `internal/updateworker`, opt-in `deployments/update-worker.Dockerfile` + `deployments/docker-compose.update-worker.yml`, 22-tool `parcelot-mcp`, `/updates` UI, and `scripts/verify_updates.py` runtime proof executing `./bin/parcelot-update-worker`). See [update-worker.md](update-worker.md) for the runtime implementation reference.
 
 ## Architectural & legal isolation
 
-Per [ADR 0002](decisions/0002-renovate-isolated-worker-boundary.md), Renovate (`AGPL-3.0-only`) must never live inside `hexu-api`, `apps/web`, or any shared Go/TypeScript binary. Instead:
+Per [ADR 0002](decisions/0002-renovate-isolated-worker-boundary.md), Renovate (`AGPL-3.0-only`) must never live inside `parcelot-api`, `apps/web`, or any shared Go/TypeScript binary. Instead:
 
-- `hexu-api` orchestrates update intent, approval state, audit logging, brokered short-lived credentials, and immutable output artifact persistence.
-- `hexu-update-worker` runs unmodified upstream Renovate in a separate container/process runtime provisioned only by operators who opt into automated updates.
-- Workers hold zero database credentials and receive per-attempt leased envelopes over HTTPS/HTTP (`Authorization: Bearer hexu_updateworker_...`).
+- `parcelot-api` orchestrates update intent, approval state, audit logging, brokered short-lived credentials, and immutable output artifact persistence.
+- `parcelot-update-worker` runs unmodified upstream Renovate in a separate container/process runtime provisioned only by operators who opt into automated updates.
+- Workers hold zero database credentials and receive per-attempt leased envelopes over HTTPS/HTTP (`Authorization: Bearer parcelot_updateworker_...`).
 
 ## Execution phases and state machine
 

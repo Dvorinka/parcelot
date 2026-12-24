@@ -4,12 +4,12 @@ Status: accepted, 2026-12-06.
 
 ## Context
 
-HEXU is MIT-licensed control-plane software (`hexu-api`, `hexu`, `hexu-scan-worker`, `hexu-mcp`, `hexu-sandbox`, `apps/web`). Dependency remediation and update proposals require running Renovate (`AGPL-3.0-only`) against untrusted third-party repository configurations (`renovate.json`), package-manager lockfiles, and external package registries. Embedding Renovate into `hexu-api`, shelling out directly inside the API trust domain, or distributing AGPL code linked into the MIT control plane creates unacceptable licensing ambiguity and exposes the control-plane database and credentials to untrusted dependency resolution.
+Parcelot is MIT-licensed control-plane software (`parcelot-api`, `parcelot`, `parcelot-scan-worker`, `parcelot-mcp`, `parcelot-sandbox`, `apps/web`). Dependency remediation and update proposals require running Renovate (`AGPL-3.0-only`) against untrusted third-party repository configurations (`renovate.json`), package-manager lockfiles, and external package registries. Embedding Renovate into `parcelot-api`, shelling out directly inside the API trust domain, or distributing AGPL code linked into the MIT control plane creates unacceptable licensing ambiguity and exposes the control-plane database and credentials to untrusted dependency resolution.
 
 ## Decision
 
-1. **Strict process, network, and licensing separation**: Renovate runs unmodified only inside an isolated worker runtime (`hexu-update-worker`) distributed and deployed as an independent OS process / OCI runtime boundary. `hexu-api` never imports, embeds, links, or directly executes Renovate code or Node dependencies.
-2. **Versioned control-plane contract (`hexu.update.v1`)**: The control plane communicates with `hexu-update-worker` exclusively over leased, authenticated HTTP endpoints analogous to `hexu.scan.v1`, using canonical input digests and immutable artifact uploads rather than shared volumes or shared database credentials.
+1. **Strict process, network, and licensing separation**: Renovate runs unmodified only inside an isolated worker runtime (`parcelot-update-worker`) distributed and deployed as an independent OS process / OCI runtime boundary. `parcelot-api` never imports, embeds, links, or directly executes Renovate code or Node dependencies.
+2. **Versioned control-plane contract (`hexu.update.v1`)**: The control plane communicates with `parcelot-update-worker` exclusively over leased, authenticated HTTP endpoints analogous to `hexu.scan.v1`, using canonical input digests and immutable artifact uploads rather than shared volumes or shared database credentials.
 3. **Two-phase gated execution**:
    - Phase A (`plan`): dry-run execution using read-only manifest/repository evidence and allowlisted registry metadata egress (`controlled-egress`). Produces an immutable proposed update plan artifact without write repository tokens.
    - Operator approval gate: an authorized admin/owner explicitly approves a specific sealed plan digest (`proposed -> approved -> queued`).
@@ -18,6 +18,6 @@ HEXU is MIT-licensed control-plane software (`hexu-api`, `hexu`, `hexu-scan-work
 
 ## Consequences
 
-- HEXU remains MIT-licensed and deployable without Renovate enabled or bundled (`hexu-update-worker` is optional and separately packaged).
+- Parcelot remains MIT-licensed and deployable without Renovate enabled or bundled (`parcelot-update-worker` is optional and separately packaged).
 - Organizations enabling updates must provide an isolated container/VM/bubblewrap runner host meeting Linux namespace/cgroup bounds, plus network egress allowlists for target package registries.
 - Operators gain full auditability, immutable dry-run evidence, explicit approval gates, and immediate lease-based cancellation before write tokens are ever minted.

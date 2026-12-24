@@ -11,10 +11,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
-// ProjectReportSchema identifies HEXU's project compliance evidence bundle.
+// ProjectReportSchema identifies Parcelot's project compliance evidence bundle.
 const ProjectReportSchema = "hexu.report.project.v1"
 
 // SeverityCounts tracks exact normalized severity distribution across persisted findings.
@@ -99,7 +99,7 @@ type ReportFinding struct {
 	Intelligence    *store.FindingIntelligenceSummary `json:"intelligence,omitempty"`
 }
 
-// ProjectReport is HEXU's machine-readable project compliance and evidence bundle.
+// ProjectReport is Parcelot's machine-readable project compliance and evidence bundle.
 type ProjectReport struct {
 	Schema         string               `json:"schema"`
 	GeneratedAt    time.Time            `json:"generated_at"`

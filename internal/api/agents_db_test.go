@@ -19,11 +19,11 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	"github.com/dvorinka/hexu/internal/agentcontract"
-	"github.com/dvorinka/hexu/internal/blobintegrity"
-	"github.com/dvorinka/hexu/internal/config"
-	"github.com/dvorinka/hexu/internal/secrets"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/agentcontract"
+	"github.com/dvorinka/parcelot/internal/blobintegrity"
+	"github.com/dvorinka/parcelot/internal/config"
+	"github.com/dvorinka/parcelot/internal/secrets"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 func TestAgentScopeACLCredentialBrokerAndLifecycleDB(t *testing.T) {
@@ -86,7 +86,7 @@ func TestAgentScopeACLCredentialBrokerAndLifecycleDB(t *testing.T) {
 
 	appRow, err := st.PutGitHubApp(ctx, store.GitHubApp{
 		OrgID: owner.OrgID, AppID: 88801, Slug: "hexu-agent-" + uuid.NewString()[:6],
-		Name: "HEXU Agent Test", PEMCiphertext: pemCT, PEMNonce: pemNonce,
+		Name: "Parcelot Agent Test", PEMCiphertext: pemCT, PEMNonce: pemNonce,
 		SecretCiphertext: secCT, SecretNonce: secNonce, HTMLURL: mockGH.URL, CreatedBy: owner.ID,
 	})
 	if err != nil {

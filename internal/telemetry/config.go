@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/buildinfo"
+	"github.com/dvorinka/parcelot/internal/buildinfo"
 )
 
 // Config governs OTLP/HTTP trace batching and export behavior.
@@ -123,7 +123,7 @@ func RedactedEndpoint(rawURL string) string {
 
 func normalizeConfig(cfg Config) (Config, string, map[string]string, error) {
 	if strings.TrimSpace(cfg.ServiceName) == "" {
-		cfg.ServiceName = "hexu-api"
+		cfg.ServiceName = "parcelot-api"
 	}
 	if strings.TrimSpace(cfg.ServiceVersion) == "" {
 		cfg.ServiceVersion = buildinfo.Current().Version

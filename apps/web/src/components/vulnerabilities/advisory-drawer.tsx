@@ -7,6 +7,7 @@ import { ReachabilityBadge, Severity } from "../findings";
 import { EPSSMeter, ecosystemLabel } from "../telemetry";
 import { Button, Notice, PageLoading, SlideDrawer, Table, Tag } from "../ui";
 import {
+	EnvironmentTag,
 	ExposureTag,
 	PortfolioAssessmentControl,
 	type PortfolioFinding,
@@ -431,6 +432,15 @@ export function FindingsTable({
 					),
 				},
 				{
+					key: "owner",
+					label: "Owner",
+					render: (f) => (
+						<span className="cell-sub mono" title={f.owner || "unowned"}>
+							{f.owner || "unowned"}
+						</span>
+					),
+				},
+				{
 					key: "sev",
 					label: "Severity",
 					render: (f) => (
@@ -448,6 +458,7 @@ export function FindingsTable({
 						<>
 							<div className="cell-main">
 								{f.package_name} <ExposureTag exposure={f.exposure} />{" "}
+								<EnvironmentTag environments={f.environments} production={f.production} />{" "}
 								{f.reachability && f.reachability !== "unknown" && (
 									<ReachabilityBadge value={f.reachability} source={f.reachability_source} />
 								)}

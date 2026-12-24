@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/policy"
+	"github.com/dvorinka/parcelot/internal/policy"
 )
 
 func TestOrgPolicyRevisionAndEvaluationPersist(t *testing.T) {

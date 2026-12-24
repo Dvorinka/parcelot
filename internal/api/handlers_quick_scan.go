@@ -16,13 +16,13 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/buildinfo"
-	"github.com/dvorinka/hexu/internal/ciscan"
-	"github.com/dvorinka/hexu/internal/intel"
-	"github.com/dvorinka/hexu/internal/osvmirror"
-	"github.com/dvorinka/hexu/internal/scancontract"
-	"github.com/dvorinka/hexu/internal/scanner/evidence"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/buildinfo"
+	"github.com/dvorinka/parcelot/internal/ciscan"
+	"github.com/dvorinka/parcelot/internal/intel"
+	"github.com/dvorinka/parcelot/internal/osvmirror"
+	"github.com/dvorinka/parcelot/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 const quickScanJobType = "project.quick_scan"
@@ -38,25 +38,31 @@ func (s *Server) startProjectQuickScan(c *gin.Context) {
 		fail(c, http.StatusServiceUnavailable, "artifact_storage_unavailable", "control-plane artifact storage is not configured")
 		return
 	}
-	if _, err := s.Store.ProjectByID(c.Request.Context(), user.OrgID, projectID); err != nil {
+	ctx := c.Request.Context()
+	snap, err := s.Store.LatestRepositorySnapshot(ctx, user.OrgID, projectID)
+	if errors.Is(err, store.ErrNotFound) {
+		ev, evErr := s.Store.LatestScanUploadEvidence(ctx, user.OrgID, projectID, string(scancontract.ScanDependencyVulnerabilities))
+		if evErr != nil && !errors.Is(evErr, store.ErrNotFound) {
+			s.internalError(c, evErr)
+			return
+		}
+		if evErr != nil || ev.PackageCount == 0 {
+			fail(c, http.StatusConflict, "no_scan_input", "no repository snapshot or dependency scan evidence yet; connect a provider and wait for inventory, or upload a CI scan first")
+			return
+		}
+	} else if err != nil {
+		s.internalError(c, err)
+		return
+	} else if snap.Truncated || snap.Error != "" {
+		fail(c, http.StatusConflict, "snapshot_incomplete", "the latest repository snapshot is incomplete and cannot be scanned")
+		return
+	}
+	if _, err := s.Store.ProjectByID(ctx, user.OrgID, projectID); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			fail(c, http.StatusNotFound, "not_found", "project not found")
 			return
 		}
 		s.internalError(c, err)
-		return
-	}
-	snap, err := s.Store.LatestRepositorySnapshot(c.Request.Context(), user.OrgID, projectID)
-	if errors.Is(err, store.ErrNotFound) {
-		fail(c, http.StatusConflict, "no_snapshot", "the project has no repository snapshot yet; wait for inventory to complete")
-		return
-	}
-	if err != nil {
-		s.internalError(c, err)
-		return
-	}
-	if snap.Truncated || snap.Error != "" {
-		fail(c, http.StatusConflict, "snapshot_incomplete", "the latest repository snapshot is incomplete and cannot be scanned")
 		return
 	}
 
@@ -140,16 +146,37 @@ func (s *Server) performProjectQuickScan(ctx context.Context, orgID, projectID, 
 	if s.Artifacts == nil {
 		return fmt.Errorf("artifact storage is not configured")
 	}
-	snap, err := s.Store.LatestRepositorySnapshot(ctx, orgID, projectID)
-	if err != nil {
-		return fmt.Errorf("load latest snapshot: %w", err)
-	}
-	if snap.Truncated || snap.Error != "" {
-		return fmt.Errorf("latest repository snapshot %s is incomplete", snap.ID)
-	}
-	refs, err := s.Store.SnapshotPackagesWithPaths(ctx, orgID, projectID, snap.ID)
-	if err != nil {
-		return fmt.Errorf("load snapshot dependencies: %w", err)
+	var refs []store.SnapshotPackageRef
+	var fallbackEvidence *store.ScanEvidence
+	var err error
+	snap, snapErr := s.Store.LatestRepositorySnapshot(ctx, orgID, projectID)
+	if snapErr == nil {
+		if snap.Truncated || snap.Error != "" {
+			return fmt.Errorf("latest repository snapshot %s is incomplete", snap.ID)
+		}
+		refs, err = s.Store.SnapshotPackagesWithPaths(ctx, orgID, projectID, snap.ID)
+		if err != nil {
+			return fmt.Errorf("load snapshot dependencies: %w", err)
+		}
+	} else if errors.Is(snapErr, store.ErrNotFound) {
+		ev, err := s.Store.LatestScanUploadEvidence(ctx, orgID, projectID, string(scancontract.ScanDependencyVulnerabilities))
+		if err != nil {
+			return fmt.Errorf("load latest dependency scan evidence: %w", err)
+		}
+		if ev.PackageCount == 0 {
+			return fmt.Errorf("latest dependency scan has no packages for quick scan")
+		}
+		packages, err := s.Store.ScanPackages(ctx, orgID, ev.ScanRunID, ev.PackageCount, 0)
+		if err != nil {
+			return fmt.Errorf("load latest scan packages: %w", err)
+		}
+		refs = make([]store.SnapshotPackageRef, 0, len(packages))
+		for _, p := range packages {
+			refs = append(refs, store.SnapshotPackageRef(p))
+		}
+		fallbackEvidence = &ev
+	} else {
+		return fmt.Errorf("load latest snapshot: %w", snapErr)
 	}
 
 	var warnings []string
@@ -209,17 +236,22 @@ func (s *Server) performProjectQuickScan(ctx context.Context, orgID, projectID, 
 	if jobID == uuid.Nil {
 		idemKey = "quick-osv-" + uuid.NewString()
 	}
+	evidenceInput := store.ScanEvidenceInput{
+		InputScope: "repository-snapshot",
+		Warnings:   warnings,
+		Packages:   storePkgs,
+		Findings:   storeFindings,
+	}
+	if fallbackEvidence != nil {
+		evidenceInput.CommitSHA = fallbackEvidence.CommitSHA
+		evidenceInput.Branch = fallbackEvidence.Branch
+		evidenceInput.OffDefaultBranch = !fallbackEvidence.OnDefaultBranch
+	}
 	_, persistedEvidence, persistErr := s.persistNormalizedScanRecord(
 		ctx, orgID, requestedBy, projectID,
 		string(scancontract.ScanDependencyVulnerabilities),
 		target, engine, isolation, idemKey,
-		evidence.NormalizedSchema, normOut,
-		store.ScanEvidenceInput{
-			InputScope: "repository-snapshot",
-			Warnings:   warnings,
-			Packages:   storePkgs,
-			Findings:   storeFindings,
-		},
+		evidence.NormalizedSchema, normOut, evidenceInput,
 		now,
 	)
 	if persistErr != nil && !errors.Is(persistErr, store.ErrExists) {
@@ -429,7 +461,7 @@ func (s *Server) quickScanOSVFindings(ctx context.Context, refs []store.Snapshot
 	return findings, len(localRefs) > 0 && len(externalPkgs) == 0, nil
 }
 
-// quickScanEngineAndIsolation describes what a quick scan really is: HEXU's
+// quickScanEngineAndIsolation describes what a quick scan really is: Parcelot's
 // own OSV matcher running inside the control-plane process. A fully
 // mirror-covered scan egresses nowhere and is recorded as hexu-osv-mirror;
 // otherwise it egresses only to the OSV API. It records no sandbox
@@ -624,7 +656,7 @@ func (s *Server) doAdvisoryGet(ctx context.Context, client *http.Client, targetU
 	if err != nil {
 		return nil, 0, err
 	}
-	req.Header.Set("User-Agent", "HEXU/0.2 advisory-enrichment")
+	req.Header.Set("User-Agent", "Parcelot/0.2 advisory-enrichment")
 	for k, v := range headers {
 		if v != "" {
 			req.Header.Set(k, v)

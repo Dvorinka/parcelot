@@ -167,7 +167,7 @@ func TestSendEmailSuccessAndSMTPCodes(t *testing.T) {
 		t.Fatalf("SendEmail ok failed: code=%d err=%v", code, err)
 	}
 	srv.mu.Lock()
-	if len(srv.messages) != 1 || !strings.Contains(srv.messages[0], "Subject: [HEXU][ERROR]") || !strings.Contains(srv.messages[0], deliveryID.String()) {
+	if len(srv.messages) != 1 || !strings.Contains(srv.messages[0], "Subject: [Parcelot][ERROR]") || !strings.Contains(srv.messages[0], deliveryID.String()) {
 		srv.mu.Unlock()
 		t.Fatalf("unexpected captured SMTP message: %v", srv.messages)
 	}

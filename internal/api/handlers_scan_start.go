@@ -12,16 +12,16 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/artifacts"
-	"github.com/dvorinka/hexu/internal/github"
-	"github.com/dvorinka/hexu/internal/inventory"
-	"github.com/dvorinka/hexu/internal/provider"
-	"github.com/dvorinka/hexu/internal/scancontract"
-	"github.com/dvorinka/hexu/internal/scanner/grypescanner"
-	"github.com/dvorinka/hexu/internal/scanner/osvscanner"
-	"github.com/dvorinka/hexu/internal/scanner/syftscanner"
-	"github.com/dvorinka/hexu/internal/scanner/trivyscanner"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/artifacts"
+	"github.com/dvorinka/parcelot/internal/github"
+	"github.com/dvorinka/parcelot/internal/inventory"
+	"github.com/dvorinka/parcelot/internal/provider"
+	"github.com/dvorinka/parcelot/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/scanner/grypescanner"
+	"github.com/dvorinka/parcelot/internal/scanner/osvscanner"
+	"github.com/dvorinka/parcelot/internal/scanner/syftscanner"
+	"github.com/dvorinka/parcelot/internal/scanner/trivyscanner"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 type scanStartError struct {

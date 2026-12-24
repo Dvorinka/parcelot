@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dvorinka/hexu/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/scancontract"
 )
 
 const evidencePkg = `{"ecosystem":"npm","name":"left-pad","version":"1.0.0","purl":"pkg:npm/left-pad@1.0.0","source_path":"package-lock.json","source_type":"lockfile"}`

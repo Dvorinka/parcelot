@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/dvorinka/hexu/internal/intel"
+	"github.com/dvorinka/parcelot/internal/intel"
 )
 
 // SeverityPolicyRecord projects an organization's active severity and prioritization

@@ -19,7 +19,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/updatecontract"
+	"github.com/dvorinka/parcelot/internal/updatecontract"
 )
 
 const (
@@ -27,7 +27,7 @@ const (
 	maxStderrLogBytes  int64 = 64 * 1024
 )
 
-// Runner claims queued HEXU update leases and executes the external Renovate binary
+// Runner claims queued Parcelot update leases and executes the external Renovate binary
 // inside disposable directories under fail-closed ADR 0002 bounds.
 type Runner struct {
 	cfg    Config
@@ -38,7 +38,7 @@ type Runner struct {
 // NewRunner constructs an isolated update worker runtime.
 func NewRunner(cfg Config, logger *log.Logger) *Runner {
 	if logger == nil {
-		logger = log.New(os.Stderr, "hexu-update-worker: ", log.LstdFlags|log.LUTC)
+		logger = log.New(os.Stderr, "parcelot-update-worker: ", log.LstdFlags|log.LUTC)
 	}
 	return &Runner{
 		cfg:    cfg,
@@ -47,7 +47,7 @@ func NewRunner(cfg Config, logger *log.Logger) *Runner {
 	}
 }
 
-// Serve polls HEXU for queued update work until cancelled (or once when Config.Once is set).
+// Serve polls Parcelot for queued update work until cancelled (or once when Config.Once is set).
 func (r *Runner) Serve(ctx context.Context) error {
 	for {
 		claimed, err := r.RunOnce(ctx)
@@ -409,8 +409,8 @@ func (r *Runner) runRenovateProcess(ctx context.Context, execDir, workDir, cache
 	}
 }
 
-// githubAPIBase is a var so tests can point the evidence fallback at a
-// local fake GitHub API.
+// githubAPIBase is a var so tests can point the evidence fallback and the
+// lockfile-regen pull request creation at a local fake GitHub API.
 var githubAPIBase = "https://api.github.com"
 
 // fetchPullRequestEvidence recovers complete PR evidence for the first

@@ -12,8 +12,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/dvorinka/hexu/internal/scancontract"
-	"github.com/dvorinka/hexu/internal/scanner/evidence"
+	"github.com/dvorinka/parcelot/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 )
 
 // PinnedVersion is the only Syft version the worker accepts. It must match
@@ -24,7 +24,7 @@ const PinnedVersion = "1.57.2"
 const DefaultConfigSHA256 = "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
 const CycloneDXSchema = "cyclonedx-json/v1.7"
 
-// SourceCommand plans an offline Syft filesystem scan of HEXU's manifest-only
+// SourceCommand plans an offline Syft filesystem scan of Parcelot's manifest-only
 // repository snapshot materialization. It is not a full repository or image scan.
 func SourceCommand(work scancontract.WorkEnvelope, sourceDir, rawOutputPath string) ([]string, error) {
 	if err := work.Validate(); err != nil {

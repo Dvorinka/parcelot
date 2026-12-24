@@ -48,7 +48,7 @@ func TestPushCommitSHAValidation(t *testing.T) {
 		t.Fatal("sha1 commit rejected")
 	}
 	// A 64-hex value is an archive digest or SHA-256 object id, never a
-	// commit of the SHA-1 repositories HEXU's providers serve.
+	// commit of the SHA-1 repositories Parcelot's providers serve.
 	if validGitCommitSHA("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") {
 		t.Fatal("64-hex value accepted as a commit")
 	}

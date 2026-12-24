@@ -1,25 +1,26 @@
 # Performance tuning
 
-The measured bottlenecks in HEXU are intelligence sync/matching, dependency
+The measured bottlenecks in Parcelot are intelligence sync/matching, dependency
 ingestion, job wakeup latency, and payload transfer. This guide covers the
 knobs that exist today; every value below is validated at startup in
-`internal/config` unless noted.
+`internal/config` unless noted. `PARCELOT_*` variables are preferred; legacy
+`HEXU_*` equivalents remain valid as fallback (roadmap R-01).
 
-## Local OSV mirror (`HEXU_OSV_MIRROR_ECOSYSTEMS`)
+## Local OSV mirror (`PARCELOT_OSV_MIRROR_ECOSYSTEMS`)
 
 The streaming OSV mirror (migration `0043`, `internal/osvmirror`) avoids
 per-scan OSV API calls for quick scans and keeps matching local:
 
-- Set `HEXU_OSV_MIRROR_ECOSYSTEMS` to the ecosystems you parse:
+- Set `PARCELOT_OSV_MIRROR_ECOSYSTEMS` to the ecosystems you parse:
   `npm,pypi,go,maven,cargo,rubygems,composer,githubactions,nuget,pub`
   (aliases like `golang`/`gem` are normalized). Empty disables the mirror
   entirely - leave it unset on small installs.
 - Full refresh streams each ecosystem's `all.zip` via HTTP range requests
   (no scratch disk, bounded memory); incremental sync applies only
   `modified_id.csv` deltas newer than the stored cursor.
-- Tune cadence with `HEXU_OSV_MIRROR_INTERVAL` (validated 5m-24h) and
-  `HEXU_OSV_MIRROR_FULL_REFRESH` (24h-30d);
-  `HEXU_OSV_MIRROR_URL` can point at a local mirror/`file://` source for
+- Tune cadence with `PARCELOT_OSV_MIRROR_INTERVAL` (validated 5m-24h) and
+  `PARCELOT_OSV_MIRROR_FULL_REFRESH` (24h-30d);
+  `PARCELOT_OSV_MIRROR_URL` can point at a local mirror/`file://` source for
   offline hosts. Watch `GET /api/v1/intelligence/osv-mirror` for cursor
   lag.
 
@@ -27,21 +28,21 @@ per-scan OSV API calls for quick scans and keeps matching local:
 
 - Job runners wake immediately on PostgreSQL `NOTIFY hexu_jobs`
   (`internal/store/jobs.go`, `internal/jobs/runner.go`) instead of waiting
-  for the poll tick; `HEXU_JOB_POLL_INTERVAL` remains as a fallback if the
+  for the poll tick; `PARCELOT_JOB_POLL_INTERVAL` remains as a fallback if the
   `LISTEN` connection drops.
 - Lease fencing: singleton scheduler work runs only on the replica holding
-  `control_plane_leases`; tune `HEXU_SCHEDULER_LEASE_TTL` (3s-5m, default
-  15s), `HEXU_JOB_LEASE_TTL` (10s-30m, default 2m), and
-  `HEXU_WORKER_STALE_AFTER` (15s-30m, default 90s) together - stale-after
+  `control_plane_leases`; tune `PARCELOT_SCHEDULER_LEASE_TTL` (3s-5m, default
+  15s), `PARCELOT_JOB_LEASE_TTL` (10s-30m, default 2m), and
+  `PARCELOT_WORKER_STALE_AFTER` (15s-30m, default 90s) together - stale-after
   must exceed heartbeat intervals on your slowest workers.
-- `HEXU_JOB_CONCURRENCY` (1-32) sizes in-process orchestration workers per
+- `PARCELOT_JOB_CONCURRENCY` (1-32) sizes in-process orchestration workers per
   replica. Claiming uses `FOR UPDATE SKIP LOCKED`, so more replicas scale
   linearly until PostgreSQL saturates.
 
 ## Database pool sizing
 
-- `HEXU_DB_MAX_CONNS` defaults to 16 and is clamped to 4..64.
-- Budget: `sum(replicas x HEXU_DB_MAX_CONNS) + workers/admin headroom`
+- `PARCELOT_DB_MAX_CONNS` defaults to 16 and is clamped to 4..64.
+- Budget: `sum(replicas x PARCELOT_DB_MAX_CONNS) + workers/admin headroom`
   must stay below PostgreSQL `max_connections`. Example: 3 API replicas x
   16 = 48; keep `max_connections >= 100` for deploys and `pg_dump` bursts.
 - Ingestion uses bulk `COPY` for dependency occurrences; composite indexes
@@ -56,7 +57,7 @@ KEV/EPSS/OSV/GHSA/NVD/RustSec/GoVulnDB/OpenSSF-malicious/PyPA archives are
 parsed record-by-record with per-entry/per-archive size bounds, fail
 closed on malformed counts/duplicates, and rebuild scoped matches
 atomically per source. NVD pages the full 119-day window (2,000/page,
-6s spacing unauthenticated, 1s with `HEXU_INTEL_NVD_API_KEY`); GHSA keeps
+6s spacing unauthenticated, 1s with `PARCELOT_INTEL_NVD_API_KEY`); GHSA keeps
 the newest 1,000 reviewed advisories by design. For slow uplinks, prefer
 the local OSV mirror over repeatedly syncing the full `osv` mirror.
 
@@ -83,7 +84,7 @@ surfaced via `GET /api/v1/fleet/status` either way.
 
 ## Worker throughput checklist
 
-1. Match `HEXU_SCAN_WORKER_CONCURRENCY` to host CPU/RAM per slot;
+1. Match `PARCELOT_SCAN_WORKER_CONCURRENCY` to host CPU/RAM per slot;
    `max_concurrency` registered at claim time must equal it.
 2. Size sandbox `max_disk_mib` and `max_memory_mib` consistently (tmpfs
    workspace shares memory accounting).

@@ -14,7 +14,7 @@ import (
 
 const maxAPIResponseBytes = 8 << 20
 
-// Client is an authenticated operator API client. By default HEXU MCP exposes
+// Client is an authenticated operator API client. By default Parcelot MCP exposes
 // read-only GET tools; write calls are opt-in and server-enforced via scopes.
 type Client struct {
 	base  string
@@ -56,18 +56,18 @@ func (c *Client) doJSON(ctx context.Context, method, path string, query url.Valu
 		req.Header.Set("Content-Type", "application/json")
 	}
 	req.Header.Set("Authorization", "Bearer "+c.token)
-	req.Header.Set("User-Agent", "hexu-mcp/"+serverVersion)
+	req.Header.Set("User-Agent", "parcelot-mcp/"+serverVersion)
 	res, err := c.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("HEXU API request failed: %s", c.redact(err.Error()))
+		return nil, fmt.Errorf("the Parcelot API request failed: %s", c.redact(err.Error()))
 	}
 	defer func() { _ = res.Body.Close() }()
 	data, readErr := io.ReadAll(io.LimitReader(res.Body, maxAPIResponseBytes+1))
 	if readErr != nil {
-		return nil, fmt.Errorf("read HEXU API response: %s", c.redact(readErr.Error()))
+		return nil, fmt.Errorf("read Parcelot API response: %s", c.redact(readErr.Error()))
 	}
 	if len(data) > maxAPIResponseBytes {
-		return nil, fmt.Errorf("HEXU API response exceeds the %d byte limit", maxAPIResponseBytes)
+		return nil, fmt.Errorf("the Parcelot API response exceeds the %d byte limit", maxAPIResponseBytes)
 	}
 	statusOK := false
 	for _, want := range expected {
@@ -77,19 +77,19 @@ func (c *Client) doJSON(ctx context.Context, method, path string, query url.Valu
 		}
 	}
 	if !statusOK {
-		return nil, fmt.Errorf("HEXU API returned status %d: %s", res.StatusCode, c.redact(errorDetail(data)))
+		return nil, fmt.Errorf("the Parcelot API returned status %d: %s", res.StatusCode, c.redact(errorDetail(data)))
 	}
 	var value any
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	if err := decoder.Decode(&value); err != nil {
-		return nil, fmt.Errorf("HEXU API returned malformed JSON")
+		return nil, fmt.Errorf("the Parcelot API returned malformed JSON")
 	}
 	if _, err := decoder.Token(); err != io.EOF {
-		return nil, fmt.Errorf("HEXU API returned trailing data after the JSON document")
+		return nil, fmt.Errorf("the Parcelot API returned trailing data after the JSON document")
 	}
 	object, ok := value.(map[string]any)
 	if !ok {
-		return nil, fmt.Errorf("HEXU API returned JSON %T instead of an object", value)
+		return nil, fmt.Errorf("the Parcelot API returned JSON %T instead of an object", value)
 	}
 	redactJSONStrings(object, c.token)
 	return object, nil

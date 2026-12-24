@@ -3,7 +3,7 @@ package ciscan
 import (
 	"testing"
 
-	"github.com/dvorinka/hexu/internal/scanner/evidence"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 )
 
 func TestFindingsFromOSVRecordsDeclaredVersionsOnly(t *testing.T) {

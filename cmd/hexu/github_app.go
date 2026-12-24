@@ -102,22 +102,22 @@ func runGitHubApp(args []string) error {
 }
 
 func githubAppUsage() {
-	fmt.Print(`hexu github-app - Manage HEXU GitHub App registration, installations, and sync
+	fmt.Print(`parcelot github-app - Manage Parcelot GitHub App registration, installations, and sync
 
 Usage:
-  hexu github-app status [--profile p] [--url u] [--json]
+  parcelot github-app status [--profile p] [--url u] [--json]
       Show registered GitHub Apps and installation connection status
 
-  hexu github-app connect [flags]
+  parcelot github-app connect [flags]
       Reconcile an existing GitHub App, open installation page if pending,
       or register an existing GitHub App directly with --app-id and --pem-file.
       Flags:
         --app-id N                  GitHub App numeric ID (requires --pem-file)
         --pem-file PATH             Path to GitHub App RSA private key PEM
-        --webhook-secret-file PATH  Optional file containing webhook secret (or HEXU_GITHUB_WEBHOOK_SECRET)
+        --webhook-secret-file PATH  Optional file containing webhook secret (or PARCELOT_GITHUB_WEBHOOK_SECRET; legacy HEXU_GITHUB_WEBHOOK_SECRET accepted)
         --client-id ID              Optional GitHub App OAuth Client ID (required for --shared)
         --client-secret-file PATH   Optional file containing GitHub App OAuth Client Secret (required for --shared)
-        --shared                    Share this public GitHub App across organizations on this HEXU instance
+        --shared                    Share this public GitHub App across organizations on this Parcelot instance
         --public                    Mark GitHub App as public
         --slug SLUG                 Optional GitHub App slug override
         --name NAME                 Optional GitHub App display name override
@@ -127,13 +127,13 @@ Usage:
         --no-sync                   Skip queuing repository sync on reconcile
         --json                      Emit JSON response
 
-  hexu github-app reconcile [--app-id UUID] [--no-sync] [--profile p] [--url u] [--json]
+  parcelot github-app reconcile [--app-id UUID] [--no-sync] [--profile p] [--url u] [--json]
       Refresh live metadata from GitHub API, adopt/update installations, and queue sync
 
-  hexu github-app sync [connection-id] [--profile p] [--url u] [--json]
+  parcelot github-app sync [connection-id] [--profile p] [--url u] [--json]
       Trigger repository sync for a GitHub connection (auto-resolves if unique)
 
-  hexu github-app disconnect <connection-id> [--profile p] [--url u] [--json]
+  parcelot github-app disconnect <connection-id> [--profile p] [--url u] [--json]
       Disconnect one GitHub connection
 `)
 }
@@ -237,7 +237,7 @@ func runGitHubAppStatus(args []string) error {
 	fs := flag.NewFlagSet("github-app status", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	profileFlag := fs.String("profile", "", "profile name in config.json")
-	urlFlag := fs.String("url", "", "HEXU control-plane base URL")
+	urlFlag := fs.String("url", "", "Parcelot control-plane base URL")
 	jsonOut := fs.Bool("json", false, "emit JSON output")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -259,7 +259,7 @@ func runGitHubAppConnect(args []string) error {
 	fs := flag.NewFlagSet("github-app connect", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	profileFlag := fs.String("profile", "", "profile name in config.json")
-	urlFlag := fs.String("url", "", "HEXU control-plane base URL")
+	urlFlag := fs.String("url", "", "Parcelot control-plane base URL")
 	appIDFlag := fs.Int64("app-id", 0, "GitHub App numeric ID")
 	pemFileFlag := fs.String("pem-file", "", "path to GitHub App RSA private key PEM file")
 	secretFileFlag := fs.String("webhook-secret-file", "", "path to file containing GitHub App webhook secret")
@@ -309,7 +309,7 @@ func runGitHubAppConnect(args []string) error {
 		if err != nil {
 			return fmt.Errorf("read --pem-file: %w", err)
 		}
-		webhookSecret := strings.TrimSpace(os.Getenv("HEXU_GITHUB_WEBHOOK_SECRET"))
+		webhookSecret := strings.TrimSpace(getenv("HEXU_GITHUB_WEBHOOK_SECRET"))
 		if strings.TrimSpace(*secretFileFlag) != "" {
 			secBytes, err := os.ReadFile(strings.TrimSpace(*secretFileFlag))
 			if err != nil {
@@ -371,8 +371,8 @@ func runGitHubAppConnect(args []string) error {
 		}
 		fmt.Printf("No GitHub App registered at %s.\n", cl.base)
 		fmt.Printf("Option 1 (web 1-click):  open %s/integrations and click Connect GitHub\n", cl.base)
-		fmt.Println("Option 2 (CLI direct):   hexu github-app connect --app-id <id> --pem-file <key.pem>")
-		fmt.Println("Option 3 (manifest JSON): hexu github-app connect --manifest")
+		fmt.Println("Option 2 (CLI direct):   parcelot github-app connect --app-id <id> --pem-file <key.pem>")
+		fmt.Println("Option 3 (manifest JSON): parcelot github-app connect --manifest")
 		return errors.New("no GitHub App registered")
 	}
 
@@ -431,7 +431,7 @@ func waitForGitHubAppInstallation(ctx context.Context, cl client, appUUID string
 	for {
 		select {
 		case <-waitCtx.Done():
-			return errors.New("timed out waiting for GitHub App installation; run 'hexu github-app reconcile' once installed")
+			return errors.New("timed out waiting for GitHub App installation; run 'parcelot github-app reconcile' once installed")
 		case <-ticker.C:
 			payload := map[string]any{"sync": syncRepos}
 			if appUUID != "" {
@@ -457,7 +457,7 @@ func runGitHubAppReconcile(args []string) error {
 	fs := flag.NewFlagSet("github-app reconcile", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	profileFlag := fs.String("profile", "", "profile name in config.json")
-	urlFlag := fs.String("url", "", "HEXU control-plane base URL")
+	urlFlag := fs.String("url", "", "Parcelot control-plane base URL")
 	appIDFlag := fs.String("app-id", "", "optional GitHub App UUID")
 	noSync := fs.Bool("no-sync", false, "refresh metadata and installations without queueing repository sync")
 	jsonOut := fs.Bool("json", false, "emit JSON output")
@@ -488,7 +488,7 @@ func runGitHubAppSync(args []string) error {
 	fs := flag.NewFlagSet("github-app sync", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	profileFlag := fs.String("profile", "", "profile name in config.json")
-	urlFlag := fs.String("url", "", "HEXU control-plane base URL")
+	urlFlag := fs.String("url", "", "Parcelot control-plane base URL")
 	jsonOut := fs.Bool("json", false, "emit JSON output")
 	if err := fs.Parse(flagArgs); err != nil {
 		return err
@@ -543,13 +543,13 @@ func runGitHubAppDisconnect(args []string) error {
 	fs := flag.NewFlagSet("github-app disconnect", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	profileFlag := fs.String("profile", "", "profile name in config.json")
-	urlFlag := fs.String("url", "", "HEXU control-plane base URL")
+	urlFlag := fs.String("url", "", "Parcelot control-plane base URL")
 	jsonOut := fs.Bool("json", false, "emit JSON output")
 	if err := fs.Parse(flagArgs); err != nil {
 		return err
 	}
 	if len(pos) != 1 || strings.TrimSpace(pos[0]) == "" {
-		return errors.New("usage: hexu github-app disconnect <connection-id>")
+		return errors.New("usage: parcelot github-app disconnect <connection-id>")
 	}
 	connID := strings.TrimSpace(pos[0])
 	cl := resolveClient(*profileFlag, *urlFlag, "")

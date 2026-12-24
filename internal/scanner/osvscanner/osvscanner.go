@@ -11,8 +11,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/dvorinka/hexu/internal/scancontract"
-	"github.com/dvorinka/hexu/internal/scanner/evidence"
+	"github.com/dvorinka/parcelot/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 )
 
 const NormalizedSchema = evidence.NormalizedSchema
@@ -111,7 +111,7 @@ type rawOutput struct {
 	} `json:"results"`
 }
 
-// NormalizedOutput is the adapter-owned stable schema consumed by HEXU. It is
+// NormalizedOutput is the adapter-owned stable schema consumed by Parcelot. It is
 // deliberately smaller than raw OSV output; raw output remains immutable evidence.
 type NormalizedOutput = evidence.NormalizedOutput
 
@@ -119,7 +119,7 @@ type NormalizedPackage = evidence.NormalizedPackage
 
 type NormalizedFinding = evidence.NormalizedFinding
 
-// Normalize converts OSV-Scanner JSON into deterministic HEXU evidence. It
+// Normalize converts OSV-Scanner JSON into deterministic Parcelot evidence. It
 // deduplicates repeated package/vulnerability rows and never invents fields absent
 // from scanner output.
 func Normalize(raw []byte) (NormalizedOutput, scancontract.ScanSummary, error) {
@@ -251,7 +251,7 @@ func stableSourcePath(path, sourceRoot string) string {
 }
 
 // evaluateAffected filters OSV affected entries to the scanned package and
-// applies HEXU's independent range evaluation (see evidence.EvaluateAffected).
+// applies Parcelot's independent range evaluation (see evidence.EvaluateAffected).
 func evaluateAffected(affected []rawAffected, name, version, ecosystem string) ([]evidence.AffectedRange, string) {
 	entries := []evidence.AffectedEntry{}
 	for _, item := range affected {
@@ -372,7 +372,7 @@ func contains(values []string, want string) bool {
 	return false
 }
 
-// DefaultIsolation is the policy HEXU requests for manifest-only OSV scans:
+// DefaultIsolation is the policy Parcelot requests for manifest-only OSV scans:
 // controlled egress to api.osv.dev only, no credentials, bounded resources.
 func DefaultIsolation() scancontract.IsolationPolicy {
 	return scancontract.IsolationPolicy{

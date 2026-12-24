@@ -186,7 +186,7 @@ _, reg = call(
 )
 worker_token = reg["token"]
 cleanup["worker"] = reg["worker"]["id"]
-assert worker_token.startswith("hexu_updateworker_"), f"unexpected worker token prefix: {worker_token[:24]}"
+assert worker_token.startswith("parcelot_updateworker_"), f"unexpected worker token prefix: {worker_token[:24]}"
 
 # 2. Queue dry-run plan with forbidden policy options -> verify sanitization
 _, queued = call(

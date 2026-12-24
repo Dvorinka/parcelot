@@ -4,7 +4,15 @@ import { Link, useParams } from "react-router-dom";
 import { Download, ScanSearch } from "lucide-react";
 import { api, APIError, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { fileSize, scanTypeLabel, shortSHA, targetRef } from "../lib/format";
+import {
+	countLabel,
+	containerTargetLabel,
+	fileSize,
+	scanTypeLabel,
+	shortSHA,
+	str,
+	targetRef,
+} from "../lib/format";
 import { useDebouncedValue } from "../lib/hooks";
 import {
 	Button,
@@ -17,17 +25,15 @@ import {
 	PageHeader,
 	PageLoading,
 	Pager,
-	Stat,
-	Stats,
 	StatusTag,
 	Table,
 	Tag,
 	Time,
 } from "../components/ui";
 import { ScanEvidencePanel, ScanObservationsPanel } from "../components/findings";
+import { isObservationScan, ScanStory } from "../components/scan-story";
 
 type Scans = ResponseOf<"/scan-requests", "get">;
-type Scan = Scans["scan_requests"][number];
 type ScanDetail = ResponseOf<"/scan-requests/{id}", "get">;
 type Run = ScanDetail["runs"][number];
 type Artifact = ScanDetail["artifacts"][number];
@@ -35,20 +41,6 @@ type Projects = ResponseOf<"/projects", "get">;
 type Workers = ResponseOf<"/scan-workers", "get">;
 
 const ACTIVE = new Set(["queued", "running", "cancelling"]);
-
-function str(value: unknown, fallback = "unknown") {
-	return typeof value === "string" && value ? value : fallback;
-}
-
-/** Container-image targets render as image@digest (digest-pinned, never a tag). */
-function containerTargetLabel(target: Scan["target"]): string | null {
-	if (str(target.kind, "") !== "container-image") return null;
-	const ref = str(target.reference, "");
-	const digest = ref.replace(/^sha256:/, "");
-	const name =
-		typeof target.image_name === "string" && target.image_name ? target.image_name : "image";
-	return `${name}@sha256:${shortSHA(digest, 12)}…`;
-}
 
 function scanTypeText(scanType: string): string {
 	return scanType === "container-vulnerabilities" ? "Container images" : scanTypeLabel(scanType);
@@ -92,6 +84,7 @@ export function ScansPage() {
 	const debouncedSearch = useDebouncedValue(search.trim(), 220);
 	const [pageSize, setPageSize] = useState(25);
 	const [offset, setOffset] = useState(0);
+	const [selectedId, setSelectedId] = useState("");
 	const { data, isLoading } = useQuery({
 		queryKey: ["scans", filter, projectFilter, scanType, debouncedSearch, pageSize, offset],
 		queryFn: () => {
@@ -129,8 +122,16 @@ export function ScansPage() {
 	return (
 		<>
 			<PageHeader
-				title="Scans"
-				desc="Dependency, SBOM, secret, configuration, and container image scan history."
+				title={
+					totalAll === 0
+						? "No scans yet."
+						: `${totalAll.toLocaleString()} scans recorded${failedCount > 0 ? `, ${failedCount.toLocaleString()} failed.` : ", nothing failed."}`
+				}
+				desc={
+					active > 0
+						? `${active.toLocaleString()} running or queued, ${queuedCount.toLocaleString()} waiting for a worker. Pick a scan to see what it read and what it found.`
+						: "Dependency, SBOM, secret, configuration and container scans. Pick one to see what it read and what it found."
+				}
 				actions={
 					<ButtonLink to="/projects" variant="primary" size="sm">
 						Choose project
@@ -138,22 +139,11 @@ export function ScansPage() {
 				}
 			/>
 			<WorkerNotice />
-			<Stats label="Scan summary">
-				<Stat
-					label="Active"
-					value={active}
-					hint={`${queuedCount} queued`}
-					tone={active > 0 ? "live" : undefined}
-				/>
-				<Stat label="Succeeded" value={succeededCount} />
-				<Stat label="Failed" value={failedCount} tone={failedCount > 0 ? "err" : undefined} />
-				<Stat label="Cancelled" value={cancelledCount} />
-			</Stats>
 			<Card
-				title="Scan requests"
+				title="Scan history"
 				sub={
 					total === totalAll
-						? `${totalAll.toLocaleString()} total`
+						? `${totalAll.toLocaleString()} total · ${succeededCount.toLocaleString()} succeeded`
 						: `${total.toLocaleString()} matching of ${totalAll.toLocaleString()}`
 				}
 				actions={
@@ -276,70 +266,125 @@ export function ScansPage() {
 				{(totalAll > 0 || anyFilter) && scans.length === 0 && (
 					<EmptyState title="No scans match the active filter" />
 				)}
-				{scans.length > 0 && (
-					<Table<Scan>
-						rows={scans}
-						rowKey={(s) => s.id}
-						minWidth={0}
-						columns={[
-							{
-								key: "project",
-								label: "Project",
-								primary: true,
-								render: (s) => (
-									<>
-										<Link className="link" to={`/scans/${s.id}`}>
-											{names.get(s.project_id) ?? shortSHA(s.project_id, 8)}
-										</Link>
-										<div className="cell-sub mono">scan {shortSHA(s.id, 8)}</div>
-									</>
-								),
-							},
-							{
-								key: "type",
-								label: "Type",
-								nowrap: true,
-								render: (s) => <span>{scanTypeText(s.scan_type)}</span>,
-							},
-							{
-								key: "status",
-								label: "Status",
-								nowrap: true,
-								render: (s) => <StatusTag status={s.status} />,
-							},
-							{
-								key: "target",
-								label: "Target",
-								render: (s) => (
-									<code title={str(s.target.reference)}>
-										{containerTargetLabel(s.target) ?? targetRef(s.target)}
-									</code>
-								),
-							},
-							{
-								key: "engine",
-								label: "Engine",
-								render: (s) => (
-									<code>
-										{str(s.engine.name)} {str(s.engine.version)}
-									</code>
-								),
-							},
-							{
-								key: "pool",
-								label: "Pool",
-								nowrap: true,
-								render: (s) => <span className="muted mono">{s.worker_pool}</span>,
-							},
-							{
-								key: "updated",
-								label: "Updated",
-								nowrap: true,
-								render: (s) => <Time value={s.updated_at} />,
-							},
-						]}
-					/>
-				)}
+				{scans.length > 0 &&
+					(() => {
+						const first = scans[0];
+						if (!first) return null;
+						const selected = scans.find((x) => x.id === selectedId) ?? first;
+						const selectedProject =
+							names.get(selected.project_id) ?? shortSHA(selected.project_id, 8);
+						return (
+							<div className="pn-grid pn-split-rev">
+								<div className="pn-parcel pn-flush">
+									<div className="pn-list">
+										{scans.map((scan) => {
+											const projectName =
+												names.get(scan.project_id) ?? shortSHA(scan.project_id, 8);
+											const isSelected = scan.id === selected.id;
+											return (
+												<button
+													key={scan.id}
+													type="button"
+													className={`pn-row${isSelected ? " pn-hot" : " pn-hover"}`}
+													style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}
+													aria-pressed={isSelected}
+													onClick={() => setSelectedId(scan.id)}
+												>
+													<span style={{ minWidth: 0 }}>
+														<b>{projectName}</b>
+														<small>
+															{scanTypeText(scan.scan_type)} · <Time value={scan.updated_at} />
+														</small>
+													</span>
+													<span
+														className="pn-right"
+														style={{ display: "grid", gap: 4, justifyItems: "end" }}
+													>
+														<StatusTag status={scan.status} />
+														<span className="pn-mono" style={{ fontSize: 12 }}>
+															{shortSHA(scan.id, 6)}
+														</span>
+													</span>
+												</button>
+											);
+										})}
+									</div>
+								</div>
+								<section className="pn-parcel" aria-live="polite">
+									<div
+										style={{
+											display: "flex",
+											flexWrap: "wrap",
+											gap: 12,
+											justifyContent: "space-between",
+											alignItems: "flex-start",
+										}}
+									>
+										<div>
+											<h2 className="pn-mid">{selectedProject}</h2>
+											<p className="pn-muted">
+												{scanTypeText(selected.scan_type)} · <StatusTag status={selected.status} />
+											</p>
+										</div>
+										<ButtonLink to={`/scans/${selected.id}`} size="sm" variant="primary">
+											Open scan
+										</ButtonLink>
+									</div>
+									<div className="pn-story" style={{ marginTop: 20 }}>
+										<i />
+										<div>
+											<h3>Asked to {scanTypeText(selected.scan_type).toLowerCase()}</h3>
+											<p>
+												Target{" "}
+												<code>
+													{containerTargetLabel(selected.target) ?? targetRef(selected.target)}
+												</code>{" "}
+												on{" "}
+												<code>
+													{str(selected.engine.name, "engine")} {str(selected.engine.version, "")}
+												</code>
+												.
+											</p>
+										</div>
+										<i className={selected.status === "failed" ? "pn-f" : ""} />
+										<div>
+											<h3>
+												{selected.status === "succeeded"
+													? "Finished cleanly"
+													: selected.status === "failed"
+														? "Scan failed"
+														: selected.status === "cancelled"
+															? "Scan cancelled"
+															: selected.status === "running"
+																? "Scanning now"
+																: "Waiting for a worker"}
+											</h3>
+											<p>
+												Pool <code>{selected.worker_pool}</code>. Priority {selected.priority}, up
+												to {selected.max_attempts} attempt{selected.max_attempts === 1 ? "" : "s"}.
+											</p>
+										</div>
+										<i />
+										<div>
+											<h3>What it read and found</h3>
+											<p>
+												Open the scan to see packages read, anything that could not be parsed, and
+												the advisories matched. The full evidence stays with the scan.
+											</p>
+										</div>
+										<i />
+										<div>
+											<h3>Timing</h3>
+											<p>
+												Created <Time value={selected.created_at} />, updated{" "}
+												<Time value={selected.updated_at} />.
+											</p>
+										</div>
+									</div>
+								</section>
+							</div>
+						);
+					})()}{" "}
 			</Card>
 		</>
 	);
@@ -407,24 +452,73 @@ export function ScanDetailPage() {
 			? {
 					sub: "Not sandboxed",
 					egress,
-					foot: "Quick scans run inside the HEXU control plane and query the OSV API. No worker sandbox applies.",
+					foot: "Quick scans run inside the Parcelot control plane and query the OSV API. No worker sandbox applies.",
 				}
 			: iso.network_policy === "client-attested"
 				? {
 						sub: "Client-attested",
-						// HEXU never sees the CI runner's network access.
+						// Parcelot never sees the CI runner's network access.
 						egress: "not recorded",
-						foot: "The uploading CI runner executed this scan. HEXU stored its results; it did not run or isolate the scan.",
+						foot: "The uploading CI runner executed this scan. Parcelot stored its results; it did not run or isolate the scan.",
 					}
 				: null;
 	const lastRun = runs[runs.length - 1];
+	const summary = lastRun?.summary ?? null;
+	const observationScan = isObservationScan(scan.scan_type);
+	// The opening sentence answers what happened, with live numbers (T-14).
+	let headline: string;
+	switch (scan.status) {
+		case "succeeded": {
+			if (!summary) {
+				headline = "The scan finished.";
+				break;
+			}
+			const foundCount = summary.finding_count;
+			if (observationScan) {
+				const noun =
+					scan.scan_type === "secret-detection"
+						? (["secret detection", "secret detections"] as const)
+						: (["misconfiguration", "misconfigurations"] as const);
+				headline =
+					foundCount > 0
+						? `Found ${countLabel(foundCount, noun[0], noun[1])}.`
+						: `Found no ${noun[1]}.`;
+			} else {
+				headline =
+					foundCount > 0
+						? `Found ${countLabel(foundCount, "advisory", "advisories")} in ${countLabel(summary.package_count, "package")}.`
+						: `Read ${countLabel(summary.package_count, "package")} and found nothing known.`;
+			}
+			break;
+		}
+		case "failed":
+			headline = "The scan failed before it finished.";
+			break;
+		case "cancelled":
+			headline = "The scan was cancelled.";
+			break;
+		case "queued":
+			headline = "Waiting for a worker to claim this scan.";
+			break;
+		case "cancelling":
+			headline = "Cancelling the scan…";
+			break;
+		default:
+			headline = "Scanning now.";
+			break;
+	}
 	return (
 		<>
 			<PageHeader
 				crumbs={[{ to: "/scans", label: "Scans" }]}
-				title={
+				title={headline}
+				desc={
 					<>
-						Scan <span className="mono text-[0.8em] font-medium">{shortSHA(scan.id, 8)}</span>
+						Scan <code>{shortSHA(scan.id, 8)}</code> · {scanTypeText(scan.scan_type)} scan · engine{" "}
+						<code>
+							{str(scan.engine.name, "engine")} {str(scan.engine.version, "")}
+						</code>{" "}
+						· pool <code>{scan.worker_pool}</code> · requested <Time value={scan.created_at} />.
 					</>
 				}
 				meta={
@@ -499,9 +593,9 @@ export function ScanDetailPage() {
 			{scan.status === "queued" && (
 				<Notice tone="warn">Waiting for a worker to claim this scan.</Notice>
 			)}
+			<ScanStory scan={scan} runs={runs} />
 			{scan.status === "succeeded" &&
-				(scan.scan_type === "secret-detection" ||
-				scan.scan_type === "misconfiguration-detection" ? (
+				(observationScan ? (
 					<ScanObservationsPanel scanId={scan.id} scanType={scan.scan_type} />
 				) : (
 					<ScanEvidencePanel scanId={scan.id} />

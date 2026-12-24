@@ -19,7 +19,7 @@ func TestEcosystemMappingHelpers(t *testing.T) {
 		{"githubactions", "GitHub Actions", "GitHub Actions", true},
 		{"pkg:githubactions/actions/checkout@v4", "GitHub Actions", "GitHub Actions", true},
 		{"nuget", "NuGet", "NuGet", true},
-		{"pub", "Pub", "Pub", false},
+		{"pub", "Pub", "Pub", true},
 		{"terraform", "Terraform", "Terraform", false},
 		{"oci", "Docker", "Docker", false},
 		{"docker", "Docker", "Docker", false},

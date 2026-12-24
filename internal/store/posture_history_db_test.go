@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/policy"
+	"github.com/dvorinka/parcelot/internal/policy"
 )
 
 func TestCaptureOrgPostureSnapshotLatestScanOnly(t *testing.T) {

@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/scanner/evidence"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 )
 
 // OrgPostureSnapshot is one day's organization posture rollup, computed

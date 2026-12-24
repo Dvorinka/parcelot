@@ -7,7 +7,7 @@ import (
 	"maps"
 	"strings"
 
-	"github.com/dvorinka/hexu/internal/updatecontract"
+	"github.com/dvorinka/parcelot/internal/updatecontract"
 )
 
 type ecosystemGroupRule struct {
@@ -119,7 +119,7 @@ func BuildRenovateConfig(work updatecontract.WorkEnvelope, repoDir, reportPath, 
 	// POST a renovate/stability-days commit status per branch. Brokered
 	// installation tokens are not granted statuses:write, the 403 is
 	// caught as repository-changed, and the whole repo run aborts after
-	// the first branches. Pin it off; HEXU's own approval gate is the
+	// the first branches. Pin it off; Parcelot's own approval gate is the
 	// stability control, not Renovate's.
 	root["minimumReleaseAge"] = 0
 	root["onboarding"] = false

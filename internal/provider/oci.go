@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/notifications"
+	"github.com/dvorinka/parcelot/internal/notifications"
 )
 
 var ociManifestAccept = strings.Join([]string{

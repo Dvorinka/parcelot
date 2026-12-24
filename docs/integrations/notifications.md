@@ -1,6 +1,6 @@
 # Notifications
 
-HEXU sends terminal scan events (`scan.succeeded`, `scan.failed`), test
+Parcelot sends terminal scan events (`scan.succeeded`, `scan.failed`), test
 events (`notification.test`), and event-alert events (`intel.kev_matched`,
 `intel.malicious_detected`, `risk_acceptance.expiring`, `policy.sla_breached`,
 `digest.summary`; migration `0047`) to notification destinations. Delivery is
@@ -16,7 +16,7 @@ header. Implementation: `internal/notifications` +
 | `generic` | Signed JSON webhook (HTTPS) | Default. HMAC-SHA256 signature headers below. |
 | `slack` | Slack incoming webhook URL | Slack-compatible payload shape (`channel`/`text`-style blocks); the URL itself is a bearer credential and is stored AES-256-GCM encrypted. |
 | `email` | SMTP / STARTTLS / SMTPS (`internal/notifications/email.go`) | 1-10 recipients; remote relays must use STARTTLS or SMTPS; `tls_mode` one of `starttls`, `smtps`, `none` (none only for private/network-trusted relays). Username required when a password is set. |
-| `pagerduty` | PagerDuty Events API (HTTPS) | Optional HEXU signing secret; signed only when configured. |
+| `pagerduty` | PagerDuty Events API (HTTPS) | Optional Parcelot signing secret; signed only when configured. |
 | `discord` | Discord webhook URL (HTTPS) | Discord-compatible payload shape. |
 | `teams` | Microsoft Teams webhook URL (HTTPS) | Teams-compatible payload shape. |
 | `linear` | Linear issue create (HTTPS) | Alert payload shaped as a Linear issue. |
@@ -25,7 +25,7 @@ header. Implementation: `internal/notifications` +
 All 8 payload modes (`generic`, `slack`, `email`, `pagerduty`, `discord`,
 `teams`, `linear`, `jira`) share the SSRF policy, bounded bodies, retry/backoff,
 and append-only attempt evidence below. The five webhook adapters may carry an
-optional HEXU signing secret (`notification_destinations_secret_mode_check`,
+optional Parcelot signing secret (`notification_destinations_secret_mode_check`,
 migration `0047`); Slack/email forbid one and `generic` requires one.
 
 ## Flow
@@ -33,14 +33,17 @@ migration `0047`); Slack/email forbid one and `generic` requires one.
 1. A database trigger on `scan_requests` enqueues one deduplicated
    `notification.scan_event` job per terminal transition (migration `0011`).
 2. The job matches enabled rules (project, scan type, event, minimum
-   severity; empty lists match everything) and creates one immutable
-   delivery per destination, plus a `notification.deliver` job.
+   severity, and optional CODEOWNERS owner; empty lists match everything)
+   and creates one immutable delivery per destination, plus a
+   `notification.deliver` job. Scan payloads include the distinct owner
+   tokens of the scan's findings, resolved from the project's CODEOWNERS
+   record (falling back to the repository namespace owner).
 3. Each attempt is recorded in `notification_delivery_attempts`
    (append-only). 2xx succeeds; 408/409/425/429/5xx and transport errors
    retry with backoff 5s, 10s, 20s, 40s (cap 5 min, 5 attempts); other 4xx
    and redirects fail permanently (`URLPolicyError` is never retried).
 4. Payloads are bounded: max 32 KiB request body, max 64 KiB response body
-   read. HEXU does not follow webhook redirects.
+   read. Parcelot does not follow webhook redirects.
 
 ## Destination policy (SSRF)
 
@@ -62,7 +65,7 @@ before and after DNS resolution:
   server must advertise STARTTLS when `tls_mode=starttls`.
 - The API returns only scheme and host of a URL (`url_display`); Slack-style
   URLs are bearer credentials, so the full URL is stored AES-256-GCM
-  encrypted (`HEXU_SECRET_KEY`, migration `0012`) and decrypted only at
+  encrypted (`PARCELOT_SECRET_KEY`, migration `0012`) and decrypted only at
   delivery time.
 
 ## Signed JSON (`generic`)

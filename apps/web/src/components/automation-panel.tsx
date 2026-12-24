@@ -102,7 +102,7 @@ export function ProjectAutomationPanel({
 	const grouping = groupingDraft ?? policy?.grouping ?? "package";
 	const maxOpenPRs = maxPRsDraft ?? policy?.max_open_prs ?? 5;
 	const labelsText =
-		labelsDraft ?? (policy?.labels ?? ["hexu", "security", "dependencies"]).join(", ");
+		labelsDraft ?? (policy?.labels ?? ["parcelot", "security", "dependencies"]).join(", ");
 
 	const invalidate = () => {
 		void qc.invalidateQueries({ queryKey: ["automation-items"] });
@@ -219,7 +219,7 @@ export function ProjectAutomationPanel({
 							disabled={archived || confidential || openDigestIssue.isPending}
 							title={
 								confidential
-									? "Confidential disclosure: HEXU opens no GitHub issues for this repository"
+									? "Confidential disclosure: Parcelot opens no GitHub issues for this repository"
 									: undefined
 							}
 							onClick={() => openDigestIssue.mutate()}
@@ -236,8 +236,8 @@ export function ProjectAutomationPanel({
 				{confidential && (
 					<Notice>
 						Confidential disclosure: fix PRs on {repoFullName} read as dependency bumps, with no
-						advisory IDs, severities, or security labels. HEXU opens no GitHub issues here and keeps
-						the details in this control plane.
+						advisory IDs, severities, or security labels. Parcelot opens no GitHub issues here and
+						keeps the details in this control plane.
 					</Notice>
 				)}
 				{canAdmin && (
@@ -317,14 +317,14 @@ export function ProjectAutomationPanel({
 									className="input"
 									value={labelsText}
 									onChange={(e) => setLabelsDraft(e.target.value)}
-									placeholder="hexu, security, dependencies"
+									placeholder="parcelot, security, dependencies"
 								/>
 							</label>
 							<label className="field w-64 max-w-full">
 								<span>Disclosure on GitHub</span>
 								<select
 									className="input"
-									aria-label="How much vulnerability detail HEXU writes to GitHub"
+									aria-label="How much vulnerability detail Parcelot writes to GitHub"
 									value={disclosure}
 									onChange={(e) => setDisclosureDraft(e.target.value as Disclosure)}
 								>
@@ -376,7 +376,7 @@ export function PortfolioAutomationCard() {
 	const [kevOnly, setKevOnly] = useState(false);
 	const [grouping, setGrouping] = useState<"package" | "ecosystem" | "all">("package");
 	const [maxOpenPRs, setMaxOpenPRs] = useState(5);
-	const [labelsText, setLabelsText] = useState("security,hexu");
+	const [labelsText, setLabelsText] = useState("security,parcelot");
 	const [defaultDisclosure, setDefaultDisclosure] = useState<Disclosure>("auto");
 	const [feedback, setFeedback] = useState<{ tone: "ok" | "warn" | "err"; message: string } | null>(
 		null,
@@ -555,7 +555,7 @@ export function PortfolioAutomationCard() {
 						enabled on <strong className="text-(--text)">{policySummary.auto_issue_enabled}</strong>
 					</span>
 					<span className="muted">
-						PRs open under your connected GitHub App bot identity (`@hexu rebase`, `close`,
+						PRs open under your connected GitHub App bot identity (`@parcelot rebase`, `close`,
 						`ignore`)
 					</span>
 				</div>
@@ -636,7 +636,7 @@ export function PortfolioAutomationCard() {
 								type="text"
 								value={labelsText}
 								onChange={(e) => setLabelsText(e.target.value)}
-								placeholder="security,hexu"
+								placeholder="security,parcelot"
 							/>
 						</label>
 						<label className="field cursor-pointer">

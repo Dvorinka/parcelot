@@ -4,9 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
-	"encoding/xml"
 	"fmt"
-	"io"
 	"regexp"
 	"sort"
 	"strings"
@@ -81,11 +79,18 @@ func parseGemfileLock(content []byte) (Result, error) {
 	}
 
 	dedup := map[string]ParsedDependency{}
+	locators := map[string]bool{}
 	for _, sp := range specs {
 		canon := sp.name + "@" + sp.version
 		if _, exists := dedup[canon]; exists {
 			continue
 		}
+		// Platforms may lock different versions of one gem; locators must stay unique.
+		locator := sp.name
+		if locators[locator] {
+			locator = canon
+		}
+		locators[locator] = true
 		rel := RelationshipTransitive
 		req, isDirect := directReqs[sp.name]
 		if isDirect {
@@ -99,7 +104,7 @@ func parseGemfileLock(content []byte) (Result, error) {
 			Relationship:    rel,
 			Scope:           ScopeRuntime,
 			Requirement:     req,
-			Locator:         sp.name,
+			Locator:         locator,
 			Evidence:        stringMap("format", "gemfile-lock"),
 		}
 	}
@@ -107,14 +112,11 @@ func parseGemfileLock(content []byte) (Result, error) {
 	return result, nil
 }
 
+// stripGemPlatform follows Bundler's lockfile grammar: everything after the
+// first hyphen is the platform ("1.16.2-x86_64-linux", "1.8.1-x64-mingw32").
 func stripGemPlatform(raw string) string {
-	// e.g. "1.16.2-x86_64-linux" -> "1.16.2", "1.16.2-arm64-darwin" -> "1.16.2"
-	for _, plat := range []string{"-x86_64-", "-aarch64-", "-arm64-", "-x86-", "-universal-", "-java", "-mswin", "-mingw"} {
-		if idx := strings.Index(raw, plat); idx > 0 {
-			return raw[:idx]
-		}
-	}
-	return raw
+	version, _, _ := strings.Cut(raw, "-")
+	return version
 }
 
 type composerLockFile struct {
@@ -187,182 +189,6 @@ func parseComposerLock(content []byte) (Result, error) {
 
 	result.Dependencies = sortYarnDeps(dedup)
 	return result, nil
-}
-
-type pomDependency struct {
-	GroupID    string `xml:"groupId"`
-	ArtifactID string `xml:"artifactId"`
-	Version    string `xml:"version"`
-	Scope      string `xml:"scope"`
-	Optional   string `xml:"optional"`
-}
-
-func parsePomXML(content []byte) (Result, error) {
-	dec := xml.NewDecoder(bytes.NewReader(content))
-	props := map[string]string{}
-	var deps []pomDependency
-	var sawProject bool
-	var projectLicenses []string
-
-	depth := 0
-	var stack []string
-
-	for {
-		tok, err := dec.Token()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return Result{Supported: true}, fmt.Errorf("parse pom.xml: %w", err)
-		}
-		switch el := tok.(type) {
-		case xml.StartElement:
-			name := el.Name.Local
-			if depth == 0 && name == "project" {
-				sawProject = true
-			}
-			if depth == 1 && name == "version" {
-				var projectVer string
-				if err := dec.DecodeElement(&projectVer, &el); err == nil && strings.TrimSpace(projectVer) != "" {
-					props["project.version"] = strings.TrimSpace(projectVer)
-				}
-				continue
-			}
-			if depth == 1 && name == "groupId" {
-				var projectGrp string
-				if err := dec.DecodeElement(&projectGrp, &el); err == nil && strings.TrimSpace(projectGrp) != "" {
-					props["project.groupId"] = strings.TrimSpace(projectGrp)
-				}
-				continue
-			}
-			if depth == 1 && name == "licenses" {
-				var lic struct {
-					License []struct {
-						Name string `xml:"name"`
-					} `xml:"license"`
-				}
-				if err := dec.DecodeElement(&lic, &el); err == nil {
-					for _, l := range lic.License {
-						if n := NormalizeSPDXLicense(l.Name); n != "" {
-							projectLicenses = append(projectLicenses, n)
-						}
-					}
-				}
-				continue
-			}
-			if depth == 1 && name == "properties" {
-				if err := decodePOMProperties(dec, props); err != nil {
-					return Result{Supported: true}, fmt.Errorf("parse pom.xml properties: %w", err)
-				}
-				continue
-			}
-			// Only read direct project <dependencies><dependency>, avoiding <dependencyManagement>/<build>.
-			if depth == 2 && stack[1] == "dependencies" && name == "dependency" {
-				var dep pomDependency
-				if err := dec.DecodeElement(&dep, &el); err != nil {
-					return Result{Supported: true}, fmt.Errorf("parse pom.xml dependency: %w", err)
-				}
-				deps = append(deps, dep)
-				continue
-			}
-			stack = append(stack, name)
-			depth++
-		case xml.EndElement:
-			if depth > 0 {
-				stack = stack[:depth-1]
-				depth--
-			}
-		}
-	}
-
-	if !sawProject {
-		return Result{Supported: true}, fmt.Errorf("pom.xml missing <project> root element")
-	}
-
-	result := Result{Supported: true}
-	dedup := map[string]ParsedDependency{}
-	for _, dep := range deps {
-		gid := resolvePOMText(strings.TrimSpace(dep.GroupID), props)
-		aid := resolvePOMText(strings.TrimSpace(dep.ArtifactID), props)
-		ver := resolvePOMText(strings.TrimSpace(dep.Version), props)
-		if gid == "" || aid == "" || strings.Contains(gid, "${") || strings.Contains(aid, "${") {
-			addWarning(&result.Warnings, "skipped pom.xml dependency with missing or unresolved coordinates")
-			continue
-		}
-		if ver == "" || strings.Contains(ver, "${") {
-			addWarning(&result.Warnings, "skipped pom.xml dependency %s:%s with missing or unresolved version %q", gid, aid, dep.Version)
-			continue
-		}
-
-		scope := ScopeRuntime
-		switch strings.ToLower(strings.TrimSpace(dep.Scope)) {
-		case "test":
-			scope = ScopeDevelopment
-		case "provided", "system":
-			scope = ScopeOptional
-		}
-		if strings.EqualFold(strings.TrimSpace(dep.Optional), "true") {
-			scope = ScopeOptional
-		}
-
-		canon := gid + ":" + aid + "@" + ver
-		if _, exists := dedup[canon]; exists {
-			continue
-		}
-		ev := stringMap("format", "pom-xml")
-		if len(projectLicenses) > 0 {
-			ev["license"] = projectLicenses[0]
-		}
-		dedup[canon] = ParsedDependency{
-			Ecosystem:       packageurl.TypeMaven,
-			Namespace:       gid,
-			Name:            aid,
-			Version:         ver,
-			ResolvedVersion: ver,
-			Relationship:    RelationshipDirect,
-			Scope:           scope,
-			Requirement:     strings.TrimSpace(dep.Version),
-			Locator:         gid + ":" + aid,
-			Evidence:        ev,
-		}
-	}
-
-	out := make([]ParsedDependency, 0, len(dedup))
-	for _, d := range dedup {
-		out = append(out, d)
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Namespace != out[j].Namespace {
-			return out[i].Namespace < out[j].Namespace
-		}
-		if out[i].Name != out[j].Name {
-			return out[i].Name < out[j].Name
-		}
-		return out[i].Version < out[j].Version
-	})
-	result.Dependencies = out
-	return result, nil
-}
-
-func decodePOMProperties(dec *xml.Decoder, props map[string]string) error {
-	for {
-		tok, err := dec.Token()
-		if err != nil {
-			return err
-		}
-		switch el := tok.(type) {
-		case xml.StartElement:
-			var val string
-			if err := dec.DecodeElement(&val, &el); err != nil {
-				return err
-			}
-			props[el.Name.Local] = strings.TrimSpace(val)
-		case xml.EndElement:
-			if el.Name.Local == "properties" {
-				return nil
-			}
-		}
-	}
 }
 
 var (

@@ -13,11 +13,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/blobintegrity"
-	"github.com/dvorinka/hexu/internal/deps"
-	"github.com/dvorinka/hexu/internal/inventory"
-	"github.com/dvorinka/hexu/internal/provider"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/blobintegrity"
+	"github.com/dvorinka/parcelot/internal/deps"
+	"github.com/dvorinka/parcelot/internal/inventory"
+	"github.com/dvorinka/parcelot/internal/provider"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 type manifestBlobOutcome struct {

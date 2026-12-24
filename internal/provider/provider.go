@@ -23,8 +23,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/github"
-	"github.com/dvorinka/hexu/internal/notifications"
+	"github.com/dvorinka/parcelot/internal/github"
+	"github.com/dvorinka/parcelot/internal/notifications"
 )
 
 const (
@@ -89,10 +89,13 @@ func ValidTokenProvider(p string) bool {
 }
 
 // WriteSupportedProvider reports whether p can receive forge writes
-// (change requests, issues, commit statuses) through HEXU automation.
+// (change requests, issues, commit statuses) through Parcelot automation.
+// Bitbucket Data Center and Azure DevOps lack an in-repo issue tracker, so
+// issue operations on those hosts still return ErrWriteUnsupported.
 func WriteSupportedProvider(p string) bool {
 	switch p {
-	case ProviderGitHub, ProviderGitHubPAT, ProviderGitLab, ProviderGitea, ProviderForgejo:
+	case ProviderGitHub, ProviderGitHubPAT, ProviderGitLab, ProviderGitea, ProviderForgejo,
+		ProviderBitbucket, ProviderAzureDevOps:
 		return true
 	default:
 		return false
@@ -135,7 +138,7 @@ func DefaultBaseURL(p string) string {
 	}
 }
 
-// NormalizeBaseURL validates raw against HEXU's SSRF policy and returns a clean base URL.
+// NormalizeBaseURL validates raw against Parcelot's SSRF policy and returns a clean base URL.
 func NormalizeBaseURL(providerName, raw string) (string, bool, error) {
 	trimmed := strings.TrimRight(strings.TrimSpace(raw), "/")
 	if trimmed == "" {

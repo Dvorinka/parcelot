@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end verification for HEXU's dual-mode CI/CD CLI, standalone OSV/secrets/
+"""End-to-end verification for Parcelot's dual-mode CI/CD CLI, standalone OSV/secrets/
 misconfig/SARIF/SBOM/VEX/baseline execution, browser device auth, and /api/v1/ci/ingest."""
 
 import atexit
@@ -71,8 +71,36 @@ def call(method, path, token=None, opener=None, json_body=None, expected=(200,))
     return status, json.loads(payload) if payload else {}
 
 
+AMBIENT_CI_ENV = (
+    "GITHUB_ACTIONS",
+    "GITHUB_REPOSITORY",
+    "GITHUB_SHA",
+    "GITHUB_REF",
+    "GITHUB_REF_NAME",
+    "GITHUB_SERVER_URL",
+    "GITHUB_RUN_ID",
+    "GITHUB_RUN_ATTEMPT",
+    "GITHUB_STEP_SUMMARY",
+    "KERN_CI",
+    "KERN_RUN_ID",
+    "KERN_REPOSITORY",
+    "KERN_BRANCH",
+    "KERN_SHA",
+    "GITLAB_CI",
+    "CI_PROJECT_PATH",
+    "CI_PROJECT_URL",
+    "CI_COMMIT_REF_NAME",
+    "CI_COMMIT_SHA",
+    "CI_PIPELINE_URL",
+    "CI_JOB_ID",
+)
+
+
 def run_cli(args, env=None, expected=(0,)):
-    merged_env = dict(os.environ)
+    # The fixture supplies its own repo, commit and branch flags. Ambient CI
+    # metadata from the runner would override them (for example a pull_request
+    # GITHUB_REF sets pr_number and makes the upload non-default-branch).
+    merged_env = {k: v for k, v in os.environ.items() if k not in AMBIENT_CI_ENV}
     if env:
         merged_env.update(env)
     proc = subprocess.run(
@@ -257,7 +285,7 @@ assert cdx["bomFormat"] == "CycloneDX"
 assert any(c.get("purl") == "pkg:npm/lodash@4.17.20" for c in cdx["components"])
 with open(step_summary, "r", encoding="utf-8") as fh:
     md_text = fh.read()
-assert "HEXU Security Scan" in md_text and RAW_SECRET not in md_text
+assert "Parcelot Security Scan" in md_text and RAW_SECRET not in md_text
 
 # VEX + baseline diff passes cleanly with exit code 0!
 run_cli(
@@ -334,7 +362,7 @@ _, approved = call(
 )
 _, polled = call("POST", "/api/v1/auth/device/poll", json_body={"device_code": dev_start["device_code"]}, expected=(200,))
 device_token = polled["token"]
-assert device_token.startswith("hexu_")
+assert device_token.startswith("parcelot_")
 CLEANUP["tokens"].append(polled["token_id"])
 call("POST", "/api/v1/auth/device/poll", json_body={"device_code": dev_start["device_code"]}, expected=(410,))
 
@@ -392,7 +420,7 @@ upload_proc = run_cli(
     env=cli_env,
     expected=(2,),
 )
-assert "HEXU dashboard:" in upload_proc.stderr and RAW_SECRET not in upload_proc.stdout and RAW_SECRET not in upload_proc.stderr
+assert "Parcelot dashboard:" in upload_proc.stderr and RAW_SECRET not in upload_proc.stdout and RAW_SECRET not in upload_proc.stderr
 
 # Verify persisted project, findings, and redacted secret observations via control-plane API.
 _, projs = call("GET", "/api/v1/projects", admin_token, expected=(200,))

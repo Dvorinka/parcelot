@@ -30,3 +30,7 @@ coverage/
 .playwright-cli/
 .playwright-mcp/
 output/
+
+# Playwright
+apps/web/test-results/
+apps/web/playwright-report/

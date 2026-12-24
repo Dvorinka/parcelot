@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/github"
+	"github.com/dvorinka/parcelot/internal/github"
 )
 
 // GitRunner executes one git invocation in dir and returns stdout. Tests

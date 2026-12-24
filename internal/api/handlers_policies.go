@@ -12,10 +12,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/github"
-	"github.com/dvorinka/hexu/internal/policy"
-	"github.com/dvorinka/hexu/internal/provider"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/github"
+	"github.com/dvorinka/parcelot/internal/policy"
+	"github.com/dvorinka/parcelot/internal/provider"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 func (s *Server) getOrgPolicy(c *gin.Context) {
@@ -188,23 +188,23 @@ func gateConclusion(verdict string) string {
 
 // buildGateTexts renders the check-run title/summary/text for one evaluation.
 // Confidential disclosure (effectiveDisclosure == confidential, e.g. public
-// repositories) emits only the neutral verdict plus a link back to HEXU —
+// repositories) emits only the neutral verdict plus a link back to Parcelot —
 // never CVE ids, package names, or violation detail.
 func buildGateTexts(confidential bool, ev store.PolicyEvaluation, project store.Project, publicURL string) (title, summary, text string) {
 	verdict := strings.ToLower(strings.TrimSpace(ev.Verdict))
 	if verdict == "" {
 		verdict = "fail"
 	}
-	title = "HEXU policy gate: " + verdict
+	title = "Parcelot policy gate: " + verdict
 	link := hexuProjectLink(publicURL, project)
 	if confidential {
 		summary = "Policy evaluation " + verdict + " for this commit."
 		if link != "" {
-			summary += " Details in HEXU: " + link
+			summary += " Details in Parcelot: " + link
 		}
-		text = "HEXU policy gate verdict: **" + verdict + "**.\n"
+		text = "Parcelot policy gate verdict: **" + verdict + "**.\n"
 		if link != "" {
-			text += "\nSee HEXU for details: " + link + " (sign-in required).\n"
+			text += "\nSee Parcelot for details: " + link + " (sign-in required).\n"
 		}
 		return title, summary, text
 	}
@@ -213,7 +213,7 @@ func buildGateTexts(confidential bool, ev store.PolicyEvaluation, project store.
 		summary += " Details: " + link
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "HEXU policy gate verdict: **%s** (policy revision %d, %d violation(s), %d warning(s)).\n",
+	fmt.Fprintf(&b, "Parcelot policy gate verdict: **%s** (policy revision %d, %d violation(s), %d warning(s)).\n",
 		verdict, ev.PolicyRevision, ev.ViolationCount, ev.WarningCount)
 	var violations []policy.Violation
 	if len(ev.Violations) > 0 {
@@ -223,7 +223,7 @@ func buildGateTexts(confidential bool, ev store.PolicyEvaluation, project store.
 		b.WriteString("\nTop findings:\n")
 		for i, v := range violations {
 			if i >= 20 {
-				fmt.Fprintf(&b, "- …and %d more in HEXU.\n", len(violations)-20)
+				fmt.Fprintf(&b, "- …and %d more in Parcelot.\n", len(violations)-20)
 				break
 			}
 			line := "- [" + v.Level + "] " + v.Kind + ": " + v.Detail
@@ -234,7 +234,7 @@ func buildGateTexts(confidential bool, ev store.PolicyEvaluation, project store.
 		}
 	}
 	if link != "" {
-		b.WriteString("\nFull evidence in HEXU: " + link + " (sign-in required).\n")
+		b.WriteString("\nFull evidence in Parcelot: " + link + " (sign-in required).\n")
 	}
 	return title, summary, b.String()
 }

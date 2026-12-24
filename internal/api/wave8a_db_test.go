@@ -25,9 +25,9 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	"github.com/dvorinka/hexu/internal/auth"
-	"github.com/dvorinka/hexu/internal/config"
-	"github.com/dvorinka/hexu/internal/secrets"
+	"github.com/dvorinka/parcelot/internal/auth"
+	"github.com/dvorinka/parcelot/internal/config"
+	"github.com/dvorinka/parcelot/internal/secrets"
 )
 
 func wave8aCertPEM(t *testing.T, key *rsa.PrivateKey) string {
@@ -181,7 +181,7 @@ func TestWave8ASAMLSCIMSIEMDB(t *testing.T) {
 		Token string `json:"token"`
 	}
 	_ = json.Unmarshal(rec.Body.Bytes(), &tokResp)
-	if !strings.HasPrefix(tokResp.Token, "hexu_scim_") {
+	if !strings.HasPrefix(tokResp.Token, "parcelot_scim_") && !strings.HasPrefix(tokResp.Token, "hexu_scim_") {
 		t.Fatalf("token prefix: %s", rec.Body.String())
 	}
 	authHdr := map[string]string{"Authorization": "Bearer " + tokResp.Token}

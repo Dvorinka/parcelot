@@ -15,14 +15,21 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/artifacts"
-	"github.com/dvorinka/hexu/internal/auth"
-	"github.com/dvorinka/hexu/internal/sbom"
-	"github.com/dvorinka/hexu/internal/scancontract"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/artifacts"
+	"github.com/dvorinka/parcelot/internal/auth"
+	"github.com/dvorinka/parcelot/internal/sbom"
+	"github.com/dvorinka/parcelot/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
-const scanWorkerTokenPrefix = "hexu_scanworker_"
+const (
+	scanWorkerTokenPrefix       = "parcelot_scanworker_"
+	legacyScanWorkerTokenPrefix = "hexu_scanworker_"
+)
+
+func hasScanWorkerTokenPrefix(token string) bool {
+	return strings.HasPrefix(token, scanWorkerTokenPrefix) || strings.HasPrefix(token, legacyScanWorkerTokenPrefix)
+}
 
 type createScanWorkerRequest struct {
 	Name           string          `json:"name"`
@@ -451,7 +458,7 @@ func currentScanWorker(c *gin.Context) (store.ScanWorker, bool) {
 func (s *Server) requireScanWorker() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		token := bearer(c)
-		if token == "" || !strings.HasPrefix(token, scanWorkerTokenPrefix) {
+		if token == "" || !hasScanWorkerTokenPrefix(token) {
 			fail(c, http.StatusUnauthorized, "unauthenticated", "scan worker token required")
 			return
 		}

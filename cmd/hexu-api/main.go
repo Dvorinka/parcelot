@@ -1,4 +1,4 @@
-// hexu-api runs the HEXU control plane and internal job worker.
+// parcelot-api runs the Parcelot control plane and internal job worker.
 package main
 
 import (
@@ -12,21 +12,21 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/dvorinka/hexu/internal/api"
-	"github.com/dvorinka/hexu/internal/artifacts"
-	"github.com/dvorinka/hexu/internal/auth"
-	"github.com/dvorinka/hexu/internal/buildinfo"
-	"github.com/dvorinka/hexu/internal/config"
-	"github.com/dvorinka/hexu/internal/jobs"
-	"github.com/dvorinka/hexu/internal/osvmirror"
-	"github.com/dvorinka/hexu/internal/secrets"
-	"github.com/dvorinka/hexu/internal/store"
-	"github.com/dvorinka/hexu/internal/telemetry"
+	"github.com/dvorinka/parcelot/internal/api"
+	"github.com/dvorinka/parcelot/internal/artifacts"
+	"github.com/dvorinka/parcelot/internal/auth"
+	"github.com/dvorinka/parcelot/internal/buildinfo"
+	"github.com/dvorinka/parcelot/internal/config"
+	"github.com/dvorinka/parcelot/internal/jobs"
+	"github.com/dvorinka/parcelot/internal/osvmirror"
+	"github.com/dvorinka/parcelot/internal/secrets"
+	"github.com/dvorinka/parcelot/internal/store"
+	"github.com/dvorinka/parcelot/internal/telemetry"
 )
 
 func main() {
 	if err := run(); err != nil {
-		_, _ = os.Stderr.WriteString("hexu-api: " + err.Error() + "\n")
+		_, _ = os.Stderr.WriteString("parcelot-api: " + err.Error() + "\n")
 		os.Exit(1)
 	}
 }
@@ -54,7 +54,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if _, err := st.Bootstrap(ctx, cfg.BootstrapOrg, "HEXU", cfg.BootstrapEmail, "Administrator", passwordHash); err != nil {
+	if _, err := st.Bootstrap(ctx, cfg.BootstrapOrg, "Parcelot", cfg.BootstrapEmail, "Administrator", passwordHash); err != nil {
 		return err
 	}
 	cipher, err := secrets.New(cfg.SecretKey)
@@ -170,7 +170,7 @@ func run() error {
 		defer cancel()
 		_ = httpServer.Shutdown(shutdownCtx)
 	}()
-	log.Info("hexu api listening",
+	log.Info("parcelot api listening",
 		zap.String("addr", cfg.HTTPAddr),
 		zap.String("instance_id", cfg.InstanceID),
 		zap.String("region", cfg.Region),

@@ -17,8 +17,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/inventory"
-	"github.com/dvorinka/hexu/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/inventory"
+	"github.com/dvorinka/parcelot/internal/scancontract"
 )
 
 // Runner is the isolated worker executable runtime. In this initial slice its
@@ -32,7 +32,7 @@ type Runner struct {
 
 func NewRunner(cfg Config, logger *log.Logger) *Runner {
 	if logger == nil {
-		logger = log.New(os.Stderr, "hexu-scan-worker: ", log.LstdFlags|log.LUTC)
+		logger = log.New(os.Stderr, "parcelot-scan-worker: ", log.LstdFlags|log.LUTC)
 	}
 	return &Runner{cfg: cfg, client: NewClient(cfg.Server, cfg.Token), log: logger}
 }
@@ -526,9 +526,9 @@ func (r *Runner) ExecuteWork(parent context.Context, work scancontract.WorkEnvel
 	}
 	sandboxed := r.cfg.IsolationBackend == "bubblewrap"
 	if sandboxed {
-		logf("hexu-scan-worker bubblewrap namespace backend; seccomp, zero caps, bounded tmpfs workspace, cgroup memory/PID/CPU limits")
+		logf("parcelot-scan-worker bubblewrap namespace backend; seccomp, zero caps, bounded tmpfs workspace, cgroup memory/PID/CPU limits")
 	} else {
-		logf("hexu-scan-worker explicit opt-in development process isolation; production sandboxing is disabled")
+		logf("parcelot-scan-worker explicit opt-in development process isolation; production sandboxing is disabled")
 	}
 	logf("scan_request_id=%s scan_run_id=%s isolation_backend=%s", work.ScanRequestID, work.ScanRunID, r.cfg.IsolationBackend)
 

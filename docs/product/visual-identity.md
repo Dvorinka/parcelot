@@ -1,50 +1,27 @@
-# HEXU visual identity
+# Parcelot identity
 
-HEXU is a control plane for dependency evidence. The identity should feel
-mechanical, exact, and calm — closer to a precision instrument than to a
-security badge.
+**Name.** A parcel is a plot of land; a lot is a plot of land. The product maps
+every dependency to its place. Written "Parcelot", one capital. Formerly HEXU, and
+briefly Underbark, which was never released.
 
-## Mark
+**Line.** Every dependency in its place. The one upgrade to do next, in coral.
 
-The mark is an open hexagonal dependency loop:
+**The knight.** A chess knight cut into plots, the same way the board cuts your
+packages. One plot is coral: the move to make next. Where there is nothing to do
+(empty lists, a clean fleet) the knight has no coral (`<Knight calm />`).
 
-- five restrained hexagon sides represent connected dependency structure;
-- the open right side becomes a cobalt torque lever, representing controlled
-  remediation force;
-- two ink nodes represent dependencies pinned into the system;
-- the rotated square pivot is the control-plane center.
+**It moves.** The pieces slide away from the cursor on the landing page, on
+sign-in and in the navigation. The pointer is tracked in the nearest
+`data-knight-field` ancestor. Touch and `prefers-reduced-motion` get a still mark.
 
-It deliberately avoids shields, checkmarks, gears, padlocks, scanning reticles,
-and generic orbit clipart. Canonical SVG assets live in `docs/brand/`; the
-inline application implementation is `TorqueMark` in
-`apps/web/src/components/brand.tsx`.
+**Assets** (`docs/brand/`): `mark.svg`, `mark-on-dark.svg`, `icon.svg` and
+`icon-512.png` (app icon, avatar), `banner.png` (README, social). The geometry in
+`apps/web/src/components/brand.tsx` is the source; export from it, do not redraw.
+Below 24px use the four-piece version (`BrandMark` does this itself). Clear space is
+one eye on each side. Never recolour the coral piece, round the cuts, or add effects.
 
-## Color
+**Type.** Instrument Sans only. The wordmark is weight 700 at -0.045em.
 
-| Role | Light | Dark | Use |
-| --- | --- | --- | --- |
-| ink | `#111113` | `#f4f4f5` | primary text and loop structure |
-| cobalt | `#2754e6` | `#7a9cff` | control action, pivot, torque lever |
-| paper | `#f6f5f1` | `#0c0c0d` | application surface |
-| evidence green | `#14704a` | `#63d99d` | verified / clean evidence |
-| attention amber | `#9a6200` | `#e2b45d` | degraded or pending state |
-| critical red | `#a83232` | `#ef7777` | vulnerability or failure |
-
-Cobalt is reserved for action and control. Evidence colors communicate state;
-they are not decoration.
-
-## Typography
-
-IBM Plex Sans is the interface typeface. IBM Plex Mono is used for identifiers,
-versions, digests, endpoint paths, evidence metadata, and compact operational
-values. Do not substitute a geometric startup font; HEXU should read as an
-operator console, not a landing-page template.
-
-## Interface principles
-
-1. Dense but legible operational layouts.
-2. Real state over optimistic empty illustration.
-3. Tables and evidence before marketing cards.
-4. No gradients, glows, glass panels, floating blobs, or stock security art.
-5. Motion only for state transitions; never as ornament.
-6. Mobile layouts preserve the same information hierarchy rather than hiding it.
+**Voice.** Plain and specific. Lead with the number or the action: "Moving 1.8.1
+to 1.19.5 clears 47 advisories." No hype, no slogans in the product, no
+exclamation marks, no emojis.

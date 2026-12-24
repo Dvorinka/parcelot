@@ -10,8 +10,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/auth"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/auth"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 const maxAuthBodyBytes int64 = 16 << 10
@@ -126,7 +126,7 @@ func (s *Server) cliToken(c *gin.Context) {
 	}
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
-		name = "hexu-cli"
+		name = "parcelot-cli"
 	}
 	if len(name) > 120 {
 		name = name[:120]

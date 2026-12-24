@@ -45,7 +45,7 @@ type whoamiResponse struct {
 func runConnect(args []string) error {
 	fs := flag.NewFlagSet("connect", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	urlFlag := fs.String("url", "", "HEXU control-plane base URL")
+	urlFlag := fs.String("url", "", "Parcelot control-plane base URL")
 	profileFlag := fs.String("profile", "", "profile name in config.json")
 	tokenFlag := fs.String("token", "", "non-interactive API token to verify and save")
 	tokenFileFlag := fs.String("token-file", "", "path to file containing a non-interactive API token to verify and save")
@@ -58,7 +58,7 @@ func runConnect(args []string) error {
 
 	profile := strings.TrimSpace(*profileFlag)
 	if profile == "" {
-		profile = strings.TrimSpace(os.Getenv("HEXU_PROFILE"))
+		profile = strings.TrimSpace(getenv("HEXU_PROFILE"))
 	}
 	if profile == "" {
 		profile = "default"
@@ -76,7 +76,7 @@ func runConnect(args []string) error {
 		}
 	}
 	if tokenVal == "" && strings.TrimSpace(*urlFlag) != "" {
-		tokenVal = strings.TrimSpace(os.Getenv("HEXU_TOKEN"))
+		tokenVal = strings.TrimSpace(getenv("HEXU_TOKEN"))
 	}
 
 	cl := resolveClient(profile, *urlFlag, tokenVal)
@@ -96,9 +96,9 @@ func runConnect(args []string) error {
 	if clientName == "" {
 		host, _ := os.Hostname()
 		if host != "" {
-			clientName = "hexu-cli@" + host
+			clientName = "parcelot-cli@" + host
 		} else {
-			clientName = "hexu-cli"
+			clientName = "parcelot-cli"
 		}
 	}
 
@@ -125,7 +125,7 @@ func runConnect(args []string) error {
 	if strings.HasPrefix(verifyURL, "/") {
 		verifyURL = cl.base + verifyURL
 	}
-	fmt.Printf("Authorize HEXU CLI for %s\n", cl.base)
+	fmt.Printf("Authorize Parcelot CLI for %s\n", cl.base)
 	fmt.Printf("Verification code : %s\n", started.UserCode)
 	fmt.Printf("Approval URL      : %s\n", verifyURL)
 	if !*noBrowser {

@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Verify release version, schema ceiling and Node runtime agree across sources.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+fail() {
+  printf 'version check failed: %s\n' "$1" >&2
+  exit 1
+}
+
+buildinfo_version="$(sed -n 's/^[[:space:]]*Version = "\([^"]*\)".*/\1/p' internal/buildinfo/buildinfo.go | head -n1)"
+[ -n "$buildinfo_version" ] || fail "could not read Version from internal/buildinfo/buildinfo.go"
+buildinfo_fallback="$(sed -n 's/^[[:space:]]*ver = "\([^"]*\)".*/\1/p' internal/buildinfo/buildinfo.go | head -n1)"
+[ "$buildinfo_fallback" = "$buildinfo_version" ] ||
+  fail "internal/buildinfo fallback '$buildinfo_fallback' != Version '$buildinfo_version'"
+
+web_version="$(jq -r '.version // empty' apps/web/package.json)"
+[ "$web_version" = "$buildinfo_version" ] ||
+  fail "apps/web/package.json version '$web_version' != '$buildinfo_version'"
+
+dockerfile_version="$(sed -n 's/.*HEXU_VERSION:-\([^}]*\)}}".*/\1/p' deployments/api.Dockerfile | head -n1)"
+[ -n "$dockerfile_version" ] || fail "could not read Dockerfile version fallback from deployments/api.Dockerfile"
+dockerfile_preferred="$(sed -n 's/^ARG PARCELOT_VERSION=\([^[:space:]]*\)$/\1/p' deployments/api.Dockerfile | head -n1)"
+if [ -n "$dockerfile_preferred" ] && [ "$dockerfile_preferred" != "$buildinfo_version" ]; then
+  fail "deployments/api.Dockerfile PARCELOT_VERSION '$dockerfile_preferred' != '$buildinfo_version'"
+fi
+dockerfile_legacy="$(sed -n 's/^ARG HEXU_VERSION=\([^[:space:]]*\)$/\1/p' deployments/api.Dockerfile | head -n1)"
+[ -z "$dockerfile_legacy" ] || [ "$dockerfile_legacy" = "$buildinfo_version" ] ||
+  fail "deployments/api.Dockerfile HEXU_VERSION '$dockerfile_legacy' != '$buildinfo_version'"
+[ "$dockerfile_version" = "$buildinfo_version" ] ||
+  fail "deployments/api.Dockerfile fallback version '$dockerfile_version' != '$buildinfo_version'"
+
+helm_version="$(sed -n 's/^appVersion:[[:space:]]*"\{0,1\}\([^"]*\)"\{0,1\}[[:space:]]*$/\1/p' deployments/helm/hexu/Chart.yaml | head -n1)"
+[ "$helm_version" = "$buildinfo_version" ] ||
+  fail "Helm appVersion '$helm_version' != '$buildinfo_version'"
+
+compose_versions=()
+while IFS= read -r value; do
+  [ -n "$value" ] && compose_versions+=("$value")
+done < <(sed -n 's/.*PARCELOT_VERSION:-\([^}]*\)}.*/\1/p' deployments/docker-compose.prod.yml | sort -u)
+[ "${#compose_versions[@]}" -eq 1 ] ||
+  fail "deployments/docker-compose.prod.yml must pin a single default PARCELOT_VERSION (found ${compose_versions[*]:-none})"
+[ "${compose_versions[0]}" = "$buildinfo_version" ] ||
+  fail "deployments/docker-compose.prod.yml default image tag '${compose_versions[0]}' != '$buildinfo_version'"
+
+latest_migration="$(find migrations -maxdepth 1 -type f -name '[0-9][0-9][0-9][0-9]_*.sql' -printf '%f\n' | sort | tail -n1 | cut -d_ -f1)"
+[ -n "$latest_migration" ] || fail "no numbered migration found in migrations/"
+grep -Fq "Status: build \`${buildinfo_version}\`, schema \`0001\`..\`${latest_migration}\`" README.md ||
+  fail "README status must read: Status: build \`${buildinfo_version}\`, schema \`0001\`..\`${latest_migration}\`"
+
+docker_node="$(sed -n 's/^FROM node:\([0-9][0-9]*\)-.*/\1/p' deployments/api.Dockerfile | head -n1)"
+[ -n "$docker_node" ] || fail "could not read Node version from deployments/api.Dockerfile"
+ci_nodes=()
+while IFS= read -r value; do
+  [ -n "$value" ] && ci_nodes+=("$value")
+done < <(sed -n 's/^[[:space:]]*node-version:[[:space:]]*\([0-9][0-9]*\).*/\1/p' .github/workflows/*.yml | sort -u)
+[ "${#ci_nodes[@]}" -gt 0 ] || fail "no workflow node-version pins found"
+for ci_node in "${ci_nodes[@]}"; do
+  [ "$ci_node" = "$docker_node" ] ||
+    fail "workflow node-version '$ci_node' != Dockerfile Node '$docker_node'"
+done
+
+printf 'versions consistent: build %s, schema 0001..%s, node %s\n' \
+  "$buildinfo_version" "$latest_migration" "$docker_node"

@@ -1,5 +1,5 @@
-// Command hexu provides the official dual-mode CLI for standalone CI/CD
-// scanning and connected HEXU control-plane operations.
+// Command parcelot provides the official dual-mode CLI for standalone CI/CD
+// scanning and connected Parcelot control-plane operations.
 package main
 
 import (
@@ -14,7 +14,7 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/dvorinka/hexu/internal/buildinfo"
+	"github.com/dvorinka/parcelot/internal/buildinfo"
 )
 
 type exitError struct {
@@ -70,12 +70,12 @@ func run(args []string) error {
 		return runAutomationCLI(args[1:])
 	case "sbom":
 		if len(args) < 2 {
-			return fmt.Errorf("usage: hexu sbom <scan-id>")
+			return fmt.Errorf("usage: parcelot sbom <scan-id>")
 		}
 		return printRaw("/api/v1/scan-requests/" + strings.TrimSpace(args[1]) + "/sbom")
 	case "vex":
 		if len(args) < 2 {
-			return fmt.Errorf("usage: hexu vex <project-id>")
+			return fmt.Errorf("usage: parcelot vex <project-id>")
 		}
 		return printRaw("/api/v1/projects/" + strings.TrimSpace(args[1]) + "/vex")
 	case "intel":
@@ -90,11 +90,11 @@ func run(args []string) error {
 		cl := resolveClient("", "", "")
 		cfg := map[string]any{
 			"mcpServers": map[string]any{
-				"hexu": map[string]any{
-					"command": "hexu-mcp",
+				"parcelot": map[string]any{
+					"command": "parcelot-mcp",
 					"env": map[string]string{
-						"HEXU_SERVER":    cl.base,
-						"HEXU_API_TOKEN": "${HEXU_TOKEN}",
+						"PARCELOT_SERVER":    cl.base,
+						"PARCELOT_API_TOKEN": "${PARCELOT_TOKEN}",
 					},
 				},
 			},
@@ -104,7 +104,7 @@ func run(args []string) error {
 		return nil
 	case "version", "-v", "--version":
 		info := buildinfo.Current()
-		fmt.Printf("hexu %s", info.Display())
+		fmt.Printf("parcelot %s", info.Display())
 		if info.BuildTime != "" {
 			fmt.Printf(" built %s", info.BuildTime)
 		}
@@ -120,31 +120,31 @@ func run(args []string) error {
 }
 
 func usage() {
-	fmt.Print(`hexu - HEXU dual-mode CLI & serverless CI security scanner
+	fmt.Print(`parcelot - Parcelot dual-mode CLI & serverless CI security scanner
 
 Usage:
-  hexu ci scan [path] [flags]      Scan manifests, OSV vulns, secrets, Dockerfile/Actions/K8s (standalone or --upload)
-  hexu connect [flags]             Authorize CLI via browser device flow, --token, --token-file, or HEXU_TOKEN
-  hexu github-app <subcmd>         Manage registered GitHub Apps (status, connect, reconcile, sync, disconnect)
-  hexu login [--url u] [--email e] [--profile p]
+  parcelot ci scan [path] [flags]      Scan manifests, OSV vulns, secrets, Dockerfile/Actions/K8s (standalone or --upload)
+  parcelot connect [flags]             Authorize CLI via browser device flow, --token, --token-file, or PARCELOT_TOKEN (legacy HEXU_TOKEN)
+  parcelot github-app <subcmd>         Manage registered GitHub Apps (status, connect, reconcile, sync, disconnect)
+  parcelot login [--url u] [--email e] [--profile p]
                                    Exchange password for an API token
-  hexu whoami                      Show current authenticated identity
-  hexu status                      Show control-plane overview JSON
-  hexu health                      Check /healthz
-  hexu projects                    List tracked repositories
-  hexu scans                       List recent scan requests
-  hexu quick-scan <id|--all>      Trigger built-in server-side OSV quick scan (project or all active repos)
-  hexu findings [project-id|flags] Show portfolio findings (or one project's latest findings)
-  hexu airgap <subcmd>             Signed offline bundles (keygen, export, verify, import)
-  hexu automation <subcmd>         Manage GitHub security PRs & issues (items, sync, open-pr, open-issue, reconcile)
-  hexu sbom <scan-id>              Print CycloneDX SBOM JSON for one scan
-  hexu vex <project-id>            Print OpenVEX JSON document for one project
-  hexu intel                       List intelligence matches
-  hexu fleet                       Show HA fleet & worker pool status
-  hexu jobs                        List background jobs
-  hexu connections                 List GitHub/provider connections
-  hexu mcp-config                  Print ready MCP client configuration snippet
-  hexu version                     Print CLI version, commit, and build timestamp
+  parcelot whoami                      Show current authenticated identity
+  parcelot status                      Show control-plane overview JSON
+  parcelot health                      Check /healthz
+  parcelot projects                    List tracked repositories
+  parcelot scans                       List recent scan requests
+  parcelot quick-scan <id|--all>      Trigger built-in server-side OSV quick scan (project or all active repos)
+  parcelot findings [project-id|flags] Show portfolio findings (or one project's latest findings)
+  parcelot airgap <subcmd>             Signed offline bundles (keygen, export, verify, import)
+  parcelot automation <subcmd>         Manage GitHub security PRs & issues (items, sync, open-pr, open-issue, reconcile)
+  parcelot sbom <scan-id>              Print CycloneDX SBOM JSON for one scan
+  parcelot vex <project-id>            Print OpenVEX JSON document for one project
+  parcelot intel                       List intelligence matches
+  parcelot fleet                       Show HA fleet & worker pool status
+  parcelot jobs                        List background jobs
+  parcelot connections                 List GitHub/provider connections
+  parcelot mcp-config                  Print ready MCP client configuration snippet
+  parcelot version                     Print CLI version, commit, and build timestamp
 `)
 }
 
@@ -160,7 +160,7 @@ func flagVal(args []string, name, def string) string {
 func login(args []string) error {
 	url := strings.TrimRight(flagVal(args, "--url", env("HEXU_URL", "http://localhost:18080")), "/")
 	email := flagVal(args, "--email", "")
-	name := flagVal(args, "--name", "hexu-cli")
+	name := flagVal(args, "--name", "parcelot-cli")
 	profile := flagVal(args, "--profile", env("HEXU_PROFILE", "default"))
 	password := env("HEXU_PASSWORD", "")
 	if email == "" {
@@ -194,7 +194,7 @@ func login(args []string) error {
 }
 
 func env(key, def string) string {
-	if v := os.Getenv(key); v != "" {
+	if v, ok := lookupEnv(key); ok {
 		return v
 	}
 	return def

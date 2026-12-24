@@ -1,4 +1,4 @@
-// Package ciscan implements HEXU's self-contained, dependency-free CI/CD
+// Package ciscan implements Parcelot's self-contained, dependency-free CI/CD
 // scanner engine covering lockfile/manifest inventory, live or offline OSV
 // vulnerability matching, redacted secret detection, Dockerfile/GitHub Actions/
 // Kubernetes misconfiguration rules, OpenVEX filtering, baseline diffs, SARIF
@@ -13,26 +13,28 @@ import (
 
 	"github.com/goccy/go-yaml"
 
-	"github.com/dvorinka/hexu/internal/scanner/evidence"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 )
 
-// Config declares policy and analyzer settings loaded from .hexu.yml and CLI flags.
+// Config declares policy and analyzer settings loaded from .parcelot.yml (or
+// legacy .hexu.yml) and CLI flags.
 type Config struct {
-	FailOn      string   `yaml:"fail_on" json:"fail_on,omitempty"`
-	ScanTypes   []string `yaml:"scan_types" json:"scan_types,omitempty"`
-	IgnorePaths []string `yaml:"ignore_paths" json:"ignore_paths,omitempty"`
-	IgnoreRules []string `yaml:"ignore_rules" json:"ignore_rules,omitempty"`
-	IgnoreVulns []string `yaml:"ignore_vulns" json:"ignore_vulns,omitempty"`
-	OSVURL      string   `yaml:"osv_url" json:"osv_url,omitempty"`
-	Offline     bool     `yaml:"offline" json:"offline,omitempty"`
-	VEX         string   `yaml:"vex" json:"vex,omitempty"`
-	Baseline    string   `yaml:"baseline" json:"baseline,omitempty"`
-	Upload      bool     `yaml:"upload" json:"upload,omitempty"`
-	Repo        string   `yaml:"repo" json:"repo,omitempty"`
+	FailOn          string   `yaml:"fail_on" json:"fail_on,omitempty"`
+	ScanTypes       []string `yaml:"scan_types" json:"scan_types,omitempty"`
+	IgnorePaths     []string `yaml:"ignore_paths" json:"ignore_paths,omitempty"`
+	IgnoreRules     []string `yaml:"ignore_rules" json:"ignore_rules,omitempty"`
+	IgnoreVulns     []string `yaml:"ignore_vulns" json:"ignore_vulns,omitempty"`
+	OSVURL          string   `yaml:"osv_url" json:"osv_url,omitempty"`
+	Offline         bool     `yaml:"offline" json:"offline,omitempty"`
+	VEX             string   `yaml:"vex" json:"vex,omitempty"`
+	Baseline        string   `yaml:"baseline" json:"baseline,omitempty"`
+	Upload          bool     `yaml:"upload" json:"upload,omitempty"`
+	Repo            string   `yaml:"repo" json:"repo,omitempty"`
+	AllowIncomplete bool     `yaml:"allow_incomplete" json:"allow_incomplete,omitempty"`
 }
 
 // Package captures one discovered dependency ready for SBOM export, OSV lookup,
-// and optional HEXU CI ingest.
+// and optional Parcelot CI ingest.
 type Package struct {
 	Ecosystem        string   `json:"ecosystem"`
 	Name             string   `json:"name"`
@@ -109,7 +111,8 @@ var defaultSkippedDirs = map[string]bool{
 	"coverage":      true,
 }
 
-// LoadConfig reads .hexu.yml (or explicit configPath) and validates fields fail-closed.
+// LoadConfig reads .parcelot.yml (preferred) or legacy .hexu.yml (or explicit
+// configPath) and validates fields fail-closed.
 func LoadConfig(root, configPath string) (Config, error) {
 	var target string
 	explicit := strings.TrimSpace(configPath)
@@ -120,7 +123,7 @@ func LoadConfig(root, configPath string) (Config, error) {
 			target = filepath.Join(root, explicit)
 		}
 	} else {
-		for _, candidate := range []string{".hexu.yml", ".hexu.yaml"} {
+		for _, candidate := range []string{".parcelot.yml", ".parcelot.yaml", ".hexu.yml", ".hexu.yaml"} {
 			p := filepath.Join(root, candidate)
 			if _, err := os.Stat(p); err == nil {
 				target = p

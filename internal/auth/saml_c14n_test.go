@@ -32,10 +32,10 @@ func xmllintC14N(t *testing.T, mode, doc string) []byte {
 	return bytes.TrimSuffix(out.Bytes(), []byte("\n"))
 }
 
-// TestExclusiveC14NAgainstLibxml2 byte-compares HEXU Exclusive C14N with
+// TestExclusiveC14NAgainstLibxml2 byte-compares Parcelot Exclusive C14N with
 // libxml2 (xmllint --exc-c14n), the reference implementation independent
 // IdP stacks canonicalize with. This is the interop evidence for real
-// IdP-signed assertions beyond HEXU's own signer/verifier pair.
+// IdP-signed assertions beyond Parcelot's own signer/verifier pair.
 func TestExclusiveC14NAgainstLibxml2(t *testing.T) {
 	if _, err := exec.LookPath("xmllint"); err != nil {
 		t.Skipf("xmllint unavailable: %v", err)
@@ -100,7 +100,7 @@ func TestInclusiveC14NAgainstLibxml2(t *testing.T) {
 	}
 }
 
-// TestLibxml2SignedAssertionVerifies proves HEXU accepts an assertion whose
+// TestLibxml2SignedAssertionVerifies proves Parcelot accepts an assertion whose
 // digest and SignedInfo canonicalization were produced by libxml2 (the
 // independent reference implementation real IdP stacks use), forging the
 // signature externally with only xmllint'd canonical bytes.

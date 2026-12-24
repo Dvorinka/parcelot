@@ -13,6 +13,31 @@ import (
 	"time"
 )
 
+// parcelotKey maps a HEXU_* environment key to its PARCELOT_* equivalent.
+func parcelotKey(key string) string {
+	if strings.HasPrefix(key, "HEXU_") {
+		return "PARCELOT_" + strings.TrimPrefix(key, "HEXU_")
+	}
+	return key
+}
+
+// lookupEnv prefers the PARCELOT_* variant over the legacy HEXU_* variant.
+func lookupEnv(key string) (string, bool) {
+	if v, ok := os.LookupEnv(parcelotKey(key)); ok && v != "" {
+		return v, true
+	}
+	if v, ok := os.LookupEnv(key); ok && v != "" {
+		return v, true
+	}
+	return "", false
+}
+
+// getenv returns the value for key, preferring PARCELOT_* over HEXU_*, or "".
+func getenv(key string) string {
+	v, _ := lookupEnv(key)
+	return v
+}
+
 type cliProfile struct {
 	URL   string `json:"url"`
 	Token string `json:"token"`
@@ -110,7 +135,7 @@ func resolveClient(profileOverride, urlOverride, tokenOverride string) client {
 	cfg := loadCLIConfig()
 	profile := strings.TrimSpace(profileOverride)
 	if profile == "" {
-		profile = strings.TrimSpace(os.Getenv("HEXU_PROFILE"))
+		profile = strings.TrimSpace(getenv("HEXU_PROFILE"))
 	}
 	if profile == "" {
 		profile = strings.TrimSpace(cfg.CurrentProfile)
@@ -128,10 +153,10 @@ func resolveClient(profileOverride, urlOverride, tokenOverride string) client {
 		token = cfg.Token
 	}
 
-	if v := strings.TrimSpace(os.Getenv("HEXU_URL")); v != "" {
+	if v := strings.TrimSpace(getenv("HEXU_URL")); v != "" {
 		base = v
 	}
-	if v := strings.TrimSpace(os.Getenv("HEXU_TOKEN")); v != "" {
+	if v := strings.TrimSpace(getenv("HEXU_TOKEN")); v != "" {
 		token = v
 	}
 	if strings.TrimSpace(urlOverride) != "" {
@@ -173,7 +198,7 @@ func (c client) doJSON(ctx context.Context, method, path string, reqBody any, us
 	req.Header.Set("Accept", "application/json")
 	if useAuth {
 		if c.token == "" {
-			return 0, nil, fmt.Errorf("no HEXU API token configured; run `hexu connect --url %s` or set HEXU_TOKEN", c.base)
+			return 0, nil, fmt.Errorf("no Parcelot API token configured; run `parcelot connect --url %s` or set PARCELOT_TOKEN (legacy HEXU_TOKEN)", c.base)
 		}
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}

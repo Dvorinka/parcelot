@@ -6,6 +6,8 @@ import { api, APIError, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { shortSHA } from "../lib/format";
 import { PortfolioAutomationCard } from "../components/automation-panel";
+import { ConfidenceFacts } from "../components/confidence-facts";
+import { Tabs as ParcelTabs, stateWords } from "../components/parcel";
 import {
 	Button,
 	ButtonLink,
@@ -16,9 +18,6 @@ import {
 	Notice,
 	PageHeader,
 	PageLoading,
-	Segmented,
-	Stat,
-	Stats,
 	StatusTag,
 	Table,
 	Tag,
@@ -103,6 +102,23 @@ function workerPhases(capabilities: Record<string, unknown>): string[] {
 	return raw.filter((v): v is string => typeof v === "string");
 }
 
+/** Risk sentence for one update candidate, matching the prototype wording. */
+function candidateRisk(c: {
+	update_type: string;
+	from_version: string;
+	to_version: string;
+	risk_notes?: string;
+}): string {
+	if (c.risk_notes) return c.risk_notes;
+	const fromMajor = c.from_version.split(".")[0];
+	const toMajor = c.to_version.split(".")[0];
+	if (c.update_type === "major" || fromMajor !== toMajor) {
+		return "Major version, so expect breaking changes.";
+	}
+	if (c.update_type === "patch") return "Patch release.";
+	return "Same major version.";
+}
+
 export function UpdatesPage() {
 	const qc = useQueryClient();
 	const { user } = useAuth();
@@ -140,8 +156,8 @@ export function UpdatesPage() {
 	const [workerName, setWorkerName] = useState("");
 	const [workerScope, setWorkerScope] = useState<"plan" | "plan,apply">("plan");
 	const [issuedWorkerToken, setIssuedWorkerToken] = useState<string | null>(null);
-	const [activeTab, setActiveTab] = useState<"requests" | "planning" | "workers">(() =>
-		searchParams.get("project") || searchParams.get("package") ? "planning" : "requests",
+	const [activeTab, setActiveTab] = useState<"inbox" | "planning" | "workers" | "history">(() =>
+		searchParams.get("project") || searchParams.get("package") ? "planning" : "inbox",
 	);
 
 	const requestsQuery = useQuery({
@@ -266,7 +282,7 @@ export function UpdatesPage() {
 				message: `Queued dry-run update plan ${shortSHA(res.update_request.id, 8)}.${scopeNote}${warnNote}`,
 			});
 			setInspectedRequestID(res.update_request.id);
-			setActiveTab("requests");
+			setActiveTab("inbox");
 			refreshAll();
 		},
 		onError: (err) => {
@@ -288,7 +304,7 @@ export function UpdatesPage() {
 				message: `Queued MIT lockfile-regen security fix ${shortSHA(res.update_request.id, 8)} for ${fixPackage.trim()}.`,
 			});
 			setInspectedRequestID(res.update_request.id);
-			setActiveTab("requests");
+			setActiveTab("inbox");
 			refreshAll();
 		},
 		onError: (err) => {
@@ -458,9 +474,11 @@ export function UpdatesPage() {
 	const workspaces = workspacesQuery.data?.workspaces ?? [];
 	const campaigns = portfolioCampaignsQuery.data?.campaigns ?? [];
 	const credentialGrants = grantsQuery.data?.credential_grants ?? [];
-	const proposedCount = requests.filter((r) => r.status === "proposed").length;
+	const proposed = requests.filter((r) => r.status === "proposed");
+	const decided = requests.filter(
+		(r) => r.status === "approved" || r.status === "rejected" || r.status === "pr_opened",
+	);
 	const prOpenedCount = requests.filter((r) => r.status === "pr_opened").length;
-	const onlineWorkersCount = workers.filter((w) => w.status === "online").length;
 	const savedSchedule = scheduleQuery.data?.update_schedule ?? null;
 	const shownInterval = scheduleIntervalChoice ?? savedSchedule?.interval_seconds ?? 86400;
 	const shownGrouping: GroupingPolicy =
@@ -476,17 +494,26 @@ export function UpdatesPage() {
 	return (
 		<>
 			<PageHeader
-				title="Updates"
-				desc="Automated security pull requests, update plans, and schedules."
+				title={
+					proposed.length > 0
+						? `${proposed.length} update${proposed.length === 1 ? "" : "s"} wait${proposed.length === 1 ? "s" : ""} for you.`
+						: "Nothing is waiting for you."
+				}
+				desc={
+					proposed.length > 0
+						? "Read the change, then approve it. Approving opens a pull request. Merging stays with you."
+						: `${prOpenedCount.toLocaleString()} pull request${prOpenedCount === 1 ? "" : "s"} opened from Parcelot updates. Plan a fix from any vulnerability to add work here.`
+				}
 				actions={
-					<Segmented<"requests" | "planning" | "workers">
+					<ParcelTabs<"inbox" | "planning" | "workers" | "history">
 						label="Updates workspace tabs"
 						value={activeTab}
 						onChange={setActiveTab}
 						options={[
-							{ id: "requests", label: "Security PRs & requests", count: requests.length },
-							{ id: "planning", label: "Planning & schedules" },
-							{ id: "workers", label: "Workers & grants", count: workers.length },
+							{ id: "inbox", label: "Inbox", count: proposed.length },
+							{ id: "planning", label: "Planning" },
+							{ id: "workers", label: "Workers", count: workers.length },
+							{ id: "history", label: "History", count: requests.length },
 						]}
 					/>
 				}
@@ -494,301 +521,718 @@ export function UpdatesPage() {
 
 			{actionFeedback && <Notice tone={actionFeedback.tone}>{actionFeedback.message}</Notice>}
 
-			<Stats label="Update orchestration summary">
-				<Stat label="Update requests" value={requests.length} />
-				<Stat
-					label="Awaiting approval"
-					value={proposedCount}
-					tone={proposedCount > 0 ? "warn" : undefined}
-				/>
-				<Stat
-					label="PRs opened"
-					value={prOpenedCount}
-					tone={prOpenedCount > 0 ? "ok" : undefined}
-				/>
-				<Stat
-					label="Online workers"
-					value={onlineWorkersCount}
-					tone={onlineWorkersCount > 0 ? "ok" : undefined}
-					hint={`${workers.length} registered`}
-				/>
-			</Stats>
-
-			{activeTab === "requests" && <PortfolioAutomationCard />}
-
-			{activeTab === "planning" && canAdmin && (
-				<Card
-					title="Queue dry-run update plan"
-					sub="Queues a credential-free Renovate dry-run plan with explicit grouping and sanitized policy"
-				>
-					<form
-						className="pad stack-sm"
-						onSubmit={(event) => {
-							event.preventDefault();
-							if (!effectiveProjectID) return;
-							const parsed = parsePolicyObject(planPolicyText);
-							if (!parsed.ok) {
-								setActionFeedback({ tone: "err", message: parsed.error });
-								return;
-							}
-							queuePlan.mutate({
-								projectID: effectiveProjectID,
-								grouping: planGrouping,
-								incremental: planIncremental,
-								targetPaths: planIncremental ? [] : selectedTargetPaths,
-								policy: parsed.value,
-							});
-						}}
-					>
-						<div className="inline-controls">
-							<select
-								className="input w-72 max-w-full"
-								aria-label="Target project for update plan"
-								value={effectiveProjectID}
-								onChange={(event) => setSelectedProjectID(event.target.value)}
-							>
-								{activeProjects.length === 0 && <option value="">No active projects</option>}
-								{activeProjects.map((p) => (
-									<option key={p.id} value={p.id}>
-										{p.repo_full_name}
-									</option>
-								))}
-							</select>
-							<select
-								className="input"
-								aria-label="Update grouping policy"
-								data-testid="update-plan-grouping"
-								value={planGrouping}
-								onChange={(event) => setPlanGrouping(event.target.value as GroupingPolicy)}
-							>
-								{GROUPING_OPTIONS.map((option) => (
-									<option key={option.value} value={option.value}>
-										grouping: {option.label}
-									</option>
-								))}
-							</select>
-							<label className="inline-flex items-center gap-2 text-[12.5px]">
-								<input
-									type="checkbox"
-									data-testid="update-plan-incremental"
-									checked={planIncremental}
-									onChange={(event) => setPlanIncremental(event.target.checked)}
-								/>
-								<span>Incremental (changed workspaces only)</span>
-							</label>
-							<Button
-								type="submit"
-								variant="primary"
-								size="sm"
-								disabled={!effectiveProjectID || queuePlan.isPending}
-							>
-								<ShieldCheck size={13} strokeWidth={1.8} aria-hidden="true" />
-								{queuePlan.isPending ? "Queueing…" : "Queue dry-run plan"}
-							</Button>
-						</div>
-						{workspaces.length > 0 && (
-							<div className="stack-xs" data-testid="project-workspaces-selector">
-								<span className="note">
-									Monorepo workspaces detected ({workspaces.length}): leave unchecked for whole repo
-									or select paths when incremental mode is off.
-								</span>
-								<div className="row-actions flex-wrap">
-									{workspaces.map((ws) => {
-										const checked = selectedTargetPaths.includes(ws.path);
-										return (
-											<label
-												key={ws.path}
-												className="inline-flex items-center gap-1.5 rounded border border-[var(--line)] bg-[var(--surface-2)] px-2 py-1 text-[12px]"
-											>
-												<input
-													type="checkbox"
-													disabled={planIncremental}
-													checked={checked}
-													onChange={(event) => {
-														setSelectedTargetPaths((prev) =>
-															event.target.checked
-																? [...prev, ws.path]
-																: prev.filter((p) => p !== ws.path),
-														);
-													}}
-												/>
-												<code className="mono">{ws.path}</code>
-												<span className="muted">({ws.manifest_count})</span>
-												<Tag tone={ws.changed_since_last_plan ? "warn" : "outline"}>
-													{ws.changed_since_last_plan ? "changed" : "unchanged"}
-												</Tag>
-											</label>
-										);
-									})}
-								</div>
-							</div>
-						)}
-						<label className="stack-xs">
-							<span className="note">
-								Sanitized Renovate policy JSON (automerge and lifecycle hooks are forced off)
-							</span>
-							<textarea
-								className="input mono text-[12px]"
-								rows={3}
-								aria-label="Update plan policy JSON"
-								data-testid="update-plan-policy"
-								value={planPolicyText}
-								onChange={(event) => setPlanPolicyText(event.target.value)}
-								placeholder="{}"
-							/>
-						</label>
-					</form>
-				</Card>
-			)}
-
-			{activeTab === "planning" && canAdmin && (
-				<Card
-					title="Queue MIT lockfile-regen security fix"
-					sub="Dependency-free lockfile regeneration (scripts disabled) for one explicit package bump"
-				>
-					<form
-						className="pad stack-sm"
-						data-testid="security-fix-form"
-						onSubmit={(event) => {
-							event.preventDefault();
-							if (!effectiveProjectID) return;
-							queueSecurityFix.mutate();
-						}}
-					>
-						<div className="inline-controls">
-							<input
-								className="input w-56 max-w-full"
-								type="text"
-								aria-label="Security fix package name"
-								data-testid="security-fix-package"
-								value={fixPackage}
-								onChange={(event) => setFixPackage(event.target.value)}
-								placeholder="package name (e.g. express)"
-							/>
-							<select
-								className="input"
-								aria-label="Security fix ecosystem"
-								data-testid="security-fix-ecosystem"
-								value={fixEcosystem}
-								onChange={(event) => setFixEcosystem(event.target.value)}
-							>
-								{["npm", "pnpm", "yarn", "bun", "golang", "cargo", "uv", "poetry"].map((eco) => (
-									<option key={eco} value={eco}>
-										{eco}
-									</option>
-								))}
-							</select>
-							<input
-								className="input w-40"
-								type="text"
-								aria-label="Security fix target version"
-								data-testid="security-fix-target-version"
-								value={fixTargetVersion}
-								onChange={(event) => setFixTargetVersion(event.target.value)}
-								placeholder="target version"
-							/>
-							<input
-								className="input w-64 max-w-full"
-								type="text"
-								aria-label="Security fix source path"
-								data-testid="security-fix-source-path"
-								value={fixSourcePath}
-								onChange={(event) => setFixSourcePath(event.target.value)}
-								placeholder="source path (e.g. package-lock.json)"
-							/>
-							<Button
-								type="submit"
-								variant="primary"
-								size="sm"
-								data-testid="security-fix-submit"
-								disabled={
-									!effectiveProjectID ||
-									queueSecurityFix.isPending ||
-									!fixPackage.trim() ||
-									!fixTargetVersion.trim() ||
-									!fixSourcePath.trim()
+			{/* ---- Inbox: things waiting for approval ---- */}
+			{activeTab === "inbox" && (
+				<>
+					{proposed.length === 0 ? (
+						<section className="pn-parcel">
+							<EmptyState
+								title="All clear"
+								hint="Every planned update has been decided. Plan an update from any fix and it will appear here."
+								action={
+									<ButtonLink to="/vulnerabilities" size="sm" variant="primary">
+										Find more fixes
+									</ButtonLink>
 								}
-							>
-								<ShieldCheck size={13} strokeWidth={1.8} aria-hidden="true" />
-								{queueSecurityFix.isPending ? "Queueing…" : "Queue MIT lockfile-regen security fix"}
-							</Button>
+							/>
+						</section>
+					) : (
+						<div className="pn">
+							{proposed.map((r, i) => {
+								const candidates = r.plan_payload?.candidates ?? [];
+								const diffLines = (r.plan_diff || "").split("\n").filter(Boolean).slice(0, 8);
+								const repo = projectNames.get(r.project_id) ?? shortSHA(r.project_id, 8);
+								const first = candidates[0];
+								const title =
+									candidates.length === 1 && first
+										? `${first.package_name} ${first.from_version} to ${first.to_version}`
+										: `${candidates.length || "A"} update${candidates.length === 1 ? "" : "s"} ready`;
+								const risk =
+									candidates.length === 1 && first
+										? candidateRisk(first)
+										: candidates.length > 1
+											? `${candidates.length} packages in this group.`
+											: "";
+								return (
+									<section key={r.id} className="pn-parcel" data-testid={`inbox-update-${r.id}`}>
+										<div
+											style={{
+												display: "flex",
+												flexWrap: "wrap",
+												gap: 14,
+												justifyContent: "space-between",
+												alignItems: "flex-start",
+											}}
+										>
+											<div style={{ flex: "1 1 300px" }}>
+												<h2 className="pn-mid">{title}</h2>
+												<p className="pn-muted" style={{ marginTop: 4 }}>
+													{repo} ·{" "}
+													{r.engine_name === "lockfile-regen" ? "MIT lockfile-regen" : "Renovate"} ·
+													commit <code>{shortSHA(r.commit_sha, 8)}</code>
+													{risk ? ` · ${risk}` : ""}
+													{candidates.length > 1
+														? ` · ${candidates
+																.slice(0, 4)
+																.map((c) => c.package_name)
+																.join(
+																	", ",
+																)}${candidates.length > 4 ? ` +${candidates.length - 4}` : ""}`
+														: ""}
+												</p>
+											</div>
+											<div className="pn-actions">
+												<Button
+													size="sm"
+													variant="ghost"
+													onClick={() =>
+														setInspectedRequestID(inspectedRequestID === r.id ? null : r.id)
+													}
+												>
+													Runs
+												</Button>
+												{canAdmin && (
+													<>
+														<Button
+															disabled={rejectRequest.isPending || approveRequest.isPending}
+															onClick={() => rejectRequest.mutate(r.id)}
+														>
+															Reject
+														</Button>
+														<Button
+															variant="primary"
+															className={i === 0 ? "btn-next" : ""}
+															disabled={approveRequest.isPending || !r.plan_digest}
+															onClick={() =>
+																approveRequest.mutate({ id: r.id, planDigest: r.plan_digest })
+															}
+														>
+															Approve
+														</Button>
+													</>
+												)}
+											</div>
+										</div>
+										{diffLines.length > 0 ? (
+											<div className="pn-diff">
+												{diffLines.map((line, idx) => (
+													<div
+														key={idx}
+														className={
+															line.startsWith("+")
+																? "pn-add"
+																: line.startsWith("-")
+																	? "pn-del"
+																	: undefined
+														}
+													>
+														{line}
+													</div>
+												))}
+											</div>
+										) : candidates.length > 0 ? (
+											<div className="pn-diff">
+												{candidates.slice(0, 5).map((c, idx) => (
+													<div key={idx}>
+														<div className="pn-muted">{c.source_path}</div>
+														<div className="pn-del">
+															- {c.package_name} {c.from_version}
+														</div>
+														<div className="pn-add">
+															+ {c.package_name} {c.to_version}
+														</div>
+													</div>
+												))}
+											</div>
+										) : null}
+										{candidates.length > 0 && (
+											<div className="stack-xs" data-testid={`inbox-update-facts-${r.id}`}>
+												{candidates.slice(0, 3).map((c, idx) => (
+													<div key={idx}>
+														<code className="mono text-[11.5px]">
+															{c.package_name} {c.from_version} to {c.to_version}
+														</code>
+														<ConfidenceFacts
+															ecosystem={c.ecosystem}
+															packageName={c.package_name}
+															fromVersion={c.from_version}
+															toVersion={c.to_version}
+															excludeProjectID={r.project_id}
+														/>
+													</div>
+												))}
+											</div>
+										)}
+									</section>
+								);
+							})}
 						</div>
-						<span className="note">
-							Queues a credential-free dry-run plan; review the unified diff before approving apply.
-						</span>
-					</form>
-				</Card>
+					)}
+
+					{inspectedRequestID && (
+						<Card
+							title={`Update run attempts · ${shortSHA(inspectedRequestID, 8)}`}
+							sub="Leased worker execution history (tokens and credentials omitted)"
+							actions={
+								<Button size="sm" onClick={() => setInspectedRequestID(null)}>
+									Close
+								</Button>
+							}
+						>
+							{inspectedRequest && (
+								<div className="pad stack-sm" data-testid="update-request-evidence">
+									<div className="row-actions">
+										<Tag tone="outline">grouping: {inspectedRequest.grouping ?? "none"}</Tag>
+										{inspectedRequest.incremental && <Tag tone="live">incremental</Tag>}
+										{inspectedRequest.target_paths && inspectedRequest.target_paths.length > 0 && (
+											<Tag tone="outline">
+												target_paths: {inspectedRequest.target_paths.join(", ")}
+											</Tag>
+										)}
+										{inspectedRequest.update_schedule_id && (
+											<Tag tone="live">
+												schedule {shortSHA(inspectedRequest.update_schedule_id, 8)}
+											</Tag>
+										)}
+										{typeof inspectedRequest.engine.version === "string" && (
+											<Tag tone="outline">renovate {inspectedRequest.engine.version}</Tag>
+										)}
+										{inspectedRequest.approved_plan_digest && (
+											<Tag tone="ok">
+												approved {shortSHA(inspectedRequest.approved_plan_digest, 12)}
+											</Tag>
+										)}
+									</div>
+									<Tag tone={inspectedRequest.engine_name === "lockfile-regen" ? "ok" : "outline"}>
+										{inspectedRequest.engine_name === "lockfile-regen"
+											? "MIT lockfile-regen"
+											: "Renovate"}
+									</Tag>
+									{inspectedRequest.plan_diff &&
+										(inspectedRequest.status === "proposed" ||
+											inspectedRequest.status === "approved") && (
+											<Disclosure title="Proposed changes — unified diff">
+												<pre className="pre">{inspectedRequest.plan_diff}</pre>
+											</Disclosure>
+										)}
+									<pre className="mono text-[11.5px] overflow-x-auto max-w-full rounded border border-[var(--line)] bg-[var(--surface-2)] p-2">
+										{JSON.stringify(inspectedRequest.policy, null, 2)}
+									</pre>
+								</div>
+							)}
+							{detailQuery.isLoading ? (
+								<p className="pad note">Loading update runs…</p>
+							) : detailQuery.error ? (
+								<Notice tone="err">{apiErrorMessage(detailQuery.error)}</Notice>
+							) : (detailQuery.data?.runs.length ?? 0) === 0 ? (
+								<EmptyState
+									title="No worker attempts claimed yet"
+									hint="An external isolated update worker claims queued plan or approved apply runs."
+								/>
+							) : (
+								<Table
+									rows={detailQuery.data?.runs ?? []}
+									rowKey={(run) => run.id}
+									minWidth={0}
+									columns={[
+										{
+											key: "phase",
+											label: "Attempt",
+											primary: true,
+											render: (run) => (
+												<div className="row-actions">
+													<Tag tone="outline">{run.phase}</Tag>
+													<span>#{run.attempt}</span>
+												</div>
+											),
+										},
+										{
+											key: "status",
+											label: "Status",
+											nowrap: true,
+											render: (run) => <StatusTag status={run.status} />,
+										},
+										{
+											key: "worker",
+											label: "Worker",
+											render: (run) => <code className="mono">{shortSHA(run.worker_id, 8)}</code>,
+										},
+										{
+											key: "started",
+											label: "Started",
+											nowrap: true,
+											render: (run) => <Time value={run.started_at} />,
+										},
+										{
+											key: "detail",
+											label: "Errors / cancellation",
+											render: (run) =>
+												run.errors.length > 0 ? (
+													<span className="muted">
+														{run.errors.map((e) => e.message).join("; ")}
+													</span>
+												) : run.cancellation_reason ? (
+													<span className="muted">{run.cancellation_reason}</span>
+												) : (
+													<span className="muted">—</span>
+												),
+										},
+									]}
+								/>
+							)}
+						</Card>
+					)}
+
+					{decided.length > 0 && (
+						<Card title="Decided" sub="Approved, rejected, and opened pull requests">
+							<Table<UpdateRequest>
+								rows={decided}
+								rowKey={(r) => r.id}
+								minWidth={0}
+								columns={[
+									{
+										key: "package",
+										label: "Update",
+										primary: true,
+										render: (r) => {
+											const candidates = r.plan_payload?.candidates ?? [];
+											const first = candidates[0];
+											return (
+												<>
+													<div className="cell-main">
+														{first
+															? `${first.package_name} ${first.from_version} → ${first.to_version}`
+															: `${candidates.length} updates`}
+													</div>
+													<div className="cell-sub">
+														{projectNames.get(r.project_id) ?? shortSHA(r.project_id, 8)}
+													</div>
+												</>
+											);
+										},
+									},
+									{
+										key: "state",
+										label: "Decision",
+										nowrap: true,
+										render: (r) => (
+											<Tag tone={updateStatusTone(r.status)} dot>
+												{stateWords(r.status)}
+											</Tag>
+										),
+									},
+									{
+										key: "pr",
+										label: "Pull request",
+										render: (r) =>
+											r.pr_url ? (
+												<a className="link" href={r.pr_url} target="_blank" rel="noreferrer">
+													{r.pr_number ? `PR #${r.pr_number}` : "Open PR"}
+												</a>
+											) : (
+												<span className="muted">—</span>
+											),
+									},
+									{
+										key: "updated",
+										label: "Updated",
+										nowrap: true,
+										render: (r) => <Time value={r.updated_at} />,
+									},
+								]}
+							/>
+						</Card>
+					)}
+				</>
 			)}
 
-			{activeTab === "planning" && effectiveProjectID && (
-				<Card
-					title="Recurring update schedule & policy"
-					sub={`Automated dry-run policy for ${projectNames.get(effectiveProjectID) ?? shortSHA(effectiveProjectID, 8)}`}
-					testId="update-schedule-control"
-				>
-					<div className="pad stack-sm">
-						{scheduleQuery.isLoading ? (
-							<p className="note">Loading schedule…</p>
-						) : scheduleQuery.error ? (
-							<Notice tone="err">{apiErrorMessage(scheduleQuery.error)}</Notice>
-						) : savedSchedule ? (
-							<div className="schedule-state">
-								<StatusTag
-									status={savedSchedule.enabled ? "active" : "removed"}
-									label={savedSchedule.enabled ? "recurring on" : "recurring off"}
-								/>
-								<Tag tone="outline">grouping: {savedSchedule.grouping}</Tag>
-								<Tag tone="outline">renovate {savedSchedule.engine_version}</Tag>
-								<span>
-									next <Time value={savedSchedule.next_run_at} />
-								</span>
-								{savedSchedule.last_enqueued_at && (
-									<span className="muted">
-										last enqueued <Time value={savedSchedule.last_enqueued_at} />
+			{/* ---- Planning: queue plans, security fixes, schedules, portfolio ---- */}
+			{activeTab === "planning" && canAdmin && (
+				<>
+					<Card
+						title="Queue dry-run update plan"
+						sub="Queues a credential-free Renovate dry-run plan with explicit grouping and sanitized policy"
+					>
+						<form
+							className="pad stack-sm"
+							onSubmit={(event) => {
+								event.preventDefault();
+								if (!effectiveProjectID) return;
+								const parsed = parsePolicyObject(planPolicyText);
+								if (!parsed.ok) {
+									setActionFeedback({ tone: "err", message: parsed.error });
+									return;
+								}
+								queuePlan.mutate({
+									projectID: effectiveProjectID,
+									grouping: planGrouping,
+									incremental: planIncremental,
+									targetPaths: planIncremental ? [] : selectedTargetPaths,
+									policy: parsed.value,
+								});
+							}}
+						>
+							<div className="inline-controls">
+								<select
+									className="input w-72 max-w-full"
+									aria-label="Target project for update plan"
+									value={effectiveProjectID}
+									onChange={(event) => setSelectedProjectID(event.target.value)}
+								>
+									{activeProjects.length === 0 && <option value="">No active projects</option>}
+									{activeProjects.map((p) => (
+										<option key={p.id} value={p.id}>
+											{p.repo_full_name}
+										</option>
+									))}
+								</select>
+								<select
+									className="input"
+									aria-label="Update grouping policy"
+									data-testid="update-plan-grouping"
+									value={planGrouping}
+									onChange={(event) => setPlanGrouping(event.target.value as GroupingPolicy)}
+								>
+									{GROUPING_OPTIONS.map((option) => (
+										<option key={option.value} value={option.value}>
+											grouping: {option.label}
+										</option>
+									))}
+								</select>
+								<label className="inline-flex items-center gap-2 text-[12.5px]">
+									<input
+										type="checkbox"
+										data-testid="update-plan-incremental"
+										checked={planIncremental}
+										onChange={(event) => setPlanIncremental(event.target.checked)}
+									/>
+									<span>Incremental (changed workspaces only)</span>
+								</label>
+								<Button
+									type="submit"
+									variant="primary"
+									size="sm"
+									disabled={!effectiveProjectID || queuePlan.isPending}
+								>
+									<ShieldCheck size={13} strokeWidth={1.8} aria-hidden="true" />
+									{queuePlan.isPending ? "Queueing…" : "Queue dry-run plan"}
+								</Button>
+							</div>
+							{workspaces.length > 0 && (
+								<div className="stack-xs" data-testid="project-workspaces-selector">
+									<span className="note">
+										Monorepo workspaces detected ({workspaces.length}): leave unchecked for whole
+										repo or select paths when incremental mode is off.
 									</span>
+									<div className="row-actions flex-wrap">
+										{workspaces.map((ws) => {
+											const checked = selectedTargetPaths.includes(ws.path);
+											return (
+												<label
+													key={ws.path}
+													className="inline-flex items-center gap-1.5 rounded border border-[var(--line)] bg-[var(--surface-2)] px-2 py-1 text-[12px]"
+												>
+													<input
+														type="checkbox"
+														disabled={planIncremental}
+														checked={checked}
+														onChange={(event) => {
+															setSelectedTargetPaths((prev) =>
+																event.target.checked
+																	? [...prev, ws.path]
+																	: prev.filter((p) => p !== ws.path),
+															);
+														}}
+													/>
+													<code className="mono">{ws.path}</code>
+													<span className="muted">({ws.manifest_count})</span>
+													<Tag tone={ws.changed_since_last_plan ? "warn" : "outline"}>
+														{ws.changed_since_last_plan ? "changed" : "unchanged"}
+													</Tag>
+												</label>
+											);
+										})}
+									</div>
+								</div>
+							)}
+							<label className="stack-xs">
+								<span className="note">
+									Sanitized Renovate policy JSON (automerge and lifecycle hooks are forced off)
+								</span>
+								<textarea
+									className="input mono text-[12px]"
+									rows={3}
+									aria-label="Update plan policy JSON"
+									data-testid="update-plan-policy"
+									value={planPolicyText}
+									onChange={(event) => setPlanPolicyText(event.target.value)}
+									placeholder="{}"
+								/>
+							</label>
+						</form>
+					</Card>
+
+					<Card
+						title="Queue MIT lockfile-regen security fix"
+						sub="Dependency-free lockfile regeneration (scripts disabled) for one explicit package bump"
+					>
+						<form
+							className="pad stack-sm"
+							data-testid="security-fix-form"
+							onSubmit={(event) => {
+								event.preventDefault();
+								if (!effectiveProjectID) return;
+								queueSecurityFix.mutate();
+							}}
+						>
+							<div className="inline-controls">
+								<input
+									className="input w-56 max-w-full"
+									type="text"
+									aria-label="Security fix package name"
+									data-testid="security-fix-package"
+									value={fixPackage}
+									onChange={(event) => setFixPackage(event.target.value)}
+									placeholder="package name (e.g. express)"
+								/>
+								<select
+									className="input"
+									aria-label="Security fix ecosystem"
+									data-testid="security-fix-ecosystem"
+									value={fixEcosystem}
+									onChange={(event) => setFixEcosystem(event.target.value)}
+								>
+									{["npm", "pnpm", "yarn", "bun", "golang", "cargo", "uv", "poetry"].map((eco) => (
+										<option key={eco} value={eco}>
+											{eco}
+										</option>
+									))}
+								</select>
+								<input
+									className="input w-40"
+									type="text"
+									aria-label="Security fix target version"
+									data-testid="security-fix-target-version"
+									value={fixTargetVersion}
+									onChange={(event) => setFixTargetVersion(event.target.value)}
+									placeholder="target version"
+								/>
+								<input
+									className="input w-64 max-w-full"
+									type="text"
+									aria-label="Security fix source path"
+									data-testid="security-fix-source-path"
+									value={fixSourcePath}
+									onChange={(event) => setFixSourcePath(event.target.value)}
+									placeholder="source path (e.g. package-lock.json)"
+								/>
+								<Button
+									type="submit"
+									variant="primary"
+									size="sm"
+									data-testid="security-fix-submit"
+									disabled={
+										!effectiveProjectID ||
+										queueSecurityFix.isPending ||
+										!fixPackage.trim() ||
+										!fixTargetVersion.trim() ||
+										!fixSourcePath.trim()
+									}
+								>
+									<ShieldCheck size={13} strokeWidth={1.8} aria-hidden="true" />
+									{queueSecurityFix.isPending
+										? "Queueing…"
+										: "Queue MIT lockfile-regen security fix"}
+								</Button>
+							</div>
+							<span className="note">
+								Queues a credential-free dry-run plan; review the unified diff before approving
+								apply.
+							</span>
+						</form>
+					</Card>
+
+					{effectiveProjectID && (
+						<Card
+							title="Recurring update schedule & policy"
+							sub={`Automated dry-run policy for ${projectNames.get(effectiveProjectID) ?? shortSHA(effectiveProjectID, 8)}`}
+							testId="update-schedule-control"
+						>
+							<div className="pad stack-sm">
+								{scheduleQuery.isLoading ? (
+									<p className="note">Loading schedule…</p>
+								) : scheduleQuery.error ? (
+									<Notice tone="err">{apiErrorMessage(scheduleQuery.error)}</Notice>
+								) : savedSchedule ? (
+									<div className="schedule-state">
+										<StatusTag
+											status={savedSchedule.enabled ? "active" : "removed"}
+											label={savedSchedule.enabled ? "recurring on" : "recurring off"}
+										/>
+										<Tag tone="outline">grouping: {savedSchedule.grouping}</Tag>
+										<Tag tone="outline">renovate {savedSchedule.engine_version}</Tag>
+										<span>
+											next <Time value={savedSchedule.next_run_at} />
+										</span>
+										{savedSchedule.last_enqueued_at && (
+											<span className="muted">
+												last enqueued <Time value={savedSchedule.last_enqueued_at} />
+											</span>
+										)}
+										{savedSchedule.last_update_request_id && (
+											<Button
+												size="sm"
+												variant="ghost"
+												onClick={() =>
+													setInspectedRequestID(savedSchedule.last_update_request_id ?? null)
+												}
+											>
+												Last request {shortSHA(savedSchedule.last_update_request_id, 8)}
+											</Button>
+										)}
+									</div>
+								) : (
+									<p className="note">
+										No recurring update schedule configured for this project. Manual dry-run plans
+										remain available.
+									</p>
 								)}
-								{savedSchedule.last_update_request_id && (
-									<Button
-										size="sm"
-										variant="ghost"
-										onClick={() =>
-											setInspectedRequestID(savedSchedule.last_update_request_id ?? null)
-										}
-									>
-										Last request {shortSHA(savedSchedule.last_update_request_id, 8)}
-									</Button>
+								{savedSchedule?.last_error && (
+									<Notice tone="warn">{savedSchedule.last_error}</Notice>
+								)}
+								{canAdmin && (
+									<div className="stack-sm">
+										<div className="schedule-actions">
+											<select
+												className="input"
+												aria-label="Recurring update interval"
+												value={shownInterval}
+												onChange={(event) => setScheduleIntervalChoice(Number(event.target.value))}
+											>
+												{intervalChoices.map((option) => (
+													<option key={option.value} value={option.value}>
+														{option.label}
+													</option>
+												))}
+											</select>
+											<select
+												className="input"
+												aria-label="Recurring update grouping"
+												data-testid="update-schedule-grouping"
+												value={shownGrouping}
+												onChange={(event) =>
+													setScheduleGroupingChoice(event.target.value as GroupingPolicy)
+												}
+											>
+												{GROUPING_OPTIONS.map((option) => (
+													<option key={option.value} value={option.value}>
+														grouping: {option.label}
+													</option>
+												))}
+											</select>
+											<input
+												className="input w-32"
+												type="text"
+												aria-label="Renovate engine version"
+												value={shownEngine}
+												onChange={(event) => setScheduleEngineDraft(event.target.value)}
+												placeholder="39.0.0"
+											/>
+											<Button
+												size="sm"
+												variant="primary"
+												data-testid="update-schedule-save"
+												disabled={saveSchedule.isPending}
+												onClick={() => {
+													const parsed = parsePolicyObject(shownPolicyText);
+													if (!parsed.ok) {
+														setActionFeedback({ tone: "err", message: parsed.error });
+														return;
+													}
+													saveSchedule.mutate({
+														projectID: effectiveProjectID,
+														enabled: savedSchedule?.enabled ?? true,
+														intervalSeconds: shownInterval,
+														engineVersion: shownEngine.trim() || "39.0.0",
+														grouping: shownGrouping,
+														policy: parsed.value,
+													});
+												}}
+											>
+												{saveSchedule.isPending ? "Saving…" : "Save schedule & policy"}
+											</Button>
+											{savedSchedule && (
+												<Button
+													size="sm"
+													data-testid="update-schedule-toggle"
+													disabled={saveSchedule.isPending}
+													onClick={() => {
+														const parsed = parsePolicyObject(shownPolicyText);
+														if (!parsed.ok) {
+															setActionFeedback({ tone: "err", message: parsed.error });
+															return;
+														}
+														saveSchedule.mutate({
+															projectID: effectiveProjectID,
+															enabled: !savedSchedule.enabled,
+															intervalSeconds: shownInterval,
+															engineVersion: shownEngine.trim() || "39.0.0",
+															grouping: shownGrouping,
+															policy: parsed.value,
+														});
+													}}
+												>
+													{savedSchedule.enabled ? "Disable recurring" : "Enable recurring"}
+												</Button>
+											)}
+										</div>
+										<label className="stack-xs">
+											<span className="note">
+												Schedule policy JSON (sanitized before persistence)
+											</span>
+											<textarea
+												className="input mono text-[12px]"
+												rows={3}
+												aria-label="Recurring update policy JSON"
+												data-testid="update-schedule-policy"
+												value={shownPolicyText}
+												onChange={(event) => setSchedulePolicyDraft(event.target.value)}
+											/>
+										</label>
+									</div>
 								)}
 							</div>
-						) : (
-							<p className="note">
-								No recurring update schedule configured for this project. Manual dry-run plans
-								remain available.
-							</p>
-						)}
-						{savedSchedule?.last_error && <Notice tone="warn">{savedSchedule.last_error}</Notice>}
+						</Card>
+					)}
+
+					<Card
+						title="Portfolio incremental monorepo sweeps"
+						sub="Queue dry-run plans only for repositories and monorepo workspaces whose manifests changed since their last approved or proposed plan"
+						testId="portfolio-update-card"
+					>
 						{canAdmin && (
-							<div className="stack-sm">
-								<div className="schedule-actions">
+							<div className="pad stack-sm">
+								<form
+									className="inline-controls"
+									onSubmit={(event) => {
+										event.preventDefault();
+										createPortfolioSweep.mutate();
+									}}
+								>
+									<input
+										className="input w-64 max-w-full"
+										type="text"
+										aria-label="Portfolio campaign name"
+										data-testid="portfolio-campaign-name"
+										value={portfolioName}
+										onChange={(event) => setPortfolioName(event.target.value)}
+										placeholder="portfolio-incremental-sweep"
+									/>
 									<select
 										className="input"
-										aria-label="Recurring update interval"
-										value={shownInterval}
-										onChange={(event) => setScheduleIntervalChoice(Number(event.target.value))}
-									>
-										{intervalChoices.map((option) => (
-											<option key={option.value} value={option.value}>
-												{option.label}
-											</option>
-										))}
-									</select>
-									<select
-										className="input"
-										aria-label="Recurring update grouping"
-										data-testid="update-schedule-grouping"
-										value={shownGrouping}
-										onChange={(event) =>
-											setScheduleGroupingChoice(event.target.value as GroupingPolicy)
-										}
+										aria-label="Portfolio grouping policy"
+										value={portfolioGrouping}
+										onChange={(event) => setPortfolioGrouping(event.target.value as GroupingPolicy)}
 									>
 										{GROUPING_OPTIONS.map((option) => (
 											<option key={option.value} value={option.value}>
@@ -797,242 +1241,344 @@ export function UpdatesPage() {
 										))}
 									</select>
 									<input
-										className="input w-32"
-										type="text"
-										aria-label="Renovate engine version"
-										value={shownEngine}
-										onChange={(event) => setScheduleEngineDraft(event.target.value)}
-										placeholder="39.0.0"
+										className="input w-24"
+										type="number"
+										min={1}
+										max={100}
+										aria-label="Max repositories"
+										value={portfolioMaxProjects}
+										onChange={(event) =>
+											setPortfolioMaxProjects(
+												Math.min(100, Math.max(1, Number(event.target.value) || 50)),
+											)
+										}
 									/>
+									<label className="inline-flex items-center gap-2 text-[12.5px]">
+										<input
+											type="checkbox"
+											data-testid="portfolio-incremental-toggle"
+											checked={portfolioIncremental}
+											onChange={(event) => setPortfolioIncremental(event.target.checked)}
+										/>
+										<span>Changed workspaces only</span>
+									</label>
 									<Button
-										size="sm"
+										type="submit"
 										variant="primary"
-										data-testid="update-schedule-save"
-										disabled={saveSchedule.isPending}
-										onClick={() => {
-											const parsed = parsePolicyObject(shownPolicyText);
-											if (!parsed.ok) {
-												setActionFeedback({ tone: "err", message: parsed.error });
-												return;
-											}
-											saveSchedule.mutate({
-												projectID: effectiveProjectID,
-												enabled: savedSchedule?.enabled ?? true,
-												intervalSeconds: shownInterval,
-												engineVersion: shownEngine.trim() || "39.0.0",
-												grouping: shownGrouping,
-												policy: parsed.value,
-											});
-										}}
+										size="sm"
+										data-testid="portfolio-sweep-submit"
+										disabled={createPortfolioSweep.isPending || activeProjects.length === 0}
 									>
-										{saveSchedule.isPending ? "Saving…" : "Save schedule & policy"}
+										<Layers size={13} strokeWidth={1.8} aria-hidden="true" />
+										{createPortfolioSweep.isPending ? "Planning…" : "Run portfolio sweep"}
 									</Button>
-									{savedSchedule && (
-										<Button
-											size="sm"
-											data-testid="update-schedule-toggle"
-											disabled={saveSchedule.isPending}
-											onClick={() => {
-												const parsed = parsePolicyObject(shownPolicyText);
-												if (!parsed.ok) {
-													setActionFeedback({ tone: "err", message: parsed.error });
-													return;
+								</form>
+								{lastDecisions && lastDecisions.length > 0 && (
+									<div className="row-actions flex-wrap" data-testid="portfolio-decisions-list">
+										{lastDecisions.slice(0, 12).map((d) => (
+											<Tag
+												key={d.project_id}
+												tone={
+													d.outcome === "queued"
+														? "ok"
+														: d.outcome === "skipped_unchanged"
+															? "outline"
+															: "warn"
 												}
-												saveSchedule.mutate({
-													projectID: effectiveProjectID,
-													enabled: !savedSchedule.enabled,
-													intervalSeconds: shownInterval,
-													engineVersion: shownEngine.trim() || "39.0.0",
-													grouping: shownGrouping,
-													policy: parsed.value,
-												});
-											}}
-										>
-											{savedSchedule.enabled ? "Disable recurring" : "Enable recurring"}
-										</Button>
-									)}
-								</div>
-								<label className="stack-xs">
-									<span className="note">Schedule policy JSON (sanitized before persistence)</span>
-									<textarea
-										className="input mono text-[12px]"
-										rows={3}
-										aria-label="Recurring update policy JSON"
-										data-testid="update-schedule-policy"
-										value={shownPolicyText}
-										onChange={(event) => setSchedulePolicyDraft(event.target.value)}
-									/>
-								</label>
+											>
+												{d.repo_full_name}: {d.outcome}
+												{d.target_paths.length > 0 ? ` (${d.target_paths.join(", ")})` : ""}
+											</Tag>
+										))}
+									</div>
+								)}
 							</div>
 						)}
-					</div>
-				</Card>
-			)}
-
-			{activeTab === "planning" && (
-				<Card
-					title="Portfolio incremental monorepo sweeps"
-					sub="Queue dry-run plans only for repositories and monorepo workspaces whose manifests changed since their last approved or proposed plan"
-					testId="portfolio-update-card"
-				>
-					{canAdmin && (
-						<div className="pad stack-sm">
-							<form
-								className="inline-controls"
-								onSubmit={(event) => {
-									event.preventDefault();
-									createPortfolioSweep.mutate();
-								}}
-							>
-								<input
-									className="input w-64 max-w-full"
-									type="text"
-									aria-label="Portfolio campaign name"
-									data-testid="portfolio-campaign-name"
-									value={portfolioName}
-									onChange={(event) => setPortfolioName(event.target.value)}
-									placeholder="portfolio-incremental-sweep"
-								/>
-								<select
-									className="input"
-									aria-label="Portfolio grouping policy"
-									value={portfolioGrouping}
-									onChange={(event) => setPortfolioGrouping(event.target.value as GroupingPolicy)}
-								>
-									{GROUPING_OPTIONS.map((option) => (
-										<option key={option.value} value={option.value}>
-											grouping: {option.label}
-										</option>
-									))}
-								</select>
-								<input
-									className="input w-24"
-									type="number"
-									min={1}
-									max={100}
-									aria-label="Max repositories"
-									value={portfolioMaxProjects}
-									onChange={(event) =>
-										setPortfolioMaxProjects(
-											Math.min(100, Math.max(1, Number(event.target.value) || 50)),
-										)
-									}
-								/>
-								<label className="inline-flex items-center gap-2 text-[12.5px]">
-									<input
-										type="checkbox"
-										data-testid="portfolio-incremental-toggle"
-										checked={portfolioIncremental}
-										onChange={(event) => setPortfolioIncremental(event.target.checked)}
-									/>
-									<span>Changed workspaces only</span>
-								</label>
-								<Button
-									type="submit"
-									variant="primary"
-									size="sm"
-									data-testid="portfolio-sweep-submit"
-									disabled={createPortfolioSweep.isPending || activeProjects.length === 0}
-								>
-									<Layers size={13} strokeWidth={1.8} aria-hidden="true" />
-									{createPortfolioSweep.isPending ? "Planning…" : "Run portfolio sweep"}
-								</Button>
-							</form>
-							{lastDecisions && lastDecisions.length > 0 && (
-								<div className="row-actions flex-wrap" data-testid="portfolio-decisions-list">
-									{lastDecisions.slice(0, 12).map((d) => (
-										<Tag
-											key={d.project_id}
-											tone={
-												d.outcome === "queued"
-													? "ok"
-													: d.outcome === "skipped_unchanged"
-														? "outline"
-														: "warn"
-											}
-										>
-											{d.repo_full_name}: {d.outcome}
-											{d.target_paths.length > 0 ? ` (${d.target_paths.join(", ")})` : ""}
-										</Tag>
-									))}
-								</div>
-							)}
-						</div>
-					)}
-					{campaigns.length === 0 ? (
-						<EmptyState
-							icon={<Layers size={20} strokeWidth={1.6} aria-hidden="true" />}
-							title="No portfolio update campaigns yet"
-							hint="Launch an incremental sweep above to queue changed monorepo workspaces across active repositories."
-							action={
-								<ButtonLink to="/projects" size="sm">
-									Open Projects
-								</ButtonLink>
-							}
-						/>
-					) : (
-						<Table<PortfolioCampaignView>
-							rows={campaigns}
-							rowKey={(c) => c.id}
-							minWidth={0}
-							columns={[
-								{
-									key: "name",
-									label: "Campaign",
-									primary: true,
-									render: (c) => (
-										<>
-											<div className="cell-main">{c.name}</div>
-											<div className="cell-sub mono">
-												{shortSHA(c.id, 8)} · grouping: {c.grouping} ·{" "}
-												{c.incremental ? "incremental" : "full"}
+						{campaigns.length === 0 ? (
+							<EmptyState
+								icon={<Layers size={20} strokeWidth={1.6} aria-hidden="true" />}
+								title="No portfolio update campaigns yet"
+								hint="Launch an incremental sweep above to queue changed monorepo workspaces across active repositories."
+								action={
+									<ButtonLink to="/projects" size="sm">
+										Open Projects
+									</ButtonLink>
+								}
+							/>
+						) : (
+							<Table<PortfolioCampaignView>
+								rows={campaigns}
+								rowKey={(c) => c.id}
+								minWidth={0}
+								columns={[
+									{
+										key: "name",
+										label: "Campaign",
+										primary: true,
+										render: (c) => (
+											<>
+												<div className="cell-main">{c.name}</div>
+												<div className="cell-sub mono">
+													{shortSHA(c.id, 8)} · grouping: {c.grouping} ·{" "}
+													{c.incremental ? "incremental" : "full"}
+												</div>
+											</>
+										),
+									},
+									{
+										key: "counts",
+										label: "Evaluation",
+										render: (c) => (
+											<div className="row-actions">
+												<Tag tone={c.queued_count > 0 ? "ok" : "outline"}>
+													queued {c.queued_count}
+												</Tag>
+												<Tag tone="outline">unchanged {c.skipped_unchanged_count}</Tag>
+												{c.skipped_active_count > 0 && (
+													<Tag tone="warn">active {c.skipped_active_count}</Tag>
+												)}
+												{c.skipped_ineligible_count > 0 && (
+													<Tag tone="outline">ineligible {c.skipped_ineligible_count}</Tag>
+												)}
 											</div>
-										</>
-									),
-								},
-								{
-									key: "counts",
-									label: "Evaluation",
-									render: (c) => (
-										<div className="row-actions">
-											<Tag tone={c.queued_count > 0 ? "ok" : "outline"}>
-												queued {c.queued_count}
-											</Tag>
-											<Tag tone="outline">unchanged {c.skipped_unchanged_count}</Tag>
-											{c.skipped_active_count > 0 && (
-												<Tag tone="warn">active {c.skipped_active_count}</Tag>
-											)}
-											{c.skipped_ineligible_count > 0 && (
-												<Tag tone="outline">ineligible {c.skipped_ineligible_count}</Tag>
-											)}
-										</div>
-									),
-								},
-								{
-									key: "progress",
-									label: "Linked requests",
-									render: (c) => (
-										<div className="row-actions">
-											<Tag tone="live">running/queued {c.active_requests}</Tag>
-											<Tag tone="warn">proposed {c.proposed_requests}</Tag>
-											<Tag tone="ok">PRs {c.pr_opened_requests}</Tag>
-											{c.failed_requests > 0 && <Tag tone="err">failed {c.failed_requests}</Tag>}
-										</div>
-									),
-								},
-								{
-									key: "created",
-									label: "Created",
-									nowrap: true,
-									render: (c) => <Time value={c.created_at} />,
-								},
-							]}
-						/>
-					)}
-				</Card>
+										),
+									},
+									{
+										key: "progress",
+										label: "Linked requests",
+										render: (c) => (
+											<div className="row-actions">
+												<Tag tone="live">running/queued {c.active_requests}</Tag>
+												<Tag tone="warn">proposed {c.proposed_requests}</Tag>
+												<Tag tone="ok">PRs {c.pr_opened_requests}</Tag>
+												{c.failed_requests > 0 && <Tag tone="err">failed {c.failed_requests}</Tag>}
+											</div>
+										),
+									},
+									{
+										key: "created",
+										label: "Created",
+										nowrap: true,
+										render: (c) => <Time value={c.created_at} />,
+									},
+								]}
+							/>
+						)}
+					</Card>
+
+					<PortfolioAutomationCard />
+				</>
 			)}
 
-			{activeTab === "requests" && (
+			{/* ---- Workers: registration, list, credential grants ---- */}
+			{activeTab === "workers" && (
+				<>
+					<Card
+						title="Isolated update workers"
+						sub="External Renovate worker registrations authenticating via parcelot_updateworker_* bearer tokens"
+						foot="Plan phases run credential-free; apply phases require exact plan_digest approval with automerge disabled."
+					>
+						{canAdmin && (
+							<div className="pad stack-sm">
+								<form
+									className="inline-controls"
+									onSubmit={(event) => {
+										event.preventDefault();
+										if (workerName.trim()) createWorker.mutate();
+									}}
+								>
+									<input
+										className="input w-64 max-w-full"
+										type="text"
+										value={workerName}
+										onChange={(event) => setWorkerName(event.target.value)}
+										placeholder="renovate-isolated-01"
+										aria-label="Update worker name"
+									/>
+									<select
+										className="input"
+										aria-label="Worker phase capabilities"
+										value={workerScope}
+										onChange={(event) =>
+											setWorkerScope(event.target.value as "plan" | "plan,apply")
+										}
+									>
+										<option value="plan">plan only (no PR write)</option>
+										<option value="plan,apply">plan + approved apply</option>
+									</select>
+									<Button
+										type="submit"
+										variant="primary"
+										size="sm"
+										disabled={workerName.trim().length < 2 || createWorker.isPending}
+									>
+										<Wrench size={13} strokeWidth={1.8} aria-hidden="true" />
+										{createWorker.isPending ? "Registering…" : "Register worker"}
+									</Button>
+								</form>
+								{issuedWorkerToken && (
+									<div className="secret">
+										<div className="secret-row">
+											<span>Worker token (shown once, store in external worker environment):</span>
+											<CopyButton value={issuedWorkerToken} label="Copy token" />
+										</div>
+										<code data-testid="update-worker-token">{issuedWorkerToken}</code>
+									</div>
+								)}
+							</div>
+						)}
+
+						{workers.length === 0 ? (
+							<EmptyState
+								title="No update workers registered"
+								hint="Register an isolated worker above to let external Renovate containers claim dry-run plans."
+							/>
+						) : (
+							<Table<UpdateWorker>
+								rows={workers}
+								rowKey={(w) => w.id}
+								minWidth={0}
+								columns={[
+									{
+										key: "name",
+										label: "Worker",
+										primary: true,
+										render: (w) => (
+											<>
+												<div className="cell-main">{w.name}</div>
+												<div className="cell-sub mono">{w.token_prefix}…</div>
+											</>
+										),
+									},
+									{
+										key: "status",
+										label: "Status",
+										nowrap: true,
+										render: (w) => <StatusTag status={w.status} />,
+									},
+									{
+										key: "phases",
+										label: "Phases",
+										render: (w) => (
+											<div className="row-actions">
+												{workerPhases(w.capabilities).map((p) => (
+													<Tag key={p} tone="outline">
+														{p}
+													</Tag>
+												))}
+											</div>
+										),
+									},
+									{
+										key: "seen",
+										label: "Last heartbeat",
+										nowrap: true,
+										render: (w) => <Time value={w.last_seen_at} />,
+									},
+									{
+										key: "actions",
+										label: "Actions",
+										hideLabel: true,
+										align: "right",
+										render: (w) =>
+											canAdmin && w.status !== "disabled" ? (
+												<Button
+													size="sm"
+													variant="danger"
+													disabled={disableWorker.isPending}
+													onClick={() => disableWorker.mutate(w.id)}
+												>
+													Disable
+												</Button>
+											) : null,
+									},
+								]}
+							/>
+						)}
+					</Card>
+
+					<Card
+						title="Brokered credential grants"
+						sub="Secret-free audit log of per-attempt short-lived repository tokens (revoked automatically on completion, cancel, or expiry)"
+						testId="credential-grants-card"
+					>
+						{grantsQuery.error ? (
+							<div className="pad">
+								<Notice tone="err">{apiErrorMessage(grantsQuery.error)}</Notice>
+							</div>
+						) : credentialGrants.length === 0 ? (
+							<EmptyState
+								title="No brokered credential grants yet"
+								hint="Ephemeral GitHub installation tokens minted for approved apply runs or brokered scans appear here without token material."
+							/>
+						) : (
+							<Table<CredentialGrant>
+								rows={credentialGrants}
+								rowKey={(g) => g.id}
+								minWidth={0}
+								columns={[
+									{
+										key: "repo",
+										label: "Repository",
+										primary: true,
+										render: (g) => (
+											<>
+												<div className="cell-main">{g.repository}</div>
+												<div className="cell-sub mono">
+													{g.provider} · run {shortSHA(g.run_id, 8)}
+												</div>
+											</>
+										),
+									},
+									{
+										key: "mode",
+										label: "Worker & mode",
+										nowrap: true,
+										render: (g) => (
+											<div className="row-actions">
+												<Tag tone="outline">{g.worker_kind}</Tag>
+												<Tag tone="outline">{g.credential_mode}</Tag>
+											</div>
+										),
+									},
+									{
+										key: "permissions",
+										label: "Scoped permissions",
+										render: (g) => (
+											<div className="row-actions">
+												{Object.entries(g.permissions).map(([scope, level]) => (
+													<Tag key={scope} tone="outline">
+														{scope}: {level}
+													</Tag>
+												))}
+											</div>
+										),
+									},
+									{
+										key: "state",
+										label: "Status",
+										nowrap: true,
+										render: (g) => (
+											<Tag tone={g.revoked_at ? "outline" : "live"} dot>
+												{g.revoked_at ? g.revoke_reason || "revoked" : "active"}
+											</Tag>
+										),
+									},
+									{
+										key: "expires",
+										label: "Expires",
+										nowrap: true,
+										render: (g) => <Time value={g.expires_at} />,
+									},
+								]}
+							/>
+						)}
+					</Card>
+				</>
+			)}
+
+			{/* ---- History: all requests with status filter ---- */}
+			{activeTab === "history" && (
 				<Card
 					title="Update requests"
 					sub="Plan proposals, digest-pinned approvals, and PR apply outcomes"
@@ -1223,318 +1769,6 @@ export function UpdatesPage() {
 												)}
 										</div>
 									),
-								},
-							]}
-						/>
-					)}
-				</Card>
-			)}
-
-			{activeTab === "requests" && inspectedRequestID && (
-				<Card
-					title={`Update run attempts · ${shortSHA(inspectedRequestID, 8)}`}
-					sub="Leased worker execution history (tokens and credentials omitted)"
-					actions={
-						<Button size="sm" onClick={() => setInspectedRequestID(null)}>
-							Close
-						</Button>
-					}
-				>
-					{inspectedRequest && (
-						<div className="pad stack-sm" data-testid="update-request-evidence">
-							<div className="row-actions">
-								<Tag tone="outline">grouping: {inspectedRequest.grouping ?? "none"}</Tag>
-								{inspectedRequest.incremental && <Tag tone="live">incremental</Tag>}
-								{inspectedRequest.target_paths && inspectedRequest.target_paths.length > 0 && (
-									<Tag tone="outline">target_paths: {inspectedRequest.target_paths.join(", ")}</Tag>
-								)}
-								{inspectedRequest.update_schedule_id && (
-									<Tag tone="live">schedule {shortSHA(inspectedRequest.update_schedule_id, 8)}</Tag>
-								)}
-								{typeof inspectedRequest.engine.version === "string" && (
-									<Tag tone="outline">renovate {inspectedRequest.engine.version}</Tag>
-								)}
-								{inspectedRequest.approved_plan_digest && (
-									<Tag tone="ok">
-										approved {shortSHA(inspectedRequest.approved_plan_digest, 12)}
-									</Tag>
-								)}
-							</div>
-							<Tag tone={inspectedRequest.engine_name === "lockfile-regen" ? "ok" : "outline"}>
-								{inspectedRequest.engine_name === "lockfile-regen"
-									? "MIT lockfile-regen"
-									: "Renovate"}
-							</Tag>
-							{inspectedRequest.plan_diff &&
-								(inspectedRequest.status === "proposed" ||
-									inspectedRequest.status === "approved") && (
-									<Disclosure title="Proposed changes — unified diff">
-										<pre className="pre">{inspectedRequest.plan_diff}</pre>
-									</Disclosure>
-								)}
-							<pre className="mono text-[11.5px] overflow-x-auto max-w-full rounded border border-[var(--line)] bg-[var(--surface-2)] p-2">
-								{JSON.stringify(inspectedRequest.policy, null, 2)}
-							</pre>
-						</div>
-					)}
-					{detailQuery.isLoading ? (
-						<p className="pad note">Loading update runs…</p>
-					) : detailQuery.error ? (
-						<Notice tone="err">{apiErrorMessage(detailQuery.error)}</Notice>
-					) : (detailQuery.data?.runs.length ?? 0) === 0 ? (
-						<EmptyState
-							title="No worker attempts claimed yet"
-							hint="An external isolated update worker claims queued plan or approved apply runs."
-						/>
-					) : (
-						<Table
-							rows={detailQuery.data?.runs ?? []}
-							rowKey={(run) => run.id}
-							minWidth={0}
-							columns={[
-								{
-									key: "phase",
-									label: "Attempt",
-									primary: true,
-									render: (run) => (
-										<div className="row-actions">
-											<Tag tone="outline">{run.phase}</Tag>
-											<span>#{run.attempt}</span>
-										</div>
-									),
-								},
-								{
-									key: "status",
-									label: "Status",
-									nowrap: true,
-									render: (run) => <StatusTag status={run.status} />,
-								},
-								{
-									key: "worker",
-									label: "Worker",
-									render: (run) => <code className="mono">{shortSHA(run.worker_id, 8)}</code>,
-								},
-								{
-									key: "started",
-									label: "Started",
-									nowrap: true,
-									render: (run) => <Time value={run.started_at} />,
-								},
-								{
-									key: "detail",
-									label: "Errors / cancellation",
-									render: (run) =>
-										run.errors.length > 0 ? (
-											<span className="muted">{run.errors.map((e) => e.message).join("; ")}</span>
-										) : run.cancellation_reason ? (
-											<span className="muted">{run.cancellation_reason}</span>
-										) : (
-											<span className="muted">—</span>
-										),
-								},
-							]}
-						/>
-					)}
-				</Card>
-			)}
-
-			{activeTab === "workers" && (
-				<Card
-					title="Isolated update workers"
-					sub="External Renovate worker registrations authenticating via hexu_updateworker_* bearer tokens"
-					foot="Plan phases run credential-free; apply phases require exact plan_digest approval with automerge disabled."
-				>
-					{canAdmin && (
-						<div className="pad stack-sm">
-							<form
-								className="inline-controls"
-								onSubmit={(event) => {
-									event.preventDefault();
-									if (workerName.trim()) createWorker.mutate();
-								}}
-							>
-								<input
-									className="input w-64 max-w-full"
-									type="text"
-									value={workerName}
-									onChange={(event) => setWorkerName(event.target.value)}
-									placeholder="renovate-isolated-01"
-									aria-label="Update worker name"
-								/>
-								<select
-									className="input"
-									aria-label="Worker phase capabilities"
-									value={workerScope}
-									onChange={(event) => setWorkerScope(event.target.value as "plan" | "plan,apply")}
-								>
-									<option value="plan">plan only (no PR write)</option>
-									<option value="plan,apply">plan + approved apply</option>
-								</select>
-								<Button
-									type="submit"
-									variant="primary"
-									size="sm"
-									disabled={workerName.trim().length < 2 || createWorker.isPending}
-								>
-									<Wrench size={13} strokeWidth={1.8} aria-hidden="true" />
-									{createWorker.isPending ? "Registering…" : "Register worker"}
-								</Button>
-							</form>
-							{issuedWorkerToken && (
-								<div className="secret">
-									<div className="secret-row">
-										<span>Worker token (shown once, store in external worker environment):</span>
-										<CopyButton value={issuedWorkerToken} label="Copy token" />
-									</div>
-									<code data-testid="update-worker-token">{issuedWorkerToken}</code>
-								</div>
-							)}
-						</div>
-					)}
-
-					{workers.length === 0 ? (
-						<EmptyState
-							title="No update workers registered"
-							hint="Register an isolated worker above to let external Renovate containers claim dry-run plans."
-						/>
-					) : (
-						<Table<UpdateWorker>
-							rows={workers}
-							rowKey={(w) => w.id}
-							minWidth={0}
-							columns={[
-								{
-									key: "name",
-									label: "Worker",
-									primary: true,
-									render: (w) => (
-										<>
-											<div className="cell-main">{w.name}</div>
-											<div className="cell-sub mono">{w.token_prefix}…</div>
-										</>
-									),
-								},
-								{
-									key: "status",
-									label: "Status",
-									nowrap: true,
-									render: (w) => <StatusTag status={w.status} />,
-								},
-								{
-									key: "phases",
-									label: "Phases",
-									render: (w) => (
-										<div className="row-actions">
-											{workerPhases(w.capabilities).map((p) => (
-												<Tag key={p} tone="outline">
-													{p}
-												</Tag>
-											))}
-										</div>
-									),
-								},
-								{
-									key: "seen",
-									label: "Last heartbeat",
-									nowrap: true,
-									render: (w) => <Time value={w.last_seen_at} />,
-								},
-								{
-									key: "actions",
-									label: "Actions",
-									hideLabel: true,
-									align: "right",
-									render: (w) =>
-										canAdmin && w.status !== "disabled" ? (
-											<Button
-												size="sm"
-												variant="danger"
-												disabled={disableWorker.isPending}
-												onClick={() => disableWorker.mutate(w.id)}
-											>
-												Disable
-											</Button>
-										) : null,
-								},
-							]}
-						/>
-					)}
-				</Card>
-			)}
-
-			{activeTab === "workers" && (
-				<Card
-					title="Brokered credential grants"
-					sub="Secret-free audit log of per-attempt short-lived repository tokens (revoked automatically on completion, cancel, or expiry)"
-					testId="credential-grants-card"
-				>
-					{grantsQuery.error ? (
-						<div className="pad">
-							<Notice tone="err">{apiErrorMessage(grantsQuery.error)}</Notice>
-						</div>
-					) : credentialGrants.length === 0 ? (
-						<EmptyState
-							title="No brokered credential grants yet"
-							hint="Ephemeral GitHub installation tokens minted for approved apply runs or brokered scans appear here without token material."
-						/>
-					) : (
-						<Table<CredentialGrant>
-							rows={credentialGrants}
-							rowKey={(g) => g.id}
-							minWidth={0}
-							columns={[
-								{
-									key: "repo",
-									label: "Repository",
-									primary: true,
-									render: (g) => (
-										<>
-											<div className="cell-main">{g.repository}</div>
-											<div className="cell-sub mono">
-												{g.provider} · run {shortSHA(g.run_id, 8)}
-											</div>
-										</>
-									),
-								},
-								{
-									key: "mode",
-									label: "Worker & mode",
-									nowrap: true,
-									render: (g) => (
-										<div className="row-actions">
-											<Tag tone="outline">{g.worker_kind}</Tag>
-											<Tag tone="outline">{g.credential_mode}</Tag>
-										</div>
-									),
-								},
-								{
-									key: "permissions",
-									label: "Scoped permissions",
-									render: (g) => (
-										<div className="row-actions">
-											{Object.entries(g.permissions).map(([scope, level]) => (
-												<Tag key={scope} tone="outline">
-													{scope}: {level}
-												</Tag>
-											))}
-										</div>
-									),
-								},
-								{
-									key: "state",
-									label: "Status",
-									nowrap: true,
-									render: (g) => (
-										<Tag tone={g.revoked_at ? "outline" : "live"} dot>
-											{g.revoked_at ? g.revoke_reason || "revoked" : "active"}
-										</Tag>
-									),
-								},
-								{
-									key: "expires",
-									label: "Expires",
-									nowrap: true,
-									render: (g) => <Time value={g.expires_at} />,
 								},
 							]}
 						/>

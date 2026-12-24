@@ -1,5 +1,5 @@
 [Unit]
-Description=HEXU agent worker
+Description=Parcelot agent worker
 After=network.target hexu-api.service
 Wants=hexu-api.service
 

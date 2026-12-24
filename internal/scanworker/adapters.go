@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/dvorinka/hexu/internal/scancontract"
-	"github.com/dvorinka/hexu/internal/scanner/evidence"
-	"github.com/dvorinka/hexu/internal/scanner/grypescanner"
-	"github.com/dvorinka/hexu/internal/scanner/osvscanner"
-	"github.com/dvorinka/hexu/internal/scanner/syftscanner"
-	"github.com/dvorinka/hexu/internal/scanner/trivyscanner"
+	"github.com/dvorinka/parcelot/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
+	"github.com/dvorinka/parcelot/internal/scanner/grypescanner"
+	"github.com/dvorinka/parcelot/internal/scanner/osvscanner"
+	"github.com/dvorinka/parcelot/internal/scanner/syftscanner"
+	"github.com/dvorinka/parcelot/internal/scanner/trivyscanner"
 )
 
 // scanAdapter is the worker's minimal executable-adapter boundary. Adapters

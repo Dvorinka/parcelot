@@ -1,5 +1,178 @@
 # Changelog
 
+
+## v2.0.0 (2026-12-24)
+
+### Added
+- Production queue context: deployment environments extracted from Compose and
+  Kubernetes configuration now project onto findings and package groups
+  (`environments` + `production`), so the Vulnerabilities API and UI can filter
+  by production/staging/development/unknown and sort production first.
+- Parcelot rebrand across docs, UI copy, OpenAPI descriptions, CLI/MCP
+  metadata and deployment guidance. `PARCELOT_*` environment variables are
+  preferred with legacy `HEXU_*` fallback; new API, worker and SCIM tokens use
+  `parcelot_` prefixes while legacy `hexu_*` tokens remain valid until expiry;
+  `.parcelot.yml` is preferred with `.hexu.yml` fallback. Compatibility
+  identifiers (stored `hexu.*.v1` contracts, `HEXU-*` rule ids, `cmd/hexu*`
+  paths, cookies, MCP tool names, applied migrations, `X-Hexu-*` headers,
+  Prometheus `hexu_*` metrics, `NOTIFY hexu_jobs`, notification payload
+  contracts, `hexu/security/` / `hexu/deps/` branch prefixes, SBOM metadata
+  namespaces and Helm/Compose names) stay valid.
+- Upgrade confidence facts: `GET /api/v1/upgrade-confidence` returns semver
+  distance, cached public-registry target release age (fetched boundedly on
+  miss) and same-upgrade PR/merge evidence from other tracked repositories,
+  with unknown values shown explicitly. The repository board inspector and
+  Updates inbox candidate list display these facts without an invented score.
+- Confidence-facts follow-up: release-age lookups now cover Pub (`pub.dev`
+  `versions[].published`) and Maven Central (Search Maven timestamps) alongside
+  the other registries, with fake-transport tests and live endpoint checks.
+  Playwright `confidence-facts.spec.ts` verifies ConfidenceFacts on the board
+  inspector and Updates inbox at 1440/390 in ink/paper, including explicit
+  unknown-release and no-merged/PR-opened wording.
+- Incremental monorepo scans: `parcelot ci scan --incremental prior.json`
+  records per-file SHA-256 digests in reports and reuses prior packages and
+  parser warnings for unchanged dependency files/workspaces, rescans changed
+  workspaces, and proves identical normalized results to a full scan on the
+  pinned real-world corpus before and after a lockfile change. Parser-corpus CI workflow run 51646525007 is green on d26e524 and the integrated T-26 commits.
+- Where it runs: Docker Compose and Kubernetes configuration files are parsed
+  during inventory into deployments and environments (production, staging,
+  development, unknown) and linked to resolved registry image digests by
+  digest or repository:tag. `GET /api/v1/deployments` lists production first,
+  and registry image rows show their environments and workloads with
+  production-linked digests first.
+- Ownership: Parcelot reads repository CODEOWNERS files during inventory,
+  resolves an owner for every finding (falling back to the repository owner),
+  shows it in the findings and scan tables, and lets notification rules route
+  scan and alert events by owner.
+- Missing UI controls now have confirm, pending, success and honest error
+  states: publish a policy gate from the project verdict card, disable a scan
+  worker from Jobs fleet, capture a posture snapshot from the overview trends
+  card, and save/enable/disable project scan schedules.
+- Lockfile regeneration now opens draft pull requests and is proven end to
+  end against real fixture git repositories and a fixture forge for Bundler,
+  Composer, NuGet and Pub; manager failures leave no PR and forge rejection
+  fails without a merged branch.
+- Lockfile regeneration now covers Bundler (`bundle lock --update`),
+  Composer (`composer update --with-dependencies --no-install --no-scripts`),
+  NuGet (`dotnet restore --force-evaluate`) and Pub (`dart pub upgrade`),
+  with Gemfile, composer.json, pubspec.yaml and .csproj patchers and .csproj
+  discovery for packages.lock.json, run only in the isolated update worker.
+- Settings, Integrations, Notifications and Jobs now share a left
+  sub-navigation: Integrations sections, Notification sections, Jobs queue and
+  telemetry lanes, and the existing Settings navigation, with the old tab
+  strips and stat row gone and all API-backed actions retained.
+- Updates and Agents now open on approval inboxes. Proposed update requests
+  and proposed agent tasks appear as parcels with diffs, risk wording, proposal
+  steps and approve/reject actions; Planning, Workers, History and Tasks keep
+  their existing API-backed flows.
+- Intelligence now leads with what is exploited: when no feed is synced the
+  getting-started feed grid is the whole page, with the first idle feed as the
+  coral next action; once feeds are synced the Exploited & matched tab defaults
+  to KEV when exploited matches exist and source cards live under Sources &
+  mirrors.
+- Scan detail now tells the story of what ran: a live-number headline and
+  four steps for what was read, what could not be read, what was found and
+  what changed since the previous scan, while keeping the findings, packages,
+  new/resolved evidence views, SBOM downloads and raw artifacts card.
+- Bitbucket Cloud/Data Center and Azure DevOps connections now support
+  automated writes: fix pull requests (branch creation, file commits, PR
+  create/update/close, comments, branch deletion) and commit status / policy
+  gate publishing (as commit statuses). Bitbucket Cloud also supports tracking
+  issues; hosts without an issue tracker (Bitbucket Data Center, Azure DevOps)
+  return `409 provider_write_unsupported` for issue writes.
+- Projects tiles now carry a wider 160x100 thumb of each repository's own
+  map with 2px parcel gaps and the coral block for its best next upgrade, plus
+  end-to-end coverage for the tile grid, filters, search and keyboard focus.
+- Project detail now leads with the repository's own zoomed board beside
+  the latest scan verdict (status, branch, coverage, critical/high counts and
+  policy). Tabs are Fixes, Packages, Scans, Automation and Settings; Fixes
+  lists vulnerable packages with severity and fix links, Packages holds
+  normalized dependencies and scan input files, and scan history plus
+  inventory sync metadata live in their own tabs.
+- The Dependencies page now groups the index by package identity. Ecosystem
+  blocks act as the filter, each row shows the package's versions as segments
+  sized by the repositories using them (with advisories in brackets), and a
+  single search field plus a Filters menu replaces the old toolbar. Opening a
+  package lists every version with its repositories and advisories. The new
+  `GET /api/v1/dependency-packages` endpoint serves the grouped view with live
+  package, sprawl and ecosystem counts.
+- The Vulnerabilities page now leads with one filter bar instead of seven
+  dropdowns: search, severity toggles, a Filters menu (ecosystem, dependency
+  scope, reachability, repository, intelligence source, PR status, sort, quick
+  toggles, saved triage presets and keyboard help) and removable active-filter
+  chips. The table starts above the fold at 1440x900 and the layout collapses
+  to a bottom sheet at 390px, with the One at a time deck unchanged.
+- The public site now shows an interactive gallery of real screenshots captured
+  from the seeded database (overview board, project detail, scan evidence) with
+  keyboard tabs and a lightbox preview, and its scripts load from external
+  `welcome.js` so the control-plane CSP allows the knight, plan, file lookup and
+  offline interactions. `/docs` is a public offline-searchable documentation
+  browser over the repository markdown with category navigation, article table
+  of contents, previous/next links, theme toggle and `/` search focus.
+- `scripts/check-version` runs inside `scripts/verify` and fails when the build
+  version, README schema ceiling, production Compose tags or Node runtime pin
+  drift across buildinfo, the web package, Dockerfile, Helm chart, workflows
+  and migrations. Docker builds now use Node 24, matching CI and the README.
+- The overview first-run flow is now a live four-step guide (connect a
+  provider, choose repositories, first scan, sync feeds) beside the calm
+  knight. Each step checks itself off from real state, and Quick OSV Scan is
+  the default first scan with no worker required, including repositories that
+  only have an uploaded dependency scan.
+- A `v*` release workflow publishes Linux/macOS `amd64`/`arm64` binary
+  archives containing the CLI, API, scan/update/agent workers, sandbox helper
+  and MCP server, plus `SHA256SUMS`, `install.sh` and a keyless Sigstore
+  signature. The composite Action downloads and checksum-verifies the release
+  binary, and the README documents the clean-machine install command.
+- A `v*` release workflow publishes multi-arch (`amd64`/`arm64`) GHCR images
+  for the API, scan worker, update worker and agent worker with SBOM and
+  provenance. Helm and production Compose default to those published images, so
+  installs need no local source build (`PARCELOT_VERSION` overrides the tag).
+- Added nightly and release-tag runtime verification workflow; sandbox
+  probes now fail the run if any probe is skipped.
+- HEXU is now **Parcelot**: new name, knight mark, palette, type, navigation and
+  sign-in. Dark is the default theme. Technical identifiers are unchanged.
+- The overview is now the board: a zoomable map of every vulnerable package. Shade it
+  by severity, upgrade size or where it runs, collect upgrades on a plan, then open
+  them as pull requests or lockfile updates. It replaces the Priority fixes list.
+- The sidebar closes to icons (button or Ctrl/Cmd+B) and remembers the choice.
+- Agent documentation rebuilt around one task queue; old plans are in `docs/archive/`.
+
+### Changed
+- Dead stylesheet rules from the old look (`posture-*`, `onboarding-*`,
+  `sev-dot`, `facet-strip`, unused `pn-*` utilities) are removed, `brand.css`
+  is merged into `index.css` in the same cascade order, and facet-chip
+  accessible names carry their count separator; no live selector was removed.
+- `internal/api/handlers_automation.go` (2,945 lines) is split by concern into
+  eight `handlers_automation_*.go` files, largest 503 lines, with no behaviour
+  change.
+
+### Fixed
+- Accessibility pass: axe checks now run in the e2e suite across every
+  authenticated route plus `/welcome` and `/docs` at 1440/390 with zero
+  serious or critical violations. SlideDrawer and the command palette trap
+  and restore focus, accessible names match visible labels, contrast and
+  landmarks are fixed, scrollable docs regions are keyboard focusable and
+  keyboard-only navigation is covered.
+- CI uploads from a non-default branch or detached tag now return a posture
+  explanation, print why the scan did not count (and how to fix it) in the CLI
+  and Markdown summary, and show "Latest scan is from branch X; posture follows
+  Y" on the project page.
+- The real-world parser corpus (`scripts/verify-parser-corpus`, weekly CI) now
+  checks commit-pinned, SHA-256-verified lockfiles across all nine package
+  ecosystems. Yarn Classic `@npm:` aliases resolve the real package, NuGet
+  `packages.lock.json` accepts the standard `resolved` field across multiple
+  target frameworks, and Maven resolves parent properties,
+  `dependencyManagement` and multi-module POMs together.
+- Corrupt or unreadable dependency files now carry structured coverage in
+  `hexu.ciscan.v1` and CI uploads; an incomplete lockfile fails the gate (unless
+  `allow_incomplete: true` in `.hexu.yml`) and is shown as incomplete instead of
+  clean on the board, project detail, project tiles and scan detail (migration `0056`).
+- Multi-platform `Gemfile.lock` files were discarded, hiding every RubyGems finding.
+- Dart/Pub packages were never checked against OSV.
+- `/vulnerabilities` crashed on a cold load. `react/rules-of-hooks` now runs in lint.
+- SAML providers now appear on the sign-in page.
+- The dependency index accepts NuGet, Pub, Docker, GitHub Actions and Terraform.
+
 ## v1.0.0 (2026-12-15)
 
 Phases 8-10 shipped on database migrations `0047`..`0052` (schema

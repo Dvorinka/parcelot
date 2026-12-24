@@ -12,7 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/agentcontract"
+	"github.com/dvorinka/parcelot/internal/agentcontract"
 )
 
 func TestAgentTaskLifecycleCapabilitiesLeaseAndACLDB(t *testing.T) {

@@ -1,4 +1,4 @@
-// Package api is HEXU's control-plane HTTP surface.
+// Package api is Parcelot's control-plane HTTP surface.
 package api
 
 import (
@@ -11,13 +11,13 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	"github.com/dvorinka/hexu/internal/artifacts"
-	"github.com/dvorinka/hexu/internal/buildinfo"
-	"github.com/dvorinka/hexu/internal/config"
-	"github.com/dvorinka/hexu/internal/github"
-	"github.com/dvorinka/hexu/internal/secrets"
-	"github.com/dvorinka/hexu/internal/store"
-	"github.com/dvorinka/hexu/internal/telemetry"
+	"github.com/dvorinka/parcelot/internal/artifacts"
+	"github.com/dvorinka/parcelot/internal/buildinfo"
+	"github.com/dvorinka/parcelot/internal/config"
+	"github.com/dvorinka/parcelot/internal/github"
+	"github.com/dvorinka/parcelot/internal/secrets"
+	"github.com/dvorinka/parcelot/internal/store"
+	"github.com/dvorinka/parcelot/internal/telemetry"
 )
 
 // Server owns API dependencies and routing.
@@ -136,7 +136,7 @@ func (s *Server) activeTracer() *telemetry.Tracer {
 	if tr := s.tracer.Load(); tr != nil {
 		return tr
 	}
-	return telemetry.NewDisabled("hexu-api", buildinfo.Current().Version, "development")
+	return telemetry.NewDisabled("parcelot-api", buildinfo.Current().Version, "development")
 }
 
 func (s *Server) buildRouter() *gin.Engine {
@@ -249,6 +249,7 @@ func (s *Server) buildRouter() *gin.Engine {
 		authed.GET("/teams/:id", s.getTeam)
 		authed.GET("/projects", s.listProjects)
 		authed.GET("/dependency-index", s.dependencyIndex)
+		authed.GET("/dependency-packages", s.dependencyPackages)
 		authed.GET("/projects/:id/inventory", s.requireProjectPermission("read"), s.projectInventory)
 		authed.GET("/projects/:id/inventory/snapshots", s.requireProjectPermission("read"), s.projectInventorySnapshots)
 		authed.GET("/projects/:id/dependency-diff", s.requireProjectPermission("read"), s.projectDependencyDiff)
@@ -269,6 +270,7 @@ func (s *Server) buildRouter() *gin.Engine {
 		authed.GET("/update-workers", s.listUpdateWorkers)
 		authed.GET("/update-requests", s.listUpdateRequests)
 		authed.GET("/update-requests/:id", s.getUpdateRequest)
+		authed.GET("/upgrade-confidence", s.getUpgradeConfidence)
 		authed.GET("/agent-workers", s.listAgentWorkers)
 		authed.GET("/agent-tasks", s.listAgentTasks)
 		authed.GET("/agent-tasks/:id", s.getAgentTask)
@@ -325,6 +327,7 @@ func (s *Server) buildRouter() *gin.Engine {
 		authed.GET("/connections", s.listConnections)
 		authed.GET("/connections/registries", s.listRegistryConnections)
 		authed.GET("/connections/registries/:id/images", s.listRegistryImages)
+		authed.GET("/deployments", s.listDeployments)
 		authed.GET("/oauth/providers", s.listOAuthProviders)
 		authed.GET("/github-app/status", s.githubAppStatus)
 
@@ -417,6 +420,9 @@ func (s *Server) buildRouter() *gin.Engine {
 		r.Static("/assets", s.Cfg.WebDir+"/assets")
 		r.StaticFile("/favicon.svg", s.Cfg.WebDir+"/favicon.svg")
 		r.StaticFile("/theme.js", s.Cfg.WebDir+"/theme.js")
+		r.StaticFile("/welcome", s.Cfg.WebDir+"/welcome.html")
+		r.StaticFile("/welcome.js", s.Cfg.WebDir+"/welcome.js")
+		r.Static("/screens", s.Cfg.WebDir+"/screens")
 		r.NoRoute(func(c *gin.Context) {
 			c.File(s.Cfg.WebDir + "/index.html")
 		})
@@ -435,7 +441,7 @@ func (s *Server) internalError(c *gin.Context, err error) {
 }
 
 func (s *Server) health(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"ok": true, "service": "hexu", "started_at": s.Started})
+	c.JSON(http.StatusOK, gin.H{"ok": true, "service": "parcelot", "started_at": s.Started})
 }
 
 func (s *Server) ready(c *gin.Context) {
@@ -449,7 +455,7 @@ func (s *Server) ready(c *gin.Context) {
 func (s *Server) meta(c *gin.Context) {
 	info := buildinfo.Current()
 	c.JSON(http.StatusOK, gin.H{
-		"name":     "HEXU",
+		"name":     "Parcelot",
 		"version":  info.Version,
 		"commit":   info.ShortCommit,
 		"built_at": info.BuildTime,

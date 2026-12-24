@@ -20,7 +20,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/updatecontract"
+	"github.com/dvorinka/parcelot/internal/updatecontract"
 )
 
 func testWorkEnvelope(phase updatecontract.Phase, grouping updatecontract.GroupingPolicy, policy json.RawMessage) updatecontract.WorkEnvelope {

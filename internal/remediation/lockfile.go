@@ -10,7 +10,7 @@ import (
 
 // LockfileGate reports the lockfile that a manifest-only bump of a dependency
 // found at sourcePath would leave stale, and the command that regenerates it.
-// HEXU cannot run package managers in the control plane, so a pull request
+// Parcelot cannot run package managers in the control plane, so a pull request
 // that edits only the manifest either fails frozen installs (npm ci, pnpm,
 // yarn --immutable, go build -mod=readonly, cargo --locked) or keeps the
 // vulnerable version installed.
@@ -49,6 +49,14 @@ func LockfileGate(sourcePath string) (lockfile, regenerate string, stale bool) {
 		return clean, "pipenv lock", true
 	case "gradle.lockfile":
 		return clean, "gradle dependencies --write-locks", true
+	case "gemfile.lock":
+		return clean, "bundle lock --update", true
+	case "composer.lock":
+		return clean, "composer update --with-dependencies --no-install --no-scripts", true
+	case "pubspec.lock":
+		return clean, "dart pub upgrade", true
+	case "packages.lock.json", "paket.lock":
+		return clean, "dotnet restore --force-evaluate", true
 	}
 	return "", "", false
 }
@@ -93,6 +101,15 @@ func RegenCommands(ecosystem, sourcePath, packageName, targetVersion string) ([]
 		return [][]string{{"pdm", "lock"}}, lockfileSibling(sourcePath, "pdm.lock"), true
 	case base == "pipfile.lock":
 		return [][]string{{"pipenv", "lock"}}, lockfileSibling(sourcePath, "Pipfile.lock"), true
+	case base == "gemfile.lock" || base == "gemfile" || eco == "rubygems" || eco == "gem" || eco == "bundler":
+		return [][]string{{"bundle", "lock", "--update"}}, lockfileSibling(sourcePath, "Gemfile.lock"), true
+	case base == "composer.lock" || base == "composer.json" || eco == "composer" || eco == "packagist":
+		return [][]string{{"composer", "update", "--with-dependencies", "--no-install", "--no-scripts"}}, lockfileSibling(sourcePath, "composer.lock"), true
+	case base == "pubspec.lock" || base == "pubspec.yaml" || eco == "pub":
+		return [][]string{{"dart", "pub", "upgrade"}}, lockfileSibling(sourcePath, "pubspec.lock"), true
+	case base == "packages.lock.json" || base == "paket.lock" || eco == "nuget" ||
+		strings.HasSuffix(base, ".csproj") || strings.HasSuffix(base, ".fsproj") || strings.HasSuffix(base, ".vbproj"):
+		return [][]string{{"dotnet", "restore", "--force-evaluate"}}, lockfileSibling(sourcePath, "packages.lock.json"), true
 	}
 	return nil, "", false
 }
@@ -121,6 +138,7 @@ func lockfileSibling(sourcePath, name string) string {
 var DirectPatchBasenames = []string{
 	"package.json", "cargo.toml", "pyproject.toml", "pom.xml",
 	"libs.versions.toml", "build.gradle", "build.gradle.kts", "requirements.in",
+	"gemfile", "composer.json", "pubspec.yaml",
 }
 
 // PRBlocker describes known limitations visible in the scan source alone.
@@ -132,10 +150,11 @@ func PRBlocker(sourcePath string) string {
 	}
 	base := strings.ToLower(path.Base(strings.TrimSpace(sourcePath)))
 	if slices.Contains(DirectPatchBasenames, base) ||
-		(strings.HasPrefix(base, "requirements") && strings.HasSuffix(base, ".txt")) {
+		(strings.HasPrefix(base, "requirements") && strings.HasSuffix(base, ".txt")) ||
+		strings.HasSuffix(base, ".csproj") || strings.HasSuffix(base, ".fsproj") || strings.HasSuffix(base, ".vbproj") {
 		return ""
 	}
-	return "HEXU does not patch this dependency file directly"
+	return "Parcelot does not patch this dependency file directly"
 }
 
 // IsGoModuleSource reports whether sourcePath is a Go module manifest or

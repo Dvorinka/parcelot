@@ -9,7 +9,7 @@
 Exports contain only evidence already persisted from digest-verified scanner output:
 
 - package name, version, ecosystem, and exact Package URL;
-- source manifest/lockfile path, source type, and dependency groups (as HEXU namespaced properties in CycloneDX, or structured `comment` metadata in SPDX);
+- source manifest/lockfile path, source type, and dependency groups (as Parcelot namespaced properties in CycloneDX, or structured `comment` metadata in SPDX);
 - scan request/run IDs, normalized-output digest, evidence schema, completion timestamp, and scanner engine/version in metadata.
 
 Neither format invents licenses, copyright holders, hashes, dependency graph edges, or vulnerability statements. In SPDX 2.3, unverified `downloadLocation`, `licenseConcluded`, `licenseDeclared`, and `copyrightText` remain `"NOASSERTION"`, and `filesAnalyzed` is `false`. Repeated exports of the same scan evidence are byte-identical (`urn:uuid` serial / namespace derived deterministically from `normalized_sha256`).
@@ -25,7 +25,7 @@ vulnerability-relevant metadata) without inventing values the evidence does
 not contain: absent fields stay `NOASSERTION`/omitted rather than fabricated.
 Creator strings stamp the dynamic build identity from
 `internal/buildinfo.Current()` (ldflags `Version`/`Commit`/`BuildTime` with
-Go VCS fallback), e.g. `Tool: HEXU-0.3.0`, so exports from different builds
+Go VCS fallback), e.g. `Tool: PARCELOT-2.0.0`, so exports from different builds
 are distinguishable and reproducible per evidence set.
 
 Truncated evidence, package-count mismatches, missing package identity, missing engine provenance, non-succeeded scans, and absent evidence are rejected. All endpoints are authenticated and organization-scoped; scan evidence remains immutable.

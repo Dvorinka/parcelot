@@ -1,4 +1,4 @@
-name: "HEXU Security Scan"
+name: "Parcelot Security Scan"
 description: "Dual-mode dependency, OSV vulnerability, secret, and Dockerfile/Actions/Kubernetes scanner with CycloneDX/SPDX SBOM, SARIF, and OpenVEX gates."
 branding:
   icon: "shield"
@@ -22,15 +22,15 @@ inputs:
     required: false
     default: ""
   upload:
-    description: "Upload normalized scan evidence and redacted observations to a HEXU server"
+    description: "Upload normalized scan evidence and redacted observations to a Parcelot server"
     required: false
     default: "false"
   url:
-    description: "HEXU control-plane base URL (required when upload=true)"
+    description: "Parcelot control-plane base URL (required when upload=true)"
     required: false
     default: ""
   token:
-    description: "HEXU API token with write scope (required when upload=true)"
+    description: "Parcelot API token with write scope (required when upload=true)"
     required: false
     default: ""
   repo:
@@ -38,7 +38,7 @@ inputs:
     required: false
     default: ""
   project-id:
-    description: "Existing HEXU project UUID override"
+    description: "Existing Parcelot project UUID override"
     required: false
     default: ""
   vex:
@@ -46,7 +46,7 @@ inputs:
     required: false
     default: ""
   baseline:
-    description: "Path to baseline HEXU JSON report or SARIF file"
+    description: "Path to baseline Parcelot JSON report or SARIF file"
     required: false
     default: ""
   only-new:
@@ -66,21 +66,21 @@ inputs:
     required: false
     default: "cyclonedx"
   json:
-    description: "Output canonical HEXU JSON report path"
+    description: "Output canonical Parcelot JSON report path"
     required: false
     default: ""
   upload-sarif:
     description: "Upload generated SARIF file to GitHub Code Scanning"
     required: false
     default: "false"
-  go-version:
-    description: "Go toolchain version when building hexu CLI from action checkout"
+  version:
+    description: "Parcelot release tag to download (for example v2.0.0). Defaults to the action ref when it is a v* tag, otherwise latest"
     required: false
-    default: "1.27.4"
+    default: ""
 
 outputs:
   exit-code:
-    description: "HEXU CLI exit code (0 pass, 2 policy gate failed, 1 execution error)"
+    description: "Parcelot CLI exit code (0 pass, 2 policy gate failed, 1 execution error)"
     value: ${{ steps.scan.outputs.exit-code }}
   sarif-file:
     description: "Path to generated SARIF 2.1.0 report when requested"
@@ -92,20 +92,57 @@ outputs:
 runs:
   using: "composite"
   steps:
-    - name: Set up Go for HEXU CLI
-      uses: actions/setup-go@v6
-      with:
-        go-version: ${{ inputs.go-version }}
-
-    - name: Build hexu CLI
+    - name: Download Parcelot CLI
       shell: bash
       env:
-        ACTION_PATH: ${{ github.action_path }}
+        INPUT_VERSION: ${{ inputs.version }}
+        ACTION_REF: ${{ github.action_ref }}
       run: |
-        mkdir -p "${RUNNER_TEMP}/hexu-bin"
-        (cd "${ACTION_PATH}" && go build -o "${RUNNER_TEMP}/hexu-bin/hexu" ./cmd/hexu)
+        set -euo pipefail
+        os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+        case "$os" in
+          linux|darwin) ;;
+          *) echo "unsupported operating system: $os" >&2; exit 1 ;;
+        esac
+        arch="$(uname -m)"
+        case "$arch" in
+          x86_64|amd64) arch="amd64" ;;
+          arm64|aarch64) arch="arm64" ;;
+          *) echo "unsupported architecture: $arch" >&2; exit 1 ;;
+        esac
+        version="${INPUT_VERSION}"
+        if [ -z "$version" ]; then
+          case "${ACTION_REF:-}" in
+            v*) version="${ACTION_REF}" ;;
+            *) version="latest" ;;
+          esac
+        fi
+        if [ "$version" = "latest" ]; then
+          base="https://github.com/Dvorinka/parcelot/releases/latest/download"
+        else
+          case "$version" in v*) ;; *) version="v${version}" ;; esac
+          base="https://github.com/Dvorinka/parcelot/releases/download/${version}"
+        fi
+        asset="parcelot_${os}_${arch}.tar.gz"
+        mkdir -p "${RUNNER_TEMP}/parcelot-bin"
+        curl -fsSL "${base}/${asset}" -o "${RUNNER_TEMP}/${asset}"
+        curl -fsSL "${base}/SHA256SUMS" -o "${RUNNER_TEMP}/SHA256SUMS"
+        expected="$(awk -v file="$asset" '$2 == file { print $1 }' "${RUNNER_TEMP}/SHA256SUMS")"
+        if [ -z "$expected" ]; then echo "release checksum for ${asset} not found" >&2; exit 1; fi
+        if command -v sha256sum >/dev/null 2>&1; then
+          printf '%s  %s\n' "$expected" "${RUNNER_TEMP}/${asset}" | sha256sum -c -
+        else
+          actual="$(shasum -a 256 "${RUNNER_TEMP}/${asset}" | awk '{ print $1 }')"
+          if [ "$actual" != "$expected" ]; then echo "checksum mismatch for ${asset}" >&2; exit 1; fi
+        fi
+        member="parcelot"
+        if tar -tzf "${RUNNER_TEMP}/${asset}" | grep -x './parcelot' >/dev/null; then
+          member="./parcelot"
+        fi
+        tar -xzf "${RUNNER_TEMP}/${asset}" -C "${RUNNER_TEMP}/parcelot-bin" "$member"
+        chmod 0755 "${RUNNER_TEMP}/parcelot-bin/parcelot"
 
-    - name: Run HEXU CI scan
+    - name: Run Parcelot CI scan
       id: scan
       shell: bash
       env:
@@ -114,8 +151,8 @@ runs:
         INPUT_OFFLINE: ${{ inputs.offline }}
         INPUT_OSV_URL: ${{ inputs.osv-url }}
         INPUT_UPLOAD: ${{ inputs.upload }}
-        HEXU_URL: ${{ inputs.url }}
-        HEXU_TOKEN: ${{ inputs.token }}
+        PARCELOT_URL: ${{ inputs.url }}
+        PARCELOT_TOKEN: ${{ inputs.token }}
         INPUT_REPO: ${{ inputs.repo }}
         INPUT_PROJECT_ID: ${{ inputs.project-id }}
         INPUT_VEX: ${{ inputs.vex }}
@@ -141,7 +178,7 @@ runs:
         if [ -n "${INPUT_JSON}" ]; then args+=(--json "${INPUT_JSON}"); fi
 
         set +e
-        "${RUNNER_TEMP}/hexu-bin/hexu" "${args[@]}"
+        "${RUNNER_TEMP}/parcelot-bin/parcelot" "${args[@]}"
         rc=$?
         set -e
         echo "exit-code=${rc}" >> "${GITHUB_OUTPUT}"

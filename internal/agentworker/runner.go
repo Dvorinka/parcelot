@@ -16,11 +16,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/agentcontract"
-	"github.com/dvorinka/hexu/internal/inventory"
+	"github.com/dvorinka/parcelot/internal/agentcontract"
+	"github.com/dvorinka/parcelot/internal/inventory"
 )
 
-// Runner polls HEXU for agent work and executes providers inside isolated disposable directories.
+// Runner polls Parcelot for agent work and executes providers inside isolated disposable directories.
 type Runner struct {
 	cfg      Config
 	client   *Client
@@ -31,7 +31,7 @@ type Runner struct {
 // NewRunner constructs an isolated remediation agent worker runtime.
 func NewRunner(cfg Config, logger *log.Logger) (*Runner, error) {
 	if logger == nil {
-		logger = log.New(os.Stderr, "hexu-agent-worker: ", log.LstdFlags|log.LUTC)
+		logger = log.New(os.Stderr, "parcelot-agent-worker: ", log.LstdFlags|log.LUTC)
 	}
 	provider, err := NewProvider(cfg)
 	if err != nil {
@@ -45,7 +45,7 @@ func NewRunner(cfg Config, logger *log.Logger) (*Runner, error) {
 	}, nil
 }
 
-// Serve polls HEXU until cancelled (or executes one iteration when Config.Once is set).
+// Serve polls Parcelot until cancelled (or executes one iteration when Config.Once is set).
 func (r *Runner) Serve(ctx context.Context) error {
 	for {
 		claimed, err := r.RunOnce(ctx)

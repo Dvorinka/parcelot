@@ -17,8 +17,6 @@ import {
 	PageLoading,
 	Pager,
 	Segmented,
-	Stat,
-	Stats,
 	StatusTag,
 	Table,
 	Tag,
@@ -176,16 +174,18 @@ export function SBOMPage() {
 
 	if (catalog.isLoading && !catalog.data) return <PageLoading />;
 
-	const syftCount = summary?.syft_count ?? 0;
-	const osvCount = summary?.dependency_scan_count ?? 0;
 	const projectsCovered = summary?.projects_covered ?? 0;
 	const anyFilter = projectID !== "" || scanType !== "" || debouncedSearch !== "" || !latestOnly;
 
 	return (
 		<>
 			<PageHeader
-				title="SBOM"
-				desc="CycloneDX 1.6 and SPDX 2.3 software bills of materials."
+				title={
+					summary
+						? `${(summary.total ?? total).toLocaleString()} bills of materials across ${projectsCovered.toLocaleString()} repositories.`
+						: "Bills of materials for every repository."
+				}
+				desc="Each one is built from a verified scan. The same scan always gives the same file, so auditors can compare them."
 				actions={
 					<div className="actions-row">
 						{canOperate && (
@@ -207,16 +207,6 @@ export function SBOMPage() {
 					</div>
 				}
 			/>
-			<Stats label="SBOM catalog summary">
-				<Stat
-					label="Exportable SBOMs"
-					value={summary?.total ?? total}
-					hint={latestOnly ? "Latest per repository" : "All persisted scans"}
-				/>
-				<Stat label="Syft SBOMs" value={syftCount} tone={syftCount > 0 ? "ok" : undefined} />
-				<Stat label="OSV dependency scans" value={osvCount} />
-				<Stat label="Projects covered" value={projectsCovered} />
-			</Stats>
 
 			{canOperate && showImport && (
 				<Card

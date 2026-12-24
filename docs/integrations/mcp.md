@@ -1,16 +1,16 @@
-# HEXU MCP server (`hexu-mcp`)
+# Parcelot MCP server (`parcelot-mcp`)
 
-`hexu-mcp` is HEXU's official Model Context Protocol server. It speaks MCP
+`parcelot-mcp` is Parcelot's official Model Context Protocol server. It speaks MCP
 protocol revision `2025-11-25` over standard input/output using
 newline-delimited JSON-RPC 2.0 messages. Standard output is reserved for MCP
 protocol messages; configuration failures go to standard error.
 
-The server is only an authenticated client of the HEXU HTTP API. It does not
+The server is only an authenticated client of the Parcelot HTTP API. It does not
 connect to PostgreSQL, execute scanners or remediation agents, or read
 artifact bytes.
 
 **52 tools: 45 read-only by default, plus 7 opt-in write tools** exposed
-only when `HEXU_MCP_ENABLE_WRITE=true` and the API token carries the
+only when `PARCELOT_MCP_ENABLE_WRITE=true` and the API token carries the
 required server-side scope. Human approval (`/approve`) is never exposed
 via MCP. Tool definitions live in `internal/mcp/tools.go`
 (`func tools()`, `toolListForMode` filters `write: true` definitions unless
@@ -23,43 +23,43 @@ write mode is enabled); protocol behavior is covered by
 just backend-build
 ```
 
-The executable is written to `bin/hexu-mcp` (`cmd/hexu-mcp`). It has no
+The executable is written to `bin/parcelot-mcp` (`cmd/hexu-mcp`). It has no
 command-line flags.
 
 ## Credentials and configuration
 
-The server requires a HEXU API token. HEXU enforces token scopes
+The server requires a Parcelot API token. Parcelot enforces token scopes
 server-side: read-only tokens cannot mint tokens, administer workers, or
 mutate scan/intelligence state. Every token use updates the token's
 server-side `last_used_at` audit metadata. The server requires:
 
-- `HEXU_SERVER`: absolute `http` or `https` base URL, without credentials,
-  query parameters, or a fragment. Example: `https://hexu.example.com`.
-- `HEXU_API_TOKEN`: a HEXU bearer API token. Use a `read`-scoped token for
+- `PARCELOT_SERVER`: absolute `http` or `https` base URL, without credentials,
+  query parameters, or a fragment. Example: `https://parcelot.example.com`.
+- `PARCELOT_API_TOKEN`: a Parcelot bearer API token. Use a `read`-scoped token for
   default MCP use; add `agent:write` only when enabling opt-in
   propose/cancel agent actions.
-- `HEXU_MCP_ENABLE_WRITE`: optional boolean (`false` default). Set `true`
+- `PARCELOT_MCP_ENABLE_WRITE`: optional boolean (`false` default). Set `true`
   only to expose the 7 write tools below (which still require their
   server-side scopes).
 
-Environment variables take precedence. If either value is absent, `hexu-mcp`
-reads `{"server":"...","token":"..."}` from `HEXU_MCP_CONFIG`, or from
-`~/.config/hexu/config.json` when unset. The file must not be readable by
+Environment variables take precedence. If either value is absent, `parcelot-mcp`
+reads `{"server":"...","token":"..."}` from `PARCELOT_MCP_CONFIG`, or from
+`~/.config/hexu/config.json` (compatibility default path, R-01) when unset. The file must not be readable by
 group or others (mode `0600`); insecure permissions, malformed JSON, and
-unknown fields are fatal startup errors. `hexu-mcp` never writes the token
+unknown fields are fatal startup errors. `parcelot-mcp` never writes the token
 to stdout/stderr and redacts exact token occurrences in upstream responses.
 
 ```sh
-install -m 700 -d ~/.config/hexu-mcp
+install -m 700 -d ~/.config/parcelot-mcp
 umask 077
-cat > ~/.config/hexu-mcp/config.json <<'JSON'
+cat > ~/.config/parcelot-mcp/config.json <<'JSON'
 {
-  "server": "https://hexu.example.com",
+  "server": "https://parcelot.example.com",
   "token": "replace-with-a-read-scoped-token"
 }
 JSON
-chmod 600 ~/.config/hexu-mcp/config.json
-export HEXU_MCP_CONFIG=~/.config/hexu-mcp/config.json
+chmod 600 ~/.config/parcelot-mcp/config.json
+export PARCELOT_MCP_CONFIG=~/.config/parcelot-mcp/config.json
 ```
 
 Do not commit the config file or token.
@@ -69,11 +69,11 @@ Do not commit the config file or token.
 ```json
 {
   "mcpServers": {
-    "hexu": {
-      "command": "/absolute/path/to/bin/hexu-mcp",
+    "parcelot": {
+      "command": "/absolute/path/to/bin/parcelot-mcp",
       "env": {
-        "HEXU_SERVER": "https://hexu.example.com",
-        "HEXU_API_TOKEN": "replace-with-a-read-scoped-token"
+        "PARCELOT_SERVER": "https://parcelot.example.com",
+        "PARCELOT_API_TOKEN": "replace-with-a-read-scoped-token"
       }
     }
   }
@@ -91,11 +91,11 @@ Required arguments are marked *(required)*.
 
 | Tool | Title | Parameters | Upstream |
 | --- | --- | --- | --- |
-| `hexu_overview` | HEXU overview | none | `GET /api/v1/overview` |
-| `hexu_list_projects` | List HEXU projects | none | `GET /api/v1/projects` |
+| `hexu_overview` | Parcelot overview | none | `GET /api/v1/overview` |
+| `hexu_list_projects` | List Parcelot projects | none | `GET /api/v1/projects` |
 | `hexu_get_project_inventory` | Get project inventory | `project_id` *(required)*, `limit`, `offset` | `GET /api/v1/projects/{id}/inventory` |
-| `hexu_list_jobs` | List HEXU jobs | `limit` | `GET /api/v1/jobs` |
-| `hexu_get_job` | Get HEXU job | `job_id` *(required)* | `GET /api/v1/jobs/{id}` |
+| `hexu_list_jobs` | List Parcelot jobs | `limit` | `GET /api/v1/jobs` |
+| `hexu_get_job` | Get Parcelot job | `job_id` *(required)* | `GET /api/v1/jobs/{id}` |
 | `hexu_list_scan_requests` | List scan requests | `limit` | `GET /api/v1/scan-requests` |
 | `hexu_get_scan_request` | Get scan request | `scan_request_id` *(required)* | `GET /api/v1/scan-requests/{id}` |
 | `hexu_list_scan_findings` | List scan findings | `scan_request_id` *(required)*, `limit`, `offset` | `GET /api/v1/scan-requests/{id}/findings` |
@@ -139,7 +139,7 @@ Required arguments are marked *(required)*.
 
 ## Opt-in write tools (7)
 
-All require `HEXU_MCP_ENABLE_WRITE=true`; server-side scopes still apply.
+All require `PARCELOT_MCP_ENABLE_WRITE=true`; server-side scopes still apply.
 
 | Tool | Title | Parameters | Upstream | Required scope |
 | --- | --- | --- | --- | --- |
@@ -170,5 +170,5 @@ Notes:
 
 `internal/mcp/server_test.go` covers tool listing by mode, argument
 validation, and upstream error handling. Live runtime proof:
-`scripts/verify_agents.py` (with `HEXU_VERIFY_MCP`), part of
+`scripts/verify_agents.py` (with `PARCELOT_VERIFY_MCP`), part of
 `./scripts/verify --runtime`.

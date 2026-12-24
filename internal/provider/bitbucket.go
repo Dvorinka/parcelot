@@ -15,8 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/github"
-	"github.com/dvorinka/hexu/internal/notifications"
+	"github.com/dvorinka/parcelot/internal/github"
+	"github.com/dvorinka/parcelot/internal/notifications"
 )
 
 // BitbucketClient reads Bitbucket Cloud (api.bitbucket.org/2.0) and

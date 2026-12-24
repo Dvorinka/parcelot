@@ -37,7 +37,7 @@ func DefaultGitHubAutomationPolicy(orgID, projectID uuid.UUID) GitHubAutomationP
 		MinSeverity: "high",
 		Grouping:    "package",
 		MaxOpenPRs:  5,
-		Labels:      []string{"hexu", "security", "dependencies"},
+		Labels:      []string{"parcelot", "security", "dependencies"},
 		Disclosure:  DisclosureAuto,
 	}
 }
@@ -74,7 +74,7 @@ func (s *Store) GitHubAutomationPolicy(ctx context.Context, orgID, projectID uui
 // UpsertGitHubAutomationPolicy creates or updates one project's GitHub automation policy.
 func (s *Store) UpsertGitHubAutomationPolicy(ctx context.Context, p GitHubAutomationPolicy) (GitHubAutomationPolicy, error) {
 	if len(p.Labels) == 0 {
-		p.Labels = []string{"hexu", "security", "dependencies"}
+		p.Labels = []string{"parcelot", "security", "dependencies"}
 	}
 	if p.MinSeverity == "" {
 		p.MinSeverity = "high"

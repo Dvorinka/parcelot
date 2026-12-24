@@ -23,11 +23,11 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	"github.com/dvorinka/hexu/internal/artifacts"
-	"github.com/dvorinka/hexu/internal/blobintegrity"
-	"github.com/dvorinka/hexu/internal/config"
-	"github.com/dvorinka/hexu/internal/secrets"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/artifacts"
+	"github.com/dvorinka/parcelot/internal/blobintegrity"
+	"github.com/dvorinka/parcelot/internal/config"
+	"github.com/dvorinka/parcelot/internal/secrets"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 func TestGitHubAppCachingAndWebhookEfficiencyDB(t *testing.T) {
@@ -65,7 +65,7 @@ func TestGitHubAppCachingAndWebhookEfficiencyDB(t *testing.T) {
 	pemCT, pemN, _ := cipher.Encrypt(pemText)
 	secCT, secN, _ := cipher.Encrypt(webhookSecret)
 	ghApp, err := st.PutGitHubApp(ctx, store.GitHubApp{
-		OrgID: owner.OrgID, AppID: 7099111, Slug: "hexu-cache-test", Name: "HEXU Cache Test",
+		OrgID: owner.OrgID, AppID: 7099111, Slug: "hexu-cache-test", Name: "Parcelot Cache Test",
 		PEMCiphertext: pemCT, PEMNonce: pemN, SecretCiphertext: secCT, SecretNonce: secN, CreatedBy: owner.ID,
 	})
 	if err != nil {
@@ -518,7 +518,7 @@ func TestAutomationUnchangedPollPreservesUpdatedAtAndAllGroupingDB(t *testing.T)
 	pemCT, pemN, _ := cipher.Encrypt(pemText)
 	secCT, secN, _ := cipher.Encrypt("sec")
 	ghApp, _ := st.PutGitHubApp(ctx, store.GitHubApp{
-		OrgID: owner.OrgID, AppID: 7099222, Slug: "hexu-all-test", Name: "HEXU All Test",
+		OrgID: owner.OrgID, AppID: 7099222, Slug: "hexu-all-test", Name: "Parcelot All Test",
 		PEMCiphertext: pemCT, PEMNonce: pemN, SecretCiphertext: secCT, SecretNonce: secN, CreatedBy: owner.ID,
 	})
 	conn, _ := st.UpsertInstallationConnection(ctx, owner.OrgID, ghApp.ID, 888222, "acme", "Organization", "selected", []byte(`{}`))

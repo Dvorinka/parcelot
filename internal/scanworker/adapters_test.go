@@ -10,9 +10,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/scancontract"
-	"github.com/dvorinka/hexu/internal/scanner/osvscanner"
-	"github.com/dvorinka/hexu/internal/scanner/syftscanner"
+	"github.com/dvorinka/parcelot/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/scanner/osvscanner"
+	"github.com/dvorinka/parcelot/internal/scanner/syftscanner"
 )
 
 func adapterTestWork(scanType scancontract.ScanType, engine string) scancontract.WorkEnvelope {

@@ -1,4 +1,4 @@
-// Package agentcontract defines HEXU's fail-closed trust boundary (`hexu.agent.v1`)
+// Package agentcontract defines Parcelot's fail-closed trust boundary (`hexu.agent.v1`)
 // between the control plane and isolated write-capable remediation agent workers.
 package agentcontract
 
@@ -65,7 +65,7 @@ var (
 	sha256Pattern   = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	gitSHAPattern   = regexp.MustCompile(`^[0-9a-f]{40}$`)
 	hostnamePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$`)
-	secretPrefixes  = []string{"ghp_", "ghs_", "github_pat_", "hexu_", "-----BEGIN "}
+	secretPrefixes  = []string{"ghp_", "ghs_", "github_pat_", "hexu_", "parcelot_", "-----BEGIN "}
 )
 
 // NormalizeProvider validates and returns a canonical agent provider identifier.
@@ -146,13 +146,13 @@ func NormalizePolicy(raw json.RawMessage) (Policy, []string, error) {
 
 	var warnings []string
 	if input.ForbidWorkflowEdits != nil && !*input.ForbidWorkflowEdits {
-		warnings = append(warnings, "forbid_workflow_edits=false was overridden to true by HEXU policy")
+		warnings = append(warnings, "forbid_workflow_edits=false was overridden to true by Parcelot policy")
 	}
 	if input.AutomergeForbidden != nil && !*input.AutomergeForbidden {
-		warnings = append(warnings, "automerge_forbidden=false was overridden to true by HEXU policy")
+		warnings = append(warnings, "automerge_forbidden=false was overridden to true by Parcelot policy")
 	}
 	if input.HooksDisabled != nil && !*input.HooksDisabled {
-		warnings = append(warnings, "hooks_disabled=false was overridden to true by HEXU policy")
+		warnings = append(warnings, "hooks_disabled=false was overridden to true by Parcelot policy")
 	}
 
 	if len(input.AllowedEgressHosts) > 8 {

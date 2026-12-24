@@ -9,7 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 var assessmentStates = map[string]bool{
@@ -43,7 +43,7 @@ func validateAssessmentInput(state, justification, detail, impact, action string
 		return "state must be under_investigation, affected, fixed, or not_affected"
 	}
 	if !assessmentJustifications[justification] {
-		return "justification is not an OpenVEX justification supported by HEXU"
+		return "justification is not an OpenVEX justification supported by Parcelot"
 	}
 	if state == "not_affected" && justification == "" {
 		return "not_affected requires an explicit OpenVEX justification"

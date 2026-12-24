@@ -222,7 +222,7 @@ func (c *GiteaClient) GetIssue(ctx context.Context, owner, repo string, number i
 }
 
 // CreateIssue opens a tracking issue (label names map to IDs server-side;
-// HEXU passes the human-readable labels through the title/body convention
+// Parcelot passes the human-readable labels through the title/body convention
 // and relies on the marker for dedupe).
 func (c *GiteaClient) CreateIssue(ctx context.Context, in IssueInput) (Issue, error) {
 	var it giteaIssue

@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/dvorinka/hexu/internal/github"
+	"github.com/dvorinka/parcelot/internal/github"
 )
 
 // GitHubPATClient adapts a personal access token (classic or fine-grained)

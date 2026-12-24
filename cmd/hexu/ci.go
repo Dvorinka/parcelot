@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/ciscan"
+	"github.com/dvorinka/parcelot/internal/ciscan"
 )
 
 type ciUploadResponse struct {
@@ -29,18 +29,26 @@ type ciUploadResponse struct {
 		Severity        map[string]int `json:"severity"`
 	} `json:"summary"`
 	Gate struct {
-		FailOn          string `json:"fail_on"`
-		Passed          bool   `json:"passed"`
-		BlockingCount   int    `json:"blocking_count"`
-		SuppressedByVEX int    `json:"suppressed_by_vex"`
+		FailOn            string `json:"fail_on"`
+		Passed            bool   `json:"passed"`
+		BlockingCount     int    `json:"blocking_count"`
+		SuppressedByVEX   int    `json:"suppressed_by_vex"`
+		IncompleteFiles   int    `json:"incomplete_files"`
+		IncompleteBlocked bool   `json:"incomplete_blocked"`
 	} `json:"gate"`
+	Posture struct {
+		CountsTowardPosture bool   `json:"counts_toward_posture"`
+		Branch              string `json:"branch"`
+		DefaultBranch       string `json:"default_branch"`
+		Notice              string `json:"notice"`
+	} `json:"posture"`
 	ProjectURL string `json:"project_url"`
 	ScanURL    string `json:"scan_url"`
 }
 
 func runCI(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: hexu ci scan [path] [flags]")
+		return fmt.Errorf("usage: parcelot ci scan [path] [flags]")
 	}
 	sub := args[0]
 	if sub != "scan" {
@@ -50,7 +58,7 @@ func runCI(args []string) error {
 }
 
 func runCIScan(args []string) error {
-	// Support passing path either before or after flags (`hexu ci scan . --offline` or `hexu ci scan --offline .`).
+	// Support passing path either before or after flags (`parcelot ci scan . --offline` or `parcelot ci scan --offline .`).
 	pathArg := "."
 	var flagArgs []string
 	for i := 0; i < len(args); i++ {
@@ -67,9 +75,10 @@ func runCIScan(args []string) error {
 	offline := fs.Bool("offline", false, "skip live OSV network queries")
 	osvURL := fs.String("osv-url", "", "custom OSV API base URL (default https://api.osv.dev)")
 	failOn := fs.String("fail-on", "", "fail CI gate at severity (critical|high|medium|low)")
-	cfgPath := fs.String("config", "", "path to .hexu.yml policy config")
+	cfgPath := fs.String("config", "", "path to .parcelot.yml (or legacy .hexu.yml) policy config")
 	vexPath := fs.String("vex", "", "path to OpenVEX JSON suppressions file")
-	baselinePath := fs.String("baseline", "", "path to previous HEXU JSON report or SARIF baseline")
+	baselinePath := fs.String("baseline", "", "path to previous Parcelot JSON report or SARIF baseline")
+	incrementalPath := fs.String("incremental", "", "path to prior Parcelot JSON report for incremental rescan: unchanged files reuse prior results")
 	onlyNew := fs.Bool("only-new", false, "report and gate only findings absent from baseline")
 	sarifOut := fs.String("sarif", "", "write SARIF 2.1.0 report to file")
 	sbomOut := fs.String("sbom", "", "write SBOM JSON to file")
@@ -80,12 +89,12 @@ func runCIScan(args []string) error {
 	noVulns := fs.Bool("no-vulns", false, "disable dependency vulnerability scanning")
 	noSecrets := fs.Bool("no-secrets", false, "disable secret detection")
 	noMisconfig := fs.Bool("no-misconfig", false, "disable Dockerfile/Actions/Kubernetes misconfiguration rules")
-	upload := fs.Bool("upload", false, "upload normalized evidence and redacted findings to connected HEXU server")
-	urlFlag := fs.String("url", "", "HEXU control-plane base URL")
-	tokenFlag := fs.String("token", "", "HEXU API token")
+	upload := fs.Bool("upload", false, "upload normalized evidence and redacted findings to connected Parcelot server")
+	urlFlag := fs.String("url", "", "Parcelot control-plane base URL")
+	tokenFlag := fs.String("token", "", "Parcelot API token")
 	profileFlag := fs.String("profile", "", "saved CLI profile name")
 	repoFlag := fs.String("repo", "", "repository full name (owner/repo)")
-	projectIDFlag := fs.String("project-id", "", "target HEXU project UUID for --upload")
+	projectIDFlag := fs.String("project-id", "", "target Parcelot project UUID for --upload")
 	providerFlag := fs.String("provider", "", "repository provider override (github|gitlab|ci)")
 	branchFlag := fs.String("branch", "", "git branch override")
 	commitFlag := fs.String("commit", "", "40-hex git commit SHA override (defaults to the CI commit or git rev-parse HEAD)")
@@ -111,6 +120,20 @@ func runCIScan(args []string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 
+	// Load prior report for incremental rescan when requested.
+	var priorReport *ciscan.Report
+	if path := strings.TrimSpace(*incrementalPath); path != "" {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return fmt.Errorf("read incremental prior report %s: %w", path, err)
+		}
+		var prior ciscan.Report
+		if err := json.Unmarshal(raw, &prior); err != nil {
+			return fmt.Errorf("parse incremental prior report %s: %w", path, err)
+		}
+		priorReport = &prior
+	}
+
 	report, err := ciscan.ScanDirectory(ctx, ciscan.Options{
 		Root:          absTarget,
 		ConfigPath:    *cfgPath,
@@ -127,16 +150,30 @@ func runCIScan(args []string) error {
 		Provider:      meta.Provider,
 		Branch:        meta.Branch,
 		CommitSHA:     meta.CommitSHA,
+		PriorReport:   priorReport,
 	})
 	if err != nil {
 		return err
+	}
+
+	if report.Incremental != nil {
+		if report.Incremental.FallbackReason != "" {
+			fmt.Fprintf(os.Stderr, "Parcelot: incremental rescan unavailable (%s); ran full scan\n", report.Incremental.FallbackReason)
+		} else {
+			fmt.Fprintf(os.Stderr, "Parcelot: incremental rescan reused %d/%d workspaces (%d files reused, %d rescanned)\n",
+				report.Incremental.ReusedWorkspaces,
+				report.Incremental.ReusedWorkspaces+report.Incremental.RescannedWorkspaces,
+				report.Incremental.ReusedFiles,
+				report.Incremental.RescannedFiles,
+			)
+		}
 	}
 
 	shouldUpload := *upload || fileCfg.Upload
 	if shouldUpload {
 		cl := resolveClient(*profileFlag, *urlFlag, *tokenFlag)
 		if cl.token == "" {
-			return fmt.Errorf("--upload requires HEXU authentication; pass --token / set HEXU_TOKEN or run `hexu connect --url %s`", cl.base)
+			return fmt.Errorf("--upload requires Parcelot authentication; pass --token / set PARCELOT_TOKEN (legacy HEXU_TOKEN) or run `parcelot connect --url %s`", cl.base)
 		}
 		scanTypes := []string{}
 		if !*noVulns {
@@ -160,25 +197,27 @@ func runCIScan(args []string) error {
 		}
 
 		body := map[string]any{
-			"provider":        meta.Provider,
-			"repo_full_name":  meta.RepoFullName,
-			"repo_url":        meta.RepoURL,
-			"default_branch":  meta.DefaultBranch,
-			"commit_sha":      meta.CommitSHA,
-			"branch":          meta.Branch,
-			"pr_number":       meta.PRNumber,
-			"ci_source":       meta.CISource,
-			"run_url":         meta.RunURL,
-			"idempotency_key": meta.IdempotencyKey,
-			"fail_on":         report.Gate.FailOn,
-			"scan_types":      scanTypes,
-			"engine_name":     "hexu-ci",
-			"engine_version":  "0.1.0",
-			"packages":        report.Packages,
-			"findings":        report.Findings,
-			"secrets":         secretsPayload,
-			"misconfigs":      misconfigPayload,
-			"warnings":        report.Warnings,
+			"provider":         meta.Provider,
+			"repo_full_name":   meta.RepoFullName,
+			"repo_url":         meta.RepoURL,
+			"default_branch":   meta.DefaultBranch,
+			"commit_sha":       meta.CommitSHA,
+			"branch":           meta.Branch,
+			"pr_number":        meta.PRNumber,
+			"ci_source":        meta.CISource,
+			"run_url":          meta.RunURL,
+			"idempotency_key":  meta.IdempotencyKey,
+			"fail_on":          report.Gate.FailOn,
+			"scan_types":       scanTypes,
+			"engine_name":      "hexu-ci",
+			"engine_version":   "0.1.0",
+			"packages":         report.Packages,
+			"findings":         report.Findings,
+			"secrets":          secretsPayload,
+			"misconfigs":       misconfigPayload,
+			"warnings":         report.Warnings,
+			"coverage":         report.Coverage,
+			"allow_incomplete": fileCfg.AllowIncomplete,
 		}
 		if strings.TrimSpace(*projectIDFlag) != "" {
 			body["project_id"] = strings.TrimSpace(*projectIDFlag)
@@ -190,17 +229,25 @@ func runCIScan(args []string) error {
 		}
 		report.DashboardURL = uploaded.ProjectURL
 		report.Summary.SuppressedByVEX += uploaded.Gate.SuppressedByVEX
-		if uploaded.Gate.FailOn != "" {
+		if uploaded.Posture.Notice != "" {
+			report.PostureNotice = uploaded.Posture.Notice
+		}
+		if uploaded.Gate.FailOn != "" || uploaded.Gate.IncompleteBlocked {
 			report.Gate.Passed = uploaded.Gate.Passed
 			report.Gate.BlockingCount = uploaded.Gate.BlockingCount
+			report.Gate.IncompleteFiles = uploaded.Gate.IncompleteFiles
+			report.Gate.IncompleteBlocked = uploaded.Gate.IncompleteBlocked
 			if uploaded.Gate.Passed {
 				report.Gate.ExitCode = 0
 			} else {
 				report.Gate.ExitCode = 2
 			}
 		}
-		fmt.Fprintf(os.Stderr, "HEXU dashboard: %s (suppressed_by_vex=%d, gate=%t)\n",
+		fmt.Fprintf(os.Stderr, "Parcelot dashboard: %s (suppressed_by_vex=%d, gate=%t)\n",
 			uploaded.ProjectURL, uploaded.Gate.SuppressedByVEX, uploaded.Gate.Passed)
+		if uploaded.Posture.Notice != "" {
+			fmt.Fprintf(os.Stderr, "Parcelot: %s\n", uploaded.Posture.Notice)
+		}
 	}
 
 	if *jsonOut != "" {
@@ -258,17 +305,27 @@ func runCIScan(args []string) error {
 	}
 
 	if report.Gate.ExitCode != 0 {
-		return &exitError{
-			code: report.Gate.ExitCode,
-			msg:  fmt.Sprintf("security gate failed: %d finding(s) at %s+ threshold", report.Gate.BlockingCount, strings.ToUpper(report.Gate.FailOn)),
+		msg := fmt.Sprintf("security gate failed: %d finding(s) at %s+ threshold", report.Gate.BlockingCount, strings.ToUpper(report.Gate.FailOn))
+		if report.Gate.IncompleteBlocked {
+			files := make([]string, 0, len(report.Coverage.Failed)+len(report.Coverage.Skipped))
+			for _, f := range report.Coverage.Failed {
+				files = append(files, f.Path)
+			}
+			for _, f := range report.Coverage.Skipped {
+				if f.Kind == "lockfile" {
+					files = append(files, f.Path)
+				}
+			}
+			msg = fmt.Sprintf("security gate failed: incomplete scan: %d files could not be read (%s)", report.Gate.IncompleteFiles, strings.Join(files, ", "))
 		}
+		return &exitError{code: report.Gate.ExitCode, msg: msg}
 	}
 	return nil
 }
 
 func takesFlagValue(flagName string) bool {
 	switch flagName {
-	case "--osv-url", "--fail-on", "--config", "--vex", "--baseline", "--sarif", "--sbom", "--sbom-format",
+	case "--osv-url", "--fail-on", "--config", "--vex", "--baseline", "--incremental", "--sarif", "--sbom", "--sbom-format",
 		"--json", "--markdown", "--url", "--token", "--profile", "--repo", "--project-id", "--provider",
 		"--branch", "--commit":
 		return true
@@ -347,6 +404,13 @@ func detectCIMetadata(root, repoOverride, providerOverride, branchOverride, comm
 	}
 	if meta.Branch == "" {
 		meta.Branch = gitCommand(root, "rev-parse", "--abbrev-ref", "HEAD")
+		if meta.Branch == "HEAD" {
+			// Detached tag checkouts have no branch; name the tag when possible
+			// so posture notices explain which ref was scanned.
+			if tag := gitCommand(root, "describe", "--tags", "--exact-match", "HEAD"); tag != "" {
+				meta.Branch = tag
+			}
+		}
 	}
 	if meta.RepoFullName == "" {
 		if remote := gitCommand(root, "remote", "get-url", "origin"); remote != "" {
@@ -377,7 +441,7 @@ func detectCIMetadata(root, repoOverride, providerOverride, branchOverride, comm
 		meta.CommitSHA = strings.TrimSpace(commitOverride)
 	}
 	if meta.CISource == "" {
-		meta.CISource = "hexu-cli"
+		meta.CISource = "parcelot-cli"
 	}
 	// Note: parse unused json import check isn't needed if json used below? Wait: keep json only if needed.
 	_ = json.Valid

@@ -1,0 +1,38 @@
+name: parser-corpus
+
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "internal/deps/**"
+      - "internal/ciscan/**"
+      - "cmd/hexu/ci.go"
+      - "scripts/parser-corpus.json"
+      - "scripts/verify-parser-corpus"
+      - ".github/workflows/parser-corpus.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parser-corpus-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parser-corpus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: 1.27.5
+          cache: true
+      - name: Build Parcelot CLI
+        run: |
+          mkdir -p bin .cache/go-tmp
+          GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -o bin/parcelot ./cmd/hexu
+      - name: Verify real-world parser corpus
+        run: python3 scripts/verify-parser-corpus
