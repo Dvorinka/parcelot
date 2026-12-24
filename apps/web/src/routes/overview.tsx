@@ -6,6 +6,7 @@ import { useAuth } from "../lib/auth";
 import { compactVersion, incompleteScanLabel, scanTypeLabel, shortSHA } from "../lib/format";
 import { Severity } from "../components/findings";
 import { Board, BoardEmpty } from "../components/board";
+import { FirstRunFlow } from "../components/first-run";
 import {
 	EPSSMeter,
 	PostureTrendChart,
@@ -13,7 +14,6 @@ import {
 	ScanCadenceChart,
 } from "../components/telemetry";
 import {
-	Button,
 	ButtonLink,
 	Card,
 	EmptyState,
@@ -213,61 +213,16 @@ export function OverviewPage() {
 				/>
 			)}
 
-			{!onboardingDismissed &&
-				(liveConns.length === 0 || totalWorkersOnline === 0 || scannedProjects === 0) && (
-					<Card
-						title="Get Parcelot running"
-						sub="Four steps to your first real result."
-						actions={
-							<Button size="sm" variant="ghost" onClick={dismissOnboarding}>
-								Dismiss
-							</Button>
-						}
-					>
-						<div className="pad onboarding">
-							<div className="onboarding-steps">
-								<Link className="onboarding-step" to="/integrations">
-									<span className="step-n">1</span>
-									<span>
-										<strong>Connect a provider</strong>
-										<span className="cell-sub block">
-											GitHub, GitLab, Gitea, or Forgejo: {liveConns.length} live connection
-											{liveConns.length === 1 ? "" : "s"} right now.
-										</span>
-									</span>
-								</Link>
-								<Link className="onboarding-step" to="/jobs">
-									<span className="step-n">2</span>
-									<span>
-										<strong>Register a worker</strong>
-										<span className="cell-sub block">
-											{totalWorkersOnline} worker{totalWorkersOnline === 1 ? "" : "s"} online. Scans
-											run on isolated workers.
-										</span>
-									</span>
-								</Link>
-								<Link className="onboarding-step" to="/scans">
-									<span className="step-n">3</span>
-									<span>
-										<strong>Run a first scan</strong>
-										<span className="cell-sub block">
-											{scannedProjects} scanned repositories so far.
-										</span>
-									</span>
-								</Link>
-								<Link className="onboarding-step" to="/intelligence">
-									<span className="step-n">4</span>
-									<span>
-										<strong>Sync threat intelligence</strong>
-										<span className="cell-sub block">
-											KEV, EPSS, and OSV mirrors enrich findings once synced.
-										</span>
-									</span>
-								</Link>
-							</div>
-						</div>
-					</Card>
-				)}
+			{!onboardingDismissed && connections.data && portfolio.data && (
+				<FirstRunFlow
+					connections={conns}
+					projects={portfolio.data.projects}
+					summary={summary}
+					canAdmin={canAdmin}
+					hasFindings={groups.length > 0}
+					onDismiss={dismissOnboarding}
+				/>
+			)}
 
 			<div className="grid-main">
 				<div className="stack-sm">

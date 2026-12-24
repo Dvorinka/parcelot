@@ -38,25 +38,31 @@ func (s *Server) startProjectQuickScan(c *gin.Context) {
 		fail(c, http.StatusServiceUnavailable, "artifact_storage_unavailable", "control-plane artifact storage is not configured")
 		return
 	}
-	if _, err := s.Store.ProjectByID(c.Request.Context(), user.OrgID, projectID); err != nil {
+	ctx := c.Request.Context()
+	snap, err := s.Store.LatestRepositorySnapshot(ctx, user.OrgID, projectID)
+	if errors.Is(err, store.ErrNotFound) {
+		ev, evErr := s.Store.LatestScanUploadEvidence(ctx, user.OrgID, projectID, string(scancontract.ScanDependencyVulnerabilities))
+		if evErr != nil && !errors.Is(evErr, store.ErrNotFound) {
+			s.internalError(c, evErr)
+			return
+		}
+		if evErr != nil || ev.PackageCount == 0 {
+			fail(c, http.StatusConflict, "no_scan_input", "no repository snapshot or dependency scan evidence yet; connect a provider and wait for inventory, or upload a CI scan first")
+			return
+		}
+	} else if err != nil {
+		s.internalError(c, err)
+		return
+	} else if snap.Truncated || snap.Error != "" {
+		fail(c, http.StatusConflict, "snapshot_incomplete", "the latest repository snapshot is incomplete and cannot be scanned")
+		return
+	}
+	if _, err := s.Store.ProjectByID(ctx, user.OrgID, projectID); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			fail(c, http.StatusNotFound, "not_found", "project not found")
 			return
 		}
 		s.internalError(c, err)
-		return
-	}
-	snap, err := s.Store.LatestRepositorySnapshot(c.Request.Context(), user.OrgID, projectID)
-	if errors.Is(err, store.ErrNotFound) {
-		fail(c, http.StatusConflict, "no_snapshot", "the project has no repository snapshot yet; wait for inventory to complete")
-		return
-	}
-	if err != nil {
-		s.internalError(c, err)
-		return
-	}
-	if snap.Truncated || snap.Error != "" {
-		fail(c, http.StatusConflict, "snapshot_incomplete", "the latest repository snapshot is incomplete and cannot be scanned")
 		return
 	}
 
@@ -140,16 +146,40 @@ func (s *Server) performProjectQuickScan(ctx context.Context, orgID, projectID, 
 	if s.Artifacts == nil {
 		return fmt.Errorf("artifact storage is not configured")
 	}
-	snap, err := s.Store.LatestRepositorySnapshot(ctx, orgID, projectID)
-	if err != nil {
-		return fmt.Errorf("load latest snapshot: %w", err)
-	}
-	if snap.Truncated || snap.Error != "" {
-		return fmt.Errorf("latest repository snapshot %s is incomplete", snap.ID)
-	}
-	refs, err := s.Store.SnapshotPackagesWithPaths(ctx, orgID, projectID, snap.ID)
-	if err != nil {
-		return fmt.Errorf("load snapshot dependencies: %w", err)
+	var refs []store.SnapshotPackageRef
+	var fallbackEvidence *store.ScanEvidence
+	var err error
+	snap, snapErr := s.Store.LatestRepositorySnapshot(ctx, orgID, projectID)
+	if snapErr == nil {
+		if snap.Truncated || snap.Error != "" {
+			return fmt.Errorf("latest repository snapshot %s is incomplete", snap.ID)
+		}
+		refs, err = s.Store.SnapshotPackagesWithPaths(ctx, orgID, projectID, snap.ID)
+		if err != nil {
+			return fmt.Errorf("load snapshot dependencies: %w", err)
+		}
+	} else if errors.Is(snapErr, store.ErrNotFound) {
+		ev, err := s.Store.LatestScanUploadEvidence(ctx, orgID, projectID, string(scancontract.ScanDependencyVulnerabilities))
+		if err != nil {
+			return fmt.Errorf("load latest dependency scan evidence: %w", err)
+		}
+		if ev.PackageCount == 0 {
+			return fmt.Errorf("latest dependency scan has no packages for quick scan")
+		}
+		packages, err := s.Store.ScanPackages(ctx, orgID, ev.ScanRunID, ev.PackageCount, 0)
+		if err != nil {
+			return fmt.Errorf("load latest scan packages: %w", err)
+		}
+		refs = make([]store.SnapshotPackageRef, 0, len(packages))
+		for _, p := range packages {
+			refs = append(refs, store.SnapshotPackageRef{
+				Ecosystem: p.Ecosystem, Name: p.Name, Version: p.Version, PURL: p.PURL,
+				SourcePath: p.SourcePath, SourceType: p.SourceType, DependencyGroups: p.DependencyGroups,
+			})
+		}
+		fallbackEvidence = &ev
+	} else {
+		return fmt.Errorf("load latest snapshot: %w", snapErr)
 	}
 
 	var warnings []string
@@ -209,17 +239,22 @@ func (s *Server) performProjectQuickScan(ctx context.Context, orgID, projectID, 
 	if jobID == uuid.Nil {
 		idemKey = "quick-osv-" + uuid.NewString()
 	}
+	evidenceInput := store.ScanEvidenceInput{
+		InputScope: "repository-snapshot",
+		Warnings:   warnings,
+		Packages:   storePkgs,
+		Findings:   storeFindings,
+	}
+	if fallbackEvidence != nil {
+		evidenceInput.CommitSHA = fallbackEvidence.CommitSHA
+		evidenceInput.Branch = fallbackEvidence.Branch
+		evidenceInput.OffDefaultBranch = !fallbackEvidence.OnDefaultBranch
+	}
 	_, persistedEvidence, persistErr := s.persistNormalizedScanRecord(
 		ctx, orgID, requestedBy, projectID,
 		string(scancontract.ScanDependencyVulnerabilities),
 		target, engine, isolation, idemKey,
-		evidence.NormalizedSchema, normOut,
-		store.ScanEvidenceInput{
-			InputScope: "repository-snapshot",
-			Warnings:   warnings,
-			Packages:   storePkgs,
-			Findings:   storeFindings,
-		},
+		evidence.NormalizedSchema, normOut, evidenceInput,
 		now,
 	)
 	if persistErr != nil && !errors.Is(persistErr, store.ErrExists) {

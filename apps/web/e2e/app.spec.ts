@@ -144,4 +144,65 @@ test.describe("core flows", () => {
 		await row.getByRole("button", { name: "Revoke" }).click();
 		await expect(row).toContainText("revoked");
 	});
+
+	test("first-run guided flow reaches real findings under five minutes", async ({ page }) => {
+		test.setTimeout(300_000);
+		await login(page);
+		const started = Date.now();
+		await page.goto("/", { waitUntil: "networkidle" });
+		const flow = page.getByTestId("first-run-flow");
+		await expect(flow).toBeVisible();
+		await expect(flow.getByRole("heading", { name: "Get Parcelot running" })).toBeVisible();
+		for (const step of ["provider", "repositories", "first-scan", "feeds"]) {
+			await expect(flow.locator(`[data-step="${step}"]`)).toBeVisible();
+		}
+		await expect(flow.locator(".setup-knight svg")).toBeVisible();
+		await expect(flow.locator('[data-step="repositories"]')).toHaveAttribute(
+			"data-complete",
+			"true",
+		);
+
+		const before = await (await page.request.get("/api/v1/scan-requests?limit=25")).json();
+		const existing = new Set<string>((before.scan_requests ?? []).map((s: { id: string }) => s.id));
+		await flow.getByRole("button", { name: /Quick OSV Scan/ }).click();
+		let newScanID = "";
+		await expect
+			.poll(
+				async () => {
+					const res = await page.request.get("/api/v1/scan-requests?limit=25");
+					if (!res.ok()) return "";
+					const data = await res.json();
+					const fresh = (data.scan_requests ?? []).find(
+						(s: { id: string; status: string; scan_type: string }) =>
+							!existing.has(s.id) &&
+							s.status === "succeeded" &&
+							s.scan_type === "dependency-vulnerabilities",
+					) as { id: string } | undefined;
+					if (!fresh) return "";
+					const findingsRes = await page.request.get(
+						`/api/v1/scan-requests/${fresh.id}/findings?limit=5`,
+					);
+					if (!findingsRes.ok()) return "";
+					const findings = await findingsRes.json();
+					if ((findings.findings ?? []).length === 0) return "";
+					newScanID = fresh.id;
+					return fresh.id;
+				},
+				{ timeout: 240_000, intervals: [1000, 2000, 3000] },
+			)
+			.toBeTruthy();
+		expect(newScanID).not.toBe("");
+		expect(Date.now() - started).toBeLessThan(300_000);
+		await expect(flow.locator('[data-step="first-scan"]')).toHaveAttribute("data-complete", "true");
+
+		await flow.getByRole("button", { name: /Sync feeds/ }).click();
+		await expect(flow.locator('[data-step="feeds"]')).toHaveAttribute("data-complete", "true", {
+			timeout: 90_000,
+		});
+
+		await page.goto(`/scans/${newScanID}`, { waitUntil: "networkidle" });
+		await expect(page.getByRole("heading", { name: "Evidence provenance" })).toBeVisible();
+		await expect(page.getByRole("heading", { name: /Findings/i }).first()).toBeVisible();
+		await expect(page.getByText("Complete normalized output")).toBeVisible();
+	});
 });

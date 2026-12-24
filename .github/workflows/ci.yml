@@ -140,11 +140,19 @@ jobs:
           GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -o bin/parcelot-api ./cmd/hexu-api
       - name: Start API and seed real scans
         run: |
-          export HEXU_INTEL_KEV_URL=http://127.0.0.1:9 HEXU_INTEL_EPSS_URL=http://127.0.0.1:9
-          export HEXU_INTEL_OSV_URL=http://127.0.0.1:9 HEXU_INTEL_PYPA_URL=http://127.0.0.1:9
-          export HEXU_INTEL_RUSTSEC_URL=http://127.0.0.1:9 HEXU_INTEL_GOVULNDB_URL=http://127.0.0.1:9
-          export HEXU_INTEL_GHSA_URL=http://127.0.0.1:9 HEXU_INTEL_NVD_URL=http://127.0.0.1:9
-          export HEXU_INTEL_OPENSSF_MALICIOUS_URL=http://127.0.0.1:9
+          mkdir -p .cache
+          nohup python3 scripts/intel_fixture_server.py --port-file .cache/intel-fixture-port >/dev/null 2>&1 &
+          for _ in $(seq 1 40); do [ -s .cache/intel-fixture-port ] && break; sleep 0.1; done
+          intel_port="$(cat .cache/intel-fixture-port)"
+          export HEXU_INTEL_KEV_URL="http://127.0.0.1:${intel_port}/kev.json"
+          export HEXU_INTEL_EPSS_URL="http://127.0.0.1:${intel_port}/epss.csv.gz"
+          export HEXU_INTEL_OSV_URL="http://127.0.0.1:${intel_port}/osv.zip"
+          export HEXU_INTEL_GHSA_URL="http://127.0.0.1:${intel_port}/ghsa.json"
+          export HEXU_INTEL_NVD_URL="http://127.0.0.1:${intel_port}/nvd.json"
+          export HEXU_INTEL_RUSTSEC_URL="http://127.0.0.1:${intel_port}/rustsec.zip"
+          export HEXU_INTEL_GOVULNDB_URL="http://127.0.0.1:${intel_port}/govulndb.zip"
+          export HEXU_INTEL_OPENSSF_MALICIOUS_URL="http://127.0.0.1:${intel_port}/openssf-malicious.zip"
+          export HEXU_INTEL_PYPA_URL="http://127.0.0.1:${intel_port}/pypa.zip"
           nohup ./bin/parcelot-api > api.log 2>&1 &
           for _ in $(seq 1 30); do curl -sf http://127.0.0.1:18080/readyz >/dev/null && break; sleep 1; done
           curl -sf http://127.0.0.1:18080/readyz >/dev/null
