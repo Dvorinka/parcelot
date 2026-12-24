@@ -73,11 +73,11 @@
       "id": "T-08",
       "title": "Publish binaries",
       "phase": 12,
-      "status": "in_progress",
+      "status": "completed",
       "needs": [
         "T-07"
       ],
-      "evidence": ""
+      "evidence": "release-binaries.yml run 51606365969 (c290533) succeeded: linux/darwin amd64+arm64 archives include all 7 binaries, LICENSE, SHA256SUMS, keyless Sigstore bundle and install.sh; assets published to release v1.0.3 (7 assets). Clean-HOME README install command (curl releases/latest/download/install.sh | sh) checksum-verified and installed parcelot v1.0.3 (c290533); PARCELOT_INSTALL_ALL=1 installed all binaries. Temp v1.0.3+build release/tag deleted; workflow fixed to stage LICENSE."
     },
     {
       "id": "T-09",
