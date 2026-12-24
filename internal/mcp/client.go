@@ -59,7 +59,7 @@ func (c *Client) doJSON(ctx context.Context, method, path string, query url.Valu
 	req.Header.Set("User-Agent", "hexu-mcp/"+serverVersion)
 	res, err := c.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("Underbark API request failed: %s", c.redact(err.Error()))
+		return nil, fmt.Errorf("the Underbark API request failed: %s", c.redact(err.Error()))
 	}
 	defer func() { _ = res.Body.Close() }()
 	data, readErr := io.ReadAll(io.LimitReader(res.Body, maxAPIResponseBytes+1))
@@ -67,7 +67,7 @@ func (c *Client) doJSON(ctx context.Context, method, path string, query url.Valu
 		return nil, fmt.Errorf("read Underbark API response: %s", c.redact(readErr.Error()))
 	}
 	if len(data) > maxAPIResponseBytes {
-		return nil, fmt.Errorf("Underbark API response exceeds the %d byte limit", maxAPIResponseBytes)
+		return nil, fmt.Errorf("the Underbark API response exceeds the %d byte limit", maxAPIResponseBytes)
 	}
 	statusOK := false
 	for _, want := range expected {
@@ -77,19 +77,19 @@ func (c *Client) doJSON(ctx context.Context, method, path string, query url.Valu
 		}
 	}
 	if !statusOK {
-		return nil, fmt.Errorf("Underbark API returned status %d: %s", res.StatusCode, c.redact(errorDetail(data)))
+		return nil, fmt.Errorf("the Underbark API returned status %d: %s", res.StatusCode, c.redact(errorDetail(data)))
 	}
 	var value any
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	if err := decoder.Decode(&value); err != nil {
-		return nil, fmt.Errorf("Underbark API returned malformed JSON")
+		return nil, fmt.Errorf("the Underbark API returned malformed JSON")
 	}
 	if _, err := decoder.Token(); err != io.EOF {
-		return nil, fmt.Errorf("Underbark API returned trailing data after the JSON document")
+		return nil, fmt.Errorf("the Underbark API returned trailing data after the JSON document")
 	}
 	object, ok := value.(map[string]any)
 	if !ok {
-		return nil, fmt.Errorf("Underbark API returned JSON %T instead of an object", value)
+		return nil, fmt.Errorf("the Underbark API returned JSON %T instead of an object", value)
 	}
 	redactJSONStrings(object, c.token)
 	return object, nil

@@ -420,7 +420,7 @@ func TestConfidentialDisclosurePublicRepositoryDB(t *testing.T) {
 			}
 		}
 		if req.Method == http.MethodPost && strings.HasSuffix(req.Path, "/issues") {
-			t.Errorf("Underbark opened a GitHub issue on a public repository: %s", req.Body)
+			t.Errorf("the Underbark opened a GitHub issue on a public repository: %s", req.Body)
 		}
 	}
 

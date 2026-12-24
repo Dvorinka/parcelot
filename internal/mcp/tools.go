@@ -188,11 +188,11 @@ func dependencyGraphEndpoint(args map[string]any) (string, url.Values) {
 func artifactMetadata(object map[string]any) (map[string]any, error) {
 	request, ok := object["scan_request"].(map[string]any)
 	if !ok {
-		return nil, fmt.Errorf("Underbark API response did not contain scan request metadata")
+		return nil, fmt.Errorf("the Underbark API response did not contain scan request metadata")
 	}
 	artifacts, ok := object["artifacts"].([]any)
 	if !ok {
-		return nil, fmt.Errorf("Underbark API response did not contain scan artifact metadata")
+		return nil, fmt.Errorf("the Underbark API response did not contain scan artifact metadata")
 	}
 	return map[string]any{
 		"scan_request_id": request["id"],
