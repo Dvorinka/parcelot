@@ -4,6 +4,10 @@
 ## Unreleased
 
 ### Added
+- Scan detail now tells the story of what ran: a live-number headline and
+  four steps for what was read, what could not be read, what was found and
+  what changed since the previous scan, while keeping the findings, packages,
+  new/resolved evidence views, SBOM downloads and raw artifacts card.
 - Bitbucket Cloud/Data Center and Azure DevOps connections now support
   automated writes: fix pull requests (branch creation, file commits, PR
   create/update/close, comments, branch deletion) and commit status / policy

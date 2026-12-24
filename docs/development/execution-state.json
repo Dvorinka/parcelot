@@ -132,12 +132,12 @@
       "id": "T-14",
       "title": "Scan detail",
       "phase": 13,
-      "status": "pending",
+      "status": "completed",
       "needs": [
         "T-01",
         "T-02"
       ],
-      "evidence": ""
+      "evidence": "Scan detail now leads with a live-number sentence and the four-step Scan story (Read, skipped/could-not-read, Found, changed vs previous scan) in apps/web/src/components/scan-story.tsx/.css wired into routes/scans.tsx; incomplete coverage keeps its coral marker and notice, severity mix only appears for a full page, per-file counts state caps, and evidence/diff/SBOM/cancel/artifacts are preserved with shared react-query keys. Playwright e2e/scan-detail.spec.ts 5 passed, 2 skipped (no incomplete/non-succeeded fixture) at 1440/390 ink/paper (cold-start route flake passed on rerun); just web-test typecheck+oxlint+vite build clean."
     },
     {
       "id": "T-15",
