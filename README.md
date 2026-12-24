@@ -106,8 +106,12 @@ Verify the complete local path:
 
 ```sh
 just test                  # backend + frontend static verification
+just web-e2e              # Playwright browser tests against a seeded API
 ./scripts/verify --runtime # sandbox probes, Postgres, API, artifacts, worker proof
 ```
+
+The public landing page lives at `/welcome` (built from
+`apps/web/public/welcome.html`).
 
 Or run standalone CI scanning directly without running the server:
 

@@ -158,12 +158,13 @@ export function LoginPage() {
 						</div>
 					)}
 				</form>
-				{import.meta.env.DEV && (
-					<p className="login-foot">
-						Default development credentials are documented in .env.example. Change them before
-						exposing the service.
-					</p>
-				)}
+				<p className="login-foot">
+					<a className="pn-link" href="/welcome">
+						About Parcelot
+					</a>
+					{import.meta.env.DEV &&
+						" · Default development credentials are documented in .env.example. Change them before exposing the service."}
+				</p>
 			</div>
 		</div>
 	);
