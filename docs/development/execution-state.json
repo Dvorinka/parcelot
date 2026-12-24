@@ -183,11 +183,11 @@
       "id": "T-18",
       "title": "Accessibility",
       "phase": 13,
-      "status": "pending",
+      "status": "completed",
       "needs": [
         "T-01"
       ],
-      "evidence": ""
+      "evidence": "Added @axe-core/playwright + axe-core devDependencies and e2e/accessibility.spec.ts covering every authenticated route plus /welcome and /docs at 1440 and 390 with zero serious/critical axe violations. Fixed real issues: SlideDrawer focus trap/restore and aria-labelledby, command palette focus trap/restore, label-content-name-mismatch aria-label removals (rail-search, cmdk-trigger, board and welcome cells), .pn-hot contrast overrides, .pn-count opacity 0.85, scrollable docs pre/table focusability, welcome main landmark, empty-table-header sr-only column in project detail, scan-story heading order. Keyboard tests cover focus trap/restore, visible focus rings, skip link, sidebar navigation and login. Playwright accessibility spec 13 passed; pnpm typecheck, oxlint and vite build clean."
     },
     {
       "id": "T-19",

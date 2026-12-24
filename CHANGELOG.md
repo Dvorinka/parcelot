@@ -99,6 +99,12 @@
   change.
 
 ### Fixed
+- Accessibility pass: axe checks now run in the e2e suite across every
+  authenticated route plus `/welcome` and `/docs` at 1440/390 with zero
+  serious or critical violations. SlideDrawer and the command palette trap
+  and restore focus, accessible names match visible labels, contrast and
+  landmarks are fixed, scrollable docs regions are keyboard focusable and
+  keyboard-only navigation is covered.
 - CI uploads from a non-default branch or detached tag now return a posture
   explanation, print why the scan did not count (and how to fix it) in the CLI
   and Markdown summary, and show "Latest scan is from branch X; posture follows
