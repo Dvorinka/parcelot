@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { api, APIError, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { shortSHA } from "../lib/format";
+import { Tabs as ParcelTabs, stateWords } from "../components/parcel";
 import {
 	Button,
 	Card,
@@ -87,6 +88,7 @@ export function AgentsPage() {
 		tone: "ok" | "warn" | "err";
 		message: string;
 	} | null>(null);
+	const [activeTab, setActiveTab] = useState<"inbox" | "tasks" | "workers">("inbox");
 
 	const [workerName, setWorkerName] = useState("");
 	const [workerPhases, setWorkerPhases] = useState<"propose" | "propose,apply">("propose,apply");
@@ -267,10 +269,10 @@ export function AgentsPage() {
 
 	const tasks = tasksQuery.data?.agent_tasks ?? [];
 	const workers = workersQuery.data?.workers ?? [];
+	const proposed = tasks.filter((t) => t.status === "proposed");
 	const activeCount = tasks.filter((t) =>
 		["queued", "running", "approved"].includes(t.status),
 	).length;
-	const proposedCount = tasks.filter((t) => t.status === "proposed").length;
 
 	const detailTask = detailQuery.data?.agent_task;
 	const detailRuns = detailQuery.data?.runs ?? [];
@@ -304,238 +306,641 @@ export function AgentsPage() {
 		<>
 			<PageHeader
 				title={
-					proposedCount > 0
-						? `${proposedCount} agent proposal${proposedCount === 1 ? "" : "s"} wait${proposedCount === 1 ? "s" : ""} for your decision.`
+					proposed.length > 0
+						? `${proposed.length} agent proposal${proposed.length === 1 ? "" : "s"} wait${proposed.length === 1 ? "s" : ""} for your decision.`
 						: activeCount > 0
 							? "An agent is working on a change."
 							: "No agent changes are waiting."
 				}
 				desc="Agents work on a sealed copy of the repository. They can propose a change. Only you can apply it."
+				actions={
+					<ParcelTabs<"inbox" | "tasks" | "workers">
+						label="Agents workspace tabs"
+						value={activeTab}
+						onChange={setActiveTab}
+						options={[
+							{ id: "inbox", label: "Inbox", count: proposed.length },
+							{ id: "tasks", label: "Tasks", count: tasks.length },
+							{ id: "workers", label: "Workers", count: workers.length },
+						]}
+					/>
+				}
 			/>
 
 			{feedback && <Notice tone={feedback.tone}>{feedback.message}</Notice>}
 
-			{tasks
-				.filter((t) => t.status === "proposed")
-				.map((t, i) => {
-					const change = t.proposal_payload?.changes[0];
-					const diffLines = (change?.diff || "").split("\n").filter(Boolean).slice(0, 10);
-					const repo = projectNames.get(t.project_id) ?? shortSHA(t.project_id, 8);
-					return (
-						<section key={t.id} className="pn-parcel">
-							<div
-								style={{
-									display: "flex",
-									flexWrap: "wrap",
-									gap: 14,
-									justifyContent: "space-between",
-									alignItems: "flex-start",
-								}}
-							>
-								<div style={{ flex: "1 1 300px" }}>
-									<h2 className="pn-mid">{t.title}</h2>
-									<p className="pn-muted" style={{ marginTop: 4 }}>
-										{repo} · {t.provider} · {t.proposal_payload?.changes.length ?? 0} file
-										{(t.proposal_payload?.changes.length ?? 0) === 1 ? "" : "s"} changed
-										{t.proposal_payload?.summary ? ` · ${t.proposal_payload.summary}` : ""}
-									</p>
-								</div>
-								<div className="pn-actions">
-									<Button
-										size="sm"
-										variant="ghost"
-										onClick={() => setInspectedTaskID(inspectedTaskID === t.id ? null : t.id)}
-									>
-										Inspect
-									</Button>
-									<Button disabled={rejectTask.isPending} onClick={() => rejectTask.mutate(t.id)}>
-										Reject
-									</Button>
-									<Button
-										variant={i === 0 ? "primary" : "default"}
-										className={i === 0 ? "btn-next" : ""}
-										disabled={approveTask.isPending || !t.proposal_digest}
-										onClick={() =>
-											approveTask.mutate({ id: t.id, proposalDigest: t.proposal_digest })
-										}
-									>
-										Approve apply
-									</Button>
-								</div>
-							</div>
-							<ol className="pn-steps" style={{ marginTop: 14 }}>
-								<li>
-									<b>Read</b>
-									<span>
-										Repository snapshot at <code>{shortSHA(t.commit_sha, 8)}</code>
-									</span>
-								</li>
-								<li>
-									<b>Plan</b>
-									<span>
-										{t.objective.slice(0, 90)}
-										{t.objective.length > 90 ? "…" : ""}
-									</span>
-								</li>
-								<li>
-									<b>Change</b>
-									<span>
-										{t.proposal_payload?.changes.length ?? 0} file
-										{(t.proposal_payload?.changes.length ?? 0) === 1 ? "" : "s"} in the proposal
-									</span>
-								</li>
-								<li>
-									<b>Seal</b>
-									<span className="pn-mono">digest {shortSHA(t.proposal_digest, 10)}</span>
-								</li>
-								<li className="pn-hot">
-									<b>Waiting for you</b>
-									<span>Approve opens a draft pull request. Reject discards it.</span>
-								</li>
-							</ol>
-							{diffLines.length > 0 && (
-								<div className="pn-diff">
-									<div className="pn-muted">{change?.path}</div>
-									{diffLines.map((line, idx) => (
-										<div
-											key={idx}
-											className={
-												line.startsWith("+")
-													? "pn-add"
-													: line.startsWith("-")
-														? "pn-del"
-														: undefined
-											}
-										>
-											{line}
-										</div>
-									))}
-								</div>
-							)}
+			{/* ---- Inbox: agent proposals waiting for approval ---- */}
+			{activeTab === "inbox" && (
+				<>
+					{proposed.length === 0 ? (
+						<section className="pn-parcel">
+							<EmptyState
+								icon={<Bot size={20} strokeWidth={1.6} aria-hidden="true" />}
+								title="No agent proposals waiting"
+								hint="Queue a propose task from the Tasks tab. Agents work on a sealed copy and only propose; nothing is applied without your approval."
+							/>
 						</section>
-					);
-				})}
+					) : (
+						<div className="pn">
+							{proposed.map((t, i) => {
+								const change = t.proposal_payload?.changes[0];
+								const diffLines = (change?.diff || "").split("\n").filter(Boolean).slice(0, 10);
+								const repo = projectNames.get(t.project_id) ?? shortSHA(t.project_id, 8);
+								const fileCount = t.proposal_payload?.changes.length ?? 0;
+								return (
+									<section key={t.id} className="pn-parcel" data-testid={`inbox-agent-${t.id}`}>
+										<div
+											style={{
+												display: "flex",
+												flexWrap: "wrap",
+												gap: 14,
+												justifyContent: "space-between",
+												alignItems: "flex-start",
+											}}
+										>
+											<div style={{ flex: "1 1 300px" }}>
+												<h2 className="pn-mid">{t.title}</h2>
+												<p className="pn-muted" style={{ marginTop: 4 }}>
+													{repo} · {t.provider} · {fileCount} file{fileCount === 1 ? "" : "s"}{" "}
+													changed
+													{t.proposal_payload?.summary ? ` · ${t.proposal_payload.summary}` : ""}
+												</p>
+											</div>
+											<div className="pn-actions">
+												<Button
+													size="sm"
+													variant="ghost"
+													onClick={() => setInspectedTaskID(inspectedTaskID === t.id ? null : t.id)}
+												>
+													Inspect
+												</Button>
+												{canAdmin && (
+													<>
+														<Button
+															disabled={rejectTask.isPending || approveTask.isPending}
+															onClick={() => rejectTask.mutate(t.id)}
+														>
+															Reject
+														</Button>
+														<Button
+															variant="primary"
+															className={i === 0 ? "btn-next" : ""}
+															disabled={approveTask.isPending || !t.proposal_digest}
+															onClick={() =>
+																approveTask.mutate({
+																	id: t.id,
+																	proposalDigest: t.proposal_digest,
+																})
+															}
+														>
+															Approve
+														</Button>
+													</>
+												)}
+											</div>
+										</div>
+										<ol className="pn-steps" style={{ marginTop: 14 }}>
+											<li>
+												<b>Read</b>
+												<span>
+													Repository snapshot at <code>{shortSHA(t.commit_sha, 8)}</code>
+												</span>
+											</li>
+											<li>
+												<b>Plan</b>
+												<span>
+													{t.objective.slice(0, 90)}
+													{t.objective.length > 90 ? "…" : ""}
+												</span>
+											</li>
+											<li>
+												<b>Change</b>
+												<span>
+													{fileCount} file{fileCount === 1 ? "" : "s"} in the proposal
+												</span>
+											</li>
+											<li>
+												<b>Seal</b>
+												<span className="pn-mono">digest {shortSHA(t.proposal_digest, 10)}</span>
+											</li>
+											<li className="pn-hot">
+												<b>Waiting for you</b>
+												<span>Approve opens a draft pull request. Reject discards it.</span>
+											</li>
+										</ol>
+										{diffLines.length > 0 && (
+											<div className="pn-diff">
+												<div className="pn-muted">{change?.path}</div>
+												{diffLines.map((line, idx) => (
+													<div
+														key={idx}
+														className={
+															line.startsWith("+")
+																? "pn-add"
+																: line.startsWith("-")
+																	? "pn-del"
+																	: undefined
+														}
+													>
+														{line}
+													</div>
+												))}
+											</div>
+										)}
+									</section>
+								);
+							})}
+						</div>
+					)}
 
-			<div className="grid-2">
-				<Card
-					title="Queue remediation agent task"
-					sub="Credential-free propose phase over immutable repository blobs"
-					testId="agent-task-composer"
-				>
-					<form className="pad stack-sm" onSubmit={onQueueSubmit}>
-						<label className="stack-xs">
-							<span className="note">Repository</span>
+					{/* Task detail inspector */}
+					{inspectedTaskID && (
+						<Card
+							title={detailTask ? `Task inspector · ${detailTask.title}` : "Task inspector"}
+							sub={
+								detailTask
+									? `${detailTask.provider} · ${detailTask.phase} · ${detailTask.status}`
+									: undefined
+							}
+							testId="agent-task-detail"
+							actions={
+								<Button size="sm" onClick={() => setInspectedTaskID(null)}>
+									Close
+								</Button>
+							}
+						>
+							<div className="pad stack-sm">
+								{detailQuery.isLoading || !detailTask ? (
+									<PageLoading />
+								) : (
+									<>
+										<KV
+											rows={[
+												["Task ID", <code key="id">{detailTask.id}</code>],
+												["Input digest", <code key="in">{detailTask.input_digest}</code>],
+												[
+													"Proposal digest",
+													detailTask.proposal_digest ? (
+														<code key="pd">{detailTask.proposal_digest}</code>
+													) : (
+														<span key="pd" className="muted">
+															pending
+														</span>
+													),
+												],
+												[
+													"Approved digest",
+													detailTask.approved_proposal_digest ? (
+														<code key="ap">{detailTask.approved_proposal_digest}</code>
+													) : (
+														<span key="ap" className="muted">
+															not approved
+														</span>
+													),
+												],
+												["Objective", detailTask.objective],
+											]}
+										/>
+
+										{canAdmin && detailTask.status === "proposed" && detailTask.proposal_digest && (
+											<div className="pad stack-sm rounded border border-(--line)">
+												<div className="row-actions">
+													<ShieldCheck size={16} aria-hidden="true" />
+													<strong>Operator review required before brokered PR apply</strong>
+												</div>
+												<div className="row-actions">
+													<Input
+														placeholder="Optional decision note…"
+														aria-label="Decision note"
+														value={decisionNote}
+														onChange={(e) => setDecisionNote(e.target.value)}
+													/>
+													<Button
+														variant="primary"
+														disabled={approveTask.isPending}
+														onClick={() =>
+															approveTask.mutate({
+																id: detailTask.id,
+																proposalDigest: detailTask.proposal_digest,
+															})
+														}
+													>
+														Approve exact proposal
+													</Button>
+													<Button
+														variant="danger"
+														disabled={rejectTask.isPending}
+														onClick={() => rejectTask.mutate(detailTask.id)}
+													>
+														Reject
+													</Button>
+												</div>
+											</div>
+										)}
+
+										{detailTask.proposal_payload && (
+											<div className="stack-xs">
+												<strong>
+													Proposed changes ({detailTask.proposal_payload.changes.length})
+												</strong>
+												<div className="note">{detailTask.proposal_payload.rationale}</div>
+												{detailTask.proposal_payload.changes.map((ch) => (
+													<div
+														key={ch.path}
+														className="stack-xs p-3 rounded border border-(--line)"
+													>
+														<div className="row-actions">
+															<code>{ch.path}</code>
+															<Tag tone="outline">{ch.change_type}</Tag>
+															<span className="note">{ch.summary}</span>
+														</div>
+														<pre className="mono text-[12px] overflow-x-auto max-w-full p-2 rounded bg-[var(--surface-2,transparent)]">
+															{ch.diff}
+														</pre>
+													</div>
+												))}
+											</div>
+										)}
+
+										<div className="stack-xs">
+											<strong>Execution history ({detailRuns.length})</strong>
+											{detailRuns.length === 0 ? (
+												<div className="note">No worker run attempts claimed yet.</div>
+											) : (
+												<Table<AgentRun>
+													rows={detailRuns}
+													rowKey={(r) => r.id}
+													minWidth={0}
+													columns={[
+														{
+															key: "attempt",
+															label: "Phase & attempt",
+															primary: true,
+															render: (r) => (
+																<>
+																	<Tag tone="outline">{r.phase}</Tag> attempt #{r.attempt}
+																</>
+															),
+														},
+														{
+															key: "status",
+															label: "Status",
+															render: (r) => (
+																<Tag
+																	tone={
+																		r.status === "succeeded"
+																			? "ok"
+																			: r.status === "running"
+																				? "live"
+																				: "err"
+																	}
+																>
+																	{r.status}
+																</Tag>
+															),
+														},
+														{
+															key: "worker",
+															label: "Worker",
+															render: (r) => <code>{shortSHA(r.worker_id, 12)}</code>,
+														},
+														{
+															key: "started",
+															label: "Started",
+															render: (r) => <Time value={r.started_at} />,
+														},
+														{
+															key: "finished",
+															label: "Finished",
+															render: (r) => <Time value={r.finished_at} />,
+														},
+													]}
+												/>
+											)}
+										</div>
+
+										<div className="stack-xs">
+											<strong>Task-specific brokered credentials ({detailGrants.length})</strong>
+											{detailGrants.length === 0 ? (
+												<div className="note">
+													Zero GitHub credentials issued (propose phase stays strictly
+													uncredentialed).
+												</div>
+											) : (
+												<Table<CredentialGrant>
+													rows={detailGrants}
+													rowKey={(g) => g.id}
+													minWidth={0}
+													columns={[
+														{
+															key: "mode",
+															label: "Mode & repo",
+															primary: true,
+															render: (g) => (
+																<>
+																	<code>{g.credential_mode}</code> · {g.repository}
+																</>
+															),
+														},
+														{
+															key: "state",
+															label: "Revocation",
+															render: (g) =>
+																g.revoked_at ? (
+																	<Tag tone="outline">revoked ({g.revoke_reason})</Tag>
+																) : (
+																	<Tag tone="live">active</Tag>
+																),
+														},
+														{
+															key: "expires",
+															label: "Expires",
+															render: (g) => <Time value={g.expires_at} />,
+														},
+													]}
+												/>
+											)}
+										</div>
+									</>
+								)}
+							</div>
+						</Card>
+					)}
+				</>
+			)}
+
+			{/* ---- Tasks: composer + full task list ---- */}
+			{activeTab === "tasks" && (
+				<>
+					<Card
+						title="Queue remediation agent task"
+						sub="Credential-free propose phase over immutable repository blobs"
+						testId="agent-task-composer"
+					>
+						<form className="pad stack-sm" onSubmit={onQueueSubmit}>
+							<label className="stack-xs">
+								<span className="note">Repository</span>
+								<select
+									className="input"
+									aria-label="Target repository"
+									value={effectiveProjectID}
+									onChange={(e) => {
+										setSelectedProjectID(e.target.value);
+										setRemediationPlanID("");
+									}}
+									disabled={projects.length === 0}
+								>
+									{projects.length === 0 ? (
+										<option value="">No active projects synchronized yet</option>
+									) : (
+										projects.map((p) => (
+											<option key={p.id} value={p.id}>
+												{p.repo_full_name}
+											</option>
+										))
+									)}
+								</select>
+							</label>
+							<div className="grid-2">
+								<label className="stack-xs">
+									<span className="note">Agent provider</span>
+									<select
+										className="input"
+										aria-label="Agent provider"
+										value={provider}
+										onChange={(e) => setProvider(e.target.value as AgentProvider)}
+									>
+										{PROVIDERS.map((item) => (
+											<option key={item.value} value={item.value}>
+												{item.label}
+											</option>
+										))}
+									</select>
+								</label>
+								<label className="stack-xs">
+									<span className="note">Linked remediation plan (optional)</span>
+									<select
+										className="input"
+										aria-label="Linked remediation plan"
+										value={remediationPlanID}
+										onChange={(e) => setRemediationPlanID(e.target.value)}
+									>
+										<option value="">None (ad-hoc remediation task)</option>
+										{projectPlans.map((pl) => (
+											<option key={pl.id} value={pl.id}>
+												{pl.title} ({pl.status})
+											</option>
+										))}
+									</select>
+								</label>
+							</div>
+							<label className="stack-xs">
+								<span className="note">Task title</span>
+								<Input
+									placeholder="Upgrade lodash and update lockfile"
+									aria-label="Agent task title"
+									value={title}
+									onChange={(e) => setTitle(e.target.value)}
+									minLength={3}
+									maxLength={140}
+									required
+								/>
+							</label>
+							<label className="stack-xs">
+								<span className="note">Remediation objective</span>
+								<textarea
+									className="input text-[13px]"
+									rows={3}
+									placeholder="Describe exact package/config changes, constraints, and checks…"
+									aria-label="Remediation objective"
+									value={objective}
+									onChange={(e) => setObjective(e.target.value)}
+									minLength={10}
+									maxLength={4000}
+									required
+								/>
+							</label>
+							<label className="stack-xs">
+								<span className="note">Target file paths (optional, comma-separated)</span>
+								<Input
+									placeholder="package.json, package-lock.json"
+									aria-label="Target paths"
+									value={targetPathsText}
+									onChange={(e) => setTargetPathsText(e.target.value)}
+									spellCheck={false}
+								/>
+							</label>
+							<div className="row-actions">
+								<Button
+									type="submit"
+									variant="primary"
+									disabled={
+										!effectiveProjectID ||
+										title.trim().length < 3 ||
+										objective.trim().length < 10 ||
+										queueTask.isPending
+									}
+								>
+									{queueTask.isPending ? "Queueing…" : "Queue propose task"}
+								</Button>
+								<span className="note">
+									Workflow files (<code>.github/workflows</code>), hooks, and automerge are always
+									forbidden.
+								</span>
+							</div>
+						</form>
+					</Card>
+
+					<Card
+						title="Remediation agent tasks"
+						sub="Immutable propose diffs, digest-pinned approvals, and PR outcomes"
+						testId="agent-tasks-card"
+						actions={
 							<select
 								className="input"
-								aria-label="Target repository"
-								value={effectiveProjectID}
-								onChange={(e) => {
-									setSelectedProjectID(e.target.value);
-									setRemediationPlanID("");
-								}}
-								disabled={projects.length === 0}
+								aria-label="Filter agent tasks by status"
+								value={statusFilter}
+								onChange={(e) => setStatusFilter(e.target.value)}
 							>
-								{projects.length === 0 ? (
-									<option value="">No active projects synchronized yet</option>
-								) : (
-									projects.map((p) => (
-										<option key={p.id} value={p.id}>
-											{p.repo_full_name}
-										</option>
-									))
-								)}
+								<option value="">All statuses</option>
+								<option value="queued">queued</option>
+								<option value="running">running</option>
+								<option value="proposed">proposed</option>
+								<option value="approved">approved</option>
+								<option value="pr_opened">pr_opened</option>
+								<option value="rejected">rejected</option>
+								<option value="failed">failed</option>
+								<option value="cancelled">cancelled</option>
 							</select>
-						</label>
-						<div className="grid-2">
-							<label className="stack-xs">
-								<span className="note">Agent provider</span>
-								<select
-									className="input"
-									aria-label="Agent provider"
-									value={provider}
-									onChange={(e) => setProvider(e.target.value as AgentProvider)}
-								>
-									{PROVIDERS.map((item) => (
-										<option key={item.value} value={item.value}>
-											{item.label}
-										</option>
-									))}
-								</select>
-							</label>
-							<label className="stack-xs">
-								<span className="note">Linked remediation plan (optional)</span>
-								<select
-									className="input"
-									aria-label="Linked remediation plan"
-									value={remediationPlanID}
-									onChange={(e) => setRemediationPlanID(e.target.value)}
-								>
-									<option value="">None (ad-hoc remediation task)</option>
-									{projectPlans.map((pl) => (
-										<option key={pl.id} value={pl.id}>
-											{pl.title} ({pl.status})
-										</option>
-									))}
-								</select>
-							</label>
-						</div>
-						<label className="stack-xs">
-							<span className="note">Task title</span>
-							<Input
-								placeholder="Upgrade lodash and update lockfile"
-								aria-label="Agent task title"
-								value={title}
-								onChange={(e) => setTitle(e.target.value)}
-								minLength={3}
-								maxLength={140}
-								required
+						}
+					>
+						{tasks.length === 0 ? (
+							<EmptyState
+								icon={<Bot size={20} strokeWidth={1.6} aria-hidden="true" />}
+								title="No agent tasks queued yet"
+								hint="Queue a propose task above or via opt-in MCP tools with an agent:write token."
 							/>
-						</label>
-						<label className="stack-xs">
-							<span className="note">Remediation objective</span>
-							<textarea
-								className="input text-[13px]"
-								rows={3}
-								placeholder="Describe exact package/config changes, constraints, and checks…"
-								aria-label="Remediation objective"
-								value={objective}
-								onChange={(e) => setObjective(e.target.value)}
-								minLength={10}
-								maxLength={4000}
-								required
+						) : (
+							<Table<AgentTask>
+								rows={tasks}
+								rowKey={(t) => t.id}
+								minWidth={0}
+								columns={[
+									{
+										key: "task",
+										label: "Repository & task",
+										primary: true,
+										render: (t) => (
+											<>
+												<div className="cell-main">{t.title}</div>
+												<div className="cell-sub">
+													<Link className="link" to={`/projects/${t.project_id}`}>
+														{projectNames.get(t.project_id) ?? shortSHA(t.project_id, 8)}
+													</Link>{" "}
+													· <span className="mono">{shortSHA(t.commit_sha, 10)}</span>
+												</div>
+											</>
+										),
+									},
+									{
+										key: "state",
+										label: "Provider, phase & status",
+										nowrap: true,
+										render: (t) => (
+											<div className="row-actions">
+												<span className="muted text-[12px]">
+													{t.provider} · {t.phase}
+												</span>
+												<Tag tone={agentStatusTone(t.status)} dot>
+													{stateWords(t.status)}
+												</Tag>
+											</div>
+										),
+									},
+									{
+										key: "proposal",
+										label: "Proposal digest",
+										render: (t) =>
+											t.proposal_digest ? (
+												<>
+													<div className="cell-sub mono" title={t.proposal_digest}>
+														{shortSHA(t.proposal_digest, 16)}
+													</div>
+													<div className="cell-sub muted">
+														{t.proposal_payload?.changes.length ?? 0} file change(s)
+													</div>
+												</>
+											) : (
+												<span className="muted">
+													{t.cancellation_reason || t.decision_note || "Awaiting proposal"}
+												</span>
+											),
+									},
+									{
+										key: "pr",
+										label: "Pull request",
+										render: (t) =>
+											t.pr_url ? (
+												<>
+													<a
+														className="link cell-main"
+														href={t.pr_url}
+														target="_blank"
+														rel="noreferrer"
+													>
+														<GitPullRequest size={13} className="inline mr-1" aria-hidden="true" />
+														{t.pr_number ? `PR #${t.pr_number}` : "Open PR"}
+													</a>
+													{t.pr_branch && <div className="cell-sub mono">{t.pr_branch}</div>}
+												</>
+											) : (
+												<span className="muted">—</span>
+											),
+									},
+									{
+										key: "updated",
+										label: "Updated",
+										nowrap: true,
+										render: (t) => <Time value={t.updated_at} />,
+									},
+									{
+										key: "actions",
+										label: "Actions",
+										hideLabel: true,
+										align: "right",
+										render: (t) => (
+											<div className="row-actions">
+												<Button
+													size="sm"
+													variant="ghost"
+													onClick={() => {
+														setInspectedTaskID(inspectedTaskID === t.id ? null : t.id);
+														setActiveTab("inbox");
+													}}
+												>
+													{inspectedTaskID === t.id ? "Hide detail" : "Inspect"}
+												</Button>
+												{["queued", "running", "proposed", "approved"].includes(t.status) && (
+													<Button
+														size="sm"
+														disabled={cancelTask.isPending}
+														onClick={() => cancelTask.mutate(t.id)}
+													>
+														Cancel
+													</Button>
+												)}
+											</div>
+										),
+									},
+								]}
 							/>
-						</label>
-						<label className="stack-xs">
-							<span className="note">Target file paths (optional, comma-separated)</span>
-							<Input
-								placeholder="package.json, package-lock.json"
-								aria-label="Target paths"
-								value={targetPathsText}
-								onChange={(e) => setTargetPathsText(e.target.value)}
-								spellCheck={false}
-							/>
-						</label>
-						<div className="row-actions">
-							<Button
-								type="submit"
-								variant="primary"
-								disabled={
-									!effectiveProjectID ||
-									title.trim().length < 3 ||
-									objective.trim().length < 10 ||
-									queueTask.isPending
-								}
-							>
-								{queueTask.isPending ? "Queueing…" : "Queue propose task"}
-							</Button>
-							<span className="note">
-								Workflow files (<code>.github/workflows</code>), hooks, and automerge are always
-								forbidden.
-							</span>
-						</div>
-					</form>
-				</Card>
+						)}
+					</Card>
+				</>
+			)}
 
+			{/* ---- Workers: registration + list ---- */}
+			{activeTab === "workers" && (
 				<Card
 					title="Isolated agent workers"
 					sub={`${workers.length} registered external workers`}
@@ -677,356 +1082,6 @@ export function AgentsPage() {
 									},
 								]}
 							/>
-						)}
-					</div>
-				</Card>
-			</div>
-
-			<Card
-				title="Remediation agent tasks"
-				sub="Immutable propose diffs, digest-pinned approvals, and PR outcomes"
-				testId="agent-tasks-card"
-				actions={
-					<select
-						className="input"
-						aria-label="Filter agent tasks by status"
-						value={statusFilter}
-						onChange={(e) => setStatusFilter(e.target.value)}
-					>
-						<option value="">All statuses</option>
-						<option value="queued">queued</option>
-						<option value="running">running</option>
-						<option value="proposed">proposed</option>
-						<option value="approved">approved</option>
-						<option value="pr_opened">pr_opened</option>
-						<option value="rejected">rejected</option>
-						<option value="failed">failed</option>
-						<option value="cancelled">cancelled</option>
-					</select>
-				}
-			>
-				{tasks.length === 0 ? (
-					<EmptyState
-						icon={<Bot size={20} strokeWidth={1.6} aria-hidden="true" />}
-						title="No agent tasks queued yet"
-						hint="Queue a propose task above or via opt-in MCP tools with an agent:write token."
-					/>
-				) : (
-					<Table<AgentTask>
-						rows={tasks}
-						rowKey={(t) => t.id}
-						minWidth={0}
-						columns={[
-							{
-								key: "task",
-								label: "Repository & task",
-								primary: true,
-								render: (t) => (
-									<>
-										<div className="cell-main">{t.title}</div>
-										<div className="cell-sub">
-											<Link className="link" to={`/projects/${t.project_id}`}>
-												{projectNames.get(t.project_id) ?? shortSHA(t.project_id, 8)}
-											</Link>{" "}
-											· <span className="mono">{shortSHA(t.commit_sha, 10)}</span>
-										</div>
-									</>
-								),
-							},
-							{
-								key: "state",
-								label: "Provider, phase & status",
-								nowrap: true,
-								render: (t) => (
-									<div className="row-actions">
-										<span className="muted text-[12px]">
-											{t.provider} · {t.phase}
-										</span>
-										<Tag tone={agentStatusTone(t.status)} dot>
-											{t.status.replaceAll("_", " ")}
-										</Tag>
-									</div>
-								),
-							},
-							{
-								key: "proposal",
-								label: "Proposal digest",
-								render: (t) =>
-									t.proposal_digest ? (
-										<>
-											<div className="cell-sub mono" title={t.proposal_digest}>
-												{shortSHA(t.proposal_digest, 16)}
-											</div>
-											<div className="cell-sub muted">
-												{t.proposal_payload?.changes.length ?? 0} file change(s)
-											</div>
-										</>
-									) : (
-										<span className="muted">
-											{t.cancellation_reason || t.decision_note || "Awaiting proposal"}
-										</span>
-									),
-							},
-							{
-								key: "pr",
-								label: "Pull request",
-								render: (t) =>
-									t.pr_url ? (
-										<>
-											<a
-												className="link cell-main"
-												href={t.pr_url}
-												target="_blank"
-												rel="noreferrer"
-											>
-												<GitPullRequest size={13} className="inline mr-1" aria-hidden="true" />
-												{t.pr_number ? `PR #${t.pr_number}` : "Open PR"}
-											</a>
-											{t.pr_branch && <div className="cell-sub mono">{t.pr_branch}</div>}
-										</>
-									) : (
-										<span className="muted">—</span>
-									),
-							},
-							{
-								key: "updated",
-								label: "Updated",
-								nowrap: true,
-								render: (t) => <Time value={t.updated_at} />,
-							},
-							{
-								key: "actions",
-								label: "Actions",
-								hideLabel: true,
-								align: "right",
-								render: (t) => (
-									<div className="row-actions">
-										<Button
-											size="sm"
-											variant="ghost"
-											onClick={() => setInspectedTaskID(inspectedTaskID === t.id ? null : t.id)}
-										>
-											{inspectedTaskID === t.id ? "Hide detail" : "Inspect"}
-										</Button>
-										{["queued", "running", "proposed", "approved"].includes(t.status) && (
-											<Button
-												size="sm"
-												disabled={cancelTask.isPending}
-												onClick={() => cancelTask.mutate(t.id)}
-											>
-												Cancel
-											</Button>
-										)}
-									</div>
-								),
-							},
-						]}
-					/>
-				)}
-			</Card>
-
-			{inspectedTaskID && (
-				<Card
-					title={detailTask ? `Task inspector · ${detailTask.title}` : "Task inspector"}
-					sub={
-						detailTask
-							? `${detailTask.provider} · ${detailTask.phase} · ${detailTask.status}`
-							: undefined
-					}
-					testId="agent-task-detail"
-					actions={
-						<Button size="sm" onClick={() => setInspectedTaskID(null)}>
-							Close
-						</Button>
-					}
-				>
-					<div className="pad stack-sm">
-						{detailQuery.isLoading || !detailTask ? (
-							<PageLoading />
-						) : (
-							<>
-								<KV
-									rows={[
-										["Task ID", <code key="id">{detailTask.id}</code>],
-										["Input digest", <code key="in">{detailTask.input_digest}</code>],
-										[
-											"Proposal digest",
-											detailTask.proposal_digest ? (
-												<code key="pd">{detailTask.proposal_digest}</code>
-											) : (
-												<span key="pd" className="muted">
-													pending
-												</span>
-											),
-										],
-										[
-											"Approved digest",
-											detailTask.approved_proposal_digest ? (
-												<code key="ap">{detailTask.approved_proposal_digest}</code>
-											) : (
-												<span key="ap" className="muted">
-													not approved
-												</span>
-											),
-										],
-										["Objective", detailTask.objective],
-									]}
-								/>
-
-								{canAdmin && detailTask.status === "proposed" && detailTask.proposal_digest && (
-									<div className="pad stack-sm rounded border border-(--line)">
-										<div className="row-actions">
-											<ShieldCheck size={16} aria-hidden="true" />
-											<strong>Operator review required before brokered PR apply</strong>
-										</div>
-										<div className="row-actions">
-											<Input
-												placeholder="Optional decision note…"
-												aria-label="Decision note"
-												value={decisionNote}
-												onChange={(e) => setDecisionNote(e.target.value)}
-											/>
-											<Button
-												variant="primary"
-												disabled={approveTask.isPending}
-												onClick={() =>
-													approveTask.mutate({
-														id: detailTask.id,
-														proposalDigest: detailTask.proposal_digest,
-													})
-												}
-											>
-												Approve exact proposal
-											</Button>
-											<Button
-												variant="danger"
-												disabled={rejectTask.isPending}
-												onClick={() => rejectTask.mutate(detailTask.id)}
-											>
-												Reject
-											</Button>
-										</div>
-									</div>
-								)}
-
-								{detailTask.proposal_payload && (
-									<div className="stack-xs">
-										<strong>Proposed changes ({detailTask.proposal_payload.changes.length})</strong>
-										<div className="note">{detailTask.proposal_payload.rationale}</div>
-										{detailTask.proposal_payload.changes.map((ch) => (
-											<div key={ch.path} className="stack-xs p-3 rounded border border-(--line)">
-												<div className="row-actions">
-													<code>{ch.path}</code>
-													<Tag tone="outline">{ch.change_type}</Tag>
-													<span className="note">{ch.summary}</span>
-												</div>
-												<pre className="mono text-[12px] overflow-x-auto max-w-full p-2 rounded bg-[var(--surface-2,transparent)]">
-													{ch.diff}
-												</pre>
-											</div>
-										))}
-									</div>
-								)}
-
-								<div className="stack-xs">
-									<strong>Execution history ({detailRuns.length})</strong>
-									{detailRuns.length === 0 ? (
-										<div className="note">No worker run attempts claimed yet.</div>
-									) : (
-										<Table<AgentRun>
-											rows={detailRuns}
-											rowKey={(r) => r.id}
-											minWidth={0}
-											columns={[
-												{
-													key: "attempt",
-													label: "Phase & attempt",
-													primary: true,
-													render: (r) => (
-														<>
-															<Tag tone="outline">{r.phase}</Tag> attempt #{r.attempt}
-														</>
-													),
-												},
-												{
-													key: "status",
-													label: "Status",
-													render: (r) => (
-														<Tag
-															tone={
-																r.status === "succeeded"
-																	? "ok"
-																	: r.status === "running"
-																		? "live"
-																		: "err"
-															}
-														>
-															{r.status}
-														</Tag>
-													),
-												},
-												{
-													key: "worker",
-													label: "Worker",
-													render: (r) => <code>{shortSHA(r.worker_id, 12)}</code>,
-												},
-												{
-													key: "started",
-													label: "Started",
-													render: (r) => <Time value={r.started_at} />,
-												},
-												{
-													key: "finished",
-													label: "Finished",
-													render: (r) => <Time value={r.finished_at} />,
-												},
-											]}
-										/>
-									)}
-								</div>
-
-								<div className="stack-xs">
-									<strong>Task-specific brokered credentials ({detailGrants.length})</strong>
-									{detailGrants.length === 0 ? (
-										<div className="note">
-											Zero GitHub credentials issued (propose phase stays strictly uncredentialed).
-										</div>
-									) : (
-										<Table<CredentialGrant>
-											rows={detailGrants}
-											rowKey={(g) => g.id}
-											minWidth={0}
-											columns={[
-												{
-													key: "mode",
-													label: "Mode & repo",
-													primary: true,
-													render: (g) => (
-														<>
-															<code>{g.credential_mode}</code> · {g.repository}
-														</>
-													),
-												},
-												{
-													key: "state",
-													label: "Revocation",
-													render: (g) =>
-														g.revoked_at ? (
-															<Tag tone="outline">revoked ({g.revoke_reason})</Tag>
-														) : (
-															<Tag tone="live">active</Tag>
-														),
-												},
-												{
-													key: "expires",
-													label: "Expires",
-													render: (g) => <Time value={g.expires_at} />,
-												},
-											]}
-										/>
-									)}
-								</div>
-							</>
 						)}
 					</div>
 				</Card>
