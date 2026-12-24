@@ -111,11 +111,13 @@ export function MiniMap({
 	hot?: string;
 	knight?: ReactNode;
 }) {
+	// Match the prototype thumb: a 160x100 squarify box scaled to percentages,
+	// with calc()-based gaps between cells.
 	const placed = useMemo(() => {
 		const items = groups
 			.map((g) => ({ weight: Math.max(g.finding_count, 1), g }))
 			.sort((a, b) => b.weight - a.weight);
-		return squarify(items, { x: 0, y: 0, w: 100, h: 100 });
+		return squarify(items, { x: 0, y: 0, w: 160, h: 100 });
 	}, [groups]);
 	if (groups.length === 0) {
 		return (
@@ -131,11 +133,10 @@ export function MiniMap({
 					key={c.g.key}
 					className={`pn-t${groupLevel(c.g)}${hot && c.g.package_name === hot ? " pn-go" : ""}`}
 					style={{
-						left: `${c.x}%`,
+						left: `${(c.x / 160) * 100}%`,
 						top: `${c.y}%`,
-						width: `${c.w}%`,
-						height: `${c.h}%`,
-						boxShadow: "inset 0 0 0 2px var(--surface)",
+						width: `calc(${(c.w / 160) * 100}% - 2px)`,
+						height: `calc(${c.h}% - 2px)`,
 					}}
 				/>
 			))}
