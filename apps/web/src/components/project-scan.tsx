@@ -452,27 +452,43 @@ function ScanScheduleControl({ projectId }: { projectId: string }) {
 	);
 	const [intervalChoice, setIntervalChoice] = useState<number | null>(null);
 	const [pushChoice, setPushChoice] = useState<boolean | null>(null);
+	const [saveNotice, setSaveNotice] = useState<{
+		tone: "ok" | "err";
+		message: string;
+	} | null>(null);
 	useEffect(() => {
 		setIntervalChoice(null);
 		setPushChoice(null);
+		setSaveNotice(null);
 	}, [projectId]);
 	const shownInterval = intervalChoice ?? schedule?.interval_seconds ?? 86400;
 	const shownPushChoice = pushChoice ?? schedule?.scan_on_push ?? false;
 	const save = useMutation({
-		mutationFn: (enabled: boolean) =>
+		mutationFn: (vars: { enabled: boolean; action: "save" | "enable" | "disable" }) =>
 			api.put<ScheduleUpsert>(`/projects/${projectId}/scan-schedules/dependency-vulnerabilities`, {
-				enabled,
+				enabled: vars.enabled,
 				scan_on_push: shownPushChoice,
 				interval_seconds: shownInterval,
 			}),
-		onSuccess: () => void qc.invalidateQueries({ queryKey: ["scan-schedules", projectId] }),
+		onSuccess: (_res, vars) => {
+			setSaveNotice({
+				tone: "ok",
+				message:
+					vars.action === "enable"
+						? "Recurring scans enabled."
+						: vars.action === "disable"
+							? "Recurring scans disabled. Manual scans remain available."
+							: "Scan automation saved.",
+			});
+			void qc.invalidateQueries({ queryKey: ["scan-schedules", projectId] });
+		},
+		onError: (err) => {
+			setSaveNotice({
+				tone: "err",
+				message: err instanceof APIError ? err.message : "Could not save the scan schedule.",
+			});
+		},
 	});
-	const error =
-		save.error instanceof APIError
-			? save.error.message
-			: save.error
-				? "Could not save the scan schedule."
-				: "";
 	return (
 		<div className="schedule-box" data-testid="scan-schedule-control">
 			<div className="section-label">Scan automation</div>
@@ -505,6 +521,7 @@ function ScanScheduleControl({ projectId }: { projectId: string }) {
 						<input
 							type="checkbox"
 							checked={shownPushChoice}
+							disabled={save.isPending}
 							onChange={(event) => setPushChoice(event.target.checked)}
 						/>
 						Scan after pushes
@@ -512,6 +529,7 @@ function ScanScheduleControl({ projectId }: { projectId: string }) {
 					<select
 						className="input"
 						value={shownInterval}
+						disabled={save.isPending}
 						onChange={(event) => setIntervalChoice(Number(event.target.value))}
 						aria-label="Recurring scan interval"
 					>
@@ -523,24 +541,48 @@ function ScanScheduleControl({ projectId }: { projectId: string }) {
 					</select>
 					<Button
 						size="sm"
+						data-testid="save-schedule-button"
 						disabled={save.isPending}
-						onClick={() => save.mutate(schedule?.enabled ?? true)}
+						onClick={() => {
+							if (!window.confirm("Save this scan automation policy?")) return;
+							setSaveNotice(null);
+							save.mutate({ enabled: schedule?.enabled ?? true, action: "save" });
+						}}
 					>
-						Save automation
+						{save.isPending ? "Saving…" : "Save automation"}
 					</Button>
 					{schedule && !schedule.enabled && (
-						<Button size="sm" disabled={save.isPending} onClick={() => save.mutate(true)}>
+						<Button
+							size="sm"
+							data-testid="enable-schedule-button"
+							disabled={save.isPending}
+							onClick={() => {
+								if (!window.confirm("Enable recurring scans for this project?")) return;
+								setSaveNotice(null);
+								save.mutate({ enabled: true, action: "enable" });
+							}}
+						>
 							Enable recurring
 						</Button>
 					)}
 					{schedule?.enabled && (
-						<Button size="sm" disabled={save.isPending} onClick={() => save.mutate(false)}>
+						<Button
+							size="sm"
+							data-testid="disable-schedule-button"
+							disabled={save.isPending}
+							onClick={() => {
+								if (!window.confirm("Disable recurring scans? Manual scans remain available."))
+									return;
+								setSaveNotice(null);
+								save.mutate({ enabled: false, action: "disable" });
+							}}
+						>
 							Disable recurring
 						</Button>
 					)}
 				</div>
 			)}
-			{error && <Notice tone="err">{error}</Notice>}
+			{saveNotice && <Notice tone={saveNotice.tone}>{saveNotice.message}</Notice>}
 		</div>
 	);
 }

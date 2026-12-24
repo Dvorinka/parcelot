@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { api, type ResponseOf } from "../lib/api";
+import { api, APIError, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { compactVersion, incompleteScanLabel, scanTypeLabel, shortSHA } from "../lib/format";
 import { Severity } from "../components/findings";
@@ -14,6 +14,7 @@ import {
 	ScanCadenceChart,
 } from "../components/telemetry";
 import {
+	Button,
 	ButtonLink,
 	Card,
 	EmptyState,
@@ -31,6 +32,7 @@ type Jobs = ResponseOf<"/jobs", "get">;
 type Scans = ResponseOf<"/scan-requests", "get">;
 type PortfolioReport = ResponseOf<"/reports/portfolio", "get">;
 type PostureTrends = ResponseOf<"/reports/trends", "get">;
+type PostureSnapshot = ResponseOf<"/reports/trends/snapshot", "post">;
 type FleetStatus = ResponseOf<"/fleet/status", "get">;
 type IntelMatches = ResponseOf<"/intelligence/matches", "get">;
 type PackageGroupsResponse = ResponseOf<"/findings/packages", "get">;
@@ -42,6 +44,26 @@ export function OverviewPage() {
 	const [matrixFilter, setMatrixFilter] = useState<"risk" | "all" | "clean" | "incomplete">("risk");
 	const [activityTab, setActivityTab] = useState<"scans" | "jobs">("scans");
 	const [trendDays, setTrendDays] = useState<"30" | "90">("30");
+	const [snapshotNotice, setSnapshotNotice] = useState<{
+		tone: "ok" | "err";
+		message: string;
+	} | null>(null);
+	const captureSnapshot = useMutation({
+		mutationFn: () => api.post<PostureSnapshot>("/reports/trends/snapshot"),
+		onSuccess: (res) => {
+			setSnapshotNotice({
+				tone: "ok",
+				message: `Snapshot captured: ${res.snapshot.total_findings.toLocaleString()} findings across ${res.snapshot.scanned_projects} scanned of ${res.snapshot.total_projects} projects.`,
+			});
+			void qc.invalidateQueries({ queryKey: ["posture-trends"] });
+		},
+		onError: (err) => {
+			setSnapshotNotice({
+				tone: "err",
+				message: err instanceof APIError ? err.message : "Could not capture the posture snapshot.",
+			});
+		},
+	});
 	const [onboardingDismissed, setOnboardingDismissed] = useState<boolean>(() => {
 		try {
 			return localStorage.getItem("hexu-onboarding-dismissed") === "1";
@@ -440,18 +462,40 @@ export function OverviewPage() {
 					title="Findings over time"
 					sub="Daily snapshot of the latest scan of each repository"
 					actions={
-						<Segmented<"30" | "90">
-							label="Posture trend window"
-							value={trendDays}
-							onChange={setTrendDays}
-							options={[
-								{ id: "30", label: "30d" },
-								{ id: "90", label: "90d" },
-							]}
-						/>
+						<div className="row-actions">
+							<Segmented<"30" | "90">
+								label="Posture trend window"
+								value={trendDays}
+								onChange={setTrendDays}
+								options={[
+									{ id: "30", label: "30d" },
+									{ id: "90", label: "90d" },
+								]}
+							/>
+							{canAdmin && (
+								<Button
+									size="sm"
+									data-testid="capture-snapshot-button"
+									disabled={captureSnapshot.isPending}
+									onClick={() => {
+										if (
+											!window.confirm(
+												"Capture today's posture snapshot from the latest scan of each repository?",
+											)
+										)
+											return;
+										setSnapshotNotice(null);
+										captureSnapshot.mutate();
+									}}
+								>
+									{captureSnapshot.isPending ? "Capturing…" : "Capture snapshot"}
+								</Button>
+							)}
+						</div>
 					}
 				>
 					<div className="pad">
+						{snapshotNotice && <Notice tone={snapshotNotice.tone}>{snapshotNotice.message}</Notice>}
 						{trends.isLoading ? (
 							<p className="note">Loading posture history…</p>
 						) : trends.isError ? (

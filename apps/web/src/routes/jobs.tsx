@@ -46,7 +46,10 @@ export function JobsPage() {
 	const isAdmin = user?.role === "owner" || user?.role === "admin";
 	const [searchParams, setSearchParams] = useSearchParams();
 	const tab = parseJobsTab(searchParams.get("tab"));
-	const [workerError, setWorkerError] = useState<string | null>(null);
+	const [workerNotice, setWorkerNotice] = useState<{
+		tone: "ok" | "err";
+		message: string;
+	} | null>(null);
 	const [cleanupNotice, setCleanupNotice] = useState<{
 		tone: "ok" | "err";
 		message: string;
@@ -89,18 +92,36 @@ export function JobsPage() {
 		enabled: tab === "fleet",
 	});
 	const workerAction = useMutation({
-		mutationFn: ({ id, action }: { id: string; action: "drain" | "enable" }) =>
-			api.post<ResponseOf<"/scan-workers/{id}/drain", "post">>(`/scan-workers/${id}/${action}`),
-		onSuccess: () => {
-			setWorkerError(null);
+		mutationFn: async ({ id, action }: { id: string; action: "drain" | "enable" | "disable" }) => {
+			if (action === "disable") {
+				return api.post<ResponseOf<"/scan-workers/{id}/disable", "post">>(
+					`/scan-workers/${id}/disable`,
+				);
+			}
+			return api.post<ResponseOf<"/scan-workers/{id}/drain", "post">>(
+				`/scan-workers/${id}/${action}`,
+			);
+		},
+		onSuccess: (_res, vars) => {
+			setWorkerNotice({
+				tone: "ok",
+				message:
+					vars.action === "disable"
+						? "Worker disabled. It stops claiming scan work until re-enabled."
+						: vars.action === "drain"
+							? "Worker marked draining. It finishes active runs without claiming new work."
+							: "Worker enabled for scan claiming.",
+			});
 			void qc.invalidateQueries({ queryKey: ["fleet-status"] });
 			void qc.invalidateQueries({ queryKey: ["scan-workers"] });
 			void qc.invalidateQueries({ queryKey: ["observability-status"] });
 		},
 		onError: (err) => {
-			setWorkerError(
-				err instanceof APIError ? err.message : "Could not update worker scheduling status.",
-			);
+			setWorkerNotice({
+				tone: "err",
+				message:
+					err instanceof APIError ? err.message : "Could not update worker scheduling status.",
+			});
 		},
 	});
 	const cleanupQueue = useMutation({
@@ -291,7 +312,7 @@ export function JobsPage() {
 							}
 						>
 							<div className="pad stack-sm">
-								{workerError && <Notice tone="err">{workerError}</Notice>}
+								{workerNotice && <Notice tone={workerNotice.tone}>{workerNotice.message}</Notice>}
 								<FleetCapacityMeter fleet={fleet} />
 								{(fleet.update_workers ?? []).length > 0 && (
 									<div className="section-label">Update workers</div>
@@ -493,30 +514,68 @@ export function JobsPage() {
 															key: "actions",
 															label: "Actions",
 															align: "right" as const,
-															render: (w: FleetWorker) =>
-																w.status === "draining" || w.status === "disabled" ? (
-																	<Button
-																		size="sm"
-																		data-testid={`enable-worker-${w.id}`}
-																		disabled={workerAction.isPending}
-																		onClick={() =>
-																			workerAction.mutate({ id: w.id, action: "enable" })
-																		}
-																	>
-																		Enable
-																	</Button>
-																) : (
-																	<Button
-																		size="sm"
-																		data-testid={`drain-worker-${w.id}`}
-																		disabled={workerAction.isPending}
-																		onClick={() =>
-																			workerAction.mutate({ id: w.id, action: "drain" })
-																		}
-																	>
-																		Drain
-																	</Button>
-																),
+															render: (w: FleetWorker) => (
+																<div className="row-actions">
+																	{w.status === "draining" || w.status === "disabled" ? (
+																		<Button
+																			size="sm"
+																			data-testid={`enable-worker-${w.id}`}
+																			disabled={workerAction.isPending}
+																			onClick={() => {
+																				if (!window.confirm(`Enable scan worker ${w.name}?`))
+																					return;
+																				workerAction.mutate({
+																					id: w.id,
+																					action: "enable",
+																				});
+																			}}
+																		>
+																			Enable
+																		</Button>
+																	) : (
+																		<>
+																			<Button
+																				size="sm"
+																				data-testid={`drain-worker-${w.id}`}
+																				disabled={workerAction.isPending}
+																				onClick={() => {
+																					if (
+																						!window.confirm(
+																							`Drain scan worker ${w.name}? It finishes active runs without claiming new work.`,
+																						)
+																					)
+																						return;
+																					workerAction.mutate({
+																						id: w.id,
+																						action: "drain",
+																					});
+																				}}
+																			>
+																				Drain
+																			</Button>
+																			<Button
+																				size="sm"
+																				data-testid={`disable-worker-${w.id}`}
+																				disabled={workerAction.isPending}
+																				onClick={() => {
+																					if (
+																						!window.confirm(
+																							`Disable scan worker ${w.name}? It stops claiming scan work until re-enabled.`,
+																						)
+																					)
+																						return;
+																					workerAction.mutate({
+																						id: w.id,
+																						action: "disable",
+																					});
+																				}}
+																			>
+																				Disable
+																			</Button>
+																		</>
+																	)}
+																</div>
+															),
 														},
 													]
 												: []),

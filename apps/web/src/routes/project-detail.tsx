@@ -36,6 +36,7 @@ import type { PackageGroup } from "../components/board";
 
 type Projects = ResponseOf<"/projects", "get">;
 type PolicyEvaluations = ResponseOf<"/projects/{id}/policy/evaluations", "get">;
+type PublishGateResult = ResponseOf<"/projects/{id}/policy/publish-gate", "post">;
 type SupplyChainResponse = ResponseOf<"/projects/{id}/supply-chain-signals", "get">;
 type SupplyChainSignal = SupplyChainResponse["signals"][number];
 type Inventory = ResponseOf<"/projects/{id}/inventory", "get">;
@@ -121,6 +122,30 @@ export function ProjectDetailPage() {
 	});
 	const [includeScorecard, setIncludeScorecard] = useState(false);
 	const [signalFeedback, setSignalFeedback] = useState<string | null>(null);
+	const [gatePrNumber, setGatePrNumber] = useState("");
+	const [gateResult, setGateResult] = useState<PublishGateResult | null>(null);
+	const [gateError, setGateError] = useState<string | null>(null);
+	const publishGate = useMutation({
+		mutationFn: () => {
+			const body: { pr_number?: number } = {};
+			const pr = Number(gatePrNumber.trim());
+			if (gatePrNumber.trim() !== "" && Number.isFinite(pr) && pr > 0) {
+				body.pr_number = pr;
+			}
+			return api.post<PublishGateResult>(
+				`/projects/${encodeURIComponent(projectID)}/policy/publish-gate`,
+				body,
+			);
+		},
+		onSuccess: (res) => {
+			setGateError(null);
+			setGateResult(res);
+		},
+		onError: (err) => {
+			setGateResult(null);
+			setGateError(err instanceof APIError ? err.message : "Could not publish the policy gate.");
+		},
+	});
 	const refreshSignals = useMutation({
 		mutationFn: () =>
 			api.post<ResponseOf<"/projects/{id}/supply-chain-signals/refresh", "post">>(
@@ -152,6 +177,9 @@ export function ProjectDetailPage() {
 		setDepFileEntryId("");
 		setFileSearch("");
 		setSignalFeedback(null);
+		setGatePrNumber("");
+		setGateResult(null);
+		setGateError(null);
 	}, [projectID]);
 	useEffect(() => {
 		setDependencyOffset(0);
@@ -575,6 +603,63 @@ export function ProjectDetailPage() {
 									<p className="note">
 										Commit <code>{shortSHA(policyEval.commit_sha)}</code>
 									</p>
+								)}
+								{canAdmin && (
+									<div className="schedule-box" data-testid="publish-gate-control">
+										<div className="section-label">Publish gate</div>
+										<div className="schedule-actions">
+											<Input
+												type="number"
+												min={1}
+												className="input w-36"
+												aria-label="Pull request number (optional)"
+												placeholder="PR # (optional)"
+												value={gatePrNumber}
+												disabled={publishGate.isPending}
+												onChange={(e) => setGatePrNumber(e.target.value)}
+											/>
+											<Button
+												size="sm"
+												data-testid="publish-gate-button"
+												disabled={publishGate.isPending}
+												onClick={() => {
+													if (
+														!window.confirm(
+															`Publish the policy verdict for ${project.repo_full_name} as a check on the forge?`,
+														)
+													)
+														return;
+													setGateResult(null);
+													setGateError(null);
+													publishGate.mutate();
+												}}
+											>
+												{publishGate.isPending ? "Publishing…" : "Publish gate"}
+											</Button>
+										</div>
+										{gateError && <Notice tone="err">{gateError}</Notice>}
+										{gateResult && (
+											<Notice tone="ok">
+												Gate published: verdict <b>{gateResult.verdict}</b> ({gateResult.conclusion}
+												)
+												{gateResult.check_run_url && (
+													<>
+														{" · "}
+														<a
+															className="link"
+															href={gateResult.check_run_url}
+															target="_blank"
+															rel="noreferrer"
+														>
+															open check run
+														</a>
+													</>
+												)}
+												{gateResult.comment_error &&
+													` · PR comment failed: ${gateResult.comment_error}`}
+											</Notice>
+										)}
+									</div>
 								)}
 								{policyEval.violations.length > 0 && (
 									<details className="surface-well disclosure">
