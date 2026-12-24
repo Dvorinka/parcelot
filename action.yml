@@ -73,10 +73,10 @@ inputs:
     description: "Upload generated SARIF file to GitHub Code Scanning"
     required: false
     default: "false"
-  go-version:
-    description: "Go toolchain version when building hexu CLI from action checkout"
+  version:
+    description: "Parcelot release tag to download (for example v1.0.3). Defaults to the action ref when it is a v* tag, otherwise latest"
     required: false
-    default: "1.27.4"
+    default: ""
 
 outputs:
   exit-code:
@@ -92,18 +92,51 @@ outputs:
 runs:
   using: "composite"
   steps:
-    - name: Set up Go for Parcelot CLI
-      uses: actions/setup-go@v6
-      with:
-        go-version: ${{ inputs.go-version }}
-
-    - name: Build hexu CLI
+    - name: Download Parcelot CLI
       shell: bash
       env:
-        ACTION_PATH: ${{ github.action_path }}
+        INPUT_VERSION: ${{ inputs.version }}
+        ACTION_REF: ${{ github.action_ref }}
       run: |
+        set -euo pipefail
+        os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+        case "$os" in
+          linux|darwin) ;;
+          *) echo "unsupported operating system: $os" >&2; exit 1 ;;
+        esac
+        arch="$(uname -m)"
+        case "$arch" in
+          x86_64|amd64) arch="amd64" ;;
+          arm64|aarch64) arch="arm64" ;;
+          *) echo "unsupported architecture: $arch" >&2; exit 1 ;;
+        esac
+        version="${INPUT_VERSION}"
+        if [ -z "$version" ]; then
+          case "${ACTION_REF:-}" in
+            v*) version="${ACTION_REF}" ;;
+            *) version="latest" ;;
+          esac
+        fi
+        if [ "$version" = "latest" ]; then
+          base="https://github.com/Dvorinka/parcelot/releases/latest/download"
+        else
+          case "$version" in v*) ;; *) version="v${version}" ;; esac
+          base="https://github.com/Dvorinka/parcelot/releases/download/${version}"
+        fi
+        asset="parcelot_${os}_${arch}.tar.gz"
         mkdir -p "${RUNNER_TEMP}/parcelot-bin"
-        (cd "${ACTION_PATH}" && go build -o "${RUNNER_TEMP}/parcelot-bin/parcelot" ./cmd/hexu)
+        curl -fsSL "${base}/${asset}" -o "${RUNNER_TEMP}/${asset}"
+        curl -fsSL "${base}/SHA256SUMS" -o "${RUNNER_TEMP}/SHA256SUMS"
+        expected="$(awk -v file="$asset" '$2 == file { print $1 }' "${RUNNER_TEMP}/SHA256SUMS")"
+        if [ -z "$expected" ]; then echo "release checksum for ${asset} not found" >&2; exit 1; fi
+        if command -v sha256sum >/dev/null 2>&1; then
+          printf '%s  %s\n' "$expected" "${RUNNER_TEMP}/${asset}" | sha256sum -c -
+        else
+          actual="$(shasum -a 256 "${RUNNER_TEMP}/${asset}" | awk '{ print $1 }')"
+          if [ "$actual" != "$expected" ]; then echo "checksum mismatch for ${asset}" >&2; exit 1; fi
+        fi
+        tar -xzf "${RUNNER_TEMP}/${asset}" -C "${RUNNER_TEMP}/parcelot-bin" parcelot
+        chmod 0755 "${RUNNER_TEMP}/parcelot-bin/parcelot"
 
     - name: Run Parcelot CI scan
       id: scan

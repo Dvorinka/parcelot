@@ -87,7 +87,7 @@ seven binaries, plus `SHA256SUMS` and a keyless Sigstore signature
 (`SHA256SUMS.sigstore.json`). Install `parcelot` (verifying `SHA256SUMS`) with:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Dvorinka/parcelot/main/scripts/install.sh | sh
+curl -fsSL https://github.com/Dvorinka/parcelot/releases/latest/download/install.sh | sh
 "$HOME/.local/bin/parcelot" --version
 ```
 

@@ -1,0 +1,104 @@
+name: release-binaries
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: release-binaries-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+          - goos: linux
+            goarch: arm64
+          - goos: darwin
+            goarch: amd64
+          - goos: darwin
+            goarch: arm64
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: 1.27.5
+          cache: true
+      - name: Build release binaries
+        shell: bash
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: "0"
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          build_time="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          ldflags="-s -w -X github.com/dvorinka/parcelot/internal/buildinfo.Version=${version} -X github.com/dvorinka/parcelot/internal/buildinfo.Commit=${GITHUB_SHA} -X github.com/dvorinka/parcelot/internal/buildinfo.BuildTime=${build_time}"
+          stage="dist/parcelot_${{ matrix.goos }}_${{ matrix.goarch }}"
+          mkdir -p "$stage"
+          for spec in \
+            "parcelot:./cmd/hexu" \
+            "parcelot-api:./cmd/hexu-api" \
+            "parcelot-scan-worker:./cmd/hexu-scan-worker" \
+            "parcelot-sandbox:./cmd/hexu-sandbox" \
+            "parcelot-update-worker:./cmd/hexu-update-worker" \
+            "parcelot-agent-worker:./cmd/hexu-agent-worker" \
+            "parcelot-mcp:./cmd/hexu-mcp"; do
+            name="${spec%%:*}"
+            pkg="${spec#*:}"
+            go build -trimpath -ldflags "$ldflags" -o "$stage/$name" "$pkg"
+          done
+          cp LICENSE "$stage/LICENSE"
+          tar -C "$stage" -czf "dist/parcelot_${{ matrix.goos }}_${{ matrix.goarch }}.tar.gz" .
+          ls -lh "dist/parcelot_${{ matrix.goos }}_${{ matrix.goarch }}.tar.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parcelot-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/parcelot_${{ matrix.goos }}_${{ matrix.goarch }}.tar.gz
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: parcelot-*
+          path: dist
+          merge-multiple: true
+      - uses: sigstore/cosign-installer@v3
+      - name: Checksums and keyless signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp scripts/install.sh dist/install.sh
+          cd dist
+          sha256sum parcelot_*.tar.gz install.sh | sort -k2 > SHA256SUMS
+          cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
+          cat SHA256SUMS
+      - name: Publish GitHub release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+              --title "Parcelot ${version}" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber \
+            dist/parcelot_*.tar.gz dist/install.sh dist/SHA256SUMS dist/SHA256SUMS.sigstore.json

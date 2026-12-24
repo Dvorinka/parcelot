@@ -73,7 +73,7 @@
       "id": "T-08",
       "title": "Publish binaries",
       "phase": 12,
-      "status": "pending",
+      "status": "in_progress",
       "needs": [
         "T-07"
       ],

@@ -4,6 +4,11 @@
 ## Unreleased
 
 ### Added
+- A `v*` release workflow publishes Linux/macOS `amd64`/`arm64` binary
+  archives containing the CLI, API, scan/update/agent workers, sandbox helper
+  and MCP server, plus `SHA256SUMS`, `install.sh` and a keyless Sigstore
+  signature. The composite Action downloads and checksum-verifies the release
+  binary, and the README documents the clean-machine install command.
 - A `v*` release workflow publishes multi-arch (`amd64`/`arm64`) GHCR images
   for the API, scan worker, update worker and agent worker with SBOM and
   provenance. Helm and production Compose default to those published images, so
