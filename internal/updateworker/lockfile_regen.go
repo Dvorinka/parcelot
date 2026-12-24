@@ -144,6 +144,35 @@ func extractCurrentVersion(manifestPath, content, pkg string) string {
 		if m := regexp.MustCompile(`(?s)<artifactId>` + regexp.QuoteMeta(pkg) + `</artifactId>\s*<version>\s*([^<\s]+)`).FindStringSubmatch(content); len(m) == 2 {
 			return m[1]
 		}
+	case base == "gemfile":
+		re := regexp.MustCompile(`(?m)^\s*gem\s+["']` + regexp.QuoteMeta(pkg) + `["']\s*(?:,\s*["']([^"']+)["'])?`)
+		if m := re.FindStringSubmatch(content); len(m) == 2 && m[1] != "" {
+			return strings.TrimLeft(m[1], "~>=< ")
+		}
+	case base == "composer.json":
+		var parsed map[string]map[string]string
+		if json.Unmarshal([]byte(content), &parsed) == nil {
+			for _, sec := range []string{"require", "require-dev"} {
+				if req, ok := parsed[sec][pkg]; ok {
+					return strings.TrimLeft(req, "^~>=< ")
+				}
+			}
+		}
+	case base == "pubspec.yaml":
+		re := regexp.MustCompile(`(?m)^\s+` + regexp.QuoteMeta(pkg) + `\s*:\s*["']?([^"'\s]+)`)
+		if m := re.FindStringSubmatch(content); len(m) == 2 {
+			return strings.TrimLeft(m[1], "^~>=< ")
+		}
+	case strings.HasSuffix(base, ".csproj") || strings.HasSuffix(base, ".fsproj") || strings.HasSuffix(base, ".vbproj"):
+		blockRe := regexp.MustCompile(`(?s)<PackageReference\b[^>]*Include\s*=\s*["']` + regexp.QuoteMeta(pkg) + `["'][^>]*>.*?</PackageReference>|<PackageReference\b[^>]*Include\s*=\s*["']` + regexp.QuoteMeta(pkg) + `["'][^>]*/>`)
+		if block := blockRe.FindString(content); block != "" {
+			if m := regexp.MustCompile(`Version\s*=\s*["']([^"']+)["']`).FindStringSubmatch(block); len(m) == 2 {
+				return m[1]
+			}
+			if m := regexp.MustCompile(`<Version>\s*([^<\s]+)\s*</Version>`).FindStringSubmatch(block); len(m) == 2 {
+				return m[1]
+			}
+		}
 	}
 	return "unknown"
 }
@@ -170,8 +199,28 @@ func applyTargetPatches(repoDir string, patches []updatecontract.TargetPatch) ([
 		}
 		// If source_path itself is a manifest, try it first.
 		base := strings.ToLower(path.Base(p.SourcePath))
-		if base == "package.json" || base == "go.mod" || base == "cargo.toml" || base == "pyproject.toml" || base == "pom.xml" || strings.HasSuffix(base, ".txt") {
+		if base == "package.json" || base == "go.mod" || base == "cargo.toml" || base == "pyproject.toml" || base == "pom.xml" ||
+			base == "gemfile" || base == "composer.json" || base == "pubspec.yaml" ||
+			strings.HasSuffix(base, ".txt") || strings.HasSuffix(base, ".csproj") ||
+			strings.HasSuffix(base, ".fsproj") || strings.HasSuffix(base, ".vbproj") {
 			candidates = append([]string{p.SourcePath}, candidates...)
+		}
+		// For NuGet lockfile sources, discover the .csproj in the same directory.
+		if base == "packages.lock.json" || base == "paket.lock" {
+			dir := path.Dir(path.Clean(strings.TrimPrefix(p.SourcePath, "./")))
+			absDir := filepath.Join(repoDir, filepath.FromSlash(dir))
+			if entries, readErr := os.ReadDir(absDir); readErr == nil {
+				for _, entry := range entries {
+					name := strings.ToLower(entry.Name())
+					if strings.HasSuffix(name, ".csproj") || strings.HasSuffix(name, ".fsproj") || strings.HasSuffix(name, ".vbproj") {
+						rel := entry.Name()
+						if dir != "." && dir != "" {
+							rel = dir + "/" + entry.Name()
+						}
+						candidates = append(candidates, rel)
+					}
+				}
+			}
 		}
 		resolved := false
 		var lastMsg string

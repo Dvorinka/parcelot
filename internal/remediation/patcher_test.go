@@ -30,6 +30,9 @@ func TestResolvePatchTargetAndCandidates(t *testing.T) {
 		"apps/backend/go.mod":               "apps/backend/go.mod",
 		"gradle.lockfile":                   "gradle/libs.versions.toml",
 		"gradle/libs.versions.toml":         "gradle/libs.versions.toml",
+		"Gemfile.lock":                      "Gemfile",
+		"composer.lock":                     "composer.json",
+		"pubspec.lock":                      "pubspec.yaml",
 	}
 	for src, want := range cases {
 		if got := ResolvePatchTarget("", src); got != want {
@@ -297,5 +300,128 @@ uvicorn = { version = ">=0.30.0", extras = ["standard"] }
 	pomOut2, changed, _, err := PatchManifest("pom.xml", pomOut1, "com.fasterxml.jackson.core:jackson-databind", "2.17.1", "2.18.2", "")
 	if err != nil || !changed || !strings.Contains(pomOut2, "<jackson.version>2.18.2</jackson.version>") {
 		t.Fatalf("pom.xml property patch failed: changed=%t err=%v\n%s", changed, err, pomOut2)
+	}
+}
+
+func TestPatchGemfile(t *testing.T) {
+	gemfile := `source "https://rubygems.org"
+
+gem "rails", "~> 7.0.0"
+gem "nokogiri", "~> 1.13.0"
+gem "rack", ">= 2.2.0"
+
+group :development do
+  gem "pry", "~> 0.14.0"
+end
+`
+	out, changed, _, err := PatchManifest("Gemfile", gemfile, "nokogiri", "1.13.0", "1.15.0", "Gemfile.lock")
+	if err != nil || !changed || !strings.Contains(out, `gem "nokogiri", "~> 1.15.0"`) {
+		t.Fatalf("Gemfile patch failed: changed=%t err=%v\n%s", changed, err, out)
+	}
+	// Constraint operator preserved
+	out2, changed, _, err := PatchManifest("Gemfile", gemfile, "rack", "2.2.0", "3.0.0", "Gemfile.lock")
+	if err != nil || !changed || !strings.Contains(out2, `gem "rack", ">= 3.0.0"`) {
+		t.Fatalf("Gemfile operator preservation failed: changed=%t err=%v\n%s", changed, err, out2)
+	}
+	// No downgrade
+	_, changed, _, err = PatchManifest("Gemfile", gemfile, "rails", "7.0.0", "6.0.0", "Gemfile.lock")
+	if err != nil || changed {
+		t.Fatalf("Gemfile must not downgrade: changed=%t err=%v", changed, err)
+	}
+	// Package not found
+	_, changed, _, err = PatchManifest("Gemfile", gemfile, "nonexistent", "1.0.0", "2.0.0", "Gemfile.lock")
+	if err != nil || changed {
+		t.Fatalf("Gemfile unknown package should not change: changed=%t err=%v", changed, err)
+	}
+}
+
+func TestPatchComposerJSON(t *testing.T) {
+	composerJSON := `{
+    "name": "app/project",
+    "require": {
+        "php": "^8.1",
+        "monolog/monolog": "^2.9",
+        "symfony/http-foundation": "^6.0"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.0"
+    }
+}
+`
+	out, changed, _, err := PatchManifest("composer.json", composerJSON, "monolog/monolog", "2.9.0", "3.0.0", "composer.lock")
+	if err != nil || !changed || !strings.Contains(out, `"monolog/monolog": "^3.0.0"`) {
+		t.Fatalf("composer.json patch failed: changed=%t err=%v\n%s", changed, err, out)
+	}
+	// Platform packages are skipped
+	_, changed, _, err = PatchManifest("composer.json", composerJSON, "php", "8.1.0", "8.3.0", "composer.lock")
+	if err != nil || changed {
+		t.Fatalf("composer.json must skip platform packages: changed=%t err=%v", changed, err)
+	}
+	// Require-dev section
+	out2, changed, _, err := PatchManifest("composer.json", composerJSON, "phpunit/phpunit", "10.0.0", "11.0.0", "composer.lock")
+	if err != nil || !changed || !strings.Contains(out2, `"phpunit/phpunit": "^11.0.0"`) {
+		t.Fatalf("composer.json require-dev patch failed: changed=%t err=%v\n%s", changed, err, out2)
+	}
+}
+
+func TestPatchPubspecYAML(t *testing.T) {
+	pubspec := `name: my_app
+dependencies:
+  http: ^0.13.0
+  provider: ^6.0.0
+dev_dependencies:
+  test: ^1.24.0
+`
+	out, changed, _, err := PatchManifest("pubspec.yaml", pubspec, "http", "0.13.0", "1.2.0", "pubspec.lock")
+	if err != nil || !changed || !strings.Contains(out, "http: ^1.2.0") {
+		t.Fatalf("pubspec.yaml patch failed: changed=%t err=%v\n%s", changed, err, out)
+	}
+	// dev_dependencies section
+	out2, changed, _, err := PatchManifest("pubspec.yaml", pubspec, "test", "1.24.0", "1.25.0", "pubspec.lock")
+	if err != nil || !changed || !strings.Contains(out2, "test: ^1.25.0") {
+		t.Fatalf("pubspec.yaml dev_dependencies patch failed: changed=%t err=%v\n%s", changed, err, out2)
+	}
+	// No downgrade
+	_, changed, _, err = PatchManifest("pubspec.yaml", pubspec, "provider", "6.0.0", "5.0.0", "pubspec.lock")
+	if err != nil || changed {
+		t.Fatalf("pubspec.yaml must not downgrade: changed=%t err=%v", changed, err)
+	}
+}
+
+func TestPatchNuGetProject(t *testing.T) {
+	csproj := `<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="12.0.1" />
+    <PackageReference Include="Serilog" Version="3.1.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging">
+      <Version>7.0.0</Version>
+    </PackageReference>
+  </ItemGroup>
+</Project>
+`
+	// Attribute form
+	out, changed, _, err := PatchManifest("App.csproj", csproj, "Newtonsoft.Json", "12.0.1", "13.0.3", "packages.lock.json")
+	if err != nil || !changed || !strings.Contains(out, `Include="Newtonsoft.Json" Version="13.0.3"`) {
+		t.Fatalf("csproj attribute patch failed: changed=%t err=%v\n%s", changed, err, out)
+	}
+	// Child element form
+	out2, changed, _, err := PatchManifest("App.csproj", csproj, "Microsoft.Extensions.Logging", "7.0.0", "8.0.0", "packages.lock.json")
+	if err != nil || !changed || !strings.Contains(out2, "<Version>8.0.0</Version>") {
+		t.Fatalf("csproj child element patch failed: changed=%t err=%v\n%s", changed, err, out2)
+	}
+	// No downgrade
+	_, changed, _, err = PatchManifest("App.csproj", csproj, "Serilog", "3.1.1", "2.0.0", "packages.lock.json")
+	if err != nil || changed {
+		t.Fatalf("csproj must not downgrade: changed=%t err=%v", changed, err)
+	}
+	// Case-insensitive package name match
+	out3, changed, _, err := PatchManifest("App.csproj", csproj, "newtonsoft.json", "12.0.1", "13.0.3", "packages.lock.json")
+	if err != nil || !changed || !strings.Contains(out3, `Version="13.0.3"`) {
+		t.Fatalf("csproj case-insensitive match failed: changed=%t err=%v\n%s", changed, err, out3)
 	}
 }

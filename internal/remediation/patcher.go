@@ -174,6 +174,12 @@ func ResolvePatchCandidates(ecosystem, sourcePath string) []string {
 		return []string{joinDir("pyproject.toml"), joinDir("requirements.txt")}
 	case "gradle.lockfile":
 		return []string{joinDir("gradle/libs.versions.toml"), joinDir("libs.versions.toml"), joinDir("build.gradle.kts"), joinDir("build.gradle")}
+	case "gemfile.lock":
+		return []string{joinDir("Gemfile")}
+	case "composer.lock":
+		return []string{joinDir("composer.json")}
+	case "pubspec.lock":
+		return []string{joinDir("pubspec.yaml")}
 	default:
 		return []string{clean}
 	}
@@ -213,6 +219,14 @@ func PatchManifest(filePath, content, packageName, currentVersion, targetVersion
 		return patchGradleCatalog(content, pkg, target)
 	case base == "build.gradle" || base == "build.gradle.kts":
 		return patchGradleBuild(content, pkg, target)
+	case base == "gemfile":
+		return patchGemfile(content, pkg, target)
+	case base == "composer.json":
+		return patchComposerJSON(content, pkg, target)
+	case base == "pubspec.yaml":
+		return patchPubspecYAML(content, pkg, target)
+	case strings.HasSuffix(base, ".csproj") || strings.HasSuffix(base, ".fsproj") || strings.HasSuffix(base, ".vbproj"):
+		return patchNuGetProject(content, pkg, target)
 	default:
 		return content, false, fmt.Sprintf("automated manifest patching does not support %s yet", base), nil
 	}
@@ -895,4 +909,227 @@ func patchGradleBuild(content, pkg, target string) (string, bool, string, error)
 		return content, false, fmt.Sprintf("coordinate %s was not modified in Gradle build script", coord), nil
 	}
 	return updated, true, fmt.Sprintf("updated %s -> %s in Gradle build script", coord, target), nil
+}
+
+var gemfileGemLineRe = regexp.MustCompile(`^(\s*gem\s+["']([^"']+)["']\s*,\s*["'])([^"']+)(["'].*)$`)
+
+// formatGemRequirement preserves RubyGems constraint operators (~>, >=, =, etc.)
+// when bumping a version in a Gemfile.
+func formatGemRequirement(cur, cleanTarget string) string {
+	trimmed := strings.TrimSpace(cur)
+	for _, prefix := range []string{"~>", ">=", "<=", "=", ">", "<"} {
+		if strings.HasPrefix(trimmed, prefix) {
+			return prefix + " " + cleanTarget
+		}
+	}
+	return cleanTarget
+}
+
+// patchGemfile bumps a gem constraint in a Bundler Gemfile. It rewrites the
+// version constraint on the gem line, preserving the requirement operator
+// (~>, >=, etc.) when present.
+func patchGemfile(content, pkg, target string) (string, bool, string, error) {
+	cleanTarget := strings.TrimPrefix(strings.TrimSpace(target), "v")
+	lines := strings.Split(content, "\n")
+	matched := false
+	changed := false
+	for i, line := range lines {
+		m := gemfileGemLineRe.FindStringSubmatch(line)
+		if len(m) != 5 || m[2] != pkg {
+			continue
+		}
+		matched = true
+		curReq := m[3]
+		nextReq := formatGemRequirement(curReq, cleanTarget)
+		if nextReq == curReq {
+			continue
+		}
+		if cSem, cOK := toSemver(strings.TrimLeft(curReq, "~>=< ")); cOK {
+			if tSem, tOK := toSemver(cleanTarget); tOK && semver.Compare(cSem, tSem) >= 0 {
+				continue
+			}
+		}
+		lines[i] = m[1] + nextReq + m[4]
+		changed = true
+	}
+	if !matched {
+		return content, false, fmt.Sprintf("gem %s was not found in Gemfile", pkg), nil
+	}
+	if !changed {
+		return content, false, fmt.Sprintf("Gemfile already satisfies %s@%s", pkg, cleanTarget), nil
+	}
+	return strings.Join(lines, "\n"), true, fmt.Sprintf("updated %s -> %s in Gemfile", pkg, cleanTarget), nil
+}
+
+// patchComposerJSON bumps a package constraint in composer.json require or
+// require-dev sections, preserving the constraint operator.
+func patchComposerJSON(content, pkg, target string) (string, bool, string, error) {
+	var parsed map[string]any
+	if err := json.Unmarshal([]byte(content), &parsed); err != nil {
+		return content, false, "", fmt.Errorf("parse composer.json: %w", err)
+	}
+	cleanTarget := strings.TrimPrefix(strings.TrimSpace(target), "v")
+	sections := []string{"require", "require-dev"}
+	for _, secName := range sections {
+		sec, ok := parsed[secName].(map[string]any)
+		if !ok {
+			continue
+		}
+		rawReq, exists := sec[pkg]
+		if !exists {
+			continue
+		}
+		curReq, ok := rawReq.(string)
+		if !ok {
+			continue
+		}
+		// Skip platform packages (php, ext-*, lib-*)
+		if pkg == "php" || strings.HasPrefix(pkg, "ext-") || strings.HasPrefix(pkg, "lib-") {
+			continue
+		}
+		nextReq := formatNPMRequirement(curReq, cleanTarget)
+		if nextReq == curReq {
+			return content, false, fmt.Sprintf("%s already satisfies %s in %s", pkg, nextReq, secName), nil
+		}
+		re := regexp.MustCompile(`("` + regexp.QuoteMeta(pkg) + `"\s*:\s*")` + regexp.QuoteMeta(curReq) + `(")`)
+		loc := re.FindStringSubmatchIndex(content)
+		if loc == nil {
+			return content, false, fmt.Sprintf("could not cleanly rewrite %s in %s", pkg, secName), nil
+		}
+		updated := content[:loc[3]] + nextReq + content[loc[4]:]
+		if updated == content || !json.Valid([]byte(updated)) {
+			return content, false, fmt.Sprintf("could not cleanly rewrite %s in %s", pkg, secName), nil
+		}
+		return updated, true, fmt.Sprintf("updated %s %q -> %q in %s", pkg, curReq, nextReq, secName), nil
+	}
+	return content, false, fmt.Sprintf("package %s was not found in composer.json require or require-dev", pkg), nil
+}
+
+var pubspecEntryRe = regexp.MustCompile(`^(\s+)([a-zA-Z0-9_]+)\s*:\s*(.+)$`)
+
+// patchPubspecYAML bumps a dependency constraint in pubspec.yaml under
+// dependencies, dev_dependencies, or dependency_overrides.
+func patchPubspecYAML(content, pkg, target string) (string, bool, string, error) {
+	cleanTarget := strings.TrimPrefix(strings.TrimSpace(target), "v")
+	lines := strings.Split(content, "\n")
+	section := ""
+	matched := false
+	changed := false
+	for i, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "dependencies:" || trimmed == "dev_dependencies:" || trimmed == "dependency_overrides:" {
+			section = strings.TrimSuffix(trimmed, ":")
+			continue
+		}
+		if section == "" {
+			continue
+		}
+		// A non-indented line ends the current section.
+		if line != "" && !strings.HasPrefix(line, " ") && !strings.HasPrefix(line, "\t") {
+			section = ""
+			continue
+		}
+		m := pubspecEntryRe.FindStringSubmatch(line)
+		if len(m) != 4 || m[2] != pkg {
+			continue
+		}
+		matched = true
+		curReq := strings.TrimSpace(m[3])
+		// Handle both simple scalar and map forms (e.g. { version: "^1.0.0" })
+		if strings.HasPrefix(curReq, "{") || strings.HasPrefix(curReq, "version:") {
+			// Map form: SDK or hosted with explicit keys; skip complex entries.
+			continue
+		}
+		// Strip quotes if present
+		unquoted := strings.Trim(curReq, `"'`)
+		nextReq := formatNPMRequirement(unquoted, cleanTarget)
+		if nextReq == unquoted {
+			continue
+		}
+		if cSem, cOK := toSemver(strings.TrimLeft(unquoted, "^~>=< ")); cOK {
+			if tSem, tOK := toSemver(cleanTarget); tOK && semver.Compare(cSem, tSem) >= 0 {
+				continue
+			}
+		}
+		quote := ""
+		if strings.HasPrefix(curReq, `"`) || strings.HasPrefix(curReq, `'`) {
+			quote = curReq[:1]
+		}
+		lines[i] = m[1] + m[2] + ": " + quote + nextReq + quote
+		changed = true
+	}
+	if !matched {
+		return content, false, fmt.Sprintf("package %s was not found in pubspec.yaml dependencies", pkg), nil
+	}
+	if !changed {
+		return content, false, fmt.Sprintf("pubspec.yaml already satisfies %s@%s", pkg, cleanTarget), nil
+	}
+	return strings.Join(lines, "\n"), true, fmt.Sprintf("updated %s -> %s in pubspec.yaml", pkg, cleanTarget), nil
+}
+
+var nugetPackageRefRe = regexp.MustCompile(`<PackageReference\s+[^>]*Include\s*=\s*["']` + `([^"']+)` + `["'][^>]*>`)
+
+// patchNuGetProject bumps a PackageReference Version in a .csproj/.fsproj/.vbproj
+// file. Handles both attribute form (Version="1.2.3") and child element form
+// (<Version>1.2.3</Version>).
+func patchNuGetProject(content, pkg, target string) (string, bool, string, error) {
+	cleanTarget := strings.TrimSpace(target)
+	matched := false
+	changed := false
+
+	// Match self-closing tags first (non-greedy attrs so `/` is not consumed),
+	// then open-close pairs. PackageReference elements cannot nest, so the
+	// non-greedy body stops at the first closing tag.
+	blockRe := regexp.MustCompile(`(?s)<PackageReference\b[^>]*?/>|<PackageReference\b[^>]*>.*?</PackageReference>`)
+	updated := blockRe.ReplaceAllStringFunc(content, func(block string) string {
+		incRe := regexp.MustCompile(`Include\s*=\s*["']([^"']+)["']`)
+		im := incRe.FindStringSubmatch(block)
+		if len(im) != 2 || !strings.EqualFold(im[1], pkg) {
+			return block
+		}
+		matched = true
+		// Attribute form: Version="x.y.z"
+		attrRe := regexp.MustCompile(`(Version\s*=\s*["'])([^"']+)(["'])`)
+		if am := attrRe.FindStringSubmatch(block); len(am) == 4 {
+			if am[2] == cleanTarget {
+				return block
+			}
+			if strings.Contains(am[2], "$(") {
+				return block
+			}
+			if cSem, cOK := toSemver(am[2]); cOK {
+				if tSem, tOK := toSemver(cleanTarget); tOK && semver.Compare(cSem, tSem) >= 0 {
+					return block
+				}
+			}
+			changed = true
+			return attrRe.ReplaceAllString(block, am[1]+cleanTarget+am[3])
+		}
+		// Child element form: <Version>x.y.z</Version>
+		childRe := regexp.MustCompile(`(<Version>\s*)([^<\s]+)(\s*</Version>)`)
+		if cm := childRe.FindStringSubmatch(block); len(cm) == 4 {
+			if cm[2] == cleanTarget {
+				return block
+			}
+			if strings.Contains(cm[2], "$(") {
+				return block
+			}
+			if cSem, cOK := toSemver(cm[2]); cOK {
+				if tSem, tOK := toSemver(cleanTarget); tOK && semver.Compare(cSem, tSem) >= 0 {
+					return block
+				}
+			}
+			changed = true
+			return childRe.ReplaceAllString(block, cm[1]+cleanTarget+cm[3])
+		}
+		return block
+	})
+
+	if !matched {
+		return content, false, fmt.Sprintf("PackageReference for %s was not found in project file", pkg), nil
+	}
+	if !changed {
+		return content, false, fmt.Sprintf("project file already targets %s@%s", pkg, cleanTarget), nil
+	}
+	return updated, true, fmt.Sprintf("updated %s -> %s in project file", pkg, cleanTarget), nil
 }
