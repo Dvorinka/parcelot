@@ -125,6 +125,19 @@ trivy_db="$(scripts/ensure-trivy-db 2>.cache/ensure-trivy-db.log)" || {
   exit 1
 }
 docker compose -f deployments/docker-compose.yml up -d postgres >/dev/null
+postgres_ready=''
+for _ in $(seq 1 60); do
+  if docker exec hexu-postgres pg_isready -U hexu -d hexu >/dev/null 2>&1; then
+    postgres_ready=1
+    break
+  fi
+  sleep 1
+done
+if [ -z "$postgres_ready" ]; then
+  echo 'PostgreSQL did not become ready in hexu-postgres; last log lines:' >&2
+  docker logs hexu-postgres >&2 || true
+  exit 1
+fi
 
 echo '== PostgreSQL-backed store tests =='
 # `just backend-dbtest` always uses hexu_dbtest, so a DATABASE_URL_TEST set
