@@ -35,6 +35,9 @@ if ! cmp -s "$generated_tmp" apps/web/src/lib/api.gen.ts; then
 fi
 rm -f "$generated_tmp"
 
+echo '== version consistency =='
+./scripts/check-version
+
 echo '== shell and workflow static checks =='
 shellcheck_bin="$(scripts/ensure-shellcheck)"
 actionlint_bin="$(scripts/ensure-actionlint)"

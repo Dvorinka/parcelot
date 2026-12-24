@@ -7,7 +7,7 @@ archived in [roadmap-v1.0.md](../archive/roadmap-v1.0.md).
 
 ## Where the project stands (audited 2026-12-24)
 
-Build `1.0.3`, schema `0001`..`0055`, 7 binaries, 52 MCP tools. Go unit tests,
+Build `1.0.3`, schema `0001`..`0056`, 7 binaries, 52 MCP tools. Go unit tests,
 the PostgreSQL suites (`store`, `api`, `jobs`), typecheck, lint, format and build
 pass. OpenAPI and the Go routes match.
 

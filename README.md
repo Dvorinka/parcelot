@@ -17,7 +17,7 @@ Parcelot orchestrates proven tools; it does not reimplement Renovate,
 OSV-Scanner, Syft, Grype, or Trivy inside the control plane. Scanner and
 updater execution run outside `hexu-api` in leased, sandboxed workers.
 
-Status: build `1.0.3`, schema `0001`..`0055`. The core is in production use; known
+Status: build `1.0.3`, schema `0001`..`0056`. The core is in production use; known
 gaps and the plan are in the [roadmap](docs/product/roadmap.md).
 
 ## Why Parcelot

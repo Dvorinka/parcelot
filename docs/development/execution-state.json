@@ -93,9 +93,9 @@
       "id": "T-10",
       "title": "Version consistency",
       "phase": 12,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "scripts/check-version (called from scripts/verify) checks buildinfo Version + fallback, apps/web package version, api.Dockerfile HEXU_VERSION, Helm appVersion, production Compose default tags, README build/schema status against the newest migration, and Node 24 parity across workflows and Dockerfile. Mutation proof: changing each source alone (buildinfo, package, Dockerfile version/node, Helm, compose, README build/schema, workflow node, adding migration 0057) fails; baseline passes. shellcheck/actionlint and full static verify pass."
     },
     {
       "id": "T-11",

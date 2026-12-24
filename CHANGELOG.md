@@ -4,6 +4,10 @@
 ## Unreleased
 
 ### Added
+- `scripts/check-version` runs inside `scripts/verify` and fails when the build
+  version, README schema ceiling, production Compose tags or Node runtime pin
+  drift across buildinfo, the web package, Dockerfile, Helm chart, workflows
+  and migrations. Docker builds now use Node 24, matching CI and the README.
 - The overview first-run flow is now a live four-step guide (connect a
   provider, choose repositories, first scan, sync feeds) beside the calm
   knight. Each step checks itself off from real state, and Quick OSV Scan is

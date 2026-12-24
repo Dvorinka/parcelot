@@ -1,4 +1,4 @@
-FROM node:26-alpine AS web
+FROM node:24-alpine AS web
 WORKDIR /build/apps/web
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 COPY apps/web/package.json apps/web/pnpm-lock.yaml ./
