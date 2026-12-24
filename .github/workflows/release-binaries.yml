@@ -49,6 +49,7 @@ jobs:
           ldflags="-s -w -X github.com/dvorinka/parcelot/internal/buildinfo.Version=${version} -X github.com/dvorinka/parcelot/internal/buildinfo.Commit=${GITHUB_SHA} -X github.com/dvorinka/parcelot/internal/buildinfo.BuildTime=${build_time}"
           stage="dist/parcelot_${{ matrix.goos }}_${{ matrix.goarch }}"
           mkdir -p "$stage"
+          cp LICENSE "$stage/LICENSE"
           for spec in \
             "parcelot:./cmd/hexu" \
             "parcelot-api:./cmd/hexu-api" \
