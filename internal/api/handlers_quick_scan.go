@@ -172,10 +172,7 @@ func (s *Server) performProjectQuickScan(ctx context.Context, orgID, projectID, 
 		}
 		refs = make([]store.SnapshotPackageRef, 0, len(packages))
 		for _, p := range packages {
-			refs = append(refs, store.SnapshotPackageRef{
-				Ecosystem: p.Ecosystem, Name: p.Name, Version: p.Version, PURL: p.PURL,
-				SourcePath: p.SourcePath, SourceType: p.SourceType, DependencyGroups: p.DependencyGroups,
-			})
+			refs = append(refs, store.SnapshotPackageRef(p))
 		}
 		fallbackEvidence = &ev
 	} else {

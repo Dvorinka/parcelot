@@ -4,6 +4,11 @@
 ## Unreleased
 
 ### Added
+- The overview first-run flow is now a live four-step guide (connect a
+  provider, choose repositories, first scan, sync feeds) beside the calm
+  knight. Each step checks itself off from real state, and Quick OSV Scan is
+  the default first scan with no worker required, including repositories that
+  only have an uploaded dependency scan.
 - A `v*` release workflow publishes Linux/macOS `amd64`/`arm64` binary
   archives containing the CLI, API, scan/update/agent workers, sandbox helper
   and MCP server, plus `SHA256SUMS`, `install.sh` and a keyless Sigstore

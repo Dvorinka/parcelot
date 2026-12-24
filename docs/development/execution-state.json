@@ -83,11 +83,11 @@
       "id": "T-09",
       "title": "First-run setup",
       "phase": 12,
-      "status": "pending",
+      "status": "completed",
       "needs": [
         "T-07"
       ],
-      "evidence": ""
+      "evidence": "Overview first-run guide (components/first-run.tsx) shows live state for provider, repositories, first scan and feeds with dismiss; Quick OSV Scan defaults without a worker and falls back to uploaded dependency-scan evidence when no snapshot exists (preserving branch posture). Playwright e2e (fresh DB + real dev-seed OSV scans, fixture feeds) reaches new real findings in 11.5s (whole suite 11 passed, 1 skipped); 1440/390 ink/paper screenshots show no overflow or page errors; tsc/oxlint/oxfmt/vite build clean."
     },
     {
       "id": "T-10",
