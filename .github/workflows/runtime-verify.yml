@@ -6,6 +6,14 @@ on:
   push:
     tags:
       - "v*"
+  pull_request:
+    paths:
+      - ".github/workflows/runtime-verify.yml"
+      - "scripts/verify"
+      - "scripts/verify_*.py"
+      - "internal/scanworker/**"
+      - "cmd/hexu-sandbox/**"
+      - "cmd/hexu-scan-worker/**"
   workflow_dispatch:
 
 permissions:
