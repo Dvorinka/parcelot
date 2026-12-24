@@ -8,9 +8,9 @@ The scan runtime is the bridge between `hexu.scan.v1` and future isolated scanne
 
 ## Trust domains
 
-`hexu-api` owns authentication, tenant isolation, scan intent, worker tokens, leases, artifact-byte admission, and evidence metadata. It remains trusted control-plane code.
+`parcelot-api` owns authentication, tenant isolation, scan intent, worker tokens, leases, artifact-byte admission, and evidence metadata. It remains trusted control-plane code.
 
-A scan worker is external isolated infrastructure. It authenticates with an opaque `hexu_scanworker_` bearer token. PostgreSQL stores only the SHA-256 token hash and display prefix. Workers have no database access and no direct provider credential access.
+A scan worker is external isolated infrastructure. It authenticates with an opaque `parcelot_scanworker_` bearer token. PostgreSQL stores only the SHA-256 token hash and display prefix. Workers have no database access and no direct provider credential access.
 
 Artifact rows are references only. PostgreSQL never stores inline artifact bytes, signed URLs, object-store secrets, repository credentials, scanner cache credentials, or provider tokens. Both `control-plane` (local digest-verified filesystem) and `object-store` (S3-compatible AWS Signature Version 4) storage backends are implemented. Workers never receive S3 credentials or presigned URLs: control-plane API handlers verify, stream, and store bytes through the configured backend.
 
@@ -19,18 +19,18 @@ Artifact rows are references only. PostgreSQL never stores inline artifact bytes
 `internal/artifacts` implements both storage backends under one content-addressed, digest-verified contract:
 
 - **`control-plane` backend (local filesystem)**:
-  - root configured by `HEXU_ARTIFACT_DIR`, defaulting to `./data/artifacts` when `HEXU_ARTIFACT_STORAGE=control-plane`;
+  - root configured by `PARCELOT_ARTIFACT_DIR`, defaulting to `./data/artifacts` when `PARCELOT_ARTIFACT_STORAGE=control-plane`;
   - Compose persists it in the `hexu-artifacts` volume at `/var/lib/hexu/artifacts`;
   - objects are private regular files written through a temporary file, fsynced, and atomically hard-linked into place via `os.Root` confinement.
 - **`object-store` backend (S3-compatible AWS SigV4)**:
-  - pure-Go `AWS4-HMAC-SHA256` signer (`internal/artifacts/sigv4.go`) and backend (`internal/artifacts/s3.go`) supporting MinIO, AWS S3, Ceph RGW, Garage, and RustFS via `HEXU_ARTIFACT_STORAGE=object-store` + `HEXU_ARTIFACT_S3_*`;
-  - supports path-style (`HEXU_ARTIFACT_S3_PATH_STYLE=true` default) and virtual-hosted routing plus optional `HEXU_ARTIFACT_S3_KEY_PREFIX`;
-  - rejects plaintext `http://` outside development unless `HEXU_ARTIFACT_S3_ALLOW_INSECURE_HTTP=true` and refuses HTTP redirects so signed `Authorization` headers never leak;
-  - spools untrusted streams in memory up to 8 MiB (or private mode-`0600` temp files above 8 MiB), enforces immutability via `HEAD` + `If-None-Match: *`, and allows empty `HEXU_ARTIFACT_DIR` on stateless API pods;
+  - pure-Go `AWS4-HMAC-SHA256` signer (`internal/artifacts/sigv4.go`) and backend (`internal/artifacts/s3.go`) supporting MinIO, AWS S3, Ceph RGW, Garage, and RustFS via `PARCELOT_ARTIFACT_STORAGE=object-store` + `PARCELOT_ARTIFACT_S3_*`;
+  - supports path-style (`PARCELOT_ARTIFACT_S3_PATH_STYLE=true` default) and virtual-hosted routing plus optional `PARCELOT_ARTIFACT_S3_KEY_PREFIX`;
+  - rejects plaintext `http://` outside development unless `PARCELOT_ARTIFACT_S3_ALLOW_INSECURE_HTTP=true` and refuses HTTP redirects so signed `Authorization` headers never leak;
+  - spools untrusted streams in memory up to 8 MiB (or private mode-`0600` temp files above 8 MiB), enforces immutability via `HEAD` + `If-None-Match: *`, and allows empty `PARCELOT_ARTIFACT_DIR` on stateless API pods;
 - **Shared integrity & dual-backend migration invariants**:
   - input is bounded at declared `size_bytes + 1` and verified for exact SHA-256 and byte count before commit or download;
   - immutable keys cannot be overwritten by differing bytes (`409 artifact_conflict`); identical bytes make retries idempotent;
-  - configuring both `HEXU_ARTIFACT_STORAGE=object-store` and `HEXU_ARTIFACT_DIR` routes new writes to S3 while continuing to read/verify legacy `control-plane` rows transparently during migration.
+  - configuring both `PARCELOT_ARTIFACT_STORAGE=object-store` and `PARCELOT_ARTIFACT_DIR` routes new writes to S3 while continuing to read/verify legacy `control-plane` rows transparently during migration.
 
 Contract keys are lowercase relative keys. Scan-worker access additionally uses deployment namespaces:
 
@@ -63,7 +63,7 @@ Worker registration requires `capabilities.scan_types` with one or more valid `h
 5. An isolated worker calls `POST /api/v1/scan-worker/claim` with its worker token.
 6. The control plane selects queued work by priority and creation time using `FOR UPDATE SKIP LOCKED`, creates a scan run and lease, seals the immutable work envelope, marks the request `running`, and returns only the work envelope.
 7. For a `repository-snapshot` target, the worker may reconstruct dependency input through `GET /api/v1/scan-worker/runs/:id/materialize`. The control plane verifies snapshot identity and exact commit match, rejects truncated/error inventory, requires every manifest/lockfile ingestion to have fetched immutable blob bytes, revalidates blob integrity, bounds aggregate size by the leased artifact limit, and returns a deterministic tar containing regular files only. This is manifest-only reconstruction, not a full git checkout, and uses no provider credentials.
-8. For a `filesystem-archive` target (queued by `POST /api/v1/projects/:id/scans?scope=full-repository` downloading the commit tarball from GitHub or by `POST /api/v1/projects/:id/scans/archive` accepting a bounded `.tar` or `.tar.gz`), `hexu-api` runs `SanitizeRepositoryArchive` (`internal/inventory/archive.go`) before enqueueing: gzip and tar expansion are capped (`64 MiB` compressed/payload, `128 MiB` expanded, `8 MiB` per file, `20,000` files), `.git/` metadata, symlinks, devices, FIFOs, and hardlinks are stripped, path traversal and duplicates fail closed, and only a deterministic PAX regular-file tar is written as an immutable `input` artifact on the configured `control-plane` or `object-store` backend. Workers claim the work under `trivyscanner.FullRepositoryIsolation()` (`MaxArtifactBytes: 128 MiB`, `MaxMemoryMiB: 1536`, `MaxDiskMiB: 512`), download via `/artifacts/input`, execute offline Trivy `secret` or `misconfig` scans inside `bubblewrap` without narrow-scope warnings, and record `input_scope = "full-repository"` in `scan_evidence`.
+8. For a `filesystem-archive` target (queued by `POST /api/v1/projects/:id/scans?scope=full-repository` downloading the commit tarball from GitHub or by `POST /api/v1/projects/:id/scans/archive` accepting a bounded `.tar` or `.tar.gz`), `parcelot-api` runs `SanitizeRepositoryArchive` (`internal/inventory/archive.go`) before enqueueing: gzip and tar expansion are capped (`64 MiB` compressed/payload, `128 MiB` expanded, `8 MiB` per file, `20,000` files), `.git/` metadata, symlinks, devices, FIFOs, and hardlinks are stripped, path traversal and duplicates fail closed, and only a deterministic PAX regular-file tar is written as an immutable `input` artifact on the configured `control-plane` or `object-store` backend. Workers claim the work under `trivyscanner.FullRepositoryIsolation()` (`MaxArtifactBytes: 128 MiB`, `MaxMemoryMiB: 1536`, `MaxDiskMiB: 512`), download via `/artifacts/input`, execute offline Trivy `secret` or `misconfig` scans inside `bubblewrap` without narrow-scope warnings, and record `input_scope = "full-repository"` in `scan_evidence`.
 9. The worker reads leased input bytes through `GET /api/v1/scan-worker/runs/:id/artifacts/input?key=...&sha256=...`. The server requires an active lease, an exact key/digest pair present in that run's work envelope, organization key namespacing, and successful digest/size re-verification before streaming.
 10. The worker uploads output bytes through `POST /api/v1/scan-worker/runs/:id/artifacts` using `X-Hexu-Artifact-Kind`, `X-Hexu-Artifact-Key`, `X-Hexu-Artifact-SHA256`, `X-Hexu-Artifact-Size-Bytes`, and optional `X-Hexu-Artifact-Schema` headers. Only `raw-output`, `normalized-output`, and `execution-log` are accepted. The key must belong to the active organization/run namespace and the size must fit the leased isolation artifact limit.
 11. The worker renews the lease through `POST /api/v1/scan-worker/runs/:id/heartbeat`. Renewal derives the timeout from the stored scan request; workers cannot extend their own timeout.
@@ -73,7 +73,7 @@ Worker registration requires `capabilities.scan_types` with one or more valid `h
 
 ## Automation orchestration
 
-Recurring schedules and scan-on-push policies create scan intent through the same server-pinned construction as operator-started dependency scans. They are control-plane orchestration only; neither path executes scanner or repository code in `hexu-api`.
+Recurring schedules and scan-on-push policies create scan intent through the same server-pinned construction as operator-started dependency scans. They are control-plane orchestration only; neither path executes scanner or repository code in `parcelot-api`.
 
 Default-branch push webhooks for known active projects enqueue repository inventory for the exact immutable `after` commit. Active inventory jobs dedupe by project plus normalized commit target: repeated delivery of the same commit coalesces, while distinct pushed commits can both be inventoried even if another inventory is active. If the repository has not yet been synchronized, the push queues repository synchronization with the exact branch and immutable commit as an internal inventory target. When synchronization confirms the repository and the pushed branch is still its default branch, that exact commit is inventoried; otherwise discovery conservatively falls back to normal latest-state inventory. Successful repository inventory and manifest ingestion then enqueue `project.scan.push` jobs when the project's dependency-vulnerability policy has `scan_on_push` enabled. The job payload carries the exact immutable snapshot id. Active scan-evaluation jobs dedupe by project plus snapshot payload, while the scan request itself uses deterministic `push-<project>-<snapshot>` idempotency. The evaluator re-checks project and policy state, rejects truncated/error/blob-incomplete snapshots as a no-op, and skips a snapshot already targeted by manual, recurring, or push scan intent. Distinct snapshots remain distinct inputs; automation does not silently collapse separate pushes into an older scan target.
 

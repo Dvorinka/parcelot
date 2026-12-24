@@ -4,7 +4,7 @@ Parcelot connects to forges through `internal/provider` (`RepoClient` read
 surface for sync/inventory/archive scans; `WriteClient`-style writers for
 fix PRs, issues, comments, and commit statuses where supported) and to OCI
 registries through the dedicated OCI v2 client. All provider secrets are
-AES-256-GCM sealed at rest (`HEXU_SECRET_KEY`). Webhook receivers verify
+AES-256-GCM sealed at rest (`PARCELOT_SECRET_KEY`). Webhook receivers verify
 signatures before processing and record durable deliveries
 (`hexu_list_webhook_deliveries`); replay is admin-only and atomic
 (`handlers_webhook_admin.go`).
@@ -12,7 +12,7 @@ signatures before processing and record durable deliveries
 General flow for every forge: **Integrations -> New connection** (or
 `POST /api/v1/connections/provider`), paste credentials, Parcelot verifies
 identity, sync enqueues repository discovery + inventory, and you select
-repositories. Set `HEXU_PUBLIC_URL` to the public HTTPS base URL first -
+repositories. Set `PARCELOT_PUBLIC_URL` to the public HTTPS base URL first -
 every webhook/redirect URL below derives from it.
 
 ## GitHub App (recommended for GitHub)
@@ -24,7 +24,7 @@ every webhook/redirect URL below derives from it.
    automation), Issues (write, if automation), Commit statuses (write, if
    gating), Webhooks events: push, pull_request, issues,
    issue_comment, installation, installation_repositories.
-3. Webhook URL: `https://<your-hexu>/api/v1/webhooks/github` with the
+3. Webhook URL: `https://<your-parcelot>/api/v1/webhooks/github` with the
    generated webhook secret (stored sealed).
 4. Install on the account/org; Parcelot reconciles installations
    (`POST /api/v1/github-app/reconcile`, MCP `hexu_reconcile_github_app`)
@@ -43,15 +43,15 @@ every webhook/redirect URL below derives from it.
 2. Integrations -> GitHub PAT connection: base URL
    (`https://api.github.com` default or your GHES host), token, optional
    namespace filter.
-3. Webhook URL: `https://<your-hexu>/api/v1/webhooks/github-pat`.
+3. Webhook URL: `https://<your-parcelot>/api/v1/webhooks/github-pat`.
 
 ## GitLab
 
 1. Create a project-group access token or OAuth app:
-   `HEXU_GITLAB_URL` (default `https://gitlab.com`),
-   `HEXU_GITLAB_CLIENT_ID`/`HEXU_GITLAB_CLIENT_SECRET` for OAuth mode.
+   `PARCELOT_GITLAB_URL` (default `https://gitlab.com`),
+   `PARCELOT_GITLAB_CLIENT_ID`/`PARCELOT_GITLAB_CLIENT_SECRET` for OAuth mode.
 2. Webhook: project/group webhook URL
-   `https://<your-hexu>/api/v1/webhooks/gitlab`, secret token configured
+   `https://<your-parcelot>/api/v1/webhooks/gitlab`, secret token configured
    in Parcelot (verified constant-time as `X-Gitlab-Token`); enable Push,
    Merge request, and Comment events.
 3. Nested subgroups are handled (full group path preserved).
@@ -59,16 +59,16 @@ every webhook/redirect URL below derives from it.
 
 ## Gitea
 
-1. Base URL via connection form or `HEXU_GITEA_URL`; PAT or OAuth
-   (`HEXU_GITEA_CLIENT_ID`/`SECRET`).
-2. Webhook: `https://<your-hexu>/api/v1/webhooks/gitea` (HMAC-SHA256),
+1. Base URL via connection form or `PARCELOT_GITEA_URL`; PAT or OAuth
+   (`PARCELOT_GITEA_CLIENT_ID`/`SECRET`).
+2. Webhook: `https://<your-parcelot>/api/v1/webhooks/gitea` (HMAC-SHA256),
    events: push, pull_request, issues, issue_comment.
 3. Writes: PRs, issues, comments, commit statuses.
 
 ## Forgejo
 
-Same client and flow as Gitea (`HEXU_FORGEJO_URL`, `*_CLIENT_ID/SECRET`),
-webhook `https://<your-hexu>/api/v1/webhooks/forgejo`. Instance settings
+Same client and flow as Gitea (`PARCELOT_FORGEJO_URL`, `*_CLIENT_ID/SECRET`),
+webhook `https://<your-parcelot>/api/v1/webhooks/forgejo`. Instance settings
 may need webhook delivery allowed for private networks - Parcelot rejects
 metadata/private targets per SSRF policy only for outbound notification
 destinations; inbound forge webhooks are signature-verified.
@@ -79,7 +79,7 @@ destinations; inbound forge webhooks are signature-verified.
    request write, and issue write scopes (issue scope only if Parcelot should
    open tracking issues). Data Center: HTTP access token with repository write
    and pull request write permissions.
-2. Webhook: `https://<your-hexu>/api/v1/webhooks/bitbucket`
+2. Webhook: `https://<your-parcelot>/api/v1/webhooks/bitbucket`
    (repo:push and related events).
 3. Writes: fix PRs, comments, commit statuses and branch cleanup. Cloud also
    opens and updates issue-tracker issues; Data Center has no built-in issue
@@ -89,7 +89,7 @@ destinations; inbound forge webhooks are signature-verified.
 
 1. PAT with Code (read, write) and Pull Request Contribute scopes (plus Build
    read if you annotate builds).
-2. Webhook: `https://<your-hexu>/api/v1/webhooks/azuredevops`
+2. Webhook: `https://<your-parcelot>/api/v1/webhooks/azuredevops`
    (code pushed events).
 3. Writes: fix PRs (branch refs, file pushes, comments, PR updates/abandon)
    and commit statuses. Azure DevOps Git repositories have no built-in issue
@@ -148,7 +148,7 @@ write attempts).
   control plane fetches and brokers short-lived credentials).
 - **Webhooks not arriving**: check `hexu_list_webhook_deliveries` /
   `/integrations` delivery log; verify signature secret matches, and
-  that `HEXU_PUBLIC_URL` is publicly reachable.
+  that `PARCELOT_PUBLIC_URL` is publicly reachable.
 - **Write `409 provider_write_unsupported`**: expected for generic git and for
   issue creation on Bitbucket Data Center and Azure DevOps, which have no
   in-repo issue tracker. PR, comment and commit-status writes work on both.

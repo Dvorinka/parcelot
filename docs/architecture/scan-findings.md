@@ -79,7 +79,7 @@ Lockfiles such as `package-lock.json`, `pnpm-lock.yaml`, `bun.lock`, and `Pipfil
 - **yarn.lock** (classic v1 and Berry): roots come from the `package.json` beside the lockfile and from workspace `package.json` files its `workspaces` patterns include. `dependencies` are runtime, `optionalDependencies` optional, `peerDependencies` peer, and `devDependencies` development.
 - **Cargo.lock**: workspace and path crates are the roots. Each crate's `Cargo.toml` says whether a direct dependency is normal, build, or dev, including target-specific tables and renamed dependencies. A dependency the manifest does not list is treated as runtime.
 
-The class then flows down the lockfile graph, strongest first: a package any runtime root reaches is runtime, even when a dev root also reaches it. When a crate's `Cargo.toml` is missing, its dependencies stay `unknown` and cannot be called development through another path. Packages no root reaches keep the parser's scope, and a lockfile without its root manifest is not refined at all. Both the CI scan (`hexu ci scan`) and the server-side quick scan apply this; the stored dependency inventory still shows the parser's scope.
+The class then flows down the lockfile graph, strongest first: a package any runtime root reaches is runtime, even when a dev root also reaches it. When a crate's `Cargo.toml` is missing, its dependencies stay `unknown` and cannot be called development through another path. Packages no root reaches keep the parser's scope, and a lockfile without its root manifest is not refined at all. Both the CI scan (`parcelot ci scan`) and the server-side quick scan apply this; the stored dependency inventory still shows the parser's scope.
 
 
 ## Non-package observations (migration `0018_scan_observations.sql`)
@@ -109,7 +109,7 @@ Migration `0013_scan_finding_range_evidence.sql` persists two queryable projecti
 
 The scanner adapter still decides which OSV entries it reports. This lane independently explains whether the scanned version lies inside the range evidence attached to those entries; it does not infer new vulnerabilities for packages OSV omitted.
 
-The same evaluator (`evidence.EvaluateAffected`) runs on every path: worker OSV-Scanner adapters, control-plane quick scans, and the `hexu ci` client. When alias records disagree, the strongest verdict and its ranges are kept. CI uploads keep a client verdict only if it is one Parcelot defines; anything else is stored as `unaudited_no_range_evidence`.
+The same evaluator (`evidence.EvaluateAffected`) runs on every path: worker OSV-Scanner adapters, control-plane quick scans, and the `parcelot ci` client. When alias records disagree, the strongest verdict and its ranges are kept. CI uploads keep a client verdict only if it is one Parcelot defines; anything else is stored as `unaudited_no_range_evidence`.
 
 ## Execution labels
 

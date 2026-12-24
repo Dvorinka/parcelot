@@ -52,7 +52,7 @@ ecosystems are named, not colour-coded.
 ## Page specs
 
 - **Board, sign-in, navigation (done).** Reference quality. The sidebar closes to
-  icons with its button or Ctrl/Cmd+B; the choice is stored in `hexu-rail`.
+  icons with its button or Ctrl/Cmd+B; the choice is stored in `hexu-rail` (localStorage compat key).
 - **Every page (2026-12-24):** Projects, Vulnerabilities (with One at a time),
   Project detail, Dependencies, Scans, Intelligence, Updates, Agents, Jobs,
   Settings, Notifications, Integrations and SBOM now follow the parcel layout

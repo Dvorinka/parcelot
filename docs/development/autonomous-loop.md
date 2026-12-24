@@ -14,7 +14,7 @@ If `pnpm` fails with `MODULE_NOT_FOUND` under `~/.cache/node/corepack`, the
 corepack cache is broken: `npm i -g pnpm@12.21.0`. Do not change the pinned version.
 
 To see the product with real data, run the API and web app (`just api`,
-`just web`), then `HEXU_EMAIL=... HEXU_PASSWORD=... scripts/dev-seed` with the
+`just web`), then `PARCELOT_EMAIL=... PARCELOT_PASSWORD=... scripts/dev-seed` with the
 bootstrap credentials from `.env`. If port 5173 is taken, vite picks another;
 read its output.
 
@@ -49,7 +49,7 @@ read its output.
 ## Never
 
 - Fake data, results, connections or buttons that do nothing.
-- Run repository, package-manager, scanner or agent code inside `hexu-api`.
+- Run repository, package-manager, scanner or agent code inside `parcelot-api`.
 - Edit an applied migration. Next number is one above the highest in `migrations/`.
 - Rename `hexu`/`HEXU_*` identifiers outside roadmap task R-01.
 - Skip, delete or loosen a test to get green. A skipped test is not a passed test.

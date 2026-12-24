@@ -1,4 +1,4 @@
-# CI/CD & Dual-Mode `hexu` CLI Integration
+# CI/CD & Dual-Mode `parcelot` CLI Integration
 
 Parcelot ships as a single static CLI binary (`cmd/hexu`) that operates cleanly
 in two modes:
@@ -13,7 +13,7 @@ in two modes:
    diffs, and emits JSON, SARIF 2.1.0, CycloneDX/SPDX SBOMs, and Markdown
    step summaries.
 2. **Connected Control-Plane Mode** - authenticates once via browser device
-   authorization (`parcelot connect`) or a CI token (`PARCELOT_TOKEN`, legacy `HEXU_TOKEN`) and streams
+   authorization (`parcelot connect`) or a CI token (`PARCELOT_TOKEN`, legacy `PARCELOT_TOKEN`) and streams
    normalized evidence + redacted observations to
    `POST /api/v1/ci/ingest`, where Parcelot persists immutable artifacts,
    correlates KEV/EPSS/OSV-mirror intelligence, evaluates active OpenVEX
@@ -57,17 +57,17 @@ approval URL (`/cli-auth?code=...`), waits for an interactive browser
 session to approve scopes at `/api/v1/auth/device/approve` (rejecting
 non-interactive API tokens), performs single-use AES-GCM token pickup at
 `/api/v1/auth/device/poll`, verifies `/api/v1/auth/me`, and saves the named
-profile under `~/.config/hexu/config.json` (mode `0600`). For automated
-environments use `PARCELOT_URL`/`PARCELOT_TOKEN` (legacy `HEXU_URL`/`HEXU_TOKEN`) (or `--url`/`--token` flags).
+profile under `~/.config/parcelot/config.json` (mode `0600`). For automated
+environments use `PARCELOT_URL`/`PARCELOT_TOKEN` (legacy `PARCELOT_URL`/`PARCELOT_TOKEN`) (or `--url`/`--token` flags).
 
 ## Standalone CI Scan
 
 ```sh
 parcelot ci scan . \
   --fail-on high \
-  --sarif hexu.sarif \
-  --sbom hexu.cdx.json \
-  --vex hexu.vex.json \
+  --sarif parcelot.sarif \
+  --sbom parcelot.cdx.json \
+  --vex parcelot.vex.json \
   --baseline previous.sarif \
   --only-new
 ```
@@ -157,7 +157,7 @@ ignore_rules:
   - HEXU-GHA-002
 ignore_vulns:
   - GHSA-example-1234
-vex: hexu.vex.json
+vex: parcelot.vex.json
 baseline: baseline.sarif
 offline: false
 ```
@@ -168,8 +168,8 @@ offline: false
 - uses: Dvorinka/parcelot@main
   with:
     fail-on: "high"
-    sarif: "hexu.sarif"
-    sbom: "hexu.cdx.json"
+    sarif: "parcelot.sarif"
+    sbom: "parcelot.cdx.json"
     upload: "true"
     url: ${{ vars.PARCELOT_URL }}
     token: ${{ secrets.PARCELOT_TOKEN }}
@@ -178,7 +178,7 @@ offline: false
 ## GitLab CI
 
 ```yaml
-hexu_scan:
+parcelot_scan:
   image:
     name: hexu-ci:latest
     entrypoint: [""]
@@ -187,8 +187,8 @@ hexu_scan:
   artifacts:
     when: always
     paths:
-      - hexu-report.json
-      - hexu.cdx.json
+      - parcelot-report.json
+      - parcelot.cdx.json
 ```
 
 ## KERN CI
@@ -236,13 +236,13 @@ confidential disclosure (`effectiveDisclosure`, the default for public
 repositories) the gate text omits advisory IDs, severities, and KEV/EPSS
 detail. See [notifications.md](notifications.md).
 
-## Signed air-gap bundles (`hexu airgap`)
+## Signed air-gap bundles (`parcelot airgap`)
 
 ```sh
-hexu airgap keygen --out-dir <dir> [--force]
-hexu airgap export --source <dir> --out <bundle.tar.gz> --private-key <key.pem>
-hexu airgap verify --bundle <bundle.tar.gz> --public-key <key.pem>
-hexu airgap import --bundle <bundle.tar.gz> --public-key <key.pem> --dest <dir>
+parcelot airgap keygen --out-dir <dir> [--force]
+parcelot airgap export --source <dir> --out <bundle.tar.gz> --private-key <key.pem>
+parcelot airgap verify --bundle <bundle.tar.gz> --public-key <key.pem>
+parcelot airgap import --bundle <bundle.tar.gz> --public-key <key.pem> --dest <dir>
 ```
 
 `keygen` creates an Ed25519 key pair (`airgap-private.pem` /

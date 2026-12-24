@@ -7,7 +7,7 @@ archived in [roadmap-v1.0.md](../archive/roadmap-v1.0.md).
 
 ## Where the project stands (audited 2026-12-24)
 
-Build `1.0.3`, schema `0001`..`0056`, 7 binaries, 52 MCP tools. Go unit tests,
+Build `2.0.0`, schema `0001`..`0059`, 7 binaries, 52 MCP tools. Go unit tests,
 the PostgreSQL suites (`store`, `api`, `jobs`), typecheck, lint, format and build
 pass. OpenAPI and the Go routes match.
 
@@ -58,7 +58,7 @@ There are no frontend tests, which is how a crashing main page shipped.
 - Record skipped or failed files as structured coverage in the
   `hexu.ciscan.v1` report (additive field) and in the upload payload.
 - Exit non-zero when a lockfile fails to parse, unless
-  `allow_incomplete: true` is set in `.hexu.yml`.
+  `allow_incomplete: true` is set in `.parcelot.yml` (or legacy `.hexu.yml`).
 - Show "Incomplete scan: N files could not be read" on scan detail, project
   detail and the board (`not scanned`/`clean` gains `incomplete`).
 - Files: `internal/ciscan/`, `internal/api/handlers_ci_ingest.go`, a new

@@ -32,9 +32,9 @@ API, and MCP server.
 
 Parcelot orchestrates proven tools; it does not reimplement Renovate,
 OSV-Scanner, Syft, Grype, or Trivy inside the control plane. Scanner and
-updater execution run outside `hexu-api` in leased, sandboxed workers.
+updater execution run outside `parcelot-api` in leased, sandboxed workers.
 
-Status: build `1.0.3`, schema `0001`..`0059`. The core is in production use; known
+Status: build `2.0.0`, schema `0001`..`0059`. The core is in production use; known
 gaps and the plan are in the [roadmap](docs/product/roadmap.md).
 
 ## Why Parcelot
@@ -60,14 +60,14 @@ gaps and the plan are in the [roadmap](docs/product/roadmap.md).
 | Area | Shipped |
 | --- | --- |
 | Dependency parsing (`hexu-dependency-parser/5`) | npm, Go, Python, Cargo, Ruby, PHP, Maven/Gradle, NuGet, Dart/Pub, Terraform lock, GitHub Actions, Dockerfile/Compose - normalized to Package URL rows with scope/exposure derivation |
-| Scanning | Pinned OSV-Scanner 2.3.1, Grype 0.122.1, Trivy 0.76.2, Syft 1.57.2 in `hexu-scan-worker`; manifest-only and sanitized full-repository archive inputs; server-side OSV quick scans; `govulncheck` + Go/JS/Python AST reachability on CI findings (`reachable`/`imported`/`unreachable`/`unknown`, migration `0049`); digest-pinned container-image scans via Trivy/Grype/Syft (`TargetContainerImage`, migration `0050`) |
+| Scanning | Pinned OSV-Scanner 2.3.1, Grype 0.122.1, Trivy 0.76.2, Syft 1.57.2 in `parcelot-scan-worker`; manifest-only and sanitized full-repository archive inputs; server-side OSV quick scans; `govulncheck` + Go/JS/Python AST reachability on CI findings (`reachable`/`imported`/`unreachable`/`unknown`, migration `0049`); digest-pinned container-image scans via Trivy/Grype/Syft (`TargetContainerImage`, migration `0050`) |
 | Intelligence | Customer-local KEV, EPSS, OSV, GHSA, NVD, RustSec, Go vuln DB, OpenSSF malicious, PyPA mirrors; scoped/streaming sync; streaming local OSV mirror (migration `0043`) with quick-scan matching |
 | SBOM | Deterministic CycloneDX 1.6 and SPDX 2.3 export with NTIA/CRA enrichment, external CycloneDX/SPDX import, catalog and cross-scan diff |
-| Updates & automation | Approval-gated `hexu.update.v1` via isolated `hexu-update-worker` (Renovate boundary, ADR 0002) plus the MIT `lockfile-regen` engine (`AllowApply=false` default, `POST /api/v1/projects/:id/updates/security-fix`, migration `0048`); confidential-by-default fix PRs/issues, multi-forge writes, native Check Run / commit-status PR gating via `POST /api/v1/projects/:id/policy/publish-gate` honoring `effectiveDisclosure` (migration `0047`) |
-| Remediation | Governed remediation plans with verification scans, OpenVEX lifecycle, bulk risk acceptances (dual-control), isolated `hexu-agent-worker` propose/apply agents |
-| Enterprise | OIDC PKCE SSO, SAML 2.0 SP (`/api/v1/auth/saml/:slug/{metadata,start,acs}`, `hexu_saml_state` cookie, Strict DOM signature verification) and SCIM 2.0 provisioning (`/api/v1/scim/v2/{Users,Groups}`, `hexu_scim_` tokens) (migration `0051`); sessions inventory, org/team/project ACLs, central Org Policy Engine, audit events API + CSV, SIEM audit streaming (`webhook`/`syslog_tls`/`otlp_logs`), posture trends & executive reporting (`/api/v1/reports/{trends,executive}`, migration `0052`), compliance profiles (`cra`, `nis2`, `soc2`, `iso27001`, `ntia`) |
-| Operations | HA scheduler leases and `LISTEN/NOTIFY` job wakeups, lease fencing, multi-slot worker pools with drain/enable, Prometheus `/metrics`, OTLP tracing, opt-in Sentry (`SENTRY_DSN`); event alerts & digest sweeps (`evaluate-alerts`, `dedup_key`) to 8 notification payload modes; opt-in supply-chain signals (EOL/install-script/typosquat, OpenSSF Scorecard via `include_scorecard=true`); Ed25519-signed air-gap bundles via `hexu airgap`; production Helm chart `deployments/helm/hexu/` alongside hardened Compose + systemd |
-| Access | React console, dual-mode `hexu` CLI (standalone CI or `--upload`), OpenAPI-described API, stdio MCP server (52 tools: 45 read-only + 7 opt-in write) |
+| Updates & automation | Approval-gated `hexu.update.v1` via isolated `parcelot-update-worker` (Renovate boundary, ADR 0002) plus the MIT `lockfile-regen` engine (`AllowApply=false` default, `POST /api/v1/projects/:id/updates/security-fix`, migration `0048`); confidential-by-default fix PRs/issues, multi-forge writes, native Check Run / commit-status PR gating via `POST /api/v1/projects/:id/policy/publish-gate` honoring `effectiveDisclosure` (migration `0047`) |
+| Remediation | Governed remediation plans with verification scans, OpenVEX lifecycle, bulk risk acceptances (dual-control), isolated `parcelot-agent-worker` propose/apply agents |
+| Enterprise | OIDC PKCE SSO, SAML 2.0 SP (`/api/v1/auth/saml/:slug/{metadata,start,acs}`, `hexu_saml_state` cookie, Strict DOM signature verification) and SCIM 2.0 provisioning (`/api/v1/scim/v2/{Users,Groups}`, `parcelot_scim_` tokens; legacy `hexu_scim_` accepted) (migration `0051`); sessions inventory, org/team/project ACLs, central Org Policy Engine, audit events API + CSV, SIEM audit streaming (`webhook`/`syslog_tls`/`otlp_logs`), posture trends & executive reporting (`/api/v1/reports/{trends,executive}`, migration `0052`), compliance profiles (`cra`, `nis2`, `soc2`, `iso27001`, `ntia`) |
+| Operations | HA scheduler leases and `LISTEN/NOTIFY` job wakeups, lease fencing, multi-slot worker pools with drain/enable, Prometheus `/metrics`, OTLP tracing, opt-in Sentry (`SENTRY_DSN`); event alerts & digest sweeps (`evaluate-alerts`, `dedup_key`) to 8 notification payload modes; opt-in supply-chain signals (EOL/install-script/typosquat, OpenSSF Scorecard via `include_scorecard=true`); Ed25519-signed air-gap bundles via `parcelot airgap`; production Helm chart `deployments/helm/hexu/` alongside hardened Compose + systemd |
+| Access | React console, dual-mode `parcelot` CLI (standalone CI or `--upload`), OpenAPI-described API, stdio MCP server (52 tools: 45 read-only + 7 opt-in write) |
 
 ## Provider support
 
@@ -108,7 +108,7 @@ curl -fsSL https://github.com/Dvorinka/parcelot/releases/latest/download/install
 "$HOME/.local/bin/parcelot" --version
 ```
 
-Set `PARCELOT_VERSION=v1.0.3` to pin a release,
+Set `PARCELOT_VERSION=v2.0.0` to pin a release,
 `PARCELOT_INSTALL_DIR=/usr/local/bin` to choose the destination (add it to
 `PATH` if it is not already there), or `PARCELOT_INSTALL_ALL=1` to install every
 binary in the archive. To verify the signature too:
@@ -161,14 +161,13 @@ Or run standalone CI scanning directly without running the server:
 
 ```sh
 go run ./cmd/hexu ci scan . --fail-on high --sarif parcelot.sarif --sbom parcelot.cdx.json
-go run ./cmd/hexu connect --url http://localhost:18080
-```
+go run ./cmd/hexu connect --url http://localhost:18080```
 
 ## Deployment
 
 The production Compose profile fails closed unless secrets and the public
 URL are explicit. Release images are published to GHCR
-(`ghcr.io/dvorinka/parcelot-*`, default tag `1.0.3`) so production pulls them
+(`ghcr.io/dvorinka/parcelot-*`, default tag `2.0.0`) so production pulls them
 without building locally; override the tag with `PARCELOT_VERSION`. Generate
 real values; do not reuse the examples:
 
@@ -176,14 +175,14 @@ real values; do not reuse the examples:
 export PARCELOT_POSTGRES_PASSWORD='generate-a-long-random-database-password'
 export PARCELOT_SECRET_KEY='generate-exactly-32-random-bytes!!'
 export PARCELOT_BOOTSTRAP_PASSWORD='generate-a-long-random-admin-password'
-export PARCELOT_PUBLIC_URL='https://hexu.example.invalid'
+export PARCELOT_PUBLIC_URL='https://parcelot.example.invalid'
 docker compose -f deployments/docker-compose.yml -f deployments/docker-compose.prod.yml up -d
 docker compose -f deployments/docker-compose.yml -f deployments/docker-compose.prod.yml \
   --profile scan-worker --profile update-worker --profile agent-worker up -d
 ```
 
 The Helm chart defaults to the same published GHCR images, so
-`helm install hexu deployments/helm/hexu` needs no source build either; add
+`helm install parcelot deployments/helm/hexu` needs no source build either; add
 `--build` to either Compose command only when developing from a checkout.
 
 systemd units for the API and all three workers live in

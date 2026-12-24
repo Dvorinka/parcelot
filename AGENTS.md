@@ -1,7 +1,7 @@
 # Parcelot agent notes
 
 Parcelot is a self-hosted dependency-security control plane (Go/Gin/PostgreSQL,
-React console). Build `1.0.3`, migrations `0001`..`0056`.
+React console). Build `2.0.0`, migrations `0001`..`0059`.
 
 **Building the product? Follow [docs/development/autonomous-loop.md](docs/development/autonomous-loop.md).**
 Tasks: [roadmap](docs/product/roadmap.md). Status:
@@ -20,8 +20,8 @@ stay as they are until the compatibility window in roadmap R-01 closes.
 - `cmd/hexu-api` - control plane: HTTP API, embedded SPA, auth/OIDC SSO,
   provider connections, PostgreSQL job queue (`LISTEN`/`NOTIFY` wakeup, lease
   fencing), orchestration. Executes **no** scanner/updater/agent code.
-- `cmd/hexu` - dual-mode CLI (`hexu ci scan` standalone or `--upload`,
-  `hexu connect` device auth, `hexu airgap keygen|export|verify|import`
+- `cmd/hexu` - dual-mode CLI (`parcelot ci scan` standalone or `--upload`,
+  `parcelot connect` device auth, `parcelot airgap keygen|export|verify|import`
   Ed25519-signed offline bundles).
 - `cmd/hexu-scan-worker` + `cmd/hexu-sandbox` - leased pinned-scanner runs
   (OSV-Scanner, Syft, Grype, Trivy) under the default rootless `bubblewrap`
@@ -34,7 +34,7 @@ stay as they are until the compatibility window in roadmap R-01 closes.
 - `cmd/hexu-agent-worker` - isolated remediation agents (`hexu.agent.v1`,
   `command`/`claude-code`/`codex` adapters, propose-first).
 - `cmd/hexu-mcp` - stdio MCP server: 52 tools (45 read-only + 7 opt-in write
-  behind `HEXU_MCP_ENABLE_WRITE=true`). See
+  behind `PARCELOT_MCP_ENABLE_WRITE=true`). See
   [docs/integrations/mcp.md](docs/integrations/mcp.md).
 
 Workers authenticate with per-pool scoped tokens, hold no PostgreSQL
@@ -62,7 +62,7 @@ as encoded in `justfile` to keep temp build directories inside the workspace cac
 - Scanner/update/agent execution runs **only** in the isolated external
   workers above. The control-plane job runner executes trusted orchestration
   jobs only (sync, inventory, scheduling, notifications, intelligence sync).
-- Every schema change is a new goose migration (`0001`..`0056` shipped);
+- Every schema change is a new goose migration (`0001`..`0059` shipped);
   SAML 2.0 SP, SCIM 2.0 provisioning, and SIEM audit streaming shipped in
   migration `0051` (`docs/operations/enterprise.md`); never edit an applied
   migration.

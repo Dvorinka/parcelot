@@ -130,7 +130,7 @@ exploited.
 Set the mode per project in the project's automation panel, with
 `PUT /projects/{id}/automation/policy`, for all repositories with
 `PUT /automation/policies/apply-all`, or with
-`hexu automation apply-policy --disclosure confidential`.
+`parcelot automation apply-policy --disclosure confidential`.
 `GET /projects/{id}/automation/policy` returns `effective_disclosure`, the mode
 the policy resolves to for that repository.
 

@@ -65,7 +65,7 @@ before and after DNS resolution:
   server must advertise STARTTLS when `tls_mode=starttls`.
 - The API returns only scheme and host of a URL (`url_display`); Slack-style
   URLs are bearer credentials, so the full URL is stored AES-256-GCM
-  encrypted (`HEXU_SECRET_KEY`, migration `0012`) and decrypted only at
+  encrypted (`PARCELOT_SECRET_KEY`, migration `0012`) and decrypted only at
   delivery time.
 
 ## Signed JSON (`generic`)

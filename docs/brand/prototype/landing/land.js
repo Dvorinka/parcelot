@@ -139,10 +139,10 @@ const fq = $('#fq'), ask = () => {
 fq.oninput = ask; $('.fg').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { fq.value = b.dataset.f.split('/').pop(); ask(); } };
 
 /* ---- offline ---- */
-$('.sw').onclick = e => { const b = e.currentTarget, v = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', v); $('.of').classList.toggle('cut', v); $('.say').innerHTML = v ? 'Still working. Scans match against the advisories already on your server. Carry new ones in as a signed bundle with <code>hexu airgap import</code>.' : 'Connected, Parcelot copies public advisory feeds to your server and matches your packages there.'; };
+$('.sw').onclick = e => { const b = e.currentTarget, v = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', v); $('.of').classList.toggle('cut', v); $('.say').innerHTML = v ? 'Still working. Scans match against the advisories already on your server. Carry new ones in as a signed bundle with <code>parcelot airgap import</code>.' : 'Connected, Parcelot copies public advisory feeds to your server and matches your packages there.'; };
 
 /* ---- run ---- */
-const CMD = [['Your server', 'docker compose -f deployments/docker-compose.yml \\\n  up -d postgres api'], ['One repository', 'go run ./cmd/hexu ci scan . --fail-on high'], ['Your editor', 'HEXU_SERVER=http://localhost:18080 \\\n  HEXU_API_TOKEN=<your read token> hexu-mcp']]; let ci = 0;
+const CMD = [['Your server', 'docker compose -f deployments/docker-compose.yml \\\n  up -d postgres api'], ['One repository', 'go run ./cmd/hexu ci scan . --fail-on high'], ['Your editor', 'PARCELOT_SERVER=http://localhost:18080 \\\n  PARCELOT_API_TOKEN=<your read token> parcelot-mcp']]; let ci = 0;
 const tabs = () => { $('.tb').innerHTML = CMD.map((c, i) => `<button role="tab" aria-selected="${i === ci}" data-i="${i}">${c[0]}</button>`).join(''); $('.cm pre').textContent = CMD[ci][1]; $('#cy').textContent = 'Copy'; };
 $('.tb').onclick = e => { const b = e.target.closest('button'); if (b) { ci = +b.dataset.i; tabs(); $(`[data-i="${ci}"]`).focus(); } };
 $('#cy').onclick = async () => { try { await navigator.clipboard.writeText(CMD[ci][1]); $('#cy').textContent = 'Copied'; } catch { const r = document.createRange(); r.selectNodeContents($('.cm pre')); getSelection().removeAllRanges(); getSelection().addRange(r); $('#cy').textContent = 'Selected, press Ctrl C'; } };

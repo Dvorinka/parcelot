@@ -182,7 +182,7 @@ const P = {
     return head('Connected to GitHub.', 'Six repositories sync from it. Add another host, or let your editor ask Parcelot questions over MCP.')
       + `<div class="g g35"><section class="t pp" style="display:flex;flex-direction:column;gap:8px;min-height:230px"><h2 style="font-size:28px;letter-spacing:-.035em">GitHub</h2><p class="mu">6 repositories, webhooks verified</p><div class="acts" style="margin-top:auto">${act('toast', 'Sync queued', 'Sync now', 'btn k')}</div></section>
       <div class="g g3">${['GitLab', 'Gitea', 'Forgejo', 'Bitbucket', 'Azure DevOps', 'Any git URL'].map(x => `<button class="t" data-act="toast" data-id="${x} setup is part of the real app"><h2>${x}</h2><p class="mu">Connect</p></button>`).join('')}</div></div>
-      <div class="g g2"><section class="t"><h2>Check pull requests in CI</h2><p class="mu">Fails the build when a change adds a critical advisory.</p><div class="diff"><div>hexu ci scan . --fail-on critical</div></div></section><section class="t"><h2>Ask from your editor</h2><p class="mu">52 MCP tools. The 7 that write are off until you turn them on.</p><div class="diff"><div>hexu-mcp</div></div></section></div>`;
+      <div class="g g2"><section class="t"><h2>Check pull requests in CI</h2><p class="mu">Fails the build when a change adds a critical advisory.</p><div class="diff"><div>parcelot ci scan . --fail-on critical</div></div></section><section class="t"><h2>Ask from your editor</h2><p class="mu">52 MCP tools. The 7 that write are off until you turn them on.</p><div class="diff"><div>parcelot-mcp</div></div></section></div>`;
   },
   notifications() {
     return head('Who hears about what.', 'Each rule is one sentence. Turn it off to stop it.')
