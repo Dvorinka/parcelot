@@ -214,7 +214,7 @@ test.describe("keyboard: command palette focus trap and restore", () => {
 		await page.setViewportSize({ width: 1440, height: 900 });
 		await page.goto("/", { waitUntil: "networkidle" });
 
-		const trigger = page.locator(".cmdk-trigger").first();
+		const trigger = page.locator(".rail-search").first();
 		await expect(trigger).toBeVisible();
 		await trigger.focus();
 		await page.keyboard.press("Enter");

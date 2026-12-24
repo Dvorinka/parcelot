@@ -117,7 +117,7 @@ test.describe("project detail page", () => {
 		const errors = await attachErrorWatch(page);
 		await page.goto(`/projects/${projectId}?tab=settings`, { waitUntil: "networkidle" });
 		await assertHealthy(page, "settings tab", errors);
-		await expect(page.getByText("Synchronization")).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Synchronization" })).toBeVisible();
 	});
 
 	test("unknown project id shows an honest not-found state", async ({ page }) => {
