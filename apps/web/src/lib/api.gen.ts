@@ -4095,6 +4095,19 @@ export interface components {
                 warnings?: string[];
             } | null;
         };
+        ScanCoverageFile: {
+            path: string;
+            kind?: string;
+            reason: string;
+        };
+        /** @description Structured file coverage from the scan. Counts equal the listed entries. */
+        ScanCoverage: {
+            files_read: number;
+            files_skipped: number;
+            files_failed: number;
+            skipped: components["schemas"]["ScanCoverageFile"][];
+            failed: components["schemas"]["ScanCoverageFile"][];
+        };
         ScanEvidence: {
             /** Format: uuid */
             scan_run_id: string;
@@ -4110,6 +4123,9 @@ export interface components {
             finding_count: number;
             truncated: boolean;
             warnings: string[];
+            coverage: components["schemas"]["ScanCoverage"];
+            /** @description Files that could not be read or parsed; incomplete repositories are never shown clean. */
+            incomplete_file_count: number;
             /** Format: date-time */
             finished_at: string;
             /** @description Git commit the evidence describes; empty when unknown. Never an archive digest. */
@@ -4618,6 +4634,7 @@ export interface components {
             kev_exploited_findings: number;
             assessed_findings: number;
             active_assessments: number;
+            incomplete_projects: number;
         };
         PortfolioProjectRow: {
             /** Format: uuid */
@@ -4644,6 +4661,8 @@ export interface components {
             kev_exploited: number;
             assessed: number;
             truncated: boolean;
+            /** @description Files the latest dependency scan could not read or parse. */
+            incomplete_file_count: number;
         };
         PortfolioEcosystemRow: {
             ecosystem: string;
@@ -6399,6 +6418,9 @@ export interface components {
             secrets?: components["schemas"]["CIIngestObservation"][];
             misconfigs?: components["schemas"]["CIIngestObservation"][];
             warnings?: string[];
+            coverage?: components["schemas"]["ScanCoverage"];
+            /** @description When true */
+            allow_incomplete?: boolean;
         };
         CIIngestResponse: {
             project: components["schemas"]["Project"];
@@ -6416,6 +6438,8 @@ export interface components {
                 passed: boolean;
                 blocking_count: number;
                 suppressed_by_vex: number;
+                incomplete_files: number;
+                incomplete_blocked: boolean;
             };
             project_url: string;
             scan_url: string;

@@ -53,6 +53,7 @@ type PortfolioSummary struct {
 	KEVExploitedFindings int `json:"kev_exploited_findings"`
 	AssessedFindings     int `json:"assessed_findings"`
 	ActiveAssessments    int `json:"active_assessments"`
+	IncompleteProjects   int `json:"incomplete_projects"`
 }
 
 // PortfolioProjectRow summarizes the latest verified posture for one active project.
@@ -77,6 +78,7 @@ type PortfolioProjectRow struct {
 	KEVExploited         int        `json:"kev_exploited"`
 	Assessed             int        `json:"assessed"`
 	Truncated            bool       `json:"truncated"`
+	IncompleteFileCount  int        `json:"incomplete_file_count"`
 }
 
 // PortfolioEcosystemRow aggregates active latest-scan exposure by ecosystem.
@@ -161,6 +163,7 @@ func (s *Store) PortfolioReport(ctx context.Context, orgID uuid.UUID) (Portfolio
 				e.package_count,
 				e.finding_count,
 				e.truncated,
+				e.incomplete_file_count,
 				e.commit_sha
 			FROM scan_evidence e
 			WHERE e.org_id = $1 AND e.scan_type = 'dependency-vulnerabilities' AND e.on_default_branch
@@ -222,7 +225,8 @@ func (s *Store) PortfolioReport(ctx context.Context, orgID uuid.UUID) (Portfolio
 			COALESCE(fs.pr_ready, 0)::int AS pr_ready,
 			COALESCE(fs.kev_exploited, 0)::int AS kev_exploited,
 			COALESCE(fs.assessed, 0)::int AS assessed,
-			COALESCE(lv.truncated, false) AS truncated
+			COALESCE(lv.truncated, false) AS truncated,
+			COALESCE(lv.incomplete_file_count, 0)::int AS incomplete_file_count
 		FROM projects p
 		LEFT JOIN latest_vuln lv ON lv.project_id = p.id
 		LEFT JOIN latest_sbom ls ON ls.project_id = p.id
@@ -244,7 +248,7 @@ func (s *Store) PortfolioReport(ctx context.Context, orgID uuid.UUID) (Portfolio
 			&row.LatestScanRequestID, &row.LatestScanFinishedAt, &row.LatestCommitSHA,
 			&row.HasSBOM, &row.PackageCount, &row.FindingCount,
 			&row.Critical, &row.High, &row.Medium, &row.Low, &row.Unknown, &row.Fixable, &row.PRReady,
-			&row.KEVExploited, &row.Assessed, &row.Truncated,
+			&row.KEVExploited, &row.Assessed, &row.Truncated, &row.IncompleteFileCount,
 		); err != nil {
 			return PortfolioReportData{}, err
 		}
@@ -306,6 +310,9 @@ func (s *Store) PortfolioReport(ctx context.Context, orgID uuid.UUID) (Portfolio
 	for _, row := range out.Projects {
 		if row.Scanned {
 			out.Summary.ScannedProjects++
+			if row.IncompleteFileCount > 0 {
+				out.Summary.IncompleteProjects++
+			}
 		} else {
 			out.Summary.UnscannedProjects++
 		}

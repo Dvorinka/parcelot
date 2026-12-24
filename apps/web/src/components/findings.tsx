@@ -3,12 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ShieldCheck } from "lucide-react";
 import { api, type ResponseOf } from "../lib/api";
-import { severityClass, shortSHA } from "../lib/format";
+import { incompleteScanLabel, severityClass, shortSHA } from "../lib/format";
 import {
 	Card,
 	CopyButton,
 	EmptyState,
 	KV,
+	Notice,
 	PageLoading,
 	Pager,
 	Segmented,
@@ -27,6 +28,38 @@ type Pkg = Packages["packages"][number];
 type Observation = Observations["observations"][number];
 
 const PAGE = 100;
+
+type Coverage = Evidence["coverage"];
+
+/** Honest coverage banner: an incomplete scan is never presented as clean. */
+export function IncompleteScanNotice({
+	coverage,
+	count,
+}: {
+	coverage?: Coverage | null;
+	count?: number;
+}) {
+	const n = count ?? (coverage?.failed.length ?? 0) + (coverage?.skipped.length ?? 0);
+	if (n <= 0) return null;
+	const files = [...(coverage?.failed ?? []), ...(coverage?.skipped ?? [])];
+	return (
+		<Notice tone="warn">
+			<b>{incompleteScanLabel(n)}</b>
+			{files.length > 0 && (
+				<ul className="mt-1 space-y-0.5 text-[12.5px]">
+					{files.map((f) => (
+						<li key={`${f.path}:${f.kind ?? ""}:${f.reason}`}>
+							<code className="path">{f.path}</code>
+							{f.kind ? ` (${f.kind})` : ""}: {f.reason}
+						</li>
+					))}
+				</ul>
+			)}
+			This scan is incomplete, not clean. Fix the files or set <code>allow_incomplete: true</code>{" "}
+			in <code>.hexu.yml</code> to allow the gate.
+		</Notice>
+	);
+}
 
 export function EvidenceSummary({ evidence }: { evidence: Evidence }) {
 	const observationEvidence = evidence.schema === "hexu.scan.observations.v1";
@@ -65,6 +98,7 @@ export function EvidenceSummary({ evidence }: { evidence: Evidence }) {
 		]);
 	return (
 		<div className="pad stack-sm">
+			<IncompleteScanNotice coverage={evidence.coverage} count={evidence.incomplete_file_count} />
 			<div className="figures">
 				<div className="figure">
 					<span>Packages</span>

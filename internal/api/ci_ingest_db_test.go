@@ -484,3 +484,105 @@ func TestCIIngestPostureFollowsDefaultBranchDB(t *testing.T) {
 		t.Fatalf("upload without commit = %d %+v", code, noCommitEv)
 	}
 }
+
+func TestCIIngestIncompleteCoverageFailsGateAndMarksProjectIncompleteDB(t *testing.T) {
+	st, ctx := openAPIDBTestStore(t)
+	password := "hexu-dbtest-pass-1234"
+	owner := seedAuthOrgUser(t, st, ctx, password)
+	srv := newCIDBTestServer(t, st)
+	ownerCookie := sessionCookieFromLogin(t, srv, owner.Email, password)
+
+	repoFullName := "dvorinka/ci-incomplete-" + uuid.NewString()[:6]
+	body := map[string]any{
+		"provider":       "github",
+		"repo_full_name": repoFullName,
+		"default_branch": "main",
+		"branch":         "main",
+		"commit_sha":     strings.Repeat("a", 40),
+		"packages": []store.ScanPackage{{
+			Ecosystem: "npm", Name: "lodash", Version: "4.17.20", PURL: "pkg:npm/lodash@4.17.20", SourcePath: "package-lock.json", SourceType: "lockfile",
+		}},
+		"coverage": map[string]any{
+			"files_read": 1, "files_skipped": 0, "files_failed": 1,
+			"skipped": []any{},
+			"failed": []map[string]any{{
+				"path": "Gemfile.lock", "kind": "lockfile", "reason": "parse gemfile lockfile: malformed specs",
+			}},
+		},
+	}
+	rec := doJSONRequest(srv, http.MethodPost, "/api/v1/ci/ingest", body, nil, ownerCookie)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("incomplete CI ingest status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var resp struct {
+		Project struct {
+			ID uuid.UUID `json:"id"`
+		} `json:"project"`
+		Scans []struct {
+			Evidence store.ScanEvidence `json:"evidence"`
+		} `json:"scans"`
+		Gate struct {
+			Passed            bool `json:"passed"`
+			BlockingCount     int  `json:"blocking_count"`
+			IncompleteFiles   int  `json:"incomplete_files"`
+			IncompleteBlocked bool `json:"incomplete_blocked"`
+		} `json:"gate"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(resp.Scans) != 1 {
+		t.Fatalf("scans = %d, want 1", len(resp.Scans))
+	}
+	ev := resp.Scans[0].Evidence
+	if ev.IncompleteFileCount != 1 || ev.Coverage.FilesFailed != 1 || len(ev.Coverage.Failed) != 1 || ev.Coverage.Failed[0].Path != "Gemfile.lock" {
+		t.Fatalf("evidence coverage = %+v (count %d), want Gemfile.lock recorded", ev.Coverage, ev.IncompleteFileCount)
+	}
+	if resp.Gate.Passed || !resp.Gate.IncompleteBlocked || resp.Gate.IncompleteFiles != 1 || resp.Gate.BlockingCount != 0 {
+		t.Fatalf("gate = %+v, want incomplete gate failure", resp.Gate)
+	}
+
+	// Project findings endpoint exposes the same persisted coverage.
+	pf := doJSONRequest(srv, http.MethodGet, "/api/v1/projects/"+resp.Project.ID.String()+"/findings?limit=1", nil, nil, ownerCookie)
+	if pf.Code != http.StatusOK || !strings.Contains(pf.Body.String(), "Gemfile.lock") || !strings.Contains(pf.Body.String(), `"incomplete_file_count":1`) {
+		t.Fatalf("project findings coverage readback: %d %s", pf.Code, pf.Body.String())
+	}
+	// Portfolio posture marks the project incomplete rather than clean.
+	portfolio, err := st.PortfolioReport(ctx, owner.OrgID)
+	if err != nil {
+		t.Fatalf("PortfolioReport: %v", err)
+	}
+	if portfolio.Summary.IncompleteProjects != 1 {
+		t.Fatalf("summary incomplete_projects = %d, want 1", portfolio.Summary.IncompleteProjects)
+	}
+	found := false
+	for _, row := range portfolio.Projects {
+		if row.ProjectID == resp.Project.ID {
+			found = true
+			if !row.Scanned || row.IncompleteFileCount != 1 || row.FindingCount != 0 {
+				t.Fatalf("portfolio row = %+v, want scanned incomplete with 0 findings", row)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("project missing from portfolio report")
+	}
+
+	// allow_incomplete: true records coverage but passes the gate.
+	body["allow_incomplete"] = true
+	rec2 := doJSONRequest(srv, http.MethodPost, "/api/v1/ci/ingest", body, nil, ownerCookie)
+	if rec2.Code != http.StatusCreated {
+		t.Fatalf("allow_incomplete ingest status=%d body=%s", rec2.Code, rec2.Body.String())
+	}
+	var resp2 struct {
+		Gate struct {
+			Passed            bool `json:"passed"`
+			IncompleteFiles   int  `json:"incomplete_files"`
+			IncompleteBlocked bool `json:"incomplete_blocked"`
+		} `json:"gate"`
+	}
+	_ = json.Unmarshal(rec2.Body.Bytes(), &resp2)
+	if !resp2.Gate.Passed || resp2.Gate.IncompleteBlocked || resp2.Gate.IncompleteFiles != 1 {
+		t.Fatalf("allow_incomplete gate = %+v, want pass with 1 recorded incomplete file", resp2.Gate)
+	}
+}

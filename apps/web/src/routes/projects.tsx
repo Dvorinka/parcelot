@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { FolderGit2, Zap } from "lucide-react";
 import { api, APIError, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { shortSHA } from "../lib/format";
+import { incompleteScanLabel, shortSHA } from "../lib/format";
 import { Knight } from "../components/brand";
 import { MiniMap, SearchBox, Tabs } from "../components/parcel";
 import type { PackageGroup } from "../components/board";
@@ -23,7 +23,7 @@ type Project = Projects["projects"][number];
 type PortfolioReport = ResponseOf<"/reports/portfolio", "get">;
 type PackagesResponse = ResponseOf<"/findings/packages", "get">;
 
-type ProjectFilterMode = "all" | "findings" | "clean" | "unscanned" | "archived";
+type ProjectFilterMode = "all" | "findings" | "clean" | "incomplete" | "unscanned" | "archived";
 type ProjectSort = "risk" | "findings" | "recent" | "name";
 const PAGE_SIZE = 24;
 
@@ -141,11 +141,15 @@ export function ProjectsPage() {
 	const withFindingsCount = projects.filter(
 		(p) => (portfolioById.get(p.id)?.finding_count ?? 0) > 0,
 	).length;
+	const incompleteCount = projects.filter((p) => {
+		const pr = portfolioById.get(p.id);
+		return pr?.scanned && (pr.incomplete_file_count ?? 0) > 0;
+	}).length;
 	const cleanCount = projects.filter((p) => {
 		const pr = portfolioById.get(p.id);
-		return pr?.scanned && (pr.finding_count ?? 0) === 0;
+		return pr?.scanned && (pr.finding_count ?? 0) === 0 && (pr.incomplete_file_count ?? 0) === 0;
 	}).length;
-	const needWork = withFindingsCount + unscannedCount;
+	const needWork = withFindingsCount + unscannedCount + incompleteCount;
 
 	const providers = [...new Set(projects.map((p) => p.provider).filter(Boolean))].sort();
 	const needle = filter.trim().toLowerCase();
@@ -154,7 +158,13 @@ export function ProjectsPage() {
 			if (mode === "findings") return (portfolioById.get(p.id)?.finding_count ?? 0) > 0;
 			if (mode === "clean") {
 				const pr = portfolioById.get(p.id);
-				return Boolean(pr?.scanned && (pr.finding_count ?? 0) === 0);
+				return Boolean(
+					pr?.scanned && (pr.finding_count ?? 0) === 0 && (pr.incomplete_file_count ?? 0) === 0,
+				);
+			}
+			if (mode === "incomplete") {
+				const pr = portfolioById.get(p.id);
+				return Boolean(pr?.scanned && (pr.incomplete_file_count ?? 0) > 0);
 			}
 			if (mode === "unscanned") return !portfolioById.get(p.id)?.scanned;
 			if (mode === "archived") return p.archived || p.status === "removed";
@@ -195,6 +205,9 @@ export function ProjectsPage() {
 		{ id: "all", label: "All", count: projects.length },
 		{ id: "findings", label: "Need work", count: withFindingsCount },
 		{ id: "clean", label: "Clean", count: cleanCount },
+		...(incompleteCount > 0
+			? [{ id: "incomplete" as const, label: "Incomplete", count: incompleteCount }]
+			: []),
 		...(unscannedCount > 0
 			? [{ id: "unscanned" as const, label: "Unscanned", count: unscannedCount }]
 			: []),
@@ -344,10 +357,18 @@ export function ProjectsPage() {
 												<span>
 													{findings > 0
 														? `${findings.toLocaleString()} ${findings === 1 ? "advisory" : "advisories"} in ${(pr?.package_count ?? list.length).toLocaleString()} packages${hot ? ` · start with ${hot}` : ""}`
-														: pr?.scanned
-															? `${(pr.package_count ?? 0).toLocaleString()} packages, all clean`
-															: "Not scanned yet"}
+														: pr?.scanned && (pr.incomplete_file_count ?? 0) > 0
+															? incompleteScanLabel(pr.incomplete_file_count ?? 0)
+															: pr?.scanned
+																? `${(pr.package_count ?? 0).toLocaleString()} packages, all clean`
+																: "Not scanned yet"}
 												</span>
+												{(pr?.incomplete_file_count ?? 0) > 0 && findings > 0 && (
+													<span className="errtext">
+														{incompleteScanLabel(pr?.incomplete_file_count ?? 0)} — incomplete, not
+														clean
+													</span>
+												)}
 											</span>
 										</Link>
 										<div

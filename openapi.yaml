@@ -3689,9 +3689,26 @@ components:
         cancellation_reason: { type: string }
         errors: { type: array, items: { type: object, required: [code, message, retryable], properties: { code: { type: string }, message: { type: string }, retryable: { type: boolean } } } }
         summary: { type: object, nullable: true, required: [package_count, finding_count, warning_count, truncated], properties: { package_count: { type: integer }, finding_count: { type: integer }, warning_count: { type: integer }, truncated: { type: boolean }, warnings: { type: array, items: { type: string } } } }
+    ScanCoverageFile:
+      type: object
+      required: [path, reason]
+      properties:
+        path: { type: string }
+        kind: { type: string }
+        reason: { type: string }
+    ScanCoverage:
+      type: object
+      description: Structured file coverage from the scan. Counts equal the listed entries.
+      required: [files_read, files_skipped, files_failed, skipped, failed]
+      properties:
+        files_read: { type: integer }
+        files_skipped: { type: integer }
+        files_failed: { type: integer }
+        skipped: { type: array, items: { $ref: '#/components/schemas/ScanCoverageFile' } }
+        failed: { type: array, items: { $ref: '#/components/schemas/ScanCoverageFile' } }
     ScanEvidence:
       type: object
-      required: [scan_run_id, scan_request_id, project_id, scan_type, schema, input_scope, normalized_sha256, package_count, finding_count, truncated, warnings, finished_at, commit_sha, branch, on_default_branch]
+      required: [scan_run_id, scan_request_id, project_id, scan_type, schema, input_scope, normalized_sha256, package_count, finding_count, truncated, warnings, coverage, incomplete_file_count, finished_at, commit_sha, branch, on_default_branch]
       properties:
         scan_run_id: { type: string, format: uuid }
         scan_request_id: { type: string, format: uuid }
@@ -3704,6 +3721,8 @@ components:
         finding_count: { type: integer }
         truncated: { type: boolean }
         warnings: { type: array, items: { type: string } }
+        coverage: { $ref: '#/components/schemas/ScanCoverage' }
+        incomplete_file_count: { type: integer, description: Files that could not be read or parsed; incomplete repositories are never shown clean. }
         finished_at: { type: string, format: date-time }
         commit_sha:
           type: string
@@ -4189,7 +4208,7 @@ components:
         findings: { type: array, items: { $ref: '#/components/schemas/ReportFinding' } }
     PortfolioSummary:
       type: object
-      required: [active_projects, scanned_projects, unscanned_projects, sbom_covered_projects, total_findings, critical_findings, high_findings, medium_findings, low_findings, unknown_findings, kev_exploited_findings, assessed_findings, active_assessments]
+      required: [active_projects, scanned_projects, unscanned_projects, sbom_covered_projects, total_findings, critical_findings, high_findings, medium_findings, low_findings, unknown_findings, kev_exploited_findings, assessed_findings, active_assessments, incomplete_projects]
       properties:
         active_projects: { type: integer }
         scanned_projects: { type: integer }
@@ -4204,9 +4223,10 @@ components:
         kev_exploited_findings: { type: integer }
         assessed_findings: { type: integer }
         active_assessments: { type: integer }
+        incomplete_projects: { type: integer }
     PortfolioProjectRow:
       type: object
-      required: [project_id, repo_full_name, default_branch, scanned, latest_scan_request_id, latest_scan_finished_at, latest_commit_sha, has_sbom, package_count, finding_count, critical, high, medium, low, unknown, fixable, pr_ready, kev_exploited, assessed, truncated]
+      required: [project_id, repo_full_name, default_branch, scanned, latest_scan_request_id, latest_scan_finished_at, latest_commit_sha, has_sbom, package_count, finding_count, critical, high, medium, low, unknown, fixable, pr_ready, kev_exploited, assessed, truncated, incomplete_file_count]
       properties:
         project_id: { type: string, format: uuid }
         repo_full_name: { type: string }
@@ -4228,6 +4248,7 @@ components:
         kev_exploited: { type: integer }
         assessed: { type: integer }
         truncated: { type: boolean }
+        incomplete_file_count: { type: integer, description: Files the latest dependency scan could not read or parse. }
     PortfolioEcosystemRow:
       type: object
       required: [ecosystem, findings, critical, high, fixable, packages]
@@ -5743,6 +5764,8 @@ components:
         secrets: { type: array, items: { $ref: '#/components/schemas/CIIngestObservation' } }
         misconfigs: { type: array, items: { $ref: '#/components/schemas/CIIngestObservation' } }
         warnings: { type: array, items: { type: string } }
+        coverage: { $ref: '#/components/schemas/ScanCoverage' }
+        allow_incomplete: { type: boolean, description: When true, incomplete lockfile coverage is recorded but does not fail the gate. }
     CIIngestResponse:
       type: object
       required: [project, project_created, scans, summary, gate, project_url, scan_url]
@@ -5761,12 +5784,14 @@ components:
         summary: { type: object, additionalProperties: true }
         gate:
           type: object
-          required: [fail_on, passed, blocking_count, suppressed_by_vex]
+          required: [fail_on, passed, blocking_count, suppressed_by_vex, incomplete_files, incomplete_blocked]
           properties:
             fail_on: { type: string }
             passed: { type: boolean }
             blocking_count: { type: integer }
             suppressed_by_vex: { type: integer }
+            incomplete_files: { type: integer }
+            incomplete_blocked: { type: boolean }
         project_url: { type: string }
         scan_url: { type: string }
     SeveritySource:

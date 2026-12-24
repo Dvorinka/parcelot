@@ -18,17 +18,18 @@ import (
 
 // Config declares policy and analyzer settings loaded from .hexu.yml and CLI flags.
 type Config struct {
-	FailOn      string   `yaml:"fail_on" json:"fail_on,omitempty"`
-	ScanTypes   []string `yaml:"scan_types" json:"scan_types,omitempty"`
-	IgnorePaths []string `yaml:"ignore_paths" json:"ignore_paths,omitempty"`
-	IgnoreRules []string `yaml:"ignore_rules" json:"ignore_rules,omitempty"`
-	IgnoreVulns []string `yaml:"ignore_vulns" json:"ignore_vulns,omitempty"`
-	OSVURL      string   `yaml:"osv_url" json:"osv_url,omitempty"`
-	Offline     bool     `yaml:"offline" json:"offline,omitempty"`
-	VEX         string   `yaml:"vex" json:"vex,omitempty"`
-	Baseline    string   `yaml:"baseline" json:"baseline,omitempty"`
-	Upload      bool     `yaml:"upload" json:"upload,omitempty"`
-	Repo        string   `yaml:"repo" json:"repo,omitempty"`
+	FailOn          string   `yaml:"fail_on" json:"fail_on,omitempty"`
+	ScanTypes       []string `yaml:"scan_types" json:"scan_types,omitempty"`
+	IgnorePaths     []string `yaml:"ignore_paths" json:"ignore_paths,omitempty"`
+	IgnoreRules     []string `yaml:"ignore_rules" json:"ignore_rules,omitempty"`
+	IgnoreVulns     []string `yaml:"ignore_vulns" json:"ignore_vulns,omitempty"`
+	OSVURL          string   `yaml:"osv_url" json:"osv_url,omitempty"`
+	Offline         bool     `yaml:"offline" json:"offline,omitempty"`
+	VEX             string   `yaml:"vex" json:"vex,omitempty"`
+	Baseline        string   `yaml:"baseline" json:"baseline,omitempty"`
+	Upload          bool     `yaml:"upload" json:"upload,omitempty"`
+	Repo            string   `yaml:"repo" json:"repo,omitempty"`
+	AllowIncomplete bool     `yaml:"allow_incomplete" json:"allow_incomplete,omitempty"`
 }
 
 // Package captures one discovered dependency ready for SBOM export, OSV lookup,

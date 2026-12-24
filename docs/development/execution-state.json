@@ -23,9 +23,9 @@
       "id": "T-02",
       "title": "A failed lockfile must not pass as clean",
       "phase": 11,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "ciscan Coverage (failed/skipped files, gate incomplete_blocked, allow_incomplete); CLI upload payload + exit naming Gemfile.lock (TestCorruptLockfileRecordsCoverageAndFailsGate, TestCIScanFailsOnCorruptLockfileUnlessAllowed); scan_evidence coverage migration 0056; API ingest validation/gate/storage + portfolio incomplete flag (TestCIIngestIncompleteCoverageFailsGateAndMarksProjectIncompleteDB); board/projects/project/scan show 'Incomplete scan: N files could not be read' and Gemfile.lock at 1440/390 ink/paper (Playwright t02 check); real parcelot ci scan corrupt Gemfile.lock exit 2, server gate passed=false; full go test ./..., go vet ./..., dbtest store/api pass with TMPDIR=.cache/tmp; playwright e2e recheck ink 1440 pass."
     },
     {
       "id": "T-03",

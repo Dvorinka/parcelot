@@ -29,10 +29,12 @@ type ciUploadResponse struct {
 		Severity        map[string]int `json:"severity"`
 	} `json:"summary"`
 	Gate struct {
-		FailOn          string `json:"fail_on"`
-		Passed          bool   `json:"passed"`
-		BlockingCount   int    `json:"blocking_count"`
-		SuppressedByVEX int    `json:"suppressed_by_vex"`
+		FailOn            string `json:"fail_on"`
+		Passed            bool   `json:"passed"`
+		BlockingCount     int    `json:"blocking_count"`
+		SuppressedByVEX   int    `json:"suppressed_by_vex"`
+		IncompleteFiles   int    `json:"incomplete_files"`
+		IncompleteBlocked bool   `json:"incomplete_blocked"`
 	} `json:"gate"`
 	ProjectURL string `json:"project_url"`
 	ScanURL    string `json:"scan_url"`
@@ -160,25 +162,27 @@ func runCIScan(args []string) error {
 		}
 
 		body := map[string]any{
-			"provider":        meta.Provider,
-			"repo_full_name":  meta.RepoFullName,
-			"repo_url":        meta.RepoURL,
-			"default_branch":  meta.DefaultBranch,
-			"commit_sha":      meta.CommitSHA,
-			"branch":          meta.Branch,
-			"pr_number":       meta.PRNumber,
-			"ci_source":       meta.CISource,
-			"run_url":         meta.RunURL,
-			"idempotency_key": meta.IdempotencyKey,
-			"fail_on":         report.Gate.FailOn,
-			"scan_types":      scanTypes,
-			"engine_name":     "hexu-ci",
-			"engine_version":  "0.1.0",
-			"packages":        report.Packages,
-			"findings":        report.Findings,
-			"secrets":         secretsPayload,
-			"misconfigs":      misconfigPayload,
-			"warnings":        report.Warnings,
+			"provider":         meta.Provider,
+			"repo_full_name":   meta.RepoFullName,
+			"repo_url":         meta.RepoURL,
+			"default_branch":   meta.DefaultBranch,
+			"commit_sha":       meta.CommitSHA,
+			"branch":           meta.Branch,
+			"pr_number":        meta.PRNumber,
+			"ci_source":        meta.CISource,
+			"run_url":          meta.RunURL,
+			"idempotency_key":  meta.IdempotencyKey,
+			"fail_on":          report.Gate.FailOn,
+			"scan_types":       scanTypes,
+			"engine_name":      "hexu-ci",
+			"engine_version":   "0.1.0",
+			"packages":         report.Packages,
+			"findings":         report.Findings,
+			"secrets":          secretsPayload,
+			"misconfigs":       misconfigPayload,
+			"warnings":         report.Warnings,
+			"coverage":         report.Coverage,
+			"allow_incomplete": fileCfg.AllowIncomplete,
 		}
 		if strings.TrimSpace(*projectIDFlag) != "" {
 			body["project_id"] = strings.TrimSpace(*projectIDFlag)
@@ -190,9 +194,11 @@ func runCIScan(args []string) error {
 		}
 		report.DashboardURL = uploaded.ProjectURL
 		report.Summary.SuppressedByVEX += uploaded.Gate.SuppressedByVEX
-		if uploaded.Gate.FailOn != "" {
+		if uploaded.Gate.FailOn != "" || uploaded.Gate.IncompleteBlocked {
 			report.Gate.Passed = uploaded.Gate.Passed
 			report.Gate.BlockingCount = uploaded.Gate.BlockingCount
+			report.Gate.IncompleteFiles = uploaded.Gate.IncompleteFiles
+			report.Gate.IncompleteBlocked = uploaded.Gate.IncompleteBlocked
 			if uploaded.Gate.Passed {
 				report.Gate.ExitCode = 0
 			} else {
@@ -258,10 +264,20 @@ func runCIScan(args []string) error {
 	}
 
 	if report.Gate.ExitCode != 0 {
-		return &exitError{
-			code: report.Gate.ExitCode,
-			msg:  fmt.Sprintf("security gate failed: %d finding(s) at %s+ threshold", report.Gate.BlockingCount, strings.ToUpper(report.Gate.FailOn)),
+		msg := fmt.Sprintf("security gate failed: %d finding(s) at %s+ threshold", report.Gate.BlockingCount, strings.ToUpper(report.Gate.FailOn))
+		if report.Gate.IncompleteBlocked {
+			files := make([]string, 0, len(report.Coverage.Failed)+len(report.Coverage.Skipped))
+			for _, f := range report.Coverage.Failed {
+				files = append(files, f.Path)
+			}
+			for _, f := range report.Coverage.Skipped {
+				if f.Kind == "lockfile" {
+					files = append(files, f.Path)
+				}
+			}
+			msg = fmt.Sprintf("security gate failed: incomplete scan: %d files could not be read (%s)", report.Gate.IncompleteFiles, strings.Join(files, ", "))
 		}
+		return &exitError{code: report.Gate.ExitCode, msg: msg}
 	}
 	return nil
 }

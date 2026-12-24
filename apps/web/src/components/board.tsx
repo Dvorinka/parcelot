@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api, APIError, type ResponseOf } from "../lib/api";
-import { compactVersion } from "../lib/format";
+import { compactVersion, incompleteScanLabel } from "../lib/format";
 import { squarify, type Box } from "../lib/treemap";
 import { Knight } from "./brand";
 import { Button, Notice } from "./ui";
@@ -222,12 +222,14 @@ export function Board({
 	packageTotal,
 	exploited,
 	canAdmin,
+	incomplete,
 }: {
 	groups: PackageGroup[];
 	total: number;
 	packageTotal: number;
 	exploited: number;
 	canAdmin: boolean;
+	incomplete?: { files: number; projects: number };
 }) {
 	const qc = useQueryClient();
 	const [mapRef, width] = useWidth();
@@ -329,6 +331,16 @@ export function Board({
 
 	return (
 		<section className="bd" aria-label="Board">
+			{incomplete && incomplete.files > 0 && (
+				<Notice tone="warn">
+					<b>
+						{incompleteScanLabel(incomplete.files)} in {incomplete.projects}{" "}
+						{incomplete.projects === 1 ? "repository" : "repositories"}.
+					</b>{" "}
+					These repositories are incomplete, not clean. Fix the lockfiles or set{" "}
+					<code>allow_incomplete: true</code> in <code>.hexu.yml</code>.
+				</Notice>
+			)}
 			<header className="bd-head">
 				<h1>
 					{planned.length > 0
@@ -777,21 +789,32 @@ function Inspector({ g, children }: { g: PackageGroup; children: ReactNode }) {
 	);
 }
 
-/** The board with nothing on it: before the first scan, or when every repository is clean. */
+/** The board with nothing on it: before the first scan, when all clear, or when scans are incomplete. */
 export function BoardEmpty({
 	title,
 	hint,
 	action,
+	incomplete,
 }: {
 	title: string;
 	hint: string;
 	action: ReactNode;
+	incomplete?: { files: number; projects: number };
 }) {
 	return (
 		<section className="bd-empty" data-knight-field aria-label="Board">
 			<div>
 				<h1>{title}</h1>
 				<p>{hint}</p>
+				{incomplete && incomplete.files > 0 && (
+					<p className="errtext">
+						<b>
+							{incompleteScanLabel(incomplete.files)} in {incomplete.projects}{" "}
+							{incomplete.projects === 1 ? "repository" : "repositories"}.
+						</b>{" "}
+						These repositories are incomplete, not clean.
+					</p>
+				)}
 				{action}
 			</div>
 			<Knight size={240} calm />

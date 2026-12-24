@@ -63,3 +63,8 @@ export function scanTypeLabel(scanType: string): string {
 			return scanType;
 	}
 }
+
+/** Coverage label shared by the board, project tiles, project and scan pages. */
+export function incompleteScanLabel(count: number): string {
+	return `Incomplete scan: ${count} ${count === 1 ? "file" : "files"} could not be read`;
+}

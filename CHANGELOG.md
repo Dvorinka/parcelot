@@ -13,6 +13,10 @@
 - Agent documentation rebuilt around one task queue; old plans are in `docs/archive/`.
 
 ### Fixed
+- Corrupt or unreadable dependency files now carry structured coverage in
+  `hexu.ciscan.v1` and CI uploads; an incomplete lockfile fails the gate (unless
+  `allow_incomplete: true` in `.hexu.yml`) and is shown as incomplete instead of
+  clean on the board, project detail, project tiles and scan detail (migration `0056`).
 - Multi-platform `Gemfile.lock` files were discarded, hiding every RubyGems finding.
 - Dart/Pub packages were never checked against OSV.
 - `/vulnerabilities` crashed on a cold load. `react/rules-of-hooks` now runs in lint.

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { compactVersion, scanTypeLabel, shortSHA } from "../lib/format";
+import { compactVersion, incompleteScanLabel, scanTypeLabel, shortSHA } from "../lib/format";
 import { Severity } from "../components/findings";
 import { Board, BoardEmpty } from "../components/board";
 import {
@@ -39,7 +39,7 @@ export function OverviewPage() {
 	const { user } = useAuth();
 	const canAdmin = user?.role === "owner" || user?.role === "admin";
 	const qc = useQueryClient();
-	const [matrixFilter, setMatrixFilter] = useState<"risk" | "all" | "clean">("risk");
+	const [matrixFilter, setMatrixFilter] = useState<"risk" | "all" | "clean" | "incomplete">("risk");
 	const [activityTab, setActivityTab] = useState<"scans" | "jobs">("scans");
 	const [trendDays, setTrendDays] = useState<"30" | "90">("30");
 	const [onboardingDismissed, setOnboardingDismissed] = useState<boolean>(() => {
@@ -149,11 +149,25 @@ export function OverviewPage() {
 		if (a.high !== b.high) return b.high - a.high;
 		return b.finding_count - a.finding_count;
 	});
-	const atRiskCount = sortedProjects.filter((p) => p.finding_count > 0 || !p.scanned).length;
-	const cleanCount = sortedProjects.filter((p) => p.scanned && p.finding_count === 0).length;
+	const incompleteProjects = sortedProjects.filter(
+		(p) => p.scanned && (p.incomplete_file_count ?? 0) > 0,
+	);
+	const incomplete = {
+		projects: incompleteProjects.length,
+		files: incompleteProjects.reduce((sum, p) => sum + (p.incomplete_file_count ?? 0), 0),
+	};
+	const atRiskCount = sortedProjects.filter(
+		(p) => p.finding_count > 0 || !p.scanned || (p.incomplete_file_count ?? 0) > 0,
+	).length;
+	const cleanCount = sortedProjects.filter(
+		(p) => p.scanned && p.finding_count === 0 && (p.incomplete_file_count ?? 0) === 0,
+	).length;
 	const filteredProjects = sortedProjects.filter((row) => {
-		if (matrixFilter === "risk") return row.finding_count > 0 || !row.scanned;
-		if (matrixFilter === "clean") return row.scanned && row.finding_count === 0;
+		if (matrixFilter === "risk")
+			return row.finding_count > 0 || !row.scanned || (row.incomplete_file_count ?? 0) > 0;
+		if (matrixFilter === "clean")
+			return row.scanned && row.finding_count === 0 && (row.incomplete_file_count ?? 0) === 0;
+		if (matrixFilter === "incomplete") return row.scanned && (row.incomplete_file_count ?? 0) > 0;
 		return true;
 	});
 	const visibleProjects = filteredProjects.slice(0, 8);
@@ -174,10 +188,18 @@ export function OverviewPage() {
 					packageTotal={packages.data?.page.total ?? groups.length}
 					exploited={kevCount}
 					canAdmin={canAdmin}
+					incomplete={incomplete}
 				/>
 			) : packages.isError ? (
 				<Notice tone="err">Could not load the board. Reload the page to try again.</Notice>
-			) : packages.isLoading || portfolio.isLoading ? null : unscanned ? (
+			) : packages.isLoading || portfolio.isLoading ? null : incomplete.projects > 0 ? (
+				<BoardEmpty
+					title={incompleteScanLabel(incomplete.files)}
+					hint={`${incomplete.projects === 1 ? "One repository has" : `${incomplete.projects} repositories have`} dependency files Parcelot could not read. They are incomplete, not clean. Fix the lockfiles or set allow_incomplete: true in .hexu.yml.`}
+					incomplete={incomplete}
+					action={<ButtonLink to="/scans">Go to scans</ButtonLink>}
+				/>
+			) : unscanned ? (
 				<BoardEmpty
 					title="Nothing scanned yet."
 					hint="Scan a repository and its packages take their place here. Scans read lockfiles. They never run your code."
@@ -253,7 +275,7 @@ export function OverviewPage() {
 						title="Repositories"
 						actions={
 							<div className="projects-toolbar">
-								<Segmented<"risk" | "all" | "clean">
+								<Segmented<"risk" | "all" | "clean" | "incomplete">
 									label="Filter overview repositories"
 									value={matrixFilter}
 									onChange={setMatrixFilter}
@@ -261,6 +283,15 @@ export function OverviewPage() {
 										{ id: "risk", label: "At risk", count: atRiskCount },
 										{ id: "all", label: "All", count: sortedProjects.length },
 										{ id: "clean", label: "Clean", count: cleanCount },
+										...(incomplete.projects > 0
+											? [
+													{
+														id: "incomplete" as const,
+														label: "Incomplete",
+														count: incomplete.projects,
+													},
+												]
+											: []),
 									]}
 								/>
 								<Link className="link text-[12.5px] text-(--text-2)" to="/projects">
@@ -294,6 +325,11 @@ export function OverviewPage() {
 												{row.fixable > 0 && <span>· {row.fixable} fixable</span>}
 												{row.kev_exploited > 0 && (
 													<span className="errtext font-medium">· {row.kev_exploited} KEV</span>
+												)}
+												{(row.incomplete_file_count ?? 0) > 0 && (
+													<span className="errtext font-medium">
+														· {incompleteScanLabel(row.incomplete_file_count ?? 0)}
+													</span>
 												)}
 											</div>
 										</div>

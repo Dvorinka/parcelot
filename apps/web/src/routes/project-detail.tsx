@@ -26,6 +26,7 @@ import {
 	Time,
 } from "../components/ui";
 import { DependencyDiffPanel } from "../components/dependency-diff";
+import { IncompleteScanNotice } from "../components/findings";
 import { DependencyGraphPanel } from "../components/dependency-graph";
 import { ProjectScanPanel } from "../components/project-scan";
 import { ProjectAutomationPanel } from "../components/automation-panel";
@@ -42,6 +43,7 @@ type Dependency = Inventory["dependencies"][number];
 type Entry = Inventory["entries"][number];
 type PackagesResponse = ResponseOf<"/findings/packages", "get">;
 type ScansResponse = ResponseOf<"/scan-requests", "get">;
+type ProjectFindingsResponse = ResponseOf<"/projects/{id}/findings", "get">;
 type ProjectTab = "overview" | "dependencies" | "files" | "automation";
 
 const DEP_PAGE_OPTIONS = [25, 50, 100];
@@ -91,6 +93,14 @@ export function ProjectDetailPage() {
 			api.get<ScansResponse>(`/scan-requests?project_id=${encodeURIComponent(projectID)}&limit=5`),
 		enabled: projectID.length > 0,
 		refetchInterval: 30000,
+	});
+	const projectFindingsQuery = useQuery({
+		queryKey: ["project-findings", projectID, 0, "summary"],
+		queryFn: () =>
+			api.get<ProjectFindingsResponse>(
+				`/projects/${encodeURIComponent(projectID)}/findings?limit=1`,
+			),
+		enabled: projectID.length > 0,
 	});
 	const [depView, setDepView] = useState<"list" | "graph">("list");
 	const policyQuery = useQuery({
@@ -232,6 +242,8 @@ export function ProjectDetailPage() {
 	const na = <span className="muted">—</span>;
 	const projectGroups: PackageGroup[] = packagesQuery.data?.packages ?? [];
 	const pkgSummary = packagesQuery.data?.summary;
+	const latestEvidence = projectFindingsQuery.data?.evidence ?? null;
+	const incompleteFiles = latestEvidence?.incomplete_file_count ?? 0;
 	const latestScan =
 		(scansQuery.data?.scan_requests ?? []).find((x) => x.status === "succeeded") ??
 		scansQuery.data?.scan_requests?.[0];
@@ -279,6 +291,9 @@ export function ProjectDetailPage() {
 					</div>
 				}
 			/>
+			{incompleteFiles > 0 && (
+				<IncompleteScanNotice coverage={latestEvidence?.coverage} count={incompleteFiles} />
+			)}
 			{activeTab === "overview" && (
 				<>
 					<div className="pn-grid pn-split">
@@ -382,13 +397,15 @@ export function ProjectDetailPage() {
 								<div>
 									<dt>Coverage</dt>
 									<dd>
-										{faults > 0
-											? `Partial · ${faults} file${faults === 1 ? "" : "s"} failed`
-											: snapshot
-												? "Full inventory read"
-												: latestScan?.status === "succeeded"
-													? "Read from the latest upload"
-													: "Not read yet"}
+										{incompleteFiles > 0
+											? `Incomplete · ${incompleteFiles} file${incompleteFiles === 1 ? "" : "s"} could not be read`
+											: faults > 0
+												? `Partial · ${faults} file${faults === 1 ? "" : "s"} failed`
+												: snapshot
+													? "Full inventory read"
+													: latestScan?.status === "succeeded"
+														? "Read from the latest upload"
+														: "Not read yet"}
 									</dd>
 								</div>
 								<div>

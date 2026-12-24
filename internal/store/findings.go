@@ -18,6 +18,50 @@ import (
 
 // ScanEvidenceInput is the validated content of one normalized-output artifact.
 // It is persisted atomically with the terminal result of the run it came from.
+// ScanCoverageFile is one dependency file that could not be read or parsed.
+type ScanCoverageFile struct {
+	Path   string `json:"path"`
+	Kind   string `json:"kind,omitempty"`
+	Reason string `json:"reason"`
+}
+
+// ScanCoverage records structured file-level coverage of one scan.
+type ScanCoverage struct {
+	FilesRead    int                `json:"files_read"`
+	FilesSkipped int                `json:"files_skipped"`
+	FilesFailed  int                `json:"files_failed"`
+	Skipped      []ScanCoverageFile `json:"skipped"`
+	Failed       []ScanCoverageFile `json:"failed"`
+}
+
+// IncompleteFiles counts every file that could not contribute evidence.
+func (c ScanCoverage) IncompleteFiles() int { return len(c.Failed) + len(c.Skipped) }
+
+// LockfileIncomplete reports whether any incomplete file is a lockfile.
+func (c ScanCoverage) LockfileIncomplete() bool {
+	for _, f := range append(append([]ScanCoverageFile{}, c.Failed...), c.Skipped...) {
+		if f.Kind == "lockfile" {
+			return true
+		}
+	}
+	return false
+}
+
+func normalizeScanCoverage(c ScanCoverage) ScanCoverage {
+	if c.Skipped == nil {
+		c.Skipped = []ScanCoverageFile{}
+	}
+	if c.Failed == nil {
+		c.Failed = []ScanCoverageFile{}
+	}
+	c.FilesSkipped = len(c.Skipped)
+	c.FilesFailed = len(c.Failed)
+	if c.FilesRead < 0 {
+		c.FilesRead = 0
+	}
+	return c
+}
+
 type ScanEvidenceInput struct {
 	ScanType         string
 	Schema           string
@@ -31,6 +75,7 @@ type ScanEvidenceInput struct {
 	// project posture; the zero value counts toward the latest scan.
 	OffDefaultBranch bool
 	Warnings         []string
+	Coverage         ScanCoverage
 	Packages         []ScanPackage
 	Findings         []ScanFinding
 	Observations     []ScanObservation
@@ -84,21 +129,23 @@ type ScanFinding struct {
 
 // ScanEvidence is the per-run ingestion record. Counts equal the persisted rows.
 type ScanEvidence struct {
-	ScanRunID        uuid.UUID `json:"scan_run_id"`
-	ScanRequestID    uuid.UUID `json:"scan_request_id"`
-	ProjectID        uuid.UUID `json:"project_id"`
-	ScanType         string    `json:"scan_type"`
-	Schema           string    `json:"schema"`
-	InputScope       string    `json:"input_scope"`
-	NormalizedSHA256 string    `json:"normalized_sha256"`
-	PackageCount     int       `json:"package_count"`
-	FindingCount     int       `json:"finding_count"`
-	Truncated        bool      `json:"truncated"`
-	Warnings         []string  `json:"warnings"`
-	FinishedAt       time.Time `json:"finished_at"`
-	CommitSHA        string    `json:"commit_sha"`
-	Branch           string    `json:"branch"`
-	OnDefaultBranch  bool      `json:"on_default_branch"`
+	ScanRunID           uuid.UUID    `json:"scan_run_id"`
+	ScanRequestID       uuid.UUID    `json:"scan_request_id"`
+	ProjectID           uuid.UUID    `json:"project_id"`
+	ScanType            string       `json:"scan_type"`
+	Schema              string       `json:"schema"`
+	InputScope          string       `json:"input_scope"`
+	NormalizedSHA256    string       `json:"normalized_sha256"`
+	PackageCount        int          `json:"package_count"`
+	FindingCount        int          `json:"finding_count"`
+	Truncated           bool         `json:"truncated"`
+	Warnings            []string     `json:"warnings"`
+	Coverage            ScanCoverage `json:"coverage"`
+	IncompleteFileCount int          `json:"incomplete_file_count"`
+	FinishedAt          time.Time    `json:"finished_at"`
+	CommitSHA           string       `json:"commit_sha"`
+	Branch              string       `json:"branch"`
+	OnDefaultBranch     bool         `json:"on_default_branch"`
 }
 
 func nonNil(v []string) []string {
@@ -287,12 +334,17 @@ func insertScanEvidence(ctx context.Context, tx pgx.Tx, run ScanRun, finishedAt 
 	if err != nil {
 		return err
 	}
+	coverage := normalizeScanCoverage(in.Coverage)
+	coverageJSON, err := json.Marshal(coverage)
+	if err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO scan_evidence (scan_run_id, org_id, project_id, scan_request_id, scan_type, schema, input_scope, normalized_sha256,
-			package_count, finding_count, truncated, warnings, finished_at, commit_sha, branch, on_default_branch)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+			package_count, finding_count, truncated, warnings, coverage, incomplete_file_count, finished_at, commit_sha, branch, on_default_branch)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
 		run.ID, run.OrgID, run.ProjectID, run.ScanRequestID, in.ScanType, in.Schema, in.InputScope, in.NormalizedSHA256,
-		len(in.Packages), len(in.Findings)+len(in.Observations), in.Truncated, string(warnings), finishedAt,
+		len(in.Packages), len(in.Findings)+len(in.Observations), in.Truncated, string(warnings), string(coverageJSON), coverage.IncompleteFiles(), finishedAt,
 		in.CommitSHA, in.Branch, !in.OffDefaultBranch); err != nil {
 		return err
 	}
@@ -332,17 +384,24 @@ func insertScanEvidence(ctx context.Context, tx pgx.Tx, run ScanRun, finishedAt 
 }
 
 const scanEvidenceCols = `scan_run_id, scan_request_id, project_id, scan_type, schema, input_scope, normalized_sha256,
-	package_count, finding_count, truncated, warnings, finished_at, commit_sha, branch, on_default_branch`
+	package_count, finding_count, truncated, warnings, coverage, incomplete_file_count, finished_at, commit_sha, branch, on_default_branch`
 
 func scanEvidence(row pgx.Row) (ScanEvidence, error) {
 	var e ScanEvidence
-	var warnings []byte
+	var warnings, coverage []byte
 	if err := row.Scan(&e.ScanRunID, &e.ScanRequestID, &e.ProjectID, &e.ScanType, &e.Schema, &e.InputScope, &e.NormalizedSHA256,
-		&e.PackageCount, &e.FindingCount, &e.Truncated, &warnings, &e.FinishedAt, &e.CommitSHA, &e.Branch, &e.OnDefaultBranch); err != nil {
+		&e.PackageCount, &e.FindingCount, &e.Truncated, &warnings, &coverage, &e.IncompleteFileCount, &e.FinishedAt, &e.CommitSHA, &e.Branch, &e.OnDefaultBranch); err != nil {
 		return ScanEvidence{}, err
 	}
 	if err := json.Unmarshal(warnings, &e.Warnings); err != nil {
 		return ScanEvidence{}, err
+	}
+	if len(coverage) == 0 {
+		e.Coverage = normalizeScanCoverage(ScanCoverage{})
+	} else if err := json.Unmarshal(coverage, &e.Coverage); err != nil {
+		return ScanEvidence{}, err
+	} else {
+		e.Coverage = normalizeScanCoverage(e.Coverage)
 	}
 	return e, nil
 }

@@ -159,12 +159,46 @@ type ReportSummary struct {
 	Severity          SeveritySummary `json:"severity"`
 }
 
+// CoverageFile records one dependency file that could not be read or parsed.
+// Failed means reading or parsing returned an error; Skipped means a
+// recognized dependency format has no high-confidence parser yet.
+type CoverageFile struct {
+	Path   string `json:"path"`
+	Kind   string `json:"kind,omitempty"`
+	Reason string `json:"reason"`
+}
+
+// Coverage is the structured file-level coverage of one scan. Additive: older
+// consumers ignore it, and the counts always equal the listed entries.
+type Coverage struct {
+	FilesRead    int            `json:"files_read"`
+	FilesSkipped int            `json:"files_skipped"`
+	FilesFailed  int            `json:"files_failed"`
+	Skipped      []CoverageFile `json:"skipped"`
+	Failed       []CoverageFile `json:"failed"`
+}
+
+// IncompleteFiles counts every file that could not contribute evidence.
+func (c Coverage) IncompleteFiles() int { return len(c.Failed) + len(c.Skipped) }
+
+// LockfileIncomplete reports whether any incomplete file is a lockfile.
+func (c Coverage) LockfileIncomplete() bool {
+	for _, f := range append(append([]CoverageFile{}, c.Failed...), c.Skipped...) {
+		if f.Kind == "lockfile" {
+			return true
+		}
+	}
+	return false
+}
+
 // GateResult summarizes policy pass/fail evaluation and CI process exit code.
 type GateResult struct {
-	FailOn        string `json:"fail_on,omitempty"`
-	Passed        bool   `json:"passed"`
-	BlockingCount int    `json:"blocking_count"`
-	ExitCode      int    `json:"exit_code"`
+	FailOn            string `json:"fail_on,omitempty"`
+	Passed            bool   `json:"passed"`
+	BlockingCount     int    `json:"blocking_count"`
+	IncompleteFiles   int    `json:"incomplete_files"`
+	IncompleteBlocked bool   `json:"incomplete_blocked,omitempty"`
+	ExitCode          int    `json:"exit_code"`
 }
 
 // Report is Parcelot's complete deterministic CI scan result payload.
@@ -183,6 +217,7 @@ type Report struct {
 	Secrets      []Observation `json:"secrets"`
 	Misconfigs   []Observation `json:"misconfigs"`
 	Warnings     []string      `json:"warnings,omitempty"`
+	Coverage     Coverage      `json:"coverage"`
 	Summary      ReportSummary `json:"summary"`
 	Gate         GateResult    `json:"gate"`
 }
@@ -369,6 +404,10 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 		Findings:     []Finding{},
 		Secrets:      []Observation{},
 		Misconfigs:   []Observation{},
+		Coverage: Coverage{
+			Skipped: []CoverageFile{},
+			Failed:  []CoverageFile{},
+		},
 	}
 
 	var manifests []string
@@ -433,8 +472,12 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 		if err != nil {
 			if recognized {
 				warnings = append(warnings, fmt.Sprintf("read %s: %v", rel, err))
+				report.Coverage.Failed = append(report.Coverage.Failed, CoverageFile{Path: rel, Kind: sourceType, Reason: err.Error()})
 			}
 			return nil
+		}
+		if recognized {
+			report.Coverage.FilesRead++
 		}
 		if secretEligible && bytes.IndexByte(raw, 0) < 0 {
 			secretObs = append(secretObs, secretObservationsForFile(rel, raw, cfg)...)
@@ -457,9 +500,12 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 		parsed, err := deps.Parse(rel, raw)
 		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("parse %s: %v", rel, err))
+			report.Coverage.Failed = append(report.Coverage.Failed, CoverageFile{Path: rel, Kind: sourceType, Reason: err.Error()})
 			return nil
 		}
 		if !parsed.Supported {
+			warnings = append(warnings, parsed.Warnings...)
+			report.Coverage.Skipped = append(report.Coverage.Skipped, CoverageFile{Path: rel, Kind: sourceType, Reason: "no high-confidence parser yet"})
 			return nil
 		}
 		manifests = append(manifests, rel)
@@ -513,6 +559,10 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 		}
 	}
 
+	sort.Slice(report.Coverage.Failed, func(i, j int) bool { return report.Coverage.Failed[i].Path < report.Coverage.Failed[j].Path })
+	sort.Slice(report.Coverage.Skipped, func(i, j int) bool { return report.Coverage.Skipped[i].Path < report.Coverage.Skipped[j].Path })
+	report.Coverage.FilesFailed = len(report.Coverage.Failed)
+	report.Coverage.FilesSkipped = len(report.Coverage.Skipped)
 	sort.Strings(manifests)
 	sort.Slice(pkgs, func(i, j int) bool {
 		if pkgs[i].SourcePath != pkgs[j].SourcePath {
@@ -715,11 +765,15 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 
 	report.Warnings = dedupeSortedStrings(warnings)
 	report.Summary = summary
+	incompleteFiles := report.Coverage.IncompleteFiles()
+	incompleteBlocked := !cfg.AllowIncomplete && report.Coverage.LockfileIncomplete()
 	report.Gate = GateResult{
-		FailOn:        cfg.FailOn,
-		Passed:        failRank == 0 || blocking == 0,
-		BlockingCount: blocking,
-		ExitCode:      0,
+		FailOn:            cfg.FailOn,
+		Passed:            (failRank == 0 || blocking == 0) && !incompleteBlocked,
+		BlockingCount:     blocking,
+		IncompleteFiles:   incompleteFiles,
+		IncompleteBlocked: incompleteBlocked,
+		ExitCode:          0,
 	}
 	if !report.Gate.Passed {
 		report.Gate.ExitCode = 2
@@ -970,7 +1024,13 @@ func RenderMarkdownSummary(report Report) string {
 	var b strings.Builder
 	gateLabel := "PASS"
 	if !report.Gate.Passed {
-		gateLabel = fmt.Sprintf("FAIL (%d blocking at %s+)", report.Gate.BlockingCount, strings.ToUpper(report.Gate.FailOn))
+		if report.Gate.IncompleteBlocked && report.Gate.BlockingCount == 0 {
+			gateLabel = fmt.Sprintf("FAIL (incomplete scan: %d files could not be read)", report.Coverage.IncompleteFiles())
+		} else if report.Gate.IncompleteBlocked {
+			gateLabel = fmt.Sprintf("FAIL (%d blocking at %s+ and incomplete scan: %d files could not be read)", report.Gate.BlockingCount, strings.ToUpper(report.Gate.FailOn), report.Coverage.IncompleteFiles())
+		} else {
+			gateLabel = fmt.Sprintf("FAIL (%d blocking at %s+)", report.Gate.BlockingCount, strings.ToUpper(report.Gate.FailOn))
+		}
 	}
 	b.WriteString("## Parcelot Security Scan — " + gateLabel + "\n\n")
 	if report.Repo != "" || report.CommitSHA != "" {
@@ -999,8 +1059,20 @@ func RenderMarkdownSummary(report Report) string {
 	fmt.Fprintf(&b, "| Suppressed by VEX / Ignore | %d |\n", report.Summary.SuppressedByVEX)
 	fmt.Fprintf(&b, "| Secrets (Redacted) | %d |\n", report.Summary.SecretsCount)
 	fmt.Fprintf(&b, "| Misconfigurations | %d |\n", report.Summary.MisconfigsCount)
-	fmt.Fprintf(&b, "| Critical / High / Medium / Low | %d / %d / %d / %d |\n\n",
-		report.Summary.Severity.Critical, report.Summary.Severity.High, report.Summary.Severity.Medium, report.Summary.Severity.Low)
+	fmt.Fprintf(&b, "| Critical / High / Medium / Low | %d / %d / %d / %d |\n", report.Summary.Severity.Critical, report.Summary.Severity.High, report.Summary.Severity.Medium, report.Summary.Severity.Low)
+	fmt.Fprintf(&b, "| Files Read / Skipped / Failed | %d / %d / %d |\n\n", report.Coverage.FilesRead, report.Coverage.FilesSkipped, report.Coverage.FilesFailed)
+
+	if report.Coverage.IncompleteFiles() > 0 {
+		fmt.Fprintf(&b, "### Incomplete scan: %d files could not be read\n\n", report.Coverage.IncompleteFiles())
+		b.WriteString("| File | Kind | Status | Reason |\n|---|---|---|---|\n")
+		for _, f := range report.Coverage.Failed {
+			fmt.Fprintf(&b, "| `%s` | %s | failed | %s |\n", f.Path, f.Kind, strings.ReplaceAll(f.Reason, "|", "\\|"))
+		}
+		for _, f := range report.Coverage.Skipped {
+			fmt.Fprintf(&b, "| `%s` | %s | skipped | %s |\n", f.Path, f.Kind, strings.ReplaceAll(f.Reason, "|", "\\|"))
+		}
+		b.WriteString("\n")
+	}
 
 	if report.Summary.VulnsActive > 0 {
 		b.WriteString("### Top Vulnerabilities\n\n")
