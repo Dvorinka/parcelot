@@ -4,6 +4,11 @@
 ## Unreleased
 
 ### Added
+- Lockfile regeneration now covers Bundler (`bundle lock --update`),
+  Composer (`composer update --with-dependencies --no-install --no-scripts`),
+  NuGet (`dotnet restore --force-evaluate`) and Pub (`dart pub upgrade`),
+  with Gemfile, composer.json, pubspec.yaml and .csproj patchers and .csproj
+  discovery for packages.lock.json, run only in the isolated update worker.
 - Settings, Integrations, Notifications and Jobs now share a left
   sub-navigation: Integrations sections, Notification sections, Jobs queue and
   telemetry lanes, and the existing Settings navigation, with the old tab

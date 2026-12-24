@@ -210,9 +210,9 @@
       "id": "T-20",
       "title": "Regenerate more lockfiles",
       "phase": 14,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "Bundler, Composer, NuGet and Pub lockfile regeneration landed. RegenCommands and LockfileGate map Gemfile.lock to bundle lock --update, composer.lock to composer update --with-dependencies --no-install --no-scripts, pubspec.lock to dart pub upgrade and packages.lock.json/paket.lock/.csproj to dotnet restore --force-evaluate; PatchManifest and ResolvePatchCandidates patch Gemfile, composer.json, pubspec.yaml and .csproj/.fsproj/.vbproj. The isolated update worker extracts current versions, discovers .csproj for packages.lock.json sources and runs regen with script-blocking env; board.tsx REGEN_FILES/REGEN_ECOSYSTEMS extended. Go tests internal/remediation and internal/updateworker green (new fixture-repo tests assert exact argv/env and regenerated lockfile diffs for all four ecosystems); pnpm typecheck, oxlint and vite build clean."
     },
     {
       "id": "T-21",
