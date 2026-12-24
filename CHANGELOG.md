@@ -1,6 +1,36 @@
 # Changelog
 
 
+## v2.0.1 (2026-12-24)
+
+### Changed
+- Overhauled `README.md` with monochrome Parcelot badges, quick navigation,
+  updated v2.0.1 capabilities, provider matrix, install/deployment sections,
+  and four branded UI showcase graphics plus a seven-binary architecture
+  diagram under `apps/web/public/showcase/`.
+- Recaptured live `v2.0.1` screenshots from an isolated seeded database into
+  `apps/web/public/screens/` (`board`, `project`, `scan`, `vulnerabilities`,
+  `dependencies`) and expanded the `/welcome` screenshot gallery to 5 tabs.
+- Updated `parcelot-api` to serve `/showcase` static assets and taught the
+  offline `/docs` markdown renderer (`apps/web/src/lib/docs.ts`) to display
+  same-origin showcase figures safely under the strict CSP.
+- Upgraded open-source community files (`SECURITY.md`, `CONTRIBUTING.md`,
+  `CODE_OF_CONDUCT.md`, new `SUPPORT.md`, and `.github/` issue/PR templates)
+  and updated stale docs across `docs/architecture/`, `docs/operations/`,
+  `docs/development/`, `docs/product/`, and `docs/research/`.
+- Rewrote `CODE_OF_CONDUCT.md`, ADR 0001, architecture trade-off notes, and
+  agent notes as Parcelot-owned text without third-party attribution or
+  fork-origin references.
+- Removed stale pre-release material (`docs/archive/`, `docs/brand/prototype/`,
+  and `TODO.md`), fixed the remaining rebrand wording on `/welcome` and in
+  `docs/architecture/agent-worker.md`, and bumped build/Helm/Compose/Docker
+  version pins to `2.0.1`.
+
+### Fixed
+- RubyGems upgrade-confidence release age now prefers `created_at` over
+  `built_at`, avoiding reproducible-build epoch dates (`1980-01-02`) appearing
+  as "released 47 years ago" on gems such as `nokogiri` and `rack`.
+
 ## v2.0.0 (2026-12-24)
 
 ### Added

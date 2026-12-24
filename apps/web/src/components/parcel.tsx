@@ -3,7 +3,7 @@ import { Search } from "lucide-react";
 import { squarify } from "../lib/treemap";
 import type { PackageGroup } from "./board";
 
-/** Shared parcel-page pieces. Layout follows docs/brand/prototype/app/style.css. */
+/** Shared parcel-page pieces. Layout follows docs/product/visual-system.md. */
 
 export function Tabs<T extends string>({
 	value,

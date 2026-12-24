@@ -1,6 +1,6 @@
 # Scan findings persistence
 
-Date: 2026-12-04. Status: implemented and runtime-verified for the `dependency-vulnerabilities` / OSV-Scanner slice (roadmap S3). Raw and normalized artifacts remain the immutable source of truth; the tables below are a queryable index of exactly one run's normalized output.
+Date: 2026-12-24. Status: implemented and runtime-verified for dependency-vulnerability, SBOM, secret, and misconfiguration lanes. Raw and normalized artifacts remain the immutable source of truth; the tables below are a queryable index of exactly one run's normalized output.
 
 ## Schema (migration `0006_scan_findings.sql`)
 
@@ -122,7 +122,7 @@ Scan requests cannot select these labels: the worker contract validator rejects 
 
 ## Not implemented
 
-Suppression/triage state for observations, severity normalization and provenance in the isolated-worker OSV adapter, cross-ecosystem version ordering for non-SEMVER ranges, project-level secret posture aggregation, observation diffs, broader IaC observations beyond the confirmed input types, and full-repository secret scanning.
+Suppression/triage state for observations, severity normalization and provenance in the isolated-worker OSV adapter, cross-ecosystem version ordering for non-SEMVER ranges, project-level secret posture aggregation, observation diffs, and broader IaC observations beyond the confirmed input types. Full-repository secret/misconfiguration scanning is shipped via sanitized `filesystem-archive` targets (migration `0029`).
 
 ## Verification
 

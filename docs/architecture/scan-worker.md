@@ -1,6 +1,6 @@
 # Scan worker executable
 
-Date: 2026-12-06. Status: OSV-Scanner, Grype, and Trivy dependency scanning, Trivy secret detection, Trivy IaC misconfiguration detection, and Syft manifest-evidence SBOM generation are implemented and verified end-to-end. The default backend on Linux is the enforced `bubblewrap` sandbox backend; `development` process isolation is an explicit opt-in mode (see Isolation boundary).
+Date: 2026-12-24. Status: OSV-Scanner, Grype, and Trivy dependency scanning, Trivy secret and IaC misconfiguration detection, Syft manifest-evidence SBOM generation, full-repository sanitized archive scanning (`filesystem-archive`), and digest-pinned container-image scans (`TargetContainerImage`, with brokered private registry credentials) are implemented and verified end-to-end. The default backend on Linux is the enforced `bubblewrap` sandbox backend; `development` process isolation is an explicit opt-in mode (see Isolation boundary).
 
 ## Execution truth
 
@@ -13,10 +13,10 @@ The implemented slices are exactly:
 - scan type `sbom-analysis` with Syft exactly `1.57.2`, offline `artifact-only` or `none` network policy, and the same manifest/lockfile-only snapshot input;
 - scan type `secret-detection` with Trivy exactly `0.76.2`, offline `artifact-only` or `none` network policy, over dependency manifests, lockfiles, Dockerfiles, Terraform, and content-confirmed Kubernetes/CloudFormation input. Secret evidence is never whole-repository coverage;
 - scan type `misconfiguration-detection` with Trivy exactly `0.76.2`, offline `artifact-only` or `none` network policy, over confirmed Dockerfile, Terraform, Kubernetes, and CloudFormation input. Misconfiguration evidence is not arbitrary/full-IaC coverage;
-- target: immutable `repository-snapshot`;
+- target: immutable `repository-snapshot`, sanitized `filesystem-archive` (secret and misconfiguration lanes), or digest-pinned `container-image` (`TargetContainerImage`, offline `oci-archive:` or `controlled-egress` remote pull with optional `brokered-read-only` registry credentials);
 - engine configuration: the explicit default-config contract, SHA-256 of canonical `{}` (`44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a`).
 
-Anything outside those slices is rejected or fails honestly. Syft SBOM generation, Grype/Trivy dependency scanning, and Trivy secret/misconfiguration detection are bounded-input operations only: they are not full-repository scanning, full-IaC scanning, or container-image scanning. Arbitrary engine configuration, full repository checkout scanning, IaC scanning beyond the confirmed input types, and container scanning remain absent.
+Anything outside those slices is rejected or fails honestly. Arbitrary engine configuration, arbitrary non-manifest binary inspection, and full-IaC coverage beyond confirmed input types remain absent.
 
 ## Worker lifecycle
 

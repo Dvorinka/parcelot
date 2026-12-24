@@ -1,14 +1,6 @@
 # Scan execution isolation design
 
-> **Historical / superseded (2026-12-15):** This is a Dec 4 design document
-> kept as historical context; its "nothing implemented yet" status is stale -
-> the `bubblewrap` backend, seccomp filtering, and cgroup limits described
-> here as future work have since shipped. Current truth lives in
-> [docs/architecture/scan-worker.md](../architecture/scan-worker.md) and
-> [docs/product/roadmap.md](../product/roadmap.md). Do not plan work from
-> this file.
-
-Date: 2026-12-04. Status: design only. Nothing in this document is implemented yet, and the current worker remains development process isolation only.
+Date: 2026-12-24. Status: implemented and verified via `./scripts/verify --runtime` (17 automated sandbox gates below). Operational prerequisites and residual boundaries live in [docs/architecture/scan-worker.md](../architecture/scan-worker.md).
 
 ## Threat model
 

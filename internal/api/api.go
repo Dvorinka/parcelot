@@ -423,6 +423,7 @@ func (s *Server) buildRouter() *gin.Engine {
 		r.StaticFile("/welcome", s.Cfg.WebDir+"/welcome.html")
 		r.StaticFile("/welcome.js", s.Cfg.WebDir+"/welcome.js")
 		r.Static("/screens", s.Cfg.WebDir+"/screens")
+		r.Static("/showcase", s.Cfg.WebDir+"/showcase")
 		r.NoRoute(func(c *gin.Context) {
 			c.File(s.Cfg.WebDir + "/index.html")
 		})

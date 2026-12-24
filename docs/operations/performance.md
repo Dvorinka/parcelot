@@ -93,7 +93,7 @@ surfaced via `GET /api/v1/fleet/status` either way.
    while capacity is idle means pool/region mismatch, not slow workers.
 
 
-## v1.0.0: streamed archives, engine caching & frontend tuning
+## Streamed archives, engine caching & frontend tuning
 
 - **Streamed archive/spool handling**: full-repository scan archives and
   materialization tars stream through bounded on-disk spools while hashing

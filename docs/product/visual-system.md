@@ -1,18 +1,9 @@
 # Parcelot design system
 
 Source of truth: tokens and the brand layer in `apps/web/src/index.css`,
-`components/brand.tsx` (knight), `components/glyph.tsx`
-(navigation icons), `components/board.tsx` (board), `components/ui.tsx`.
-
-**Approved prototypes.** The owner approved these; match them, do not reinterpret.
-Open in a browser, no build needed:
-
-- [prototype/app](../brand/prototype/app/index.html): every screen of the app,
-  clickable. Readable source: `app.js`, `style.css`.
-- [prototype/landing](../brand/prototype/landing/index.html): the public site.
-
-The prototypes hold sample data and some pretend actions. Port the look and the
-interaction, then wire it to the real API or leave the control out.
+`components/brand.tsx` (knight), `components/glyph.tsx` (navigation icons),
+`components/board.tsx` (board), `components/parcel.tsx` (parcel layout
+primitives), and `components/ui.tsx`.
 
 ## Tokens
 
@@ -26,8 +17,8 @@ interaction, then wire it to the real API or leave the control out.
 | `--err` | `#b8261d` | `#ff7f77` | errors, as text |
 | `--sev-*`, `--on-*` | dark is worse | bright is worse | severity shade and its text |
 
-Always use tokens, never raw hex. `ECO_META` in `telemetry.tsx` is grey on purpose:
-ecosystems are named, not colour-coded.
+Always use tokens, never raw hex in views. `ECO_META` in `telemetry.tsx` is
+grey on purpose: ecosystems are named, not colour-coded.
 
 ## Rules
 
@@ -49,30 +40,35 @@ ecosystems are named, not colour-coded.
 12. Motion answers the user: blocks move on zoom, the knight on hover.
     `prefers-reduced-motion` stops all of it.
 
-## Page specs
+## Shipped pages (v2.0.x)
 
-- **Board, sign-in, navigation (done).** Reference quality. The sidebar closes to
-  icons with its button or Ctrl/Cmd+B; the choice is stored in `parcelot-rail` (localStorage compat key).
-- **Every page (2026-12-24):** Projects, Vulnerabilities (with One at a time),
-  Project detail, Dependencies, Scans, Intelligence, Updates, Agents, Jobs,
-  Settings, Notifications, Integrations and SBOM now follow the parcel layout
-  and the specs below; remaining gaps are tracked in T-11..T-17, T-29.
-- **Vulnerabilities (T-11).** Sentence with live numbers, then one bar: search,
-  severity toggles, a Filters menu, removable chips. The table starts above the fold
-  at 1440x900. Second mode "One at a time" (`triage`, `triGo`): one card, keys A add
-  to plan, R accept the risk, S skip.
-- **Project detail (T-12).** The project's own board, zoomed. Beside it: last scan,
-  branch, coverage, policy verdict. Then Fixes, Packages, Scans, Automation, Settings.
-- **Projects (T-29).** Each repository is a tile holding a small copy of its own map
-  (`thumb`); the coral block is its best next upgrade. Reuse `lib/treemap.ts`.
-- **Dependencies (T-13).** Blocks by ecosystem act as the filter. Rows show each
-  package's versions as segments sized by repositories using them.
-- **Scan detail (T-14).** A vertical story: what was read, what could not be read,
-  what was found, what changed. Raw artifacts last.
-- **Intelligence (T-15).** First: exploited advisories that affect your packages.
-  Feeds and scoring are secondary tabs. If no feed is synced, that is the page.
-- **Updates and agents (T-16).** An inbox of things waiting for approval, each with
-  its diff, risk and Approve/Reject. Workers and tokens move to Settings.
-- **Settings and operations (T-17).** Left sub-navigation, one topic per page, no
-  stat row. Jobs are lanes on a timeline (`LANES`), failures first.
-- **Public site (T-28).** Port `prototype/landing` to a static page.
+- **Board, sign-in, navigation.** Collapsible sidebar (`Ctrl/Cmd+B`, stored in
+  `parcelot-rail`). Impact-sized treemap with factual upgrade confidence in the
+  inspector panel.
+- **Projects.** One tile per repository carrying a 160x100 `MiniMap` of its own
+  board; the coral block marks its best next upgrade.
+- **Project detail.** Zoomed repository board beside Latest scan (status,
+  branch, coverage, critical/high, policy verdict), followed by Fixes, Packages,
+  Scans, Automation, and Settings tabs plus PR gate publishing.
+- **Vulnerabilities.** Live-number sentence, one filter bar (search, severity
+  toggles, Filters menu with ecosystem, scope, reachability, owner, deployment
+  environment, sort, presets, removable chips), and keyboard One at a time
+  triage (`A` add to plan, `R` accept risk, `S` skip).
+- **Dependencies.** Ecosystem blocks filter grouped package rows; version
+  segments scale with how many repositories install each version.
+- **Scan detail.** Four-step story (what was read, what could not be read, what
+  was found, what changed since the prior scan) with raw artifacts last.
+- **Intelligence.** Leads with exploited advisories matching your packages; when
+  no feed is synced, the ordered feed setup grid owns the page.
+- **Updates and agents.** Approval inboxes showing diffs, risk context, upgrade
+  confidence facts, and Approve/Reject actions; Planning, Workers, History, and
+  Tasks live in secondary tabs.
+- **Settings, integrations, notifications, jobs.** Shared left sub-navigation
+  with one topic per section; Jobs renders lanes on a timeline with worker
+  drain/enable/disable controls.
+- **Public site and docs.** Interactive landing page at `/welcome` (with the
+  live screenshot gallery and lightbox) and offline-searchable documentation at
+  `/docs` built directly from repository markdown.
+- **Accessibility.** Axe-checked in CI with zero serious/critical violations,
+  trapped/restored focus in drawers and the command palette, and full keyboard
+  navigation.

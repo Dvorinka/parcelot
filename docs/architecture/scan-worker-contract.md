@@ -1,6 +1,6 @@
 # Scan worker contract v1
 
-Date: 2026-12-04. Status: contract implemented in `internal/scancontract` and consumed by the scan runtime; scanner execution deliberately absent.
+Date: 2026-12-24. Status: contract implemented in `internal/scancontract` and enforced across `parcelot-api` and `parcelot-scan-worker`.
 
 ## Purpose
 
@@ -99,11 +99,9 @@ Implemented now:
 - terminal result validation;
 - unit tests for digest stability, unsafe references, mandatory isolation, immutable targets, success/failure/cancellation invariants.
 
-Runtime implementation is documented in `docs/architecture/scan-runtime.md`. Still absent by design:
+Runtime implementation, pinned scanner adapters, artifact storage (`control-plane` and S3-compatible `object-store`), credential brokering, and findings persistence are documented in:
 
-- scanner binaries and adapters;
-- object storage implementation for artifact bytes;
-- credential broker implementation;
-- scan findings database model.
-
-Those belong to later adapter/infrastructure milestones and must conform to this contract rather than inventing ad hoc execution payloads.
+- [scan-runtime.md](scan-runtime.md)
+- [scan-worker.md](scan-worker.md)
+- [scanner-adapters.md](scanner-adapters.md)
+- [scan-findings.md](scan-findings.md)

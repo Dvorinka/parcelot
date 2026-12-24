@@ -66,7 +66,7 @@ returns a deterministic pass/warn/fail verdict per project evaluation
   (`0049`, `internal/supplychain/eol.go`).
 
 Policy writes are admin-only and audited; evaluations are readable per
-project and feed Phase 8 PR gating comments.
+project and feed PR gating comments.
 
 ## Dual-control risk acceptances
 
@@ -85,7 +85,7 @@ Requesters cannot self-approve; admins can revoke. `@parcelot ignore` records a
 RFC3339 `since`/`until` filters, JSON paging or
 `?format=csv` download (`parcelot-audit-events.csv`, spreadsheet-safe cell
 neutralization). SIEM streaming (webhook/syslog_tls/otlp_logs) shipped in
-`0051` — see "SIEM audit streaming" below.
+`0051` - see "SIEM audit streaming" below.
 
 ## Compliance profiles
 
@@ -117,7 +117,7 @@ Alongside OIDC, orgs can configure SAML 2.0 SP providers (`0051`,
   single-use `saml_auth_states` row keyed by request ID; the ACS callback
   consumes both atomically.
 - Assertions are verified with Strict DOM parsing (`internal/auth/saml.go`:
-  `dec.Strict = true`, explicit DOM) and full XMLDSig verification —
+  `dec.Strict = true`, explicit DOM) and full XMLDSig verification -
   enveloped transform digest over the signed element plus signature over
   the canonicalized `SignedInfo`, using spec Exclusive/Inclusive C14N
   (without comments) with `InclusiveNamespaces` honored. Canonicalization
@@ -146,7 +146,7 @@ lifecycle management:
   `POST /api/v1/scim/tokens`, stored hashed, revocable; mismatched/revoked
   tokens are 401). The token's org scopes every SCIM operation.
 - SCIM `userName` is the email; unknown users are created as org members
-  under the token's org — there is no cross-org provisioning.
+  under the token's org - there is no cross-org provisioning.
 
 ## SIEM audit streaming
 
@@ -161,19 +161,19 @@ Audit events stream to external SIEMs (`0051`, `handlers_siem.go`,
 
 Each sink keeps a durable cursor (`cursor_created_at`/`cursor_event_id`) and
 `delivered_count`/`last_error` evidence; `POST /api/v1/siem/sinks/:id/flush`
-delivers pending events on demand. A background scheduled flush is a
-post-v1.0 follow-up (see TODO.md).
+delivers pending events on demand. The scheduler leader also runs periodic
+flushes every `PARCELOT_SIEM_FLUSH_INTERVAL` (default `5m`; set `0` to disable).
 
 ## Posture trends & executive reporting
 
 `0052` adds `org_posture_snapshots` (one point-in-time rollup per org/day from
-latest default-branch evidence — historical scans are never re-aggregated as
+latest default-branch evidence - historical scans are never re-aggregated as
 if current):
 
-- `GET /api/v1/reports/trends` — snapshot series (findings by severity, KEV,
+- `GET /api/v1/reports/trends` - snapshot series (findings by severity, KEV,
   reachable/imported counts, fixable counts, policy pass rate, remediated-7d,
   average remediation hours).
-- `GET /api/v1/reports/executive` — executive summary pack (SLA/MTTR-flavored
+- `GET /api/v1/reports/executive` - executive summary pack (SLA/MTTR-flavored
   posture: totals, severity mix, KEV exposure, remediation velocity).
 - `POST /api/v1/reports/trends/snapshot` (write scope) captures a snapshot on
   demand; otherwise snapshots accrue daily.

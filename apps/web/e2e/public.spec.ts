@@ -42,11 +42,42 @@ test.describe("public site and docs", () => {
 			await expect(page.getByRole("dialog", { name: "Screenshot preview" })).toBeVisible();
 			await page.keyboard.press("Escape");
 			await expect(page.getByRole("dialog", { name: "Screenshot preview" })).toHaveCount(0);
+
+			for (const [name, src, title] of [
+				[
+					"Vulnerabilities",
+					"/screens/vulnerabilities.jpg",
+					"One filter bar. Production and owner context.",
+				],
+				[
+					"Dependencies",
+					"/screens/dependencies.jpg",
+					"Every package across your fleet, grouped by sprawl.",
+				],
+			] as const) {
+				await page.getByRole("tab", { name }).click();
+				await expect(page.locator("#shot-img")).toHaveAttribute("src", src);
+				await expect(page.locator("#shot-title")).toHaveText(title);
+				await expect
+					.poll(() =>
+						page
+							.locator("#shot-img")
+							.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0),
+					)
+					.toBe(true);
+			}
 			await expect(page.locator('a[href="/docs"]:visible').first()).toBeVisible();
 
 			await page.getByRole("link", { name: "Search the docs" }).click();
 			await expect(page).toHaveURL(/\/docs$/);
 			await expect(page.locator(".docs-article h1").first()).toBeVisible();
+			const docsImg = page.locator(".docs-figure img").first();
+			await expect(docsImg).toBeVisible();
+			await expect
+				.poll(() =>
+					docsImg.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0),
+				)
+				.toBe(true);
 			await expect(page.getByLabel("Search documentation")).toBeVisible();
 			await healthy(page, `docs ${width}`, errors);
 

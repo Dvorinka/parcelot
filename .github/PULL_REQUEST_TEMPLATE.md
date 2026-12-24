@@ -1,13 +1,18 @@
-## Summary
+## Problem
+
+-
+
+## Solution
 
 -
 
 ## Verification
 
-- [ ] `just test`
-- [ ] `./scripts/verify --runtime` when backend, scanner, artifact, or deployment behavior changed
-- [ ] Browser inspection for UI changes
+- [ ] `./scripts/verify` passed
+- [ ] `just backend-dbtest` (if store, API handlers, or migrations changed)
+- [ ] `./scripts/verify --runtime` (if workers, sandbox, scanners, or deployment changed)
+- [ ] Browser inspection at 1440px and 390px in Ink and Paper themes (if UI changed)
 
-## Honest limitations
+## Limitations / Risks
 
--
+- None, or describe explicitly.

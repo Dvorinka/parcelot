@@ -17,11 +17,11 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 COPY --from=web /build/apps/web/dist ./apps/web/dist
-ARG PARCELOT_VERSION=2.0.0
+ARG PARCELOT_VERSION=2.0.1
 ARG PARCELOT_COMMIT=
 ARG PARCELOT_BUILD_TIME=
 RUN set -eu; \
-    VERSION="${PARCELOT_VERSION:-2.0.0}"; \
+    VERSION="${PARCELOT_VERSION:-2.0.1}"; \
     COMMIT="${PARCELOT_COMMIT:-}"; \
     if [ -z "${COMMIT}" ] && [ -f .git/HEAD ]; then \
       HEAD_VAL="$(tr -d ' \r\n' < .git/HEAD)"; \

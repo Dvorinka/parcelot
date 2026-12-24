@@ -18,6 +18,6 @@ Access date: 2026-12-03.
 9. **Agent-safe dependency operations** — read-only MCP by default, scoped write approvals, dry-run plans, signed audit. Never expose raw credentials.
 10. **Evidence/compliance exports** — raw SBOM/scans/advisories, scanner config, intelligence snapshot IDs, VEX decisions, remediation timelines and license attribution.
 
-## Non-goals for v1
+## Explicit scope boundaries
 
 Do not build a new Renovate, a new Trivy/Grype/Syft, multi-language call-graph reachability, a malware-analysis corpus, a new SBOM schema, legal-grade license detection, an artifact repository, or unrestricted write-capable MCP.

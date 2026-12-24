@@ -67,6 +67,11 @@ func TestFetchReleaseInfoAcrossRegistries(t *testing.T) {
 			wantPath: "/api/v1/versions/rack.json", body: fmt.Sprintf(`[{"number":"2.2.3","built_at":%q}]`, wantTime), wantSource: "rubygems.org",
 		},
 		{
+			name: "rubygems prefers created_at over reproducible built_at", ecosystem: "gem", pkg: "nokogiri", version: "1.19.5",
+			wantPath: "/api/v1/versions/nokogiri.json",
+			body:     fmt.Sprintf(`[{"number":"1.19.5","built_at":"1980-01-02T00:00:00.000Z","created_at":%q}]`, wantTime), wantSource: "rubygems.org",
+		},
+		{
 			name: "composer vendor slash", ecosystem: "composer", pkg: "vendor/pkg", version: "1.0.0",
 			wantPath: "/p2/vendor/pkg.json", body: fmt.Sprintf(`{"packages":{"vendor/pkg":[{"version":"1.0.0","time":%q}]}}`, wantTime), wantSource: "repo.packagist.org",
 		},

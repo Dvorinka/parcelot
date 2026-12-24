@@ -5524,6 +5524,27 @@ button.pn-row:hover,
 .docs-article a:hover {
 	text-decoration-color: var(--text);
 }
+.docs-figure {
+	margin: 20px 0;
+	padding: 8px;
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: 3px;
+}
+.docs-figure img {
+	display: block;
+	width: 100%;
+	max-width: 100%;
+	height: auto;
+	border-radius: 2px;
+}
+.docs-figure figcaption {
+	margin-top: 8px;
+	padding: 0 2px;
+	font-size: 12px;
+	line-height: 1.4;
+	color: var(--text-3);
+}
 .docs-article ul,
 .docs-article ol {
 	margin: 10px 0;

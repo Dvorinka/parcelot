@@ -1,6 +1,6 @@
 # Parcelot architecture overview
 
-Status: build `2.0.0`, schema `0001`..`0060`.
+Status: build `2.0.1`, schema `0001`..`0060`.
 Parcelot is a modular monolith control plane with isolated execution at every
 untrusted boundary - no premature microservices, no scanner/updater/agent
 code inside `parcelot-api`.
@@ -24,8 +24,9 @@ HA scheduler leadership via `control_plane_leases`).
 ## Core domains
 
 - identity: orgs, users, memberships, Argon2id passwords, hashed sessions,
-  scoped API tokens, OIDC SSO providers/JIT/group mapping (`0046`), teams
-  and repository ACLs (`read`/`triage`/`maintain`);
+  scoped API tokens, OIDC PKCE SSO providers/JIT/group mapping (`0046`),
+  SAML 2.0 SP and SCIM 2.0 provisioning (`0051`), teams and repository ACLs
+  (`read`/`triage`/`maintain`);
 - connections: multi-forge provider state (`internal/provider`:
   `RepoClient` read surface + `WriteClient` change-request/issue/status
   writers), GitHub App manifests/installations, OCI registry connections;
@@ -41,11 +42,14 @@ HA scheduler leadership via `control_plane_leases`).
   RustSec, Go vuln DB, OpenSSF malicious, PyPA, opt-in research) plus the
   streaming local OSV mirror (`0043`, `internal/osvmirror`), deterministic
   bidirectional matching, severity policy, org policy engine (`0046`);
-- updates & automation: `parcelot.update.v1` approval-gated plans, schedules,
-  portfolio campaigns, confidential-disclosure fix PRs/issues;
+- updates & automation: `parcelot.update.v1` approval-gated plans, MIT
+  `lockfile-regen` engine, factual upgrade confidence (`0059`), schedules,
+  portfolio campaigns, confidential-disclosure fix PRs/issues, CODEOWNERS
+  ownership (`0057`), and Compose/Kubernetes deployment linking (`0058`);
 - remediation: OpenVEX assessments, remediation plans + verification scans,
   bulk risk acceptances (dual-control), agent tasks;
-- notifications, reports (incl. compliance profiles), audit events,
+- notifications, SIEM audit streaming (`0051`), reports (incl. compliance
+  profiles, posture trends, and executive summaries), audit events API/CSV,
   SBOM catalog/diff.
 
 Canonical packages/advisories are normalized across repositories; raw
@@ -126,8 +130,9 @@ short-lived credentials with automatic revocation.
 - PostgreSQL queue over a message broker: fewer moving parts and
   transactional consistency; `LISTEN`/`NOTIFY` removes poll latency
   without a broker dependency.
-- Direct pgx/sql scanning rather than sqlc: follows proven KERN patterns;
-  documented deviation, revisit once the schema stabilizes.
+- Direct pgx/sql scanning rather than sqlc: keeps the dynamic schema explicit
+  and inspectable without a code-generation step; revisit once the schema
+  stabilizes.
 - React 19/Tailwind 4 in `apps/web`; TypeScript pinned by
   `openapi-typescript` peer ranges.
 - MIT license for Parcelot itself: maximum self-hosting/adoption

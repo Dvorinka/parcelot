@@ -12,6 +12,8 @@ import (
 	"testing"
 	"text/template"
 	"time"
+
+	"github.com/dvorinka/parcelot/internal/buildinfo"
 )
 
 func writeTestFiles(t *testing.T, dir string) {
@@ -196,7 +198,7 @@ func TestHelmChartSanity(t *testing.T) {
 	if err != nil {
 		t.Skipf("helm chart not present: %v", err)
 	}
-	for _, want := range []string{"name: parcelot", "version: 2.0.0", "appVersion:", `appVersion: "2.0.0"`} {
+	for _, want := range []string{"name: parcelot", "version: " + buildinfo.Version, "appVersion:", `appVersion: "` + buildinfo.Version + `"`} {
 		if !strings.Contains(string(chart), want) {
 			t.Errorf("Chart.yaml missing %q", want)
 		}
