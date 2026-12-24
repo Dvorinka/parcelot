@@ -18,7 +18,7 @@ import (
 	"github.com/dvorinka/hexu/internal/updatecontract"
 )
 
-// Client talks to Underbark's worker-token API without any database or GitHub App access.
+// Client talks to Parcelot's worker-token API without any database or GitHub App access.
 type Client struct {
 	base  string
 	token string

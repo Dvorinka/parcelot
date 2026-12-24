@@ -167,7 +167,7 @@ type GateResult struct {
 	ExitCode      int    `json:"exit_code"`
 }
 
-// Report is Underbark's complete deterministic CI scan result payload.
+// Report is Parcelot's complete deterministic CI scan result payload.
 type Report struct {
 	Schema       string        `json:"schema"`
 	GeneratedAt  string        `json:"generated_at"`
@@ -304,7 +304,7 @@ func misconfigObservationsForFile(rel, base string, raw []byte, cfg Config) []Ob
 	return nil
 }
 
-// ScanDirectory executes Underbark's self-contained dependency, OSV vulnerability,
+// ScanDirectory executes Parcelot's self-contained dependency, OSV vulnerability,
 // redacted secret, misconfiguration, OpenVEX, and baseline analysis over opts.Root.
 func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 	root := strings.TrimSpace(opts.Root)
@@ -727,7 +727,7 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 	return report, nil
 }
 
-// RenderJSON renders the canonical Underbark CI report with indentation.
+// RenderJSON renders the canonical Parcelot CI report with indentation.
 func RenderJSON(report Report) ([]byte, error) {
 	return json.MarshalIndent(report, "", "  ")
 }
@@ -919,7 +919,7 @@ func RenderSBOM(report Report, format string) ([]byte, error) {
 			"metadata": map[string]any{
 				"timestamp": report.GeneratedAt,
 				"tools": []map[string]string{
-					{"vendor": "Underbark", "name": "hexu-ci", "version": "0.1.0"},
+					{"vendor": "Parcelot", "name": "hexu-ci", "version": "0.1.0"},
 				},
 			},
 			"components": components,
@@ -972,7 +972,7 @@ func RenderMarkdownSummary(report Report) string {
 	if !report.Gate.Passed {
 		gateLabel = fmt.Sprintf("FAIL (%d blocking at %s+)", report.Gate.BlockingCount, strings.ToUpper(report.Gate.FailOn))
 	}
-	b.WriteString("## Underbark Security Scan — " + gateLabel + "\n\n")
+	b.WriteString("## Parcelot Security Scan — " + gateLabel + "\n\n")
 	if report.Repo != "" || report.CommitSHA != "" {
 		fmt.Fprintf(&b, "- **Target**: `%s`", report.Repo)
 		if report.Branch != "" {

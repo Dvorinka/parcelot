@@ -8,7 +8,7 @@ import (
 )
 
 var (
-	// Version is the semantic Underbark release version without a leading "v".
+	// Version is the semantic Parcelot release version without a leading "v".
 	Version = "1.0.3"
 	// Commit is the full or abbreviated git commit SHA injected at build time.
 	Commit = ""

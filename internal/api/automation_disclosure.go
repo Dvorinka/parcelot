@@ -15,7 +15,7 @@ import (
 // Confidential disclosure keeps vulnerability detail out of GitHub. Pull
 // requests still land the fix, but read like ordinary dependency updates:
 // no advisory IDs, severities, KEV or EPSS signals, and no security labels.
-// Underbark stays the record of why the update was opened. Tracking issues are
+// Parcelot stays the record of why the update was opened. Tracking issues are
 // not written to GitHub at all.
 
 const (
@@ -134,16 +134,16 @@ func appendConfidentialFooter(b *strings.Builder, publicURL string, project stor
 	}
 	b.WriteString(`
 <details>
-<summary>Underbark commands</summary>
+<summary>Parcelot commands</summary>
 
 - ` + "`@hexu rebase`" + ` recreates this PR against the base branch
 - ` + "`@hexu close`" + ` closes this PR and deletes the branch
-- ` + "`@hexu ignore`" + ` dismisses this update in Underbark and closes this PR
+- ` + "`@hexu ignore`" + ` dismisses this update in Parcelot and closes this PR
 
 </details>
 
 ---
-*Opened by Underbark dependency automation. Automerge is disabled.*`)
+*Opened by Parcelot dependency automation. Automerge is disabled.*`)
 }
 
 func buildConfidentialPRBody(publicURL string, project store.Project, pkg, from, to, patchPath, dedupKey string) string {
@@ -171,7 +171,7 @@ func buildConfidentialGroupedPRBody(publicURL string, project store.Project, lab
 		fmt.Fprintf(&b, "| `%s` | `%s` | `%s` → `%s` |\n", p.PackageName, p.ManifestPath, from, p.TargetVersion)
 	}
 	if skipped > 0 {
-		fmt.Fprintf(&b, "\n%d more packages could not be updated by editing a manifest; Underbark tracks them.\n", skipped)
+		fmt.Fprintf(&b, "\n%d more packages could not be updated by editing a manifest; Parcelot tracks them.\n", skipped)
 	}
 	appendConfidentialFooter(&b, publicURL, project)
 	return b.String()
@@ -185,21 +185,21 @@ func redactedItemTitle(it store.GitHubAutomationItem) string {
 	return confidentialTitlePrefix + bumpPhrase(it.PackageName, "", it.TargetVersion)
 }
 
-const redactedIssueTitle = "Underbark tracking moved to the control plane"
+const redactedIssueTitle = "Parcelot tracking moved to the control plane"
 
-const redactedIssueBody = "Underbark no longer tracks this in a public issue. The repository is public, so " +
-	"Underbark keeps these details in its control plane under the confidential disclosure policy.\n\n" +
+const redactedIssueBody = "Parcelot no longer tracks this in a public issue. The repository is public, so " +
+	"Parcelot keeps these details in its control plane under the confidential disclosure policy.\n\n" +
 	"Earlier revisions of this issue may still show that detail in its edit history. A repository " +
 	"admin can delete this issue to remove it."
 
-// sensitiveLabelNames are the labels Underbark itself adds that mark a security
+// sensitiveLabelNames are the labels Parcelot itself adds that mark a security
 // fix; sensitiveAutomationLabel matches the same set.
 var sensitiveLabelNames = []string{
 	"security", "vulnerability", "kev",
 	"severity:critical", "severity:high", "severity:medium", "severity:low", "severity:unknown",
 }
 
-// redactIssue rewrites a Underbark tracking issue to a neutral note, closes it,
+// redactIssue rewrites a Parcelot tracking issue to a neutral note, closes it,
 // and drops its security labels. Issues already rewritten are skipped.
 func (s *Server) redactIssue(ctx context.Context, orgID uuid.UUID, project store.Project, client *github.Client, owner, repo string, it store.GitHubAutomationItem) (bool, error) {
 	if it.Title == redactedIssueTitle {
@@ -224,7 +224,7 @@ func (s *Server) redactIssue(ctx context.Context, orgID uuid.UUID, project store
 	return true, nil
 }
 
-// redactPR gives a Underbark PR a neutral title and body and drops its security
+// redactPR gives a Parcelot PR a neutral title and body and drops its security
 // labels, whether it is open, closed, or merged. With supersede set, an open
 // PR on a hexu/security/ branch is also closed and its branch deleted, so
 // reconcile reopens the update on a hexu/deps/ branch with neutral commits.
@@ -269,7 +269,7 @@ func (s *Server) redactPR(ctx context.Context, orgID uuid.UUID, project store.Pr
 	return true, nil
 }
 
-// redactPublicAutomation removes vulnerability detail Underbark wrote to GitHub
+// redactPublicAutomation removes vulnerability detail Parcelot wrote to GitHub
 // before the project became confidential, from open, closed, and merged
 // items alike. supersede is passed to redactPR. It returns how many items
 // changed.

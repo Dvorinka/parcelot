@@ -4,8 +4,12 @@
 ## Unreleased
 
 ### Changed
-- HEXU is now **Underbark**: new name, mark, mascot, palette, type, shell, sign-in
-  and overview. Technical identifiers are unchanged.
+- HEXU is now **Parcelot**: new name, knight mark, palette, type, navigation and
+  sign-in. Dark is the default theme. Technical identifiers are unchanged.
+- The overview is now the board: a zoomable map of every vulnerable package. Shade it
+  by severity, upgrade size or where it runs, collect upgrades on a plan, then open
+  them as pull requests or lockfile updates. It replaces the Priority fixes list.
+- The sidebar closes to icons (button or Ctrl/Cmd+B) and remembers the choice.
 - Agent documentation rebuilt around one task queue; old plans are in `docs/archive/`.
 
 ### Fixed

@@ -4,7 +4,7 @@ Date: 2026-12-06. Status: implemented (`cmd/hexu-update-worker`, `internal/updat
 
 ## Overview
 
-`hexu-update-worker` is Underbark's MIT-licensed out-of-process update worker binary implementing the [ADR 0002](decisions/0002-renovate-isolated-worker-boundary.md) and [`hexu.update.v1`](renovate-boundary.md) boundary. It links zero AGPL-3.0 code and holds zero PostgreSQL or GitHub App credentials.
+`hexu-update-worker` is Parcelot's MIT-licensed out-of-process update worker binary implementing the [ADR 0002](decisions/0002-renovate-isolated-worker-boundary.md) and [`hexu.update.v1`](renovate-boundary.md) boundary. It links zero AGPL-3.0 code and holds zero PostgreSQL or GitHub App credentials.
 
 Instead of embedding Renovate inside `hexu-api`, operators who opt into automated dependency updates deploy `hexu-update-worker` beside an external upstream `renovate` executable (or inside `deployments/update-worker.Dockerfile`).
 

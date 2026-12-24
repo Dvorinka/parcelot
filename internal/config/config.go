@@ -1,4 +1,4 @@
-// Package config loads Underbark runtime configuration from the environment.
+// Package config loads Parcelot runtime configuration from the environment.
 package config
 
 import (

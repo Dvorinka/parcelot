@@ -1,4 +1,4 @@
-// Package store is Underbark's PostgreSQL persistence layer. Queries are explicit
+// Package store is Parcelot's PostgreSQL persistence layer. Queries are explicit
 // and parameterized; every column crossing the boundary is scanned deliberately.
 package store
 

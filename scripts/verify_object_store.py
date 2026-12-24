@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live end-to-end verification for Underbark's S3-compatible object-store artifact backend."""
+"""Live end-to-end verification for Parcelot's S3-compatible object-store artifact backend."""
 
 import atexit
 import hashlib

@@ -1,5 +1,5 @@
 // Command hexu provides the official dual-mode CLI for standalone CI/CD
-// scanning and connected Underbark control-plane operations.
+// scanning and connected Parcelot control-plane operations.
 package main
 
 import (
@@ -120,7 +120,7 @@ func run(args []string) error {
 }
 
 func usage() {
-	fmt.Print(`hexu - Underbark dual-mode CLI & serverless CI security scanner
+	fmt.Print(`hexu - Parcelot dual-mode CLI & serverless CI security scanner
 
 Usage:
   hexu ci scan [path] [flags]      Scan manifests, OSV vulns, secrets, Dockerfile/Actions/K8s (standalone or --upload)

@@ -4,7 +4,7 @@ Status: accepted, 2026-12-06.
 
 ## Context
 
-Underbark is MIT-licensed control-plane software (`hexu-api`, `hexu`, `hexu-scan-worker`, `hexu-mcp`, `hexu-sandbox`, `apps/web`). Dependency remediation and update proposals require running Renovate (`AGPL-3.0-only`) against untrusted third-party repository configurations (`renovate.json`), package-manager lockfiles, and external package registries. Embedding Renovate into `hexu-api`, shelling out directly inside the API trust domain, or distributing AGPL code linked into the MIT control plane creates unacceptable licensing ambiguity and exposes the control-plane database and credentials to untrusted dependency resolution.
+Parcelot is MIT-licensed control-plane software (`hexu-api`, `hexu`, `hexu-scan-worker`, `hexu-mcp`, `hexu-sandbox`, `apps/web`). Dependency remediation and update proposals require running Renovate (`AGPL-3.0-only`) against untrusted third-party repository configurations (`renovate.json`), package-manager lockfiles, and external package registries. Embedding Renovate into `hexu-api`, shelling out directly inside the API trust domain, or distributing AGPL code linked into the MIT control plane creates unacceptable licensing ambiguity and exposes the control-plane database and credentials to untrusted dependency resolution.
 
 ## Decision
 
@@ -18,6 +18,6 @@ Underbark is MIT-licensed control-plane software (`hexu-api`, `hexu`, `hexu-scan
 
 ## Consequences
 
-- Underbark remains MIT-licensed and deployable without Renovate enabled or bundled (`hexu-update-worker` is optional and separately packaged).
+- Parcelot remains MIT-licensed and deployable without Renovate enabled or bundled (`hexu-update-worker` is optional and separately packaged).
 - Organizations enabling updates must provide an isolated container/VM/bubblewrap runner host meeting Linux namespace/cgroup bounds, plus network egress allowlists for target package registries.
 - Operators gain full auditability, immutable dry-run evidence, explicit approval gates, and immediate lease-based cancellation before write tokens are ever minted.

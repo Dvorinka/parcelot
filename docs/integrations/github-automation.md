@@ -1,13 +1,13 @@
 # GitHub security automation
 
-Underbark can open fix pull requests and tracking issues on GitHub repositories
+Parcelot can open fix pull requests and tracking issues on GitHub repositories
 through the connected GitHub App. This page covers when that happens, what
-Underbark writes, and when it cleans up.
+Parcelot writes, and when it cleans up.
 
 ## Where findings live
 
 A project's findings are the findings of its latest successful
-`dependency-vulnerabilities` scan. Underbark does not keep a separate "open
+`dependency-vulnerabilities` scan. Parcelot does not keep a separate "open
 finding" list on GitHub; the scan is the record.
 
 A finding leaves the list when one of these happens:
@@ -28,16 +28,16 @@ the next scan, not before.
 When a project's policy enables automatic PRs or issues, every finished scan
 runs a reconcile:
 
-1. **Sync.** Underbark reads each open PR and issue it manages. Merged or closed
+1. **Sync.** Parcelot reads each open PR and issue it manages. Merged or closed
    PRs are recorded and their `hexu/security/` or `hexu/deps/` branch is
    deleted. When the latest scan no longer contains any finding a PR or issue
-   tracks, Underbark comments, closes it, and deletes the branch.
+   tracks, Parcelot comments, closes it, and deletes the branch.
 2. **Open PRs.** For findings at or above the policy's minimum effective
-   severity (or CISA KEV findings), Underbark patches the manifest to the lowest
+   severity (or CISA KEV findings), Parcelot patches the manifest to the lowest
    fixed version and opens one PR per package, one per ecosystem with
    `grouping: ecosystem`, or one PR across all ecosystems with `grouping: all`.
    It respects `max_open_prs` and never enables automerge.
-3. **Digest issue.** With `auto_issue_enabled`, Underbark keeps one digest issue
+3. **Digest issue.** With `auto_issue_enabled`, Parcelot keeps one digest issue
    per repository up to date.
 
 Reconcile reads every finding of the latest scan, however many there are, so a
@@ -48,7 +48,7 @@ after a resolving scan.
 
 ## Connection efficiency and completed-work cleanup
 
-- **GitHub App token reuse.** Underbark caches parsed `*github.App` handles and their
+- **GitHub App token reuse.** Parcelot caches parsed `*github.App` handles and their
   1-hour installation access tokens in memory per registered App credential
   generation, sharing a pooled HTTP transport across requests. Updating or
   removing a GitHub App invalidates its cache entry immediately.
@@ -73,7 +73,7 @@ lifecycle from GitHub, gated on the commenter's repository role.
 
 A tracking issue on a public repository tells anyone which unpatched
 vulnerabilities a deployed application has. The policy's `disclosure` setting
-decides how much detail Underbark writes to GitHub:
+decides how much detail Parcelot writes to GitHub:
 
 | `disclosure` | Public repository | Private repository |
 | --- | --- | --- |
@@ -85,20 +85,20 @@ decides how much detail Underbark writes to GitHub:
 advisories, severities, and KEV or EPSS signals, labels include
 `severity:*` and `kev`, and digest issues list the findings.
 
-**Confidential** keeps that detail in Underbark:
+**Confidential** keeps that detail in Parcelot:
 
 - Fix PRs read as dependency bumps: `chore(deps): bump pkg from 1.2.3 to
   1.2.4`, on a `hexu/deps/` branch, with a neutral commit message. The body
-  lists only package versions and a sign-in link to the Underbark project. Labels
+  lists only package versions and a sign-in link to the Parcelot project. Labels
   that mark a security fix (`security`, `kev`, `severity:*`) are dropped;
   your other labels stay.
-- Underbark opens no GitHub issues. `POST /projects/{id}/automation/open-issue`
+- Parcelot opens no GitHub issues. `POST /projects/{id}/automation/open-issue`
   returns `409 disclosure_confidential`.
-- On the next sync or reconcile, Underbark rewrites what it wrote before the
+- On the next sync or reconcile, Parcelot rewrites what it wrote before the
   project became confidential:
-  - Underbark issues, open or closed, are rewritten to a neutral note and closed.
-  - Underbark PRs, open, closed, or merged, get neutral titles and bodies, and the
-    security labels Underbark adds (`security`, `vulnerability`, `kev`,
+  - Parcelot issues, open or closed, are rewritten to a neutral note and closed.
+  - Parcelot PRs, open, closed, or merged, get neutral titles and bodies, and the
+    security labels Parcelot adds (`security`, `vulnerability`, `kev`,
     `severity:*`) are removed.
   - When auto PRs are on, an open PR on a `hexu/security/` branch is also
     closed and its branch deleted. The same reconcile reopens the update on a
@@ -106,18 +106,18 @@ advisories, severities, and KEV or EPSS signals, labels include
     PR stays open under its neutral title, and its branch name keeps the
     `hexu/security/` prefix.
 
-  If Underbark cannot reach the repository through its GitHub App, reconcile
+  If Parcelot cannot reach the repository through its GitHub App, reconcile
   reports `confidential redaction skipped` in its errors.
 
   Some detail cannot be rewritten through the API. GitHub keeps earlier titles
   and bodies in each item's edit history. A closed or merged PR still shows
   its commits and its head branch name. Commits that reached the default
   branch keep their messages, and so does the merge commit's reference to the
-  branch. A repository admin can delete an issue to remove its history; Underbark's
+  branch. A repository admin can delete an issue to remove its history; Parcelot's
   GitHub App permissions do not allow deleting issues, and only GitHub Support
   can delete a pull request.
 
-The Underbark automation record behind each PR keeps the advisory IDs, maximum
+The Parcelot automation record behind each PR keeps the advisory IDs, maximum
 severity, and finding fingerprints, so the control plane, the API, and the MCP
 tools still show why every PR exists.
 
@@ -138,9 +138,9 @@ the policy resolves to for that repository.
 
 Agents never need a GitHub issue to learn about a finding. The MCP server and
 agent workers read findings, remediation plans, and automation records from
-the authenticated Underbark API (`hexu_list_portfolio_findings`,
+the authenticated Parcelot API (`hexu_list_portfolio_findings`,
 `hexu_list_project_findings`, `hexu_get_remediation_plan`,
-`hexu_list_automation_items`). Confidential disclosure changes what Underbark
+`hexu_list_automation_items`). Confidential disclosure changes what Parcelot
 writes to GitHub, not what an authorized agent can read.
 
 For alerts outside the console, use [notifications](notifications.md):

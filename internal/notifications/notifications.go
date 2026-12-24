@@ -86,7 +86,7 @@ func privateIP(addr netip.Addr) bool {
 	return addr.IsLoopback() || addr.IsPrivate() || cgnatPrefix.Contains(addr)
 }
 
-// ValidateWebhookURL enforces Underbark's SSRF-resistant destination policy.
+// ValidateWebhookURL enforces Parcelot's SSRF-resistant destination policy.
 // Remote endpoints must be HTTPS. HTTP is allowed only for explicit loopback,
 // localhost, or private-IP development endpoints. Link-local and metadata
 // endpoints are always rejected, including when reached through DNS.
@@ -290,7 +290,7 @@ func RetryDelay(attempt int) time.Duration {
 
 // RetryableHTTPStatus classifies transport results. 2xx succeeds; bounded
 // transient statuses retry; redirects and other 4xx fail permanently because
-// Underbark does not follow webhook redirects.
+// Parcelot does not follow webhook redirects.
 func RetryableHTTPStatus(status int) bool {
 	return status == http.StatusRequestTimeout || status == http.StatusConflict || status == http.StatusTooEarly || status == http.StatusTooManyRequests || status >= 500
 }
@@ -330,34 +330,34 @@ func BuildPayload(mode, eventType, severity string, scan *ScanContext, destinati
 		return buildAdapterPayload(mode, eventType, severity, scan, destinationName, occurredAt)
 	}
 	if mode == ModeSlack {
-		title := "Underbark test notification"
+		title := "Parcelot test notification"
 		detail := "destination " + destinationName + " is configured"
 		if scan != nil && scan.Alert != nil {
 			title, detail = alertTitleDetail(eventType, severity, scan, destinationName, occurredAt)
 		} else if scan != nil {
-			title = "Underbark scan " + scan.Status + ": " + scan.RepoFullName
+			title = "Parcelot scan " + scan.Status + ": " + scan.RepoFullName
 			detail = scan.ScanType + " scan " + scan.ScanRequestID.String()
 		}
 		return json.Marshal(map[string]any{
 			"text": title + " — " + detail,
 			"blocks": []any{
 				map[string]any{"type": "section", "text": map[string]string{"type": "mrkdwn", "text": "*" + title + "*\n" + detail}},
-				map[string]any{"type": "context", "elements": []any{map[string]string{"type": "mrkdwn", "text": "Underbark scan-event notification · severity " + severity}}},
+				map[string]any{"type": "context", "elements": []any{map[string]string{"type": "mrkdwn", "text": "Parcelot scan-event notification · severity " + severity}}},
 			},
 		})
 	}
 	if mode == ModeEmail {
-		subject := fmt.Sprintf("[Underbark][%s] Test notification (%s)", strings.ToUpper(severity), destinationName)
-		body := fmt.Sprintf("Underbark Notification Test\n\nDestination: %s\nEvent: %s\nSeverity: %s\nOccurred: %s\n",
+		subject := fmt.Sprintf("[Parcelot][%s] Test notification (%s)", strings.ToUpper(severity), destinationName)
+		body := fmt.Sprintf("Parcelot Notification Test\n\nDestination: %s\nEvent: %s\nSeverity: %s\nOccurred: %s\n",
 			destinationName, eventType, severity, occurredAt.UTC().Format(time.RFC3339))
 		if scan != nil && scan.Alert != nil {
 			title, detail := alertTitleDetail(eventType, severity, scan, destinationName, occurredAt)
-			subject = fmt.Sprintf("[Underbark][%s] %s", strings.ToUpper(severity), title)
-			body = fmt.Sprintf("Underbark Alert Notification\n\n%s\n\nEvent: %s\nSeverity: %s\nOccurred: %s\nDestination: %s\n",
+			subject = fmt.Sprintf("[Parcelot][%s] %s", strings.ToUpper(severity), title)
+			body = fmt.Sprintf("Parcelot Alert Notification\n\n%s\n\nEvent: %s\nSeverity: %s\nOccurred: %s\nDestination: %s\n",
 				detail, eventType, severity, occurredAt.UTC().Format(time.RFC3339), destinationName)
 		} else if scan != nil {
-			subject = fmt.Sprintf("[Underbark][%s] %s scan %s — %s", strings.ToUpper(severity), scan.ScanType, scan.Status, scan.RepoFullName)
-			body = fmt.Sprintf("Underbark Scan Notification\n\nRepository: %s\nProject: %s (%s)\nScan Type: %s\nStatus: %s\nScan Request ID: %s\nSeverity: %s\nOccurred: %s\nDestination: %s\n",
+			subject = fmt.Sprintf("[Parcelot][%s] %s scan %s — %s", strings.ToUpper(severity), scan.ScanType, scan.Status, scan.RepoFullName)
+			body = fmt.Sprintf("Parcelot Scan Notification\n\nRepository: %s\nProject: %s (%s)\nScan Type: %s\nStatus: %s\nScan Request ID: %s\nSeverity: %s\nOccurred: %s\nDestination: %s\n",
 				scan.RepoFullName, scan.ProjectName, scan.ProjectID.String(), scan.ScanType, scan.Status,
 				scan.ScanRequestID.String(), severity, occurredAt.UTC().Format(time.RFC3339), destinationName)
 		}
@@ -388,7 +388,7 @@ func BuildPayload(mode, eventType, severity string, scan *ScanContext, destinati
 	if scan != nil {
 		payload["scan"] = scan
 	} else {
-		payload["test"] = map[string]string{"message": "Underbark notification test"}
+		payload["test"] = map[string]string{"message": "Parcelot notification test"}
 	}
 	return json.Marshal(payload)
 }

@@ -114,7 +114,7 @@ type BaselineSet struct {
 	keys map[string]bool
 }
 
-// LoadBaseline parses a prior Underbark JSON report or SARIF 2.1.0 JSON file for differential CI gating.
+// LoadBaseline parses a prior Parcelot JSON report or SARIF 2.1.0 JSON file for differential CI gating.
 func LoadBaseline(path string) (BaselineSet, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -159,7 +159,7 @@ func LoadBaseline(path string) (BaselineSet, error) {
 		} `json:"runs"`
 	}
 	if err := json.Unmarshal(raw, &sarif); err != nil {
-		return BaselineSet{}, fmt.Errorf("parse baseline %s (expected Underbark JSON report or SARIF 2.1.0): %w", path, err)
+		return BaselineSet{}, fmt.Errorf("parse baseline %s (expected Parcelot JSON report or SARIF 2.1.0): %w", path, err)
 	}
 	for _, run := range sarif.Runs {
 		for _, res := range run.Results {

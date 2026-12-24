@@ -69,7 +69,7 @@ func TestLockfileRegenEnvBlocksScripts(t *testing.T) {
 	}
 	for _, entry := range env {
 		if strings.HasPrefix(entry, "HEXU_") {
-			t.Errorf("parent Underbark env leaked: %q", entry)
+			t.Errorf("parent Parcelot env leaked: %q", entry)
 		}
 	}
 }

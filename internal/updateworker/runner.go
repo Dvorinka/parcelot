@@ -27,7 +27,7 @@ const (
 	maxStderrLogBytes  int64 = 64 * 1024
 )
 
-// Runner claims queued Underbark update leases and executes the external Renovate binary
+// Runner claims queued Parcelot update leases and executes the external Renovate binary
 // inside disposable directories under fail-closed ADR 0002 bounds.
 type Runner struct {
 	cfg    Config
@@ -47,7 +47,7 @@ func NewRunner(cfg Config, logger *log.Logger) *Runner {
 	}
 }
 
-// Serve polls Underbark for queued update work until cancelled (or once when Config.Once is set).
+// Serve polls Parcelot for queued update work until cancelled (or once when Config.Once is set).
 func (r *Runner) Serve(ctx context.Context) error {
 	for {
 		claimed, err := r.RunOnce(ctx)

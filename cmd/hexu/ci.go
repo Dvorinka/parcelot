@@ -69,7 +69,7 @@ func runCIScan(args []string) error {
 	failOn := fs.String("fail-on", "", "fail CI gate at severity (critical|high|medium|low)")
 	cfgPath := fs.String("config", "", "path to .hexu.yml policy config")
 	vexPath := fs.String("vex", "", "path to OpenVEX JSON suppressions file")
-	baselinePath := fs.String("baseline", "", "path to previous Underbark JSON report or SARIF baseline")
+	baselinePath := fs.String("baseline", "", "path to previous Parcelot JSON report or SARIF baseline")
 	onlyNew := fs.Bool("only-new", false, "report and gate only findings absent from baseline")
 	sarifOut := fs.String("sarif", "", "write SARIF 2.1.0 report to file")
 	sbomOut := fs.String("sbom", "", "write SBOM JSON to file")
@@ -80,12 +80,12 @@ func runCIScan(args []string) error {
 	noVulns := fs.Bool("no-vulns", false, "disable dependency vulnerability scanning")
 	noSecrets := fs.Bool("no-secrets", false, "disable secret detection")
 	noMisconfig := fs.Bool("no-misconfig", false, "disable Dockerfile/Actions/Kubernetes misconfiguration rules")
-	upload := fs.Bool("upload", false, "upload normalized evidence and redacted findings to connected Underbark server")
-	urlFlag := fs.String("url", "", "Underbark control-plane base URL")
-	tokenFlag := fs.String("token", "", "Underbark API token")
+	upload := fs.Bool("upload", false, "upload normalized evidence and redacted findings to connected Parcelot server")
+	urlFlag := fs.String("url", "", "Parcelot control-plane base URL")
+	tokenFlag := fs.String("token", "", "Parcelot API token")
 	profileFlag := fs.String("profile", "", "saved CLI profile name")
 	repoFlag := fs.String("repo", "", "repository full name (owner/repo)")
-	projectIDFlag := fs.String("project-id", "", "target Underbark project UUID for --upload")
+	projectIDFlag := fs.String("project-id", "", "target Parcelot project UUID for --upload")
 	providerFlag := fs.String("provider", "", "repository provider override (github|gitlab|ci)")
 	branchFlag := fs.String("branch", "", "git branch override")
 	commitFlag := fs.String("commit", "", "40-hex git commit SHA override (defaults to the CI commit or git rev-parse HEAD)")
@@ -136,7 +136,7 @@ func runCIScan(args []string) error {
 	if shouldUpload {
 		cl := resolveClient(*profileFlag, *urlFlag, *tokenFlag)
 		if cl.token == "" {
-			return fmt.Errorf("--upload requires Underbark authentication; pass --token / set HEXU_TOKEN or run `hexu connect --url %s`", cl.base)
+			return fmt.Errorf("--upload requires Parcelot authentication; pass --token / set HEXU_TOKEN or run `hexu connect --url %s`", cl.base)
 		}
 		scanTypes := []string{}
 		if !*noVulns {
@@ -199,7 +199,7 @@ func runCIScan(args []string) error {
 				report.Gate.ExitCode = 2
 			}
 		}
-		fmt.Fprintf(os.Stderr, "Underbark dashboard: %s (suppressed_by_vex=%d, gate=%t)\n",
+		fmt.Fprintf(os.Stderr, "Parcelot dashboard: %s (suppressed_by_vex=%d, gate=%t)\n",
 			uploaded.ProjectURL, uploaded.Gate.SuppressedByVEX, uploaded.Gate.Passed)
 	}
 

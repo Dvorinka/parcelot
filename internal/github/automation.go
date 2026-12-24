@@ -37,7 +37,7 @@ type GitTreeUpdateEntry struct {
 	SHA  string `json:"sha"`
 }
 
-// PullRequest captures the GitHub Pull Request metadata tracked by Underbark automation.
+// PullRequest captures the GitHub Pull Request metadata tracked by Parcelot automation.
 type PullRequest struct {
 	Number  int    `json:"number"`
 	State   string `json:"state"`
@@ -62,7 +62,7 @@ type CreatePullRequestInput struct {
 	Body  string `json:"body"`
 }
 
-// Issue captures GitHub Issue metadata tracked by Underbark automation.
+// Issue captures GitHub Issue metadata tracked by Parcelot automation.
 type Issue struct {
 	Number      int    `json:"number"`
 	State       string `json:"state"`
@@ -391,7 +391,7 @@ type CommitStatus struct {
 
 // CreateCommitStatus publishes a commit status (pending, success, error,
 // failure) for commitSHA. Empty SHA targets the repository default HEAD
-// when the caller cannot name a commit; Underbark automation always names one.
+// when the caller cannot name a commit; Parcelot automation always names one.
 func (c *Client) CreateCommitStatus(ctx context.Context, owner, repo, commitSHA string, input CommitStatusInput) (CommitStatus, error) {
 	var out CommitStatus
 	payload := map[string]string{

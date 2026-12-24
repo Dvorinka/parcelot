@@ -82,7 +82,7 @@ func TestGitHubAppCLIConnectReconcileSyncAndDisconnect(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		appView := map[string]any{
-			"id": appID, "app_id": 6077904, "slug": "hexu-tdvorak", "name": "Underbark",
+			"id": appID, "app_id": 6077904, "slug": "hexu-tdvorak", "name": "Parcelot",
 			"html_url":           "https://github.com/apps/hexu-tdvorak",
 			"install_url":        "https://github.com/apps/hexu-tdvorak/installations/new",
 			"settings_url":       "https://github.com/settings/apps/hexu-tdvorak",

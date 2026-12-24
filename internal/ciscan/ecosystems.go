@@ -21,7 +21,7 @@ func EcosystemFromPURL(purl string) string {
 }
 
 // NormalizeEcosystemName canonicalizes an ecosystem name (or PURL) to the
-// internal Package URL type vocabulary used across Underbark evidence.
+// internal Package URL type vocabulary used across Parcelot evidence.
 func NormalizeEcosystemName(ecosystemOrPURL string) string {
 	s := strings.TrimSpace(ecosystemOrPURL)
 	if strings.HasPrefix(strings.ToLower(s), "pkg:") {

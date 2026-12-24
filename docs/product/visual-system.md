@@ -1,71 +1,77 @@
-# Peel design system
+# Parcelot design system
 
 Source of truth: tokens in `apps/web/src/index.css`, brand layer in
-`apps/web/src/brand.css`, components in `components/ui.tsx`,
-`components/telemetry.tsx`, `components/brand.tsx`, `components/trunk-rings.tsx`.
+`apps/web/src/brand.css`, `components/brand.tsx` (knight), `components/glyph.tsx`
+(navigation icons), `components/board.tsx` (board), `components/ui.tsx`.
 
-**Idea.** Peel back bark and you see layers and colour. Rainbow eucalyptus bark
-gives the palette, tree rings give the charts, Mandu's vest gives the dark surfaces.
+**Approved prototypes.** The owner approved these; match them, do not reinterpret.
+Open in a browser, no build needed:
+
+- [prototype/app](../brand/prototype/app/index.html): every screen of the app,
+  clickable. Readable source: `app.js`, `style.css`.
+- [prototype/landing](../brand/prototype/landing/index.html): the public site.
+
+The prototypes hold sample data and some pretend actions. Port the look and the
+interaction, then wire it to the real API or leave the control out.
 
 ## Tokens
 
-| Token | Light (`paper`) | Dark (`ink`) | Use |
+| Token | Light (`paper`) | Dark (`ink`, default) | Use |
 | --- | --- | --- | --- |
-| `--bg` | `#edf0ea` lichen | `#1d1522` vest plum | page |
-| `--surface` | `#fbfcf9` | `#281d2f` | cards |
-| `--text` | `#211827` | `#f7f1e6` | text |
-| `--straw` / `--primary` | `#f0c66b` | same | one primary action, active nav, Mandu |
-| `--accent` | `#0b6b5f` cambium | `#73d2bd` | links, focus, selection |
-| `--sev-*` | crimson, orange, amber, blue, grey | brighter set | severity only |
-| `--peel` | hard-edged bark bands | same | rail edge, sign-in, banner |
+| `--bg` | `#d8dadf` | `#1c1e22` | page |
+| `--surface`, `-2`, `-3` | `#f4f5f6` ... | `#26292f` ... | parcels |
+| `--text`, `-2`, `-3` | `#1c1e22` ... | `#edeef0` ... | text |
+| `--invert`, `--on-invert` | charcoal | off-white | active nav, plan dock, target version |
+| `--coral`, `--on-coral` | `#ff5a50`, `#1c1e22` | same | the one next action |
+| `--err` | `#b8261d` | `#ff7f77` | errors, as text |
+| `--sev-*`, `--on-*` | dark is worse | bright is worse | severity shade and its text |
 
-`.rail`, `.trunk-hero` and `.login-scene` use the dark tokens in both themes; that
-constant plum is the brand's signature. Always use tokens, never raw hex.
-Ecosystem colours live in `ECO_META` in `telemetry.tsx`; they avoid the severity
-hues and must reach 4.5:1 with white text.
-
-**Type.** Bricolage Grotesque (`--font-display`) for headings and big numbers,
-Instrument Sans for everything else, IBM Plex Mono only for versions, hashes,
-paths and commands. **Shape.** Cards 16px, controls 9px, no shadow on resting
-cards. **Motion.** Mandu blinks and flicks his tail; everything else moves only in
-response to the user. `prefers-reduced-motion` stops all of it.
+Always use tokens, never raw hex. `ECO_META` in `telemetry.tsx` is grey on purpose:
+ecosystems are named, not colour-coded.
 
 ## Rules
 
-1. Start each page with a sentence that answers the visitor's question, using
-   live numbers. Not a row of four stat boxes.
-2. Every chart encodes real data, has a text equivalent, and links to the rows
-   behind it.
-3. One straw button per view.
-4. No instructional filler ("Hover or focus a segment..."). If it needs
-   instructions, redesign it.
-5. No blended gradients, glows, glass, badges on everything, or uppercase labels.
-6. Long lists get one search field and a "Filters" menu, not a wall of selects.
-7. States: loading skeleton, empty (Mandu `asleep` and the next action), error
-   (what failed, how to retry). Build all three.
-8. 390px keeps every feature. Nothing scrolls sideways except wide tables.
+1. **Coral marks one thing per screen: the next action.** Never severity, never
+   decoration. `btn-next` is the class. Other main buttons use `btn-primary`.
+2. **Severity is contrast**, plus a four-block meter (`<Severity>`). Never a hue.
+3. Surfaces are parcels: 6px gaps, 2-3px corners, no shadow, no gradient, no glass.
+4. Start each page with a sentence that answers the visitor's question, with live
+   numbers. Not a row of four stat boxes.
+5. Instrument Sans for everything; IBM Plex Mono only for versions, hashes, paths
+   and commands. Headings 650, tracking -0.02em to -0.055em as they grow.
+6. Navigation icons are cut from rectangles on a 16px grid (`Glyph`). Lucide stays
+   for small inline controls.
+7. Every chart encodes real data, has a text equivalent, and links to its rows.
+8. No filler instructions, uppercase labels, or badges on everything.
+9. Long lists get one search field and a Filters menu, not a wall of selects.
+10. Build loading, empty and error states. Empty uses the calm knight.
+11. 390px keeps every feature. Nothing scrolls sideways except wide tables.
+12. Motion answers the user: blocks move on zoom, the knight on hover.
+    `prefers-reduced-motion` stops all of it.
 
 ## Page specs
 
-- **Overview, sign-in (done).** Reference quality. Copy their hierarchy.
-- **Vulnerabilities (T-11).** Sentence, with live numbers: "126 packages need attention; 121 have a
-  fix." Below it one bar: search, severity toggles, a Filters menu (ecosystem,
-  scope, reachability, repository, source, PR state) and removable chips for
-  active filters. Presets move into the menu. The table starts above the fold at
-  1440x900. Rows: package, versions as `1.8.1 → 1.19.5`, severity, advisories
-  cleared, one action.
-- **Project detail (T-12).** The project's own trunk section: rings are its
-  lockfiles, arcs are severity. Beside it: last scan, branch, coverage, policy
-  verdict. Then tabs: Fixes, Packages, Scans, Automation, Settings.
-- **Dependencies (T-13).** Full-width peel by ecosystem as the filter. Rows show
-  each package's versions as segments sized by repositories using them, so
-  version sprawl is visible without opening anything.
+- **Board, sign-in, navigation (done).** Reference quality. The sidebar closes to
+  icons with its button or Ctrl/Cmd+B; the choice is stored in `hexu-rail`.
+- **Every other page** has the new tokens, type and shapes, but still the old
+  layout. The specs below are what is left. Names in brackets are functions or view
+  names in `prototype/app/app.js`.
+- **Vulnerabilities (T-11).** Sentence with live numbers, then one bar: search,
+  severity toggles, a Filters menu, removable chips. The table starts above the fold
+  at 1440x900. Second mode "One at a time" (`triage`, `triGo`): one card, keys A add
+  to plan, R accept the risk, S skip.
+- **Project detail (T-12).** The project's own board, zoomed. Beside it: last scan,
+  branch, coverage, policy verdict. Then Fixes, Packages, Scans, Automation, Settings.
+- **Projects (T-29).** Each repository is a tile holding a small copy of its own map
+  (`thumb`); the coral block is its best next upgrade. Reuse `lib/treemap.ts`.
+- **Dependencies (T-13).** Blocks by ecosystem act as the filter. Rows show each
+  package's versions as segments sized by repositories using them.
 - **Scan detail (T-14).** A vertical story: what was read, what could not be read,
-  what was found, what changed since the last scan. Raw artifacts last.
-- **Intelligence (T-15).** First: exploited advisories that affect your packages,
-  with where. Feeds and scoring policy become secondary tabs. If no feed is
-  synced, that is the page.
-- **Updates and agents (T-16).** An inbox of things waiting for approval, each
-  with its diff, risk and Approve/Reject. Workers and tokens move to Settings.
-- **Settings and operations (T-17).** Left sub-navigation, one topic per page,
-  no stat row. Jobs lead with failures and what to do about them.
+  what was found, what changed. Raw artifacts last.
+- **Intelligence (T-15).** First: exploited advisories that affect your packages.
+  Feeds and scoring are secondary tabs. If no feed is synced, that is the page.
+- **Updates and agents (T-16).** An inbox of things waiting for approval, each with
+  its diff, risk and Approve/Reject. Workers and tokens move to Settings.
+- **Settings and operations (T-17).** Left sub-navigation, one topic per page, no
+  stat row. Jobs are lanes on a timeline (`LANES`), failures first.
+- **Public site (T-28).** Port `prototype/landing` to a static page.

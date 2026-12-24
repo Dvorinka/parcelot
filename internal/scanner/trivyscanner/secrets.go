@@ -156,7 +156,7 @@ func NormalizeSecretsWithScope(raw []byte, inputScope string) (evidence.Normaliz
 	}
 	warnings := []string{}
 	if inputScope != evidence.InputScopeFullRepository {
-		warnings = append(warnings, "secret scan coverage is limited to dependency manifests, lockfiles, Dockerfiles, Terraform, Kubernetes, and CloudFormation inputs materialized by Underbark; it is not a whole-repository secret scan")
+		warnings = append(warnings, "secret scan coverage is limited to dependency manifests, lockfiles, Dockerfiles, Terraform, Kubernetes, and CloudFormation inputs materialized by Parcelot; it is not a whole-repository secret scan")
 	}
 	out := evidence.NormalizedObservations{
 		Schema: evidence.ObservationsSchema, ScanType: string(scancontract.ScanSecretDetection),

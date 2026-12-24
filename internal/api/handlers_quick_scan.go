@@ -429,7 +429,7 @@ func (s *Server) quickScanOSVFindings(ctx context.Context, refs []store.Snapshot
 	return findings, len(localRefs) > 0 && len(externalPkgs) == 0, nil
 }
 
-// quickScanEngineAndIsolation describes what a quick scan really is: Underbark's
+// quickScanEngineAndIsolation describes what a quick scan really is: Parcelot's
 // own OSV matcher running inside the control-plane process. A fully
 // mirror-covered scan egresses nowhere and is recorded as hexu-osv-mirror;
 // otherwise it egresses only to the OSV API. It records no sandbox
@@ -624,7 +624,7 @@ func (s *Server) doAdvisoryGet(ctx context.Context, client *http.Client, targetU
 	if err != nil {
 		return nil, 0, err
 	}
-	req.Header.Set("User-Agent", "Underbark/0.2 advisory-enrichment")
+	req.Header.Set("User-Agent", "Parcelot/0.2 advisory-enrichment")
 	for k, v := range headers {
 		if v != "" {
 			req.Header.Set(k, v)

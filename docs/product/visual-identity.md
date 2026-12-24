@@ -1,29 +1,26 @@
-# Underbark identity
+# Parcelot identity
 
-**Name.** Bugs in a tree live under the bark. So do the ones in a dependency
-tree. Written "Underbark", one capital, never "UnderBark".
+**Name.** A parcel is a plot of land; a lot is a plot of land. The product maps
+every dependency to its place. Written "Parcelot", one capital. Formerly HEXU, and
+briefly Underbark, which was never released.
 
-**Line.** Finds the bugs living in your dependency tree. Opens the fix.
+**Line.** Every dependency in its place. The one upgrade to do next, in coral.
 
-**Mandu, the mascot.** A tamandua: a small anteater that climbs trees, eats the
-bugs, and naturally wears a black vest. When threatened it stands up and spreads
-its arms, which is our `guard` pose.
+**The knight.** A chess knight cut into plots, the same way the board cuts your
+packages. One plot is coral: the move to make next. Where there is nothing to do
+(empty lists, a clean fleet) the knight has no coral (`<Knight calm />`).
 
-| Pose | Use |
-| --- | --- |
-| `rest` | Recommending something useful |
-| `guard` | Sign-in, first run, a blocked gate |
-| `asleep` | Nothing to do, empty lists |
+**It moves.** The pieces slide away from the cursor on the landing page, on
+sign-in and in the navigation. The pointer is tracked in the nearest
+`data-knight-field` ancestor. Touch and `prefers-reduced-motion` get a still mark.
 
-Mandu is helpful, never a joke about someone's incident: not beside critical
-findings, errors or destructive confirmations. One per screen. Do not redraw,
-recolour, add props, or generate new poses with an image model; new poses are
-hand-written SVG in `components/brand.tsx` using the same parts.
+**Assets** (`docs/brand/`): `mark.svg`, `mark-on-dark.svg`, `icon.svg` and
+`icon-512.png` (app icon, avatar), `banner.png` (README, social). The geometry in
+`apps/web/src/components/brand.tsx` is the source; export from it, do not redraw.
+Below 24px use the four-piece version (`BrandMark` does this itself). Clear space is
+one eye on each side. Never recolour the coral piece, round the cuts, or add effects.
 
-**Assets** (`docs/brand/`): `mark.svg` (head, for in-product use), `icon.svg` and
-`icon-512.png` (app icon, avatar), `mandu.svg` (full body), `banner.png` (README,
-social). Keep `components/brand.tsx` and these files in step. Minimum mark size
-20px; clear space is one ear on each side.
+**Type.** Instrument Sans only. The wordmark is weight 700 at -0.045em.
 
 **Voice.** Plain and specific. Lead with the number or the action: "Moving 1.8.1
 to 1.19.5 clears 47 advisories." No hype, no slogans in the product, no

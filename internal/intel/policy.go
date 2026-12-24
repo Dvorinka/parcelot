@@ -27,7 +27,7 @@ type SeverityPolicy struct {
 	AdvisoryCorroborationBonus int     `json:"advisory_corroboration_bonus"`
 }
 
-// DefaultSeverityPolicy returns Underbark's baseline evidence-weighted policy.
+// DefaultSeverityPolicy returns Parcelot's baseline evidence-weighted policy.
 func DefaultSeverityPolicy() SeverityPolicy {
 	return SeverityPolicy{
 		EPSSHighThreshold:          0.5,

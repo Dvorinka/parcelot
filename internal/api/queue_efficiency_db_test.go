@@ -65,7 +65,7 @@ func TestGitHubAppCachingAndWebhookEfficiencyDB(t *testing.T) {
 	pemCT, pemN, _ := cipher.Encrypt(pemText)
 	secCT, secN, _ := cipher.Encrypt(webhookSecret)
 	ghApp, err := st.PutGitHubApp(ctx, store.GitHubApp{
-		OrgID: owner.OrgID, AppID: 7099111, Slug: "hexu-cache-test", Name: "Underbark Cache Test",
+		OrgID: owner.OrgID, AppID: 7099111, Slug: "hexu-cache-test", Name: "Parcelot Cache Test",
 		PEMCiphertext: pemCT, PEMNonce: pemN, SecretCiphertext: secCT, SecretNonce: secN, CreatedBy: owner.ID,
 	})
 	if err != nil {
@@ -518,7 +518,7 @@ func TestAutomationUnchangedPollPreservesUpdatedAtAndAllGroupingDB(t *testing.T)
 	pemCT, pemN, _ := cipher.Encrypt(pemText)
 	secCT, secN, _ := cipher.Encrypt("sec")
 	ghApp, _ := st.PutGitHubApp(ctx, store.GitHubApp{
-		OrgID: owner.OrgID, AppID: 7099222, Slug: "hexu-all-test", Name: "Underbark All Test",
+		OrgID: owner.OrgID, AppID: 7099222, Slug: "hexu-all-test", Name: "Parcelot All Test",
 		PEMCiphertext: pemCT, PEMNonce: pemN, SecretCiphertext: secCT, SecretNonce: secN, CreatedBy: owner.ID,
 	})
 	conn, _ := st.UpsertInstallationConnection(ctx, owner.OrgID, ghApp.ID, 888222, "acme", "Organization", "selected", []byte(`{}`))

@@ -1,6 +1,6 @@
-# Underbark agent notes
+# Parcelot agent notes
 
-Underbark is a self-hosted dependency-security control plane (Go/Gin/PostgreSQL,
+Parcelot is a self-hosted dependency-security control plane (Go/Gin/PostgreSQL,
 React console). Build `1.0.3`, migrations `0001`..`0055`.
 
 **Building the product? Follow [docs/development/autonomous-loop.md](docs/development/autonomous-loop.md).**
@@ -9,7 +9,7 @@ Tasks: [roadmap](docs/product/roadmap.md). Status:
 [visual-system.md](docs/product/visual-system.md). `docs/archive/` is history;
 never plan from it.
 
-**Names.** The product was HEXU. Say "Underbark" in anything a person reads. Keep
+**Names.** The product was HEXU. Say "Parcelot" in anything a person reads. Keep
 `hexu` binaries, `HEXU_*` variables, `hexu.*.v1` contracts, `HEXU-*` rule ids and
 the module path exactly as they are (roadmap task R-01).
 
@@ -55,7 +55,7 @@ as encoded in `justfile` to keep temp build directories inside the workspace cac
 ## Current constraints
 
 - No fake scan results, fake repository connections, or dead action buttons.
-- Underbark must remain independently installable; KERN is a source of patterns,
+- Parcelot must remain independently installable; KERN is a source of patterns,
   not a runtime dependency.
 - Scanner/update/agent execution runs **only** in the isolated external
   workers above. The control-plane job runner executes trusted orchestration

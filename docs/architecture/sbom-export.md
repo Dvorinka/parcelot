@@ -9,7 +9,7 @@
 Exports contain only evidence already persisted from digest-verified scanner output:
 
 - package name, version, ecosystem, and exact Package URL;
-- source manifest/lockfile path, source type, and dependency groups (as Underbark namespaced properties in CycloneDX, or structured `comment` metadata in SPDX);
+- source manifest/lockfile path, source type, and dependency groups (as Parcelot namespaced properties in CycloneDX, or structured `comment` metadata in SPDX);
 - scan request/run IDs, normalized-output digest, evidence schema, completion timestamp, and scanner engine/version in metadata.
 
 Neither format invents licenses, copyright holders, hashes, dependency graph edges, or vulnerability statements. In SPDX 2.3, unverified `downloadLocation`, `licenseConcluded`, `licenseDeclared`, and `copyrightText` remain `"NOASSERTION"`, and `filesAnalyzed` is `false`. Repeated exports of the same scan evidence are byte-identical (`urn:uuid` serial / namespace derived deterministically from `normalized_sha256`).

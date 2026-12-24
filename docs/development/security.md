@@ -1,6 +1,6 @@
-# Underbark Security Architecture and Hardening Invariants
+# Parcelot Security Architecture and Hardening Invariants
 
-Underbark is security software. Its default posture across control plane, isolated workers, credential brokerage, and deployments is fail-closed.
+Parcelot is security software. Its default posture across control plane, isolated workers, credential brokerage, and deployments is fail-closed.
 
 ## Authentication, Sessions & Tokens
 

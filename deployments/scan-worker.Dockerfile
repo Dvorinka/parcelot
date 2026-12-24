@@ -1,6 +1,6 @@
 # Hardened scan-worker image.
 #
-# Runtime capabilities: network egress only to the Underbark control plane
+# Runtime capabilities: network egress only to the Parcelot control plane
 # (HEXU_SCAN_WORKER_SERVER). Scanners run as the unprivileged hexu user
 # inside the worker's own sandbox helper (hexu-sandbox, bubblewrap when
 # available on the host). No provider credentials are baked in; the worker

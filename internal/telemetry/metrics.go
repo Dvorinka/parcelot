@@ -317,7 +317,7 @@ func (m *Metrics) WritePrometheus(w io.Writer, started time.Time, tracerStats Tr
 	_, _ = fmt.Fprintf(w, "hexu_scheduler_is_leader %d\n", leaderFlag)
 
 	if artifactBackend != "" {
-		_, _ = fmt.Fprintln(w, "# HELP hexu_artifact_storage_info Active Underbark artifact byte-plane storage configuration.")
+		_, _ = fmt.Fprintln(w, "# HELP hexu_artifact_storage_info Active Parcelot artifact byte-plane storage configuration.")
 		_, _ = fmt.Fprintln(w, "# TYPE hexu_artifact_storage_info gauge")
 		_, _ = fmt.Fprintf(w, "hexu_artifact_storage_info{backend=%q,control_plane_enabled=%q,object_store_enabled=%q} 1\n",
 			artifactBackend, strconv.FormatBool(artifactCP), strconv.FormatBool(artifactS3))

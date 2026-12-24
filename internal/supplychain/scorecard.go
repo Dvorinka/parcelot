@@ -23,7 +23,7 @@ type ScorecardClient struct {
 
 var scorecardRepoRe = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 
-// ScorecardResult is the subset of the Scorecard API response Underbark surfaces.
+// ScorecardResult is the subset of the Scorecard API response Parcelot surfaces.
 type ScorecardResult struct {
 	RepoFullName string  `json:"repo"`
 	Score        float64 `json:"score"`

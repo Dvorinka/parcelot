@@ -1,4 +1,4 @@
-// Package evidence defines Underbark's shared normalized scan-evidence document.
+// Package evidence defines Parcelot's shared normalized scan-evidence document.
 // Scanner adapters produce this stable package/finding shape while raw scanner
 // output remains the immutable authoritative evidence artifact.
 package evidence
@@ -46,7 +46,7 @@ type NormalizedFinding struct {
 	SourcePath         string          `json:"source_path"`
 }
 
-// RangeEvent is the subset of OSV range events needed to reproduce Underbark's
+// RangeEvent is the subset of OSV range events needed to reproduce Parcelot's
 // independent version evaluation. Unsupported range types remain visible as
 // evidence but are never treated as confirmation.
 type RangeEvent struct {
@@ -103,12 +103,12 @@ const (
 	// SeverityAlias is a rating taken from an alias record (GHSA, PYSEC, BIT).
 	SeverityAlias = "alias"
 	// SeverityInformational marks informational notices (unmaintained,
-	// unsound) that Underbark ranks LOW.
+	// unsound) that Parcelot ranks LOW.
 	SeverityInformational = "informational"
-	// SeverityEstimatedCategory is Underbark's estimate from the advisory's
+	// SeverityEstimatedCategory is Parcelot's estimate from the advisory's
 	// RustSec category when no upstream rating exists.
 	SeverityEstimatedCategory = "estimated_category"
-	// SeverityMaliciousPackage is Underbark's rule for OSV malicious-package
+	// SeverityMaliciousPackage is Parcelot's rule for OSV malicious-package
 	// reports (MAL-), which carry no rating: installing one is already a
 	// compromise, so they are CRITICAL.
 	SeverityMaliciousPackage = "malicious_package"
@@ -162,7 +162,7 @@ func NormalizeReachability(value string, called *bool) string {
 	return ReachabilityUnknown
 }
 
-// SeverityEstimated reports whether a source is a Underbark estimate rather than
+// SeverityEstimated reports whether a source is a Parcelot estimate rather than
 // an upstream rating.
 func SeverityEstimated(source string) bool {
 	return source == SeverityEstimatedCategory

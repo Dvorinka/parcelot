@@ -1,4 +1,4 @@
-// Package jobs implements Underbark's database-backed background execution loop.
+// Package jobs implements Parcelot's database-backed background execution loop.
 package jobs
 
 import (

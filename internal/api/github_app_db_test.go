@@ -54,7 +54,7 @@ func TestGitHubAppRegisterReconcileAndStatusDB(t *testing.T) {
 			name := "hexu-initial"
 			if renamed.Load() {
 				slug = "hexu-polished"
-				name = "Underbark — TDvorak"
+				name = "Parcelot — TDvorak"
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"id":       6077904,
@@ -194,7 +194,7 @@ func TestGitHubAppRegisterReconcileAndStatusDB(t *testing.T) {
 		t.Fatalf("decode reconcile response: %v", err)
 	}
 	if recPayload.InstallationsDiscovered != 1 || len(recPayload.Apps) != 1 ||
-		recPayload.Apps[0].Slug != "hexu-polished" || recPayload.Apps[0].Name != "Underbark — TDvorak" ||
+		recPayload.Apps[0].Slug != "hexu-polished" || recPayload.Apps[0].Name != "Parcelot — TDvorak" ||
 		len(recPayload.Connections) != 1 || recPayload.Connections[0].Status != "installed" ||
 		recPayload.Connections[0].InstallationID == nil || *recPayload.Connections[0].InstallationID != 424242 ||
 		recPayload.Connections[0].AccountLogin != "Dvorinka" ||
@@ -257,7 +257,7 @@ func TestGitHubAppManifestInstallCallbackSharedTenantsAndWebhooksDB(t *testing.T
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"id":             sharedAppNumID,
 				"slug":           sharedSlug,
-				"name":           "Underbark Shared SaaS",
+				"name":           "Parcelot Shared SaaS",
 				"pem":            pemText,
 				"webhook_secret": sharedWebhookSecret,
 				"client_id":      "Iv_shared_client",
@@ -297,7 +297,7 @@ func TestGitHubAppManifestInstallCallbackSharedTenantsAndWebhooksDB(t *testing.T
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"id":       6099002,
 				"slug":     "hexu-private-orga",
-				"name":     "Underbark Private Org A",
+				"name":     "Parcelot Private Org A",
 				"html_url": "https://github.com/apps/hexu-private-orga",
 			})
 		case r.Method == http.MethodGet && r.URL.Path == "/app/installations":

@@ -1,26 +1,26 @@
 <p align="center">
-  <img src="docs/brand/banner.png" width="100%" alt="Underbark: finds the bugs living in your dependency tree and opens the fix">
+  <img src="docs/brand/banner.png" width="100%" alt="Parcelot: every dependency in its place, the one upgrade to do next in coral">
 </p>
 
-# Underbark
+# Parcelot
 
 > Formerly HEXU. Binaries, environment variables and the repository still use the `hexu` name.
 
-Underbark is an open-source, self-hosted dependency-intelligence and software
+Parcelot is an open-source, self-hosted dependency-intelligence and software
 supply-chain security control plane. It inventories repository dependency files
 across multiple forges, executes pinned scanners in isolated workers,
 preserves byte-verified evidence, matches it against customer-local
 vulnerability intelligence, and exposes the result through a dashboard, CLI,
 API, and MCP server.
 
-Underbark orchestrates proven tools; it does not reimplement Renovate,
+Parcelot orchestrates proven tools; it does not reimplement Renovate,
 OSV-Scanner, Syft, Grype, or Trivy inside the control plane. Scanner and
 updater execution run outside `hexu-api` in leased, sandboxed workers.
 
 Status: build `1.0.3`, schema `0001`..`0055`. The core is in production use; known
 gaps and the plan are in the [roadmap](docs/product/roadmap.md).
 
-## Why Underbark
+## Why Parcelot
 
 - **Evidence before decoration** - scan inputs and outputs are immutable,
   size- and SHA-256-verified artifacts. The UI distinguishes clean scans,
@@ -146,7 +146,7 @@ systemd units for the API and all three workers live in
 | [TODO.md](TODO.md) | Active backlog synced with the roadmap |
 | [CHANGELOG.md](CHANGELOG.md) | Release notes |
 | [docs/development/execution-state.json](docs/development/execution-state.json) | Machine-readable implementation ledger |
-| [docs/product/visual-system.md](docs/product/visual-system.md) | Peel design system and page specs |
+| [docs/product/visual-system.md](docs/product/visual-system.md) | Design system, approved prototypes and page specs |
 | [docs/architecture/overview.md](docs/architecture/overview.md) | System shape, binaries, boundaries |
 | [docs/architecture/scanner-adapters.md](docs/architecture/scanner-adapters.md) | Scanner adapter contracts |
 | [docs/architecture/sbom-export.md](docs/architecture/sbom-export.md) | CycloneDX/SPDX export and NTIA/CRA enrichment |
@@ -176,4 +176,4 @@ licenses remain with their respective projects and are documented in
 `docs/research/licensing.md`.
 
 The project was previously named TORQ, then HEXU. No trademark clearance has been
-done for "Underbark"; get one before commercial use.
+done for "Parcelot"; get one before commercial use.

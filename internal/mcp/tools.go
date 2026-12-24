@@ -188,11 +188,11 @@ func dependencyGraphEndpoint(args map[string]any) (string, url.Values) {
 func artifactMetadata(object map[string]any) (map[string]any, error) {
 	request, ok := object["scan_request"].(map[string]any)
 	if !ok {
-		return nil, fmt.Errorf("the Underbark API response did not contain scan request metadata")
+		return nil, fmt.Errorf("the Parcelot API response did not contain scan request metadata")
 	}
 	artifacts, ok := object["artifacts"].([]any)
 	if !ok {
-		return nil, fmt.Errorf("the Underbark API response did not contain scan artifact metadata")
+		return nil, fmt.Errorf("the Parcelot API response did not contain scan artifact metadata")
 	}
 	return map[string]any{
 		"scan_request_id": request["id"],
@@ -204,14 +204,14 @@ func artifactMetadata(object map[string]any) (map[string]any, error) {
 func tools() []toolDefinition {
 	return []toolDefinition{
 		{
-			name: "hexu_overview", title: "Underbark overview",
-			description: "Read organization overview counts from Underbark.",
+			name: "hexu_overview", title: "Parcelot overview",
+			description: "Read organization overview counts from Parcelot.",
 			endpoint:    endpointOnly("/api/v1/overview"), transform: noTransform,
-			summarize: fixedSummary("Underbark overview returned."),
+			summarize: fixedSummary("Parcelot overview returned."),
 		},
 		{
-			name: "hexu_list_projects", title: "List Underbark projects",
-			description: "List projects visible to the configured Underbark API token.",
+			name: "hexu_list_projects", title: "List Parcelot projects",
+			description: "List projects visible to the configured Parcelot API token.",
 			endpoint:    endpointOnly("/api/v1/projects"), transform: noTransform,
 			summarize: listSummary("projects", "project"),
 		},
@@ -222,16 +222,16 @@ func tools() []toolDefinition {
 			summarize: inventorySummary,
 		},
 		{
-			name: "hexu_list_jobs", title: "List Underbark jobs",
+			name: "hexu_list_jobs", title: "List Parcelot jobs",
 			description: "List recent control-plane jobs with a bounded limit.",
 			arguments:   []argumentSpec{limitArgument(maxListLimit, defaultListLimit)}, endpoint: limitEndpoint("/api/v1/jobs"), transform: noTransform,
 			summarize: listSummary("jobs", "job"),
 		},
 		{
-			name: "hexu_get_job", title: "Get Underbark job",
+			name: "hexu_get_job", title: "Get Parcelot job",
 			description: "Read one control-plane job by UUID.",
 			arguments:   []argumentSpec{uuidArgument("job_id", "Job UUID.")}, endpoint: uuidEndpoint("/api/v1/jobs/%s", "job_id"), transform: noTransform,
-			summarize: fixedSummary("Underbark job returned."),
+			summarize: fixedSummary("Parcelot job returned."),
 		},
 		{
 			name: "hexu_list_scan_requests", title: "List scan requests",
@@ -243,7 +243,7 @@ func tools() []toolDefinition {
 			name: "hexu_get_scan_request", title: "Get scan request",
 			description: "Read one scan request with artifact metadata and run attempts.",
 			arguments:   []argumentSpec{uuidArgument("scan_request_id", "Scan request UUID.")}, endpoint: uuidEndpoint("/api/v1/scan-requests/%s", "scan_request_id"), transform: noTransform,
-			summarize: fixedSummary("Underbark scan request returned."),
+			summarize: fixedSummary("Parcelot scan request returned."),
 		},
 		{
 			name: "hexu_list_scan_findings", title: "List scan findings",
@@ -900,7 +900,7 @@ func listSummary(key, singular string) func(map[string]any) string {
 	return func(object map[string]any) string {
 		count, ok := arrayLen(object, key)
 		if !ok {
-			return "Underbark response returned."
+			return "Parcelot response returned."
 		}
 		return fmt.Sprintf("%d %s returned.", count, pluralize(count, singular))
 	}
@@ -910,7 +910,7 @@ func pageSummary(key, singular string) func(map[string]any) string {
 	return func(object map[string]any) string {
 		count, ok := arrayLen(object, key)
 		if !ok {
-			return "Underbark evidence page returned."
+			return "Parcelot evidence page returned."
 		}
 		if page, ok := object["page"].(map[string]any); ok {
 			if total, ok := integerValue(page["total"]); ok {

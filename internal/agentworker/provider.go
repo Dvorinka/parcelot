@@ -95,7 +95,7 @@ func (p *CLIProvider) Provenance() string           { return string(p.kind) + ":
 
 func (p *CLIProvider) buildArgs(req ProviderRequest) []string {
 	prompt := fmt.Sprintf(
-		"Underbark agent run phase=%s project_id=%s task=%s. Read full structured specification in %s and respond ONLY with the contract JSON object.",
+		"Parcelot agent run phase=%s project_id=%s task=%s. Read full structured specification in %s and respond ONLY with the contract JSON object.",
 		req.Work.Phase, req.Work.ProjectID, req.Work.Title, req.RequestFile,
 	)
 	if p.kind == agentcontract.ProviderClaudeCode {

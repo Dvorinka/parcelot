@@ -10,7 +10,7 @@ import (
 
 // LockfileGate reports the lockfile that a manifest-only bump of a dependency
 // found at sourcePath would leave stale, and the command that regenerates it.
-// Underbark cannot run package managers in the control plane, so a pull request
+// Parcelot cannot run package managers in the control plane, so a pull request
 // that edits only the manifest either fails frozen installs (npm ci, pnpm,
 // yarn --immutable, go build -mod=readonly, cargo --locked) or keeps the
 // vulnerable version installed.
@@ -135,7 +135,7 @@ func PRBlocker(sourcePath string) string {
 		(strings.HasPrefix(base, "requirements") && strings.HasSuffix(base, ".txt")) {
 		return ""
 	}
-	return "Underbark does not patch this dependency file directly"
+	return "Parcelot does not patch this dependency file directly"
 }
 
 // IsGoModuleSource reports whether sourcePath is a Go module manifest or

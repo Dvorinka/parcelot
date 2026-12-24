@@ -245,7 +245,7 @@ func mergeSortedStrings(base, extra []string) []string {
 }
 
 // ValidCommitSHA reports whether value is a lowercase 40-hex git commit id.
-// Underbark's providers serve SHA-1 repositories; other digests are not commits.
+// Parcelot's providers serve SHA-1 repositories; other digests are not commits.
 func ValidCommitSHA(value string) bool {
 	if len(value) != 40 {
 		return false

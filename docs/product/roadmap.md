@@ -1,4 +1,4 @@
-# Underbark roadmap
+# Parcelot roadmap
 
 This is the plan agents execute. Task status lives in
 [execution-state.json](../development/execution-state.json); the working loop is
@@ -12,7 +12,7 @@ the PostgreSQL suites (`store`, `api`, `jobs`), typecheck, lint, format and buil
 pass. OpenAPI and the Go routes match.
 
 "All phases shipped" was too generous. Using the product with real repositories
-found these, fixed on `refresh/underbark`:
+found these, fixed on `refresh/parcelot`:
 
 | Problem | Effect |
 | --- | --- |
@@ -60,9 +60,9 @@ There are no frontend tests, which is how a crashing main page shipped.
 - Exit non-zero when a lockfile fails to parse, unless
   `allow_incomplete: true` is set in `.hexu.yml`.
 - Show "Incomplete scan: N files could not be read" on scan detail, project
-  detail and the overview ring key (`not scanned`/`clean` gains `incomplete`).
+  detail and the board (`not scanned`/`clean` gains `incomplete`).
 - Files: `internal/ciscan/`, `internal/api/handlers_ci_ingest.go`, a new
-  migration, `openapi.yaml`, `components/trunk-rings.tsx`.
+  migration, `openapi.yaml`, `components/board.tsx`.
 - **Done when:** scanning a repository with a corrupt `Gemfile.lock` fails the
   gate, names the file, and the project is not shown as clean.
 
@@ -122,7 +122,7 @@ Every GitHub release has zero assets.
 ### T-09 First-run setup
 - Replace the four-link checklist card on the overview with a guided flow:
   connect a provider, choose repositories, first scan, sync feeds. Each step
-  shows live state and completes itself. Mandu (`guard` pose) hosts it.
+  shows live state and completes itself. The calm knight sits beside it.
 - Quick scan needs no worker; make it the default first scan.
 - **Done when:** a new install reaches real findings in under five minutes
   without reading docs, proven by an e2e test.
@@ -137,18 +137,20 @@ Every GitHub release has zero assets.
 
 ## Phase 13 - Every page as good as the overview (v1.3.0)
 
-Overview, login, shell and shared primitives are redesigned. The pages below
-inherit the theme but keep their old layouts. Specs are in
-[visual-system.md](visual-system.md#page-specs). One task per page; each is done
+The board, sign-in, navigation and shared primitives are redesigned. The pages below
+inherit the theme but keep their old layouts. The owner approved a clickable
+prototype of every page (`docs/brand/prototype/app/index.html`): open it first and
+match it. Specs are in [visual-system.md](visual-system.md#page-specs). One task per page; each is done
 when it matches its spec, passes T-01, and has before/after screenshots in the PR.
 
 - **T-11 Vulnerabilities:** one filter bar instead of seven dropdowns.
-- **T-12 Project detail:** the repository's own trunk section and history.
-- **T-13 Dependencies:** peel strips and version sprawl.
+- **T-12 Project detail:** the repository's own board and history.
+- **T-13 Dependencies:** ecosystem blocks and version sprawl.
 - **T-14 Scan detail:** a readable story of what ran and what it could not read.
 - **T-15 Intelligence:** lead with what is exploited and affects you.
 - **T-16 Updates and agents:** one approval inbox.
 - **T-17 Settings, integrations, notifications, jobs:** split long pages, fix hierarchy.
+- **T-29 Projects:** one tile per repository, holding a small copy of its own map.
 - **T-18 Accessibility:** axe in the e2e run with zero serious issues; full
   keyboard use; focus trapped and restored in `SlideDrawer`.
 - **T-19 CSS cleanup:** `index.css` is 3,400 lines with dead classes from the
@@ -162,7 +164,9 @@ when it matches its spec, passes T-01, and has before/after screenshots in the P
 ### T-20 Regenerate more lockfiles
 `RegenCommands` (`internal/remediation/lockfile.go`) has no Bundler, Composer,
 NuGet or Pub. nokogiri and rack, the two worst findings in the seed data, cannot
-be fixed automatically.
+be fixed automatically, so the board links them to the Updates page instead of
+putting them on the plan. When this lands, extend `REGEN_FILES` in
+`components/board.tsx` (better: return the supported engine from the API).
 - Add `bundle lock --update`, `composer update --with-dependencies --no-install
   --no-scripts`, `dotnet restore --force-evaluate`, `dart pub upgrade`, run only
   in the isolated update worker. Never run install scripts.
@@ -211,15 +215,15 @@ Start only when phases 11-14 are complete.
 ## Needs the owner
 
 ### R-01 Rename the technical identifiers
-The product is called Underbark; the code still says `hexu`: 7 binaries, 149
+The product is called Parcelot; the code still says `hexu`: 7 binaries, 149
 `HEXU_*` variables, `hexu.*.v1` contracts, `HEXU-*` rule ids, `hexu_*` tokens and
 MCP tools, the Go module, database, Helm chart and GitHub repository. It is
 split off because it breaks running installs. **Do not start without the
 owner's written go-ahead**, after they accept the name and register a domain.
 Then, in separate PRs:
 1. Module path and repository name (GitHub redirects the old one).
-2. Binaries: ship `underbark*`, keep `hexu*` symlinks for one major version.
-3. Environment: read `UNDERBARK_X`, fall back to `HEXU_X` with one warning.
+2. Binaries: ship `parcelot*`, keep `hexu*` symlinks for one major version.
+3. Environment: read `PARCELOT_X`, fall back to `HEXU_X` with one warning.
 4. New tokens use the new prefix; old prefixes stay valid until they expire.
 5. Never rename stored contract ids, rule ids or applied migrations: accept old,
    write new, only on the next major contract version.
@@ -230,6 +234,6 @@ Needs an agent CLI and its credentials in the production worker. Until then
 agents only propose changes, and the UI must keep saying so.
 
 ### R-03 Name clearance
-"Underbark" had no software or security use in a web, GitHub, npm and PyPI
-check on 2026-12-24 (one US furniture workshop uses it). That is not legal
-clearance; get a trademark search before commercial use.
+No name check is recorded for "Parcelot". Check the web, GitHub, npm, PyPI and
+domains, then get a trademark search before commercial use. A name check is not legal
+clearance.

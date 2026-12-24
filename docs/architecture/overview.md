@@ -1,7 +1,7 @@
-# Underbark architecture overview
+# Parcelot architecture overview
 
 Status: build `1.0.3`, schema `0001`..`0055`.
-Underbark is a modular monolith control plane with isolated execution at every
+Parcelot is a modular monolith control plane with isolated execution at every
 untrusted boundary - no premature microservices, no scanner/updater/agent
 code inside `hexu-api`.
 
@@ -128,7 +128,7 @@ short-lived credentials with automatic revocation.
   documented deviation, revisit once the schema stabilizes.
 - React 19/Tailwind 4 in `apps/web`; TypeScript pinned by
   `openapi-typescript` peer ranges.
-- MIT license for Underbark itself: maximum self-hosting/adoption
+- MIT license for Parcelot itself: maximum self-hosting/adoption
   compatibility. Integrated tools and data retain separate licenses
   (ADR 0002 for Renovate; `docs/research/licensing.md`).
 - `internal/buildinfo` stamps version/commit/build-time via ldflags with

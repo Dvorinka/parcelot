@@ -1,4 +1,4 @@
-// hexu-mcp is the official read-only Underbark Model Context Protocol server.
+// hexu-mcp is the official read-only Parcelot Model Context Protocol server.
 package main
 
 import (

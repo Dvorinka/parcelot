@@ -1,11 +1,11 @@
-# Underbark MCP server (`hexu-mcp`)
+# Parcelot MCP server (`hexu-mcp`)
 
-`hexu-mcp` is Underbark's official Model Context Protocol server. It speaks MCP
+`hexu-mcp` is Parcelot's official Model Context Protocol server. It speaks MCP
 protocol revision `2025-11-25` over standard input/output using
 newline-delimited JSON-RPC 2.0 messages. Standard output is reserved for MCP
 protocol messages; configuration failures go to standard error.
 
-The server is only an authenticated client of the Underbark HTTP API. It does not
+The server is only an authenticated client of the Parcelot HTTP API. It does not
 connect to PostgreSQL, execute scanners or remediation agents, or read
 artifact bytes.
 
@@ -28,14 +28,14 @@ command-line flags.
 
 ## Credentials and configuration
 
-The server requires a Underbark API token. Underbark enforces token scopes
+The server requires a Parcelot API token. Parcelot enforces token scopes
 server-side: read-only tokens cannot mint tokens, administer workers, or
 mutate scan/intelligence state. Every token use updates the token's
 server-side `last_used_at` audit metadata. The server requires:
 
 - `HEXU_SERVER`: absolute `http` or `https` base URL, without credentials,
   query parameters, or a fragment. Example: `https://hexu.example.com`.
-- `HEXU_API_TOKEN`: a Underbark bearer API token. Use a `read`-scoped token for
+- `HEXU_API_TOKEN`: a Parcelot bearer API token. Use a `read`-scoped token for
   default MCP use; add `agent:write` only when enabling opt-in
   propose/cancel agent actions.
 - `HEXU_MCP_ENABLE_WRITE`: optional boolean (`false` default). Set `true`
@@ -91,11 +91,11 @@ Required arguments are marked *(required)*.
 
 | Tool | Title | Parameters | Upstream |
 | --- | --- | --- | --- |
-| `hexu_overview` | Underbark overview | none | `GET /api/v1/overview` |
-| `hexu_list_projects` | List Underbark projects | none | `GET /api/v1/projects` |
+| `hexu_overview` | Parcelot overview | none | `GET /api/v1/overview` |
+| `hexu_list_projects` | List Parcelot projects | none | `GET /api/v1/projects` |
 | `hexu_get_project_inventory` | Get project inventory | `project_id` *(required)*, `limit`, `offset` | `GET /api/v1/projects/{id}/inventory` |
-| `hexu_list_jobs` | List Underbark jobs | `limit` | `GET /api/v1/jobs` |
-| `hexu_get_job` | Get Underbark job | `job_id` *(required)* | `GET /api/v1/jobs/{id}` |
+| `hexu_list_jobs` | List Parcelot jobs | `limit` | `GET /api/v1/jobs` |
+| `hexu_get_job` | Get Parcelot job | `job_id` *(required)* | `GET /api/v1/jobs/{id}` |
 | `hexu_list_scan_requests` | List scan requests | `limit` | `GET /api/v1/scan-requests` |
 | `hexu_get_scan_request` | Get scan request | `scan_request_id` *(required)* | `GET /api/v1/scan-requests/{id}` |
 | `hexu_list_scan_findings` | List scan findings | `scan_request_id` *(required)*, `limit`, `offset` | `GET /api/v1/scan-requests/{id}/findings` |

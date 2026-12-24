@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live end-to-end verification for Underbark HA scheduler leadership, worker pools,
+"""Live end-to-end verification for Parcelot HA scheduler leadership, worker pools,
 multi-slot concurrency, drain/enable controls, Prometheus pool gauges, and MCP fleet status."""
 
 import atexit

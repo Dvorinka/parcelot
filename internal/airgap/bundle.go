@@ -1,5 +1,5 @@
 // Package airgap packs, signs, verifies, and imports Ed25519-signed
-// offline bundles (hexu.airgap.v1) for air-gapped Underbark installations.
+// offline bundles (hexu.airgap.v1) for air-gapped Parcelot installations.
 //
 // A bundle is a .tar.gz containing manifest.json, signature.json
 // (Ed25519 over the canonical manifest bytes), and files/... payloads.

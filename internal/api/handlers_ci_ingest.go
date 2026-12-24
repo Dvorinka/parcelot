@@ -352,7 +352,7 @@ func (s *Server) ingestCIScan(c *gin.Context) {
 		Version:      engineVersion,
 		ConfigSHA256: hex.EncodeToString(cfgSum[:]),
 	}
-	// The scan ran on the client's CI runner; Underbark only enforces the upload size.
+	// The scan ran on the client's CI runner; Parcelot only enforces the upload size.
 	isolation := scancontract.IsolationPolicy{
 		NetworkPolicy:    scancontract.NetworkClientAttested,
 		CredentialMode:   scancontract.CredentialClientAttested,
@@ -371,7 +371,7 @@ func (s *Server) ingestCIScan(c *gin.Context) {
 	req.Misconfigs = store.DeduplicateScanObservations(req.Misconfigs)
 
 	for i := range req.Findings {
-		// Keep a client verdict only when it is one Underbark defines; never invent a
+		// Keep a client verdict only when it is one Parcelot defines; never invent a
 		// confirmation the client did not report (older CLIs send none).
 		if rv := strings.TrimSpace(req.Findings[i].RangeEvaluation); rv == "" || !evidence.ValidRangeEvaluation(rv) {
 			req.Findings[i].RangeEvaluation = evidence.RangeUnauditedNoEvidence

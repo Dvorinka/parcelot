@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	userAgent = "Underbark/0.1 osv-mirror"
+	userAgent = "Parcelot/0.1 osv-mirror"
 	// rangeChunk is the size of one range request. npm's archive, the largest
 	// at about 213 MiB, takes some 30 requests.
 	rangeChunk = 8 << 20

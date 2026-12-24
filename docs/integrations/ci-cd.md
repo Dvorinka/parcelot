@@ -1,6 +1,6 @@
 # CI/CD & Dual-Mode `hexu` CLI Integration
 
-Underbark ships as a single static CLI binary (`cmd/hexu`) that operates cleanly
+Parcelot ships as a single static CLI binary (`cmd/hexu`) that operates cleanly
 in two modes:
 
 1. **Standalone Serverless CI Mode** - runs in GitHub Actions, GitLab CI,
@@ -15,7 +15,7 @@ in two modes:
 2. **Connected Control-Plane Mode** - authenticates once via browser device
    authorization (`hexu connect`) or a CI token (`HEXU_TOKEN`) and streams
    normalized evidence + redacted observations to
-   `POST /api/v1/ci/ingest`, where Underbark persists immutable artifacts,
+   `POST /api/v1/ci/ingest`, where Parcelot persists immutable artifacts,
    correlates KEV/EPSS/OSV-mirror intelligence, evaluates active OpenVEX
    assessments, and enforces the server gate.
 
@@ -103,7 +103,7 @@ hexu ci scan . --upload --fail-on high --sarif hexu.sarif --sbom hexu.cdx.json
 
 1. Normalized packages, OSV findings, and strictly `[redacted]` secret/
    misconfig observations are submitted to `POST /api/v1/ci/ingest`.
-2. Underbark resolves the repository (or creates an org project for admin/owner
+2. Parcelot resolves the repository (or creates an org project for admin/owner
    tokens), stores immutable normalized evidence artifacts, persists scan
    runs, rebuilds intelligence matches (including the local OSV mirror),
    evaluates OpenVEX assessments, and returns `project_url` + gate result.

@@ -20,7 +20,7 @@ import (
 	"github.com/dvorinka/hexu/internal/inventory"
 )
 
-// Runner polls Underbark for agent work and executes providers inside isolated disposable directories.
+// Runner polls Parcelot for agent work and executes providers inside isolated disposable directories.
 type Runner struct {
 	cfg      Config
 	client   *Client
@@ -45,7 +45,7 @@ func NewRunner(cfg Config, logger *log.Logger) (*Runner, error) {
 	}, nil
 }
 
-// Serve polls Underbark until cancelled (or executes one iteration when Config.Once is set).
+// Serve polls Parcelot until cancelled (or executes one iteration when Config.Once is set).
 func (r *Runner) Serve(ctx context.Context) error {
 	for {
 		claimed, err := r.RunOnce(ctx)

@@ -1,4 +1,4 @@
-// Package updatecontract defines Underbark's versioned trust boundary (`hexu.update.v1`)
+// Package updatecontract defines Parcelot's versioned trust boundary (`hexu.update.v1`)
 // between the control plane and isolated Renovate update workers per ADR 0002.
 // It holds zero AGPL-3.0 code and executes no package managers or Renovate binaries.
 package updatecontract

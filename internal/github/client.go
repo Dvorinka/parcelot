@@ -1,4 +1,4 @@
-// Package github implements the narrow GitHub API surface Underbark needs.
+// Package github implements the narrow GitHub API surface Parcelot needs.
 package github
 
 import (
@@ -131,7 +131,7 @@ func (c *Client) ConvertManifestCode(ctx context.Context, code string) (Manifest
 	return out, err
 }
 
-// Repository is the repository subset Underbark stores.
+// Repository is the repository subset Parcelot stores.
 type Repository struct {
 	ID            int64  `json:"id"`
 	Name          string `json:"name"`

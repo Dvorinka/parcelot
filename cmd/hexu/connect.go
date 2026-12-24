@@ -45,7 +45,7 @@ type whoamiResponse struct {
 func runConnect(args []string) error {
 	fs := flag.NewFlagSet("connect", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	urlFlag := fs.String("url", "", "Underbark control-plane base URL")
+	urlFlag := fs.String("url", "", "Parcelot control-plane base URL")
 	profileFlag := fs.String("profile", "", "profile name in config.json")
 	tokenFlag := fs.String("token", "", "non-interactive API token to verify and save")
 	tokenFileFlag := fs.String("token-file", "", "path to file containing a non-interactive API token to verify and save")
@@ -125,7 +125,7 @@ func runConnect(args []string) error {
 	if strings.HasPrefix(verifyURL, "/") {
 		verifyURL = cl.base + verifyURL
 	}
-	fmt.Printf("Authorize Underbark CLI for %s\n", cl.base)
+	fmt.Printf("Authorize Parcelot CLI for %s\n", cl.base)
 	fmt.Printf("Verification code : %s\n", started.UserCode)
 	fmt.Printf("Approval URL      : %s\n", verifyURL)
 	if !*noBrowser {

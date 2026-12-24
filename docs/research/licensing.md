@@ -8,7 +8,7 @@ Access date: 2026-12-03. This is engineering research, not legal advice.
 - Dependabot Core: MIT.
 - OSV-Scanner, Syft, Grype, Trivy, Dependency-Track, Dependency-Check, Scorecard, OpenVEX tooling: Apache-2.0.
 - FOSSA CLI: current repository license CPAL-1.0; verify before bundling because stale MPL references exist.
-- Semgrep CE: LGPL-2.1; Semgrep-maintained rules use the non-OSI Semgrep Rules License and must not be bundled in Underbark.
+- Semgrep CE: LGPL-2.1; Semgrep-maintained rules use the non-OSI Semgrep Rules License and must not be bundled in Parcelot.
 - GitLab analyzer/PMDB: GitLab EE license, not permissive open source.
 - Commercial platforms: integrate only through customer-authorized APIs.
 
@@ -20,12 +20,12 @@ OSV.dev is mixed-source. Every record needs source and license metadata.
 - PyPI/Go OSV sources: CC-BY-4.0.
 - RustSec: CC0.
 - Ubuntu/Alpine: CC-BY-SA-4.0; share-alike redistribution requires review.
-- Chainguard/Wolfi: CC-BY-NC-ND-4.0 or separate commercial scanner license; do not bundle in Underbark without explicit clearance.
+- Chainguard/Wolfi: CC-BY-NC-ND-4.0 or separate commercial scanner license; do not bundle in Parcelot without explicit clearance.
 - CISA KEV: CC0.
 - EPSS: free access with attribution requested; formal bulk redistribution rights unclear, review before packaging.
 - NVD: public data under NVD use terms; preserve attribution, avoid implied endorsement, distinguish modified normalized data.
 
-## Required Underbark model
+## Required Parcelot model
 
 Every intelligence record stores upstream source, identifier, raw hash, retrieval/modified timestamps, license URL/identifier, attribution, redistribution class, transformer and normalization version. Distribution classes:
 

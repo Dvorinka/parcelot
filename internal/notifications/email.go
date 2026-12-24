@@ -223,7 +223,7 @@ func SendEmail(ctx context.Context, cfg EmailConfig, rawPayload []byte, eventTyp
 	}
 	subject := sanitizeHeaderValue(parsed.Subject)
 	if subject == "" {
-		subject = fmt.Sprintf("[Underbark][%s] %s", strings.ToUpper(severity), eventType)
+		subject = fmt.Sprintf("[Parcelot][%s] %s", strings.ToUpper(severity), eventType)
 	}
 	body := parsed.Body
 	if body == "" {

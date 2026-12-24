@@ -173,7 +173,7 @@ func (c client) doJSON(ctx context.Context, method, path string, reqBody any, us
 	req.Header.Set("Accept", "application/json")
 	if useAuth {
 		if c.token == "" {
-			return 0, nil, fmt.Errorf("no Underbark API token configured; run `hexu connect --url %s` or set HEXU_TOKEN", c.base)
+			return 0, nil, fmt.Errorf("no Parcelot API token configured; run `hexu connect --url %s` or set HEXU_TOKEN", c.base)
 		}
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}

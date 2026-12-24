@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Underbark is pre-1.0. Only the latest `main` branch receives security fixes.
+Parcelot is pre-1.0. Only the latest `main` branch receives security fixes.
 
 ## Reporting a vulnerability
 
@@ -21,7 +21,7 @@ Include:
 
 ## Scope notes
 
-Underbark handles repository credentials, scan artifacts, and vulnerability evidence.
+Parcelot handles repository credentials, scan artifacts, and vulnerability evidence.
 Reports involving credential disclosure, artifact integrity bypass, sandbox
 escape, webhook signature bypass, cross-tenant access, or remote code execution
 are treated as high priority.

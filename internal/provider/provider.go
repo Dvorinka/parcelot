@@ -89,7 +89,7 @@ func ValidTokenProvider(p string) bool {
 }
 
 // WriteSupportedProvider reports whether p can receive forge writes
-// (change requests, issues, commit statuses) through Underbark automation.
+// (change requests, issues, commit statuses) through Parcelot automation.
 func WriteSupportedProvider(p string) bool {
 	switch p {
 	case ProviderGitHub, ProviderGitHubPAT, ProviderGitLab, ProviderGitea, ProviderForgejo:
@@ -135,7 +135,7 @@ func DefaultBaseURL(p string) string {
 	}
 }
 
-// NormalizeBaseURL validates raw against Underbark's SSRF policy and returns a clean base URL.
+// NormalizeBaseURL validates raw against Parcelot's SSRF policy and returns a clean base URL.
 func NormalizeBaseURL(providerName, raw string) (string, bool, error) {
 	trimmed := strings.TrimRight(strings.TrimSpace(raw), "/")
 	if trimmed == "" {

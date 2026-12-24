@@ -4,7 +4,7 @@ Date: 2026-12-04. Status: contract implemented in `internal/scancontract` and co
 
 ## Purpose
 
-Scanner and updater execution is hostile-adjacent work. Repository contents, package metadata, scanner engines, and network access must never share the `hexu-api` trust domain. `hexu.scan.v1` is the versioned boundary that a future isolated worker uses before Underbark runs OSV-Scanner, Syft, Grype, Trivy, Scorecard, Renovate, or an agent executable.
+Scanner and updater execution is hostile-adjacent work. Repository contents, package metadata, scanner engines, and network access must never share the `hexu-api` trust domain. `hexu.scan.v1` is the versioned boundary that a future isolated worker uses before Parcelot runs OSV-Scanner, Syft, Grype, Trivy, Scorecard, Renovate, or an agent executable.
 
 The contract is intentionally smaller than a worker implementation. It defines what the control plane may ask, what isolation must exist, how cancellation works, how immutable artifacts are referenced, and what a terminal result must prove.
 
@@ -37,7 +37,7 @@ It deliberately excludes run id, request id, lease, timeout, priority, and attem
 
 Timeout is bounded at 30 seconds through 2 hours. Leases heartbeat every 5–60 seconds. Priority is 1–1000. Attempt is 1–10. Input artifact count is capped at 16. Mandatory `IsolationPolicy` resource limits require `max_memory_mib` (128–32768), `max_pids` (16–4096), `max_cpu_millicores` (100–64000), and `max_disk_mib` (64–65536).
 
-Supported scan type vocabulary is exhaustive for the current product contract: dependency vulnerabilities, container vulnerabilities, filesystem vulnerabilities, SBOM analysis, license risks, secret detection, misconfiguration detection, repository security posture, package supply-chain risks, and malicious package intelligence. Listing a scan type here does not mean Underbark implements it yet; adapters must advertise real support separately.
+Supported scan type vocabulary is exhaustive for the current product contract: dependency vulnerabilities, container vulnerabilities, filesystem vulnerabilities, SBOM analysis, license risks, secret detection, misconfiguration detection, repository security posture, package supply-chain risks, and malicious package intelligence. Listing a scan type here does not mean Parcelot implements it yet; adapters must advertise real support separately.
 
 ## Targets
 

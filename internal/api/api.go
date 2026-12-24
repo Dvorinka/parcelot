@@ -1,4 +1,4 @@
-// Package api is Underbark's control-plane HTTP surface.
+// Package api is Parcelot's control-plane HTTP surface.
 package api
 
 import (
@@ -449,7 +449,7 @@ func (s *Server) ready(c *gin.Context) {
 func (s *Server) meta(c *gin.Context) {
 	info := buildinfo.Current()
 	c.JSON(http.StatusOK, gin.H{
-		"name":     "Underbark",
+		"name":     "Parcelot",
 		"version":  info.Version,
 		"commit":   info.ShortCommit,
 		"built_at": info.BuildTime,

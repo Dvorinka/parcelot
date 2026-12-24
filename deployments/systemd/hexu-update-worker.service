@@ -1,5 +1,5 @@
 [Unit]
-Description=Underbark update worker
+Description=Parcelot update worker
 After=network.target hexu-api.service
 Wants=hexu-api.service
 
