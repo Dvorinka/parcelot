@@ -153,11 +153,11 @@
       "id": "T-16",
       "title": "Updates and agents",
       "phase": 13,
-      "status": "pending",
+      "status": "completed",
       "needs": [
         "T-01"
       ],
-      "evidence": ""
+      "evidence": "Updates and Agents pages now open on approval inboxes. Updates defaults to Inbox parcels (diff, risk sentence, Approve/Reject where supported, decided items below, calm knight when empty) with Planning (dry-run queue, MIT lockfile-regen fix, recurring schedule, portfolio sweeps, GitHub automation), Workers (registration/list/brokered credential grants) and History (full requests table, status filter, run detail) preserving existing API actions. Agents defaults to Inbox parcels with Read/Plan/Change/Seal/Waiting-for-you steps, diff and propose-first Approve/Reject, plus Tasks (composer + list) and Workers tabs. New e2e/updates-agents.spec.ts 15 passed at 1440/390 ink/paper covering page health, inboxes, tabs and empty states; pnpm typecheck, oxlint and vite build clean."
     },
     {
       "id": "T-17",

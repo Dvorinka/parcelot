@@ -4,6 +4,10 @@
 ## Unreleased
 
 ### Added
+- Updates and Agents now open on approval inboxes. Proposed update requests
+  and proposed agent tasks appear as parcels with diffs, risk wording, proposal
+  steps and approve/reject actions; Planning, Workers, History and Tasks keep
+  their existing API-backed flows.
 - Intelligence now leads with what is exploited: when no feed is synced the
   getting-started feed grid is the whole page, with the first idle feed as the
   coral next action; once feeds are synced the Exploited & matched tab defaults
