@@ -28,7 +28,7 @@ const DefaultConfigSHA256 = "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c
 // offline.
 const DataMountPath = "/engine-data"
 
-// SourceCommand plans an offline Grype filesystem scan of HEXU's manifest-only
+// SourceCommand plans an offline Grype filesystem scan of Underbark's manifest-only
 // repository snapshot materialization. The vulnerability database is provisioned
 // engine data mounted read-only; no network access is required or permitted.
 func SourceCommand(work scancontract.WorkEnvelope, sourceDir, rawOutputPath string) ([]string, error) {
@@ -179,11 +179,11 @@ type rawOutput struct {
 	Matches []rawMatch `json:"matches"`
 }
 
-// Normalize converts Grype JSON into deterministic HEXU evidence. Grype's JSON
+// Normalize converts Grype JSON into deterministic Underbark evidence. Grype's JSON
 // output carries only matched (vulnerable) packages, so normalized package rows
 // honestly cover vulnerable packages only; the full dependency inventory remains
-// HEXU's manifest-parsed evidence, not something this adapter invents. Grype
-// performs its own constraint matching, so HEXU records no independent range
+// Underbark's manifest-parsed evidence, not something this adapter invents. Grype
+// performs its own constraint matching, so Underbark records no independent range
 // evaluation for these findings.
 func Normalize(raw []byte) (evidence.NormalizedOutput, scancontract.ScanSummary, error) {
 	return NormalizeWithSourceRoot(raw, "")

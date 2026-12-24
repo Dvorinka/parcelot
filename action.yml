@@ -1,4 +1,4 @@
-name: "HEXU Security Scan"
+name: "Underbark Security Scan"
 description: "Dual-mode dependency, OSV vulnerability, secret, and Dockerfile/Actions/Kubernetes scanner with CycloneDX/SPDX SBOM, SARIF, and OpenVEX gates."
 branding:
   icon: "shield"
@@ -22,15 +22,15 @@ inputs:
     required: false
     default: ""
   upload:
-    description: "Upload normalized scan evidence and redacted observations to a HEXU server"
+    description: "Upload normalized scan evidence and redacted observations to a Underbark server"
     required: false
     default: "false"
   url:
-    description: "HEXU control-plane base URL (required when upload=true)"
+    description: "Underbark control-plane base URL (required when upload=true)"
     required: false
     default: ""
   token:
-    description: "HEXU API token with write scope (required when upload=true)"
+    description: "Underbark API token with write scope (required when upload=true)"
     required: false
     default: ""
   repo:
@@ -38,7 +38,7 @@ inputs:
     required: false
     default: ""
   project-id:
-    description: "Existing HEXU project UUID override"
+    description: "Existing Underbark project UUID override"
     required: false
     default: ""
   vex:
@@ -46,7 +46,7 @@ inputs:
     required: false
     default: ""
   baseline:
-    description: "Path to baseline HEXU JSON report or SARIF file"
+    description: "Path to baseline Underbark JSON report or SARIF file"
     required: false
     default: ""
   only-new:
@@ -66,7 +66,7 @@ inputs:
     required: false
     default: "cyclonedx"
   json:
-    description: "Output canonical HEXU JSON report path"
+    description: "Output canonical Underbark JSON report path"
     required: false
     default: ""
   upload-sarif:
@@ -80,7 +80,7 @@ inputs:
 
 outputs:
   exit-code:
-    description: "HEXU CLI exit code (0 pass, 2 policy gate failed, 1 execution error)"
+    description: "Underbark CLI exit code (0 pass, 2 policy gate failed, 1 execution error)"
     value: ${{ steps.scan.outputs.exit-code }}
   sarif-file:
     description: "Path to generated SARIF 2.1.0 report when requested"
@@ -92,7 +92,7 @@ outputs:
 runs:
   using: "composite"
   steps:
-    - name: Set up Go for HEXU CLI
+    - name: Set up Go for Underbark CLI
       uses: actions/setup-go@v6
       with:
         go-version: ${{ inputs.go-version }}
@@ -105,7 +105,7 @@ runs:
         mkdir -p "${RUNNER_TEMP}/hexu-bin"
         (cd "${ACTION_PATH}" && go build -o "${RUNNER_TEMP}/hexu-bin/hexu" ./cmd/hexu)
 
-    - name: Run HEXU CI scan
+    - name: Run Underbark CI scan
       id: scan
       shell: bash
       env:

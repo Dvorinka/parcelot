@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: HEXU API
+  title: Underbark API
   version: 1.0.0
   description: Dependency intelligence control-plane API. Versioned, cookie or bearer-token authenticated.
 servers:
@@ -1574,7 +1574,7 @@ paths:
   /automation/items:
     get:
       operationId: listAutomationItems
-      description: List tracked GitHub security pull requests and advisory tracking issues managed by HEXU.
+      description: List tracked GitHub security pull requests and advisory tracking issues managed by Underbark.
       parameters:
         - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: kind, in: query, required: false, schema: { type: string, enum: [pull_request, issue] } }
@@ -1593,7 +1593,7 @@ paths:
   /automation/sync:
     post:
       operationId: syncAutomationItems
-      description: Synchronize open GitHub PR/Issue states and auto-close resolved HEXU PRs and tracking issues after verification scans.
+      description: Synchronize open GitHub PR/Issue states and auto-close resolved Underbark PRs and tracking issues after verification scans.
       requestBody:
         required: false
         content:
@@ -2040,7 +2040,7 @@ paths:
   /projects/{id}/policy/publish-gate:
     post:
       operationId: publishProjectGate
-      description: Publish the latest policy evaluation verdict for a commit as a native GitHub Check Run (or a commit status on GitLab/Gitea/Forgejo), optionally commenting on a pull/merge request. Confidential-disclosure projects (public repositories by default) receive only the neutral verdict plus a link back to HEXU; violation detail never leaves HEXU. Read-only providers return 409 provider_write_unsupported. Set pr_gate_enabled to opt the project into automatic gating on CI ingest.
+      description: Publish the latest policy evaluation verdict for a commit as a native GitHub Check Run (or a commit status on GitLab/Gitea/Forgejo), optionally commenting on a pull/merge request. Confidential-disclosure projects (public repositories by default) receive only the neutral verdict plus a link back to Underbark; violation detail never leaves Underbark. Read-only providers return 409 provider_write_unsupported. Set pr_gate_enabled to opt the project into automatic gating on CI ingest.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -5775,9 +5775,9 @@ components:
       description: >-
         Where the severity came from. advisory is the advisory database's own rating, cvss is computed
         from a CVSS vector, affected is a per-package rating, alias is taken from an alias record, and
-        informational marks notices (unmaintained, unsound) ranked LOW. estimated_category is HEXU's
+        informational marks notices (unmaintained, unsound) ranked LOW. estimated_category is Underbark's
         estimate from the RustSec category when no upstream rating exists; it never claims CRITICAL.
-        malicious_package is HEXU's CRITICAL rating for OSV malicious-package reports (MAL-), which
+        malicious_package is Underbark's CRITICAL rating for OSV malicious-package reports (MAL-), which
         carry none. Empty means no rating exists or the finding predates source tracking.
     Exposure:
       type: string
@@ -5786,7 +5786,7 @@ components:
         How the vulnerable package is used, from its scan package's dependency groups. runtime means it
         ships with the application (runtime, optional, or peer dependency). development means every group
         is development, test, or build. unknown means the scan recorded no groups or an unknown group, so
-        HEXU does not claim either.
+        Underbark does not claim either.
     Reachability:
       type: string
       enum: [reachable, imported, unreachable, unknown]
@@ -5990,9 +5990,9 @@ components:
       type: string
       enum: [auto, public, confidential]
       description: >-
-        How much vulnerability detail HEXU writes to GitHub. confidential opens fix PRs that read as
+        How much vulnerability detail Underbark writes to GitHub. confidential opens fix PRs that read as
         dependency bumps (no advisory IDs, severities, KEV or EPSS, or security labels) and opens no
-        tracking issues; open HEXU issues are rewritten and closed. public writes full detail. auto
+        tracking issues; open Underbark issues are rewritten and closed. public writes full detail. auto
         (default) is confidential for public repositories and public for private ones.
     GitHubAutomationPolicy:
       type: object
@@ -6105,5 +6105,5 @@ components:
         opened_issues: { type: integer }
         updated_issues: { type: integer }
         skipped: { type: integer }
-        redacted: { type: integer, description: Open HEXU issues closed and PRs neutralized because the project is confidential }
+        redacted: { type: integer, description: Open Underbark issues closed and PRs neutralized because the project is confidential }
         errors: { type: array, items: { type: string } }

@@ -1,4 +1,4 @@
-// Package scancontract defines the versioned trust boundary between HEXU's
+// Package scancontract defines the versioned trust boundary between Underbark's
 // control plane and isolated scan workers. It contains no scanner execution.
 package scancontract
 
@@ -290,7 +290,7 @@ func (e EngineSpec) validate(field string) error {
 }
 
 // Record-only execution labels. validate rejects them, so a scan request can
-// never select them; they describe scans HEXU did not run in an isolated
+// never select them; they describe scans Underbark did not run in an isolated
 // worker: control-plane quick scans and client-attested CI uploads.
 const (
 	NetworkControlPlaneInProcess = "control-plane-in-process"

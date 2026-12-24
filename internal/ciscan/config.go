@@ -1,4 +1,4 @@
-// Package ciscan implements HEXU's self-contained, dependency-free CI/CD
+// Package ciscan implements Underbark's self-contained, dependency-free CI/CD
 // scanner engine covering lockfile/manifest inventory, live or offline OSV
 // vulnerability matching, redacted secret detection, Dockerfile/GitHub Actions/
 // Kubernetes misconfiguration rules, OpenVEX filtering, baseline diffs, SARIF
@@ -32,7 +32,7 @@ type Config struct {
 }
 
 // Package captures one discovered dependency ready for SBOM export, OSV lookup,
-// and optional HEXU CI ingest.
+// and optional Underbark CI ingest.
 type Package struct {
 	Ecosystem        string   `json:"ecosystem"`
 	Name             string   `json:"name"`

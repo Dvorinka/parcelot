@@ -118,7 +118,7 @@ func TestCredentialBrokerAndUpdateMaterializationDB(t *testing.T) {
 
 	appRow, err := st.PutGitHubApp(ctx, store.GitHubApp{
 		OrgID: user.OrgID, AppID: 77701, Slug: "hexu-broker-" + uuid.NewString()[:6],
-		Name: "HEXU Broker Test", PEMCiphertext: pemCT, PEMNonce: pemNonce,
+		Name: "Underbark Broker Test", PEMCiphertext: pemCT, PEMNonce: pemNonce,
 		SecretCiphertext: secCT, SecretNonce: secNonce, HTMLURL: mockGH.URL, CreatedBy: user.ID,
 	})
 	if err != nil {

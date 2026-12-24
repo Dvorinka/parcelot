@@ -1,4 +1,4 @@
-// hexu-api runs the HEXU control plane and internal job worker.
+// hexu-api runs the Underbark control plane and internal job worker.
 package main
 
 import (
@@ -54,7 +54,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if _, err := st.Bootstrap(ctx, cfg.BootstrapOrg, "HEXU", cfg.BootstrapEmail, "Administrator", passwordHash); err != nil {
+	if _, err := st.Bootstrap(ctx, cfg.BootstrapOrg, "Underbark", cfg.BootstrapEmail, "Administrator", passwordHash); err != nil {
 		return err
 	}
 	cipher, err := secrets.New(cfg.SecretKey)

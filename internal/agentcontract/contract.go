@@ -1,4 +1,4 @@
-// Package agentcontract defines HEXU's fail-closed trust boundary (`hexu.agent.v1`)
+// Package agentcontract defines Underbark's fail-closed trust boundary (`hexu.agent.v1`)
 // between the control plane and isolated write-capable remediation agent workers.
 package agentcontract
 
@@ -146,13 +146,13 @@ func NormalizePolicy(raw json.RawMessage) (Policy, []string, error) {
 
 	var warnings []string
 	if input.ForbidWorkflowEdits != nil && !*input.ForbidWorkflowEdits {
-		warnings = append(warnings, "forbid_workflow_edits=false was overridden to true by HEXU policy")
+		warnings = append(warnings, "forbid_workflow_edits=false was overridden to true by Underbark policy")
 	}
 	if input.AutomergeForbidden != nil && !*input.AutomergeForbidden {
-		warnings = append(warnings, "automerge_forbidden=false was overridden to true by HEXU policy")
+		warnings = append(warnings, "automerge_forbidden=false was overridden to true by Underbark policy")
 	}
 	if input.HooksDisabled != nil && !*input.HooksDisabled {
-		warnings = append(warnings, "hooks_disabled=false was overridden to true by HEXU policy")
+		warnings = append(warnings, "hooks_disabled=false was overridden to true by Underbark policy")
 	}
 
 	if len(input.AllowedEgressHosts) > 8 {

@@ -1,6 +1,6 @@
 # Performance tuning
 
-The measured bottlenecks in HEXU are intelligence sync/matching, dependency
+The measured bottlenecks in Underbark are intelligence sync/matching, dependency
 ingestion, job wakeup latency, and payload transfer. This guide covers the
 knobs that exist today; every value below is validated at startup in
 `internal/config` unless noted.

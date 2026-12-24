@@ -28,11 +28,11 @@ const DefaultConfigSHA256 = "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c
 // (scripts/ensure-trivy-db); scanner execution itself is fully offline.
 const DataMountPath = "/engine-data"
 
-// SourceCommand plans an offline Trivy filesystem scan of HEXU's manifest-only
+// SourceCommand plans an offline Trivy filesystem scan of Underbark's manifest-only
 // repository snapshot materialization. The vulnerability database is provisioned
 // engine data mounted read-only; no network access is required or permitted.
 // The Java index database is deliberately not provisioned: it exists only to
-// identify compiled jar artifacts by hash, and HEXU's manifest-only
+// identify compiled jar artifacts by hash, and Underbark's manifest-only
 // materialization never contains jars. Manifest scanning of pom.xml needs only
 // the main vulnerability database and is fully covered, as the runtime proof
 // asserts with the permanent log4shell advisory. Skipping the index also keeps
@@ -225,10 +225,10 @@ type rawOutput struct {
 	Results       []rawResult `json:"Results"`
 }
 
-// Normalize converts Trivy JSON into deterministic HEXU evidence. Trivy's
+// Normalize converts Trivy JSON into deterministic Underbark evidence. Trivy's
 // per-target package inventory covers all detected packages (not only
 // vulnerable ones), so normalized package rows reflect Trivy's real inventory.
-// Trivy performs its own constraint matching, so HEXU records no independent
+// Trivy performs its own constraint matching, so Underbark records no independent
 // range evaluation for these findings.
 func Normalize(raw []byte) (evidence.NormalizedOutput, scancontract.ScanSummary, error) {
 	return NormalizeWithSourceRoot(raw, "")

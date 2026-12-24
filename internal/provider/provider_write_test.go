@@ -680,7 +680,7 @@ func TestGitLabCheckRunTranslatesToCommitStatusAndComment(t *testing.T) {
 	}
 	res, err := client.CreateOrUpdateCheckRun(context.Background(), CheckRunInput{
 		Owner: "acme", Repo: "app", Name: "hexu/policy-gate", SHA: testCommitSHA,
-		Conclusion: "failure", Title: "HEXU policy gate: fail", Summary: "bad", Text: "details",
+		Conclusion: "failure", Title: "Underbark policy gate: fail", Summary: "bad", Text: "details",
 	})
 	if err != nil || res.Conclusion != "failure" || res.Status != "completed" {
 		t.Fatalf("CreateOrUpdateCheckRun = %+v, %v", res, err)
@@ -722,7 +722,7 @@ func TestGiteaCheckRunTranslatesToCommitStatusAndComment(t *testing.T) {
 	}
 	res, err := client.CreateOrUpdateCheckRun(context.Background(), CheckRunInput{
 		Owner: "acme", Repo: "app", Name: "hexu/policy-gate", SHA: testCommitSHA,
-		Conclusion: "success", Title: "HEXU policy gate: pass", Summary: "ok",
+		Conclusion: "success", Title: "Underbark policy gate: pass", Summary: "ok",
 	})
 	if err != nil || res.Conclusion != "success" {
 		t.Fatalf("CreateOrUpdateCheckRun = %+v, %v", res, err)
@@ -761,7 +761,7 @@ func TestGitHubCreateCheckRunViaPATUnderlyingClient(t *testing.T) {
 	}
 	cr, err := client.Client().CreateCheckRun(context.Background(), "acme", "app", github.CheckRunInput{
 		Name: "hexu/policy-gate", HeadSHA: testCommitSHA, Status: "completed", Conclusion: "action_required",
-		Output: github.CheckRunOutput{Title: "HEXU policy gate: warn", Summary: "warn", Text: "details"},
+		Output: github.CheckRunOutput{Title: "Underbark policy gate: warn", Summary: "warn", Text: "details"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -771,7 +771,7 @@ func TestGitHubCreateCheckRunViaPATUnderlyingClient(t *testing.T) {
 	}
 	output, _ := body["output"].(map[string]any)
 	if body["name"] != "hexu/policy-gate" || body["head_sha"] != testCommitSHA ||
-		body["status"] != "completed" || output["title"] != "HEXU policy gate: warn" {
+		body["status"] != "completed" || output["title"] != "Underbark policy gate: warn" {
 		t.Fatalf("check-runs body = %+v", body)
 	}
 }

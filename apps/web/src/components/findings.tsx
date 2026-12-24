@@ -117,7 +117,7 @@ function formatSeverityLabel(value: string): string {
 }
 
 const ESTIMATED_SEVERITY_TITLE =
-	"Estimated by HEXU from the RustSec advisory category: no CVSS score or rating exists upstream";
+	"Estimated by Underbark from the RustSec advisory category: no CVSS score or rating exists upstream";
 
 export function Severity({
 	value,
@@ -204,9 +204,9 @@ export function ReachabilityBadge({
 
 const RANGE_EVALUATION_LABELS: Record<string, string> = {
 	confirmed_declared_version: "confirmed by declared affected version",
-	confirmed_semver_range: "confirmed by HEXU semver range evaluation",
+	confirmed_semver_range: "confirmed by Underbark semver range evaluation",
 	not_affected_semver_range: "outside the semver ranges in scanner evidence",
-	confirmed_ecosystem_range: "confirmed by HEXU ecosystem range evaluation",
+	confirmed_ecosystem_range: "confirmed by Underbark ecosystem range evaluation",
 	not_affected_ecosystem_range: "outside the ecosystem ranges in scanner evidence",
 	unaudited_no_range_evidence: "no affected-range evidence",
 	unaudited_unsupported_range: "range type not independently auditable",
@@ -485,7 +485,7 @@ export function ScanObservationsPanel({ scanId, scanType }: { scanId: string; sc
 				}
 				sub={`${data.page.total} rows · ${scopeLabel}`}
 				actions={<Pager offset={offset} total={data.page.total} page={PAGE} onChange={setOffset} />}
-				foot="Matches are redacted before upload. HEXU indexes rule, severity, file, line, and redacted match evidence only; raw secret bytes are not persisted."
+				foot="Matches are redacted before upload. Underbark indexes rule, severity, file, line, and redacted match evidence only; raw secret bytes are not persisted."
 			>
 				<ObservationsTable observations={data.observations} scanType={scanType} />
 			</Card>

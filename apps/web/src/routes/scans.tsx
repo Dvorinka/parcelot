@@ -407,14 +407,14 @@ export function ScanDetailPage() {
 			? {
 					sub: "Not sandboxed",
 					egress,
-					foot: "Quick scans run inside the HEXU control plane and query the OSV API. No worker sandbox applies.",
+					foot: "Quick scans run inside the Underbark control plane and query the OSV API. No worker sandbox applies.",
 				}
 			: iso.network_policy === "client-attested"
 				? {
 						sub: "Client-attested",
-						// HEXU never sees the CI runner's network access.
+						// Underbark never sees the CI runner's network access.
 						egress: "not recorded",
-						foot: "The uploading CI runner executed this scan. HEXU stored its results; it did not run or isolate the scan.",
+						foot: "The uploading CI runner executed this scan. Underbark stored its results; it did not run or isolate the scan.",
 					}
 				: null;
 	const lastRun = runs[runs.length - 1];

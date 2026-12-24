@@ -218,7 +218,7 @@ func TestPortfolioFindingsQuickScanAndGitHubAutomationDB(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"number":   12,
 				"state":    issueState,
-				"title":    "[HEXU][CRITICAL] Security vulnerability in github.com/jackc/pgx/v5",
+				"title":    "[Underbark][CRITICAL] Security vulnerability in github.com/jackc/pgx/v5",
 				"html_url": "https://github.com/acme/demo/issues/12",
 			})
 		case r.Method == http.MethodGet && r.URL.Path == "/repos/acme/demo/issues/12":
@@ -239,7 +239,7 @@ func TestPortfolioFindingsQuickScanAndGitHubAutomationDB(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"number":   12,
 				"state":    issueState,
-				"title":    "[HEXU][CRITICAL] Security vulnerability",
+				"title":    "[Underbark][CRITICAL] Security vulnerability",
 				"html_url": "https://github.com/acme/demo/issues/12",
 			})
 		default:
@@ -251,7 +251,7 @@ func TestPortfolioFindingsQuickScanAndGitHubAutomationDB(t *testing.T) {
 	pemCT, pemN, _ := cipher.Encrypt(pemText)
 	secCT, secN, _ := cipher.Encrypt("webhook-secret")
 	ghApp, err := st.PutGitHubApp(ctx, store.GitHubApp{
-		OrgID: owner.OrgID, AppID: 6099111, Slug: "hexu-auto-test", Name: "HEXU Auto Test",
+		OrgID: owner.OrgID, AppID: 6099111, Slug: "hexu-auto-test", Name: "Underbark Auto Test",
 		PEMCiphertext: pemCT, PEMNonce: pemN, SecretCiphertext: secCT, SecretNonce: secN, CreatedBy: owner.ID,
 	})
 	if err != nil {
@@ -635,7 +635,7 @@ func TestGroupedPRSupersedeReconcileQuickAllAndMavenDB(t *testing.T) {
 	pemCT, pemN, _ := cipher.Encrypt(pemText)
 	secCT, secN, _ := cipher.Encrypt("webhook-secret-2")
 	ghApp, _ := st.PutGitHubApp(ctx, store.GitHubApp{
-		OrgID: owner.OrgID, AppID: 6099112, Slug: "hexu-grp-test", Name: "HEXU Group Test",
+		OrgID: owner.OrgID, AppID: 6099112, Slug: "hexu-grp-test", Name: "Underbark Group Test",
 		PEMCiphertext: pemCT, PEMNonce: pemN, SecretCiphertext: secCT, SecretNonce: secN, CreatedBy: owner.ID,
 	})
 	conn, _ := st.UpsertInstallationConnection(ctx, owner.OrgID, ghApp.ID, 888002, "acme", "Organization", "selected", []byte(`{"permissions":{"contents":"write","pull_requests":"write","issues":"write"}}`))
@@ -1088,7 +1088,7 @@ func TestDependabotParityWebhooksCommandsAutoCloseAndPortfolioPolicyDB(t *testin
 	pemCT, pemN, _ := cipher.Encrypt(pemText)
 	secCT, secN, _ := cipher.Encrypt(webhookSecret)
 	ghApp, err := st.PutGitHubApp(ctx, store.GitHubApp{
-		OrgID: owner.OrgID, AppID: 6099113, Slug: "hexu-parity-test", Name: "HEXU Parity Test",
+		OrgID: owner.OrgID, AppID: 6099113, Slug: "hexu-parity-test", Name: "Underbark Parity Test",
 		PEMCiphertext: pemCT, PEMNonce: pemN, SecretCiphertext: secCT, SecretNonce: secN, CreatedBy: owner.ID,
 	})
 	if err != nil {

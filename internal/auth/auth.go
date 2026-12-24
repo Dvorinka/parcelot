@@ -16,7 +16,7 @@ import (
 const (
 	// SessionCookie carries the opaque web session token.
 	SessionCookie = "hexu_session"
-	// APIPrefix identifies HEXU API tokens without making the token itself readable.
+	// APIPrefix identifies Underbark API tokens without making the token itself readable.
 	APIPrefix = "hexu_"
 	// MaxPasswordBytes bounds password inputs to avoid Argon2id CPU DoS.
 	MaxPasswordBytes = 1024

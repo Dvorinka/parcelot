@@ -1,17 +1,17 @@
 <p align="center">
-  <img src="docs/brand/logo-dark-box.svg" width="128" alt="HEXU logo">
+  <img src="docs/brand/banner.png" width="100%" alt="Underbark: finds the bugs living in your dependency tree and opens the fix">
 </p>
 
-# HEXU
+# Underbark
 
-HEXU is an open-source, self-hosted dependency-intelligence and software
+Underbark is an open-source, self-hosted dependency-intelligence and software
 supply-chain security control plane. It inventories repository dependency files
 across multiple forges, executes pinned scanners in isolated workers,
 preserves byte-verified evidence, matches it against customer-local
 vulnerability intelligence, and exposes the result through a dashboard, CLI,
 API, and MCP server.
 
-HEXU orchestrates proven tools; it does not reimplement Renovate,
+Underbark orchestrates proven tools; it does not reimplement Renovate,
 OSV-Scanner, Syft, Grype, or Trivy inside the control plane. Scanner and
 updater execution run outside `hexu-api` in leased, sandboxed workers.
 
@@ -21,7 +21,7 @@ shipped; all shipped phases are described in
 [docs/product/roadmap.md](docs/product/roadmap.md), with release notes in
 [CHANGELOG.md](CHANGELOG.md).
 
-## Why HEXU
+## Why Underbark
 
 - **Evidence before decoration** - scan inputs and outputs are immutable,
   size- and SHA-256-verified artifacts. The UI distinguishes clean scans,
@@ -176,6 +176,6 @@ MIT - see [LICENSE](LICENSE). Third-party scanner and vulnerability-data
 licenses remain with their respective projects and are documented in
 `docs/research/licensing.md`.
 
-HEXU replaced the original TORQ codename after a pre-publication trademark
+Underbark replaced the original TORQ codename after a pre-publication trademark
 screen prior to release; treat the rename notice as engineering context
 rather than legal clearance before commercial use.

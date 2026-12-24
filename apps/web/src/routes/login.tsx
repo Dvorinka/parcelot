@@ -4,10 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Moon, Sun } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { Button, Input, Notice, useTheme } from "../components/ui";
-import { TorqueMark } from "../components/brand";
+import { BRAND, BrandMark, Mandu } from "../components/brand";
 import { APIError, api, type ResponseOf } from "../lib/api";
 
 type OIDCProviders = ResponseOf<"/auth/oidc/providers", "get">;
+type SAMLProviders = ResponseOf<"/auth/saml/providers", "get">;
 type OIDCStart = ResponseOf<"/auth/oidc/{slug}/start", "get">;
 
 function safeNextPath(raw: string | null): string {
@@ -35,6 +36,13 @@ export function LoginPage() {
 		retry: false,
 		staleTime: Infinity,
 	});
+	const samlProviders = useQuery({
+		queryKey: ["saml-providers"],
+		queryFn: () => api.get<SAMLProviders>("/auth/saml/providers"),
+		retry: false,
+		staleTime: Infinity,
+	});
+	const saml = samlProviders.data?.providers ?? [];
 	const providers = oidcProviders.data?.providers ?? [];
 	const nextPath = safeNextPath(searchParams.get("next"));
 	async function startSSO(slug: string) {
@@ -78,15 +86,25 @@ export function LoginPage() {
 					<Sun size={16} strokeWidth={1.8} aria-hidden="true" />
 				)}
 			</button>
-			<div className="login-inner">
-				<div className="brand justify-self-center" aria-label="HEXU">
-					<TorqueMark size={26} />
-					<span>HEXU</span>
+			<aside className="login-scene">
+				<div className="brand">
+					<BrandMark size={34} />
+					<span>{BRAND}</span>
 				</div>
+				<div>
+					<h2>See what lives under the bark.</h2>
+					<p>
+						Every dependency tree has bugs in it. {BRAND} climbs yours, finds them, and opens the
+						fix.
+					</p>
+				</div>
+				<Mandu pose="guard" size={300} />
+			</aside>
+			<div className="login-inner">
 				<form className="login-card" onSubmit={submit}>
 					<header>
 						<h1>Sign in</h1>
-						<p>Sign in to this HEXU workspace.</p>
+						<p>Use your workspace account.</p>
 					</header>
 					<label className="field">
 						Email
@@ -114,6 +132,19 @@ export function LoginPage() {
 					<Button type="submit" variant="primary" disabled={busy}>
 						{busy ? "Signing in…" : "Sign in"}
 					</Button>
+					{saml.length > 0 && (
+						<div className="stack-xs" data-testid="saml-providers">
+							{saml.map((p) => (
+								<a
+									key={p.slug}
+									className="btn btn-accent"
+									href={`/api/v1/auth/saml/${encodeURIComponent(p.slug)}/start?redirect_to=${encodeURIComponent(nextPath)}`}
+								>
+									Continue with {p.display_name}
+								</a>
+							))}
+						</div>
+					)}
 					{providers.length > 0 && (
 						<div className="stack-xs" data-testid="oidc-providers">
 							{providers.map((p) => (
@@ -130,11 +161,6 @@ export function LoginPage() {
 						</div>
 					)}
 				</form>
-				<div className="login-principles">
-					<span>No synthetic findings</span>
-					<span>Immutable evidence</span>
-					<span>Isolated execution</span>
-				</div>
 				{import.meta.env.DEV && (
 					<p className="login-foot">
 						Default development credentials are documented in .env.example. Change them before

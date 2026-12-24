@@ -14,21 +14,21 @@ export type EcosystemItem = {
 };
 
 const ECO_META: Record<string, { label: string; color: string }> = {
-	golang: { label: "Go", color: "#00add8" },
-	npm: { label: "npm", color: "#e11d48" },
-	pypi: { label: "PyPI", color: "#3b82f6" },
-	cargo: { label: "Cargo", color: "#ea580c" },
-	maven: { label: "Maven", color: "#8b5cf6" },
-	gem: { label: "RubyGems", color: "#be123c" },
-	composer: { label: "Composer", color: "#6366f1" },
+	golang: { label: "Go", color: "#24786a" },
+	npm: { label: "npm", color: "#a3437c" },
+	pypi: { label: "PyPI", color: "#3b6fb5" },
+	cargo: { label: "Cargo", color: "#8a5a3c" },
+	maven: { label: "Maven", color: "#6f57b0" },
+	gem: { label: "RubyGems", color: "#5f7d27" },
+	composer: { label: "Composer", color: "#5566a8" },
 	unknown: { label: "Other", color: "var(--sev-unknown)" },
-	githubactions: { label: "GitHub Actions", color: "#71717a" },
-	nuget: { label: ".NET / NuGet", color: "#4f46e5" },
-	pub: { label: "Dart / Pub", color: "#0891b2" },
-	terraform: { label: "Terraform", color: "#7c3aed" },
-	docker: { label: "Docker", color: "#0284c7" },
-	helm: { label: "Helm", color: "#0f766e" },
-	oci: { label: "OCI", color: "#b45309" },
+	githubactions: { label: "GitHub Actions", color: "#6b6272" },
+	nuget: { label: ".NET / NuGet", color: "#80489c" },
+	pub: { label: "Dart / Pub", color: "#26748a" },
+	terraform: { label: "Terraform", color: "#5b4a9e" },
+	docker: { label: "Docker", color: "#376f94" },
+	helm: { label: "Helm", color: "#3d7a5a" },
+	oci: { label: "OCI", color: "#a0672c" },
 };
 
 export function ecosystemLabel(raw: string): string {

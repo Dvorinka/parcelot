@@ -155,17 +155,17 @@ func readFileConfig(path string) (fileConfig, bool, error) {
 
 func validateConfig(cfg Config) error {
 	if cfg.Server == "" {
-		return fmt.Errorf("HEXU API server is required via HEXU_SERVER or mode-0600 config")
+		return fmt.Errorf("Underbark API server is required via HEXU_SERVER or mode-0600 config")
 	}
 	u, err := url.Parse(cfg.Server)
 	if err != nil || !u.IsAbs() || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.RawQuery != "" || u.Fragment != "" || strings.Contains(cfg.Server, "\x00") {
-		return fmt.Errorf("HEXU API server must be an absolute http or https URL without credentials, query, or fragment")
+		return fmt.Errorf("Underbark API server must be an absolute http or https URL without credentials, query, or fragment")
 	}
 	if cfg.Token == "" {
-		return fmt.Errorf("HEXU API bearer token is required via HEXU_API_TOKEN or mode-0600 config")
+		return fmt.Errorf("Underbark API bearer token is required via HEXU_API_TOKEN or mode-0600 config")
 	}
 	if strings.IndexFunc(cfg.Token, func(r rune) bool { return r <= ' ' || r == 0x7f }) >= 0 {
-		return fmt.Errorf("HEXU API bearer token contains whitespace or control characters")
+		return fmt.Errorf("Underbark API bearer token contains whitespace or control characters")
 	}
 	return nil
 }

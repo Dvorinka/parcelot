@@ -1,5 +1,5 @@
 // Package osvmirror keeps a local copy of the OSV database for the package
-// ecosystems HEXU parses. A full refresh reads an ecosystem's all.zip export
+// ecosystems Underbark parses. A full refresh reads an ecosystem's all.zip export
 // with HTTP range requests, so it needs no scratch disk; incremental syncs
 // fetch only the records that modified_id.csv lists as newer than the last
 // one applied.
@@ -12,7 +12,7 @@ import (
 )
 
 // ecosystemNames maps the accepted spellings, OSV names and the PURL types
-// HEXU's dependency parsers emit, to the OSV ecosystem name, which is also
+// Underbark's dependency parsers emit, to the OSV ecosystem name, which is also
 // the directory of its export.
 var ecosystemNames = map[string]string{
 	"npm":            "npm",
@@ -63,7 +63,7 @@ func ParseEcosystems(raw string) ([]string, error) {
 var pep503Separators = regexp.MustCompile(`[-_.]+`)
 
 // NormalizeName returns the form of a package name that the index stores and
-// lookups use: lower case, as HEXU's OSV matching compares names; PEP 503
+// lookups use: lower case, as Underbark's OSV matching compares names; PEP 503
 // normalisation for PyPI; group:artifact for Maven; and "-" for "_" in crate
 // names, which crates.io treats as the same name.
 func NormalizeName(ecosystem, name string) string {

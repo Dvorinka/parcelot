@@ -464,7 +464,7 @@ func parsePushEventSignal(body []byte) (pushEventSignal, error) {
 }
 
 // validGitCommitSHA accepts lowercase 40-hex SHA-1 commits, the only object
-// format HEXU's providers and scan contract support.
+// format Underbark's providers and scan contract support.
 func validGitCommitSHA(value string) bool {
 	return store.ValidCommitSHA(value)
 }
@@ -618,7 +618,7 @@ func (s *Server) processPullRequestEvent(ctx context.Context, orgID uuid.UUID, b
 	it, err := s.Store.GitHubAutomationItemByExternalNumber(ctx, orgID, project.ID, "pull_request", event.PullRequest.Number)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
-			return "ignored", "pull request is not managed by HEXU automation"
+			return "ignored", "pull request is not managed by Underbark automation"
 		}
 		return "failed", err.Error()
 	}
@@ -675,7 +675,7 @@ func (s *Server) processIssuesEvent(ctx context.Context, orgID uuid.UUID, body [
 	it, err := s.Store.GitHubAutomationItemByExternalNumber(ctx, orgID, project.ID, "issue", event.Issue.Number)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
-			return "ignored", "issue is not managed by HEXU automation"
+			return "ignored", "issue is not managed by Underbark automation"
 		}
 		return "failed", err.Error()
 	}
@@ -783,7 +783,7 @@ func (s *Server) processIssueCommentEvent(ctx context.Context, orgID uuid.UUID, 
 	it, err := s.Store.GitHubAutomationItemByExternalNumber(ctx, orgID, project.ID, "pull_request", event.Issue.Number)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
-			return "ignored", "pull request is not managed by HEXU automation"
+			return "ignored", "pull request is not managed by Underbark automation"
 		}
 		return "failed", err.Error()
 	}
@@ -881,7 +881,7 @@ func (s *Server) executePRCommand(
 		// record it as a time-boxed OpenVEX `affected` deferral, never `not_affected`.
 		expires := now.Add(hexuIgnoreDeferral)
 		detail := fmt.Sprintf("Fix deferred via `@hexu ignore` on GitHub PR #%d by @%s", it.ExternalNumber, senderLogin)
-		action := fmt.Sprintf("Risk accepted by @%s; HEXU suppresses automated fix PRs for this finding until %s.", senderLogin, expires.Format("2006-01-02"))
+		action := fmt.Sprintf("Risk accepted by @%s; Underbark suppresses automated fix PRs for this finding until %s.", senderLogin, expires.Format("2006-01-02"))
 		for _, f := range findings {
 			if !fpSet[f.Fingerprint] && (!strings.EqualFold(f.PackageName, it.PackageName) || !vulnSet[f.VulnerabilityID]) {
 				continue
@@ -910,7 +910,7 @@ func (s *Server) executePRCommand(
 		if len(ignoredIDs) == 0 {
 			comment = fmt.Sprintf("No active findings matched PR #%d; closing PR as requested by @%s.", it.ExternalNumber, senderLogin)
 		} else if policy, polErr := s.Store.GitHubAutomationPolicy(ctx, orgID, project.ID); polErr != nil || automationConfidential(policy, project) {
-			comment = fmt.Sprintf("Dismissed this update in HEXU as requested by @%s, and closed this PR.", senderLogin)
+			comment = fmt.Sprintf("Dismissed this update in Underbark as requested by @%s, and closed this PR.", senderLogin)
 		}
 		_ = ghClient.CreateIssueComment(ctx, owner, repo, it.ExternalNumber, comment)
 		if _, err := ghClient.ClosePullRequest(ctx, owner, repo, it.ExternalNumber); err != nil {

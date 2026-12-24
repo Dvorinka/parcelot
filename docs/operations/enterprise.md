@@ -16,7 +16,7 @@ Providers are per-org database records (Settings -> SSO), not env vars:
 | `issuer_url`, `client_id`, `client_secret` | Standard OIDC discovery; the secret is AES-256-GCM sealed at rest and never returned by the API. |
 | `scopes` | Requested OIDC scopes (default `openid profile email`). |
 | `jit_enabled`, `default_role` | Just-in-time provisioning: first SSO login creates the user (and org membership) with the configured default role when JIT is on; otherwise unknown users are refused. |
-| `group_claim`, `group_team_map` | Map a claims-array group value (e.g. Keycloak `groups`, Okta groups) to HEXU teams, e.g. `{"hexu-admins":"<team-uuid>"}`. Membership is synced at login. |
+| `group_claim`, `group_team_map` | Map a claims-array group value (e.g. Keycloak `groups`, Okta groups) to Underbark teams, e.g. `{"hexu-admins":"<team-uuid>"}`. Membership is synced at login. |
 | `enabled` | Disabled providers cannot start flows. |
 
 Flow: authorization-code + PKCE (S256) with single-use, expiring

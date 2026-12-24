@@ -1,10 +1,10 @@
-# HEXU Production Operations Runbook
+# Underbark Production Operations Runbook
 
-Date: 2026-12-15. Authoritative operational guide for running HEXU in production. Schema `0001`..`0052` (52 migrations); see also [workers.md](workers.md), [enterprise.md](enterprise.md), and [performance.md](performance.md).
+Date: 2026-12-15. Authoritative operational guide for running Underbark in production. Schema `0001`..`0052` (52 migrations); see also [workers.md](workers.md), [enterprise.md](enterprise.md), and [performance.md](performance.md).
 
 ## 1. Deployment topology
 
-HEXU separates control-plane state from untrusted parser, scanner, and update execution:
+Underbark separates control-plane state from untrusted parser, scanner, and update execution:
 
 1. **`hexu-api`** (`cmd/hexu-api`): stateless Go/Gin HTTP service + embedded static SPA (`apps/web/dist`) + lease-fenced internal control-plane job runner (GitHub sync, repository tree inventory, scheduled/push scan enqueueing, notification delivery). Multiple `hexu-api` replicas coordinate singleton pollers and stale-lease cleanup through PostgreSQL `control_plane_leases` while executing queued jobs concurrently across replicas (`HEXU_INSTANCE_ID`, `HEXU_REGION`, `HEXU_JOB_CONCURRENCY`, `HEXU_JOB_LEASE_TTL`, `HEXU_SCHEDULER_LEASE_TTL`, `HEXU_WORKER_STALE_AFTER`). Holds database credentials, GitHub App keys, and `HEXU_SECRET_KEY`.
 2. **PostgreSQL 16**: sole durable system of record (users, orgs, installations, immutable snapshots/blobs, dependency occurrences, scan requests/runs/findings/evidence, intelligence mirrors, OpenVEX assessments, update requests/runs, control-plane leases, audit events).

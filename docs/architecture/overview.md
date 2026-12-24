@@ -1,7 +1,7 @@
-# HEXU architecture overview
+# Underbark architecture overview
 
 Status: shipped through schema `0046` (build `0.3.0`, `v0.4.0` lane).
-HEXU is a modular monolith control plane with isolated execution at every
+Underbark is a modular monolith control plane with isolated execution at every
 untrusted boundary - no premature microservices, no scanner/updater/agent
 code inside `hexu-api`.
 
@@ -128,7 +128,7 @@ short-lived credentials with automatic revocation.
   documented deviation, revisit once the schema stabilizes.
 - React 19/Tailwind 4 in `apps/web`; TypeScript pinned by
   `openapi-typescript` peer ranges.
-- MIT license for HEXU itself: maximum self-hosting/adoption
+- MIT license for Underbark itself: maximum self-hosting/adoption
   compatibility. Integrated tools and data retain separate licenses
   (ADR 0002 for Renovate; `docs/research/licensing.md`).
 - `internal/buildinfo` stamps version/commit/build-time via ldflags with

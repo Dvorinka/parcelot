@@ -335,7 +335,7 @@ assert email_done["status"] == "succeeded" and email_done["attempts"] == 2 and e
 with lock:
     assert len(smtp_received) == 1, smtp_received
     msg_raw = smtp_received[0]["raw"]
-assert "Subject: [HEXU]" in msg_raw and "X-Hexu-Event: notification.test" in msg_raw, msg_raw
+assert "Subject: [Underbark]" in msg_raw and "X-Hexu-Event: notification.test" in msg_raw, msg_raw
 
 _, email_rej = call("POST", "/api/v1/notifications/destinations", operator, json_body={
     "name": f"verify-email-reject-{suffix}",

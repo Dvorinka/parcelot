@@ -41,7 +41,7 @@ func sanitizeGitBranchSegment(raw string) string {
 	return cleaned
 }
 
-// automationSuppressed reports findings HEXU must not open fix PRs or
+// automationSuppressed reports findings Underbark must not open fix PRs or
 // issues for: resolved by assessment, or deferred by a time-boxed `affected`
 // decision such as `@hexu ignore` (expired assessments never reach here).
 func automationSuppressed(f store.PortfolioFinding) bool {
@@ -1406,12 +1406,12 @@ func (s *Server) executeOpenSecurityPR(
 	confidential := automationConfidential(policy, project)
 	branchName := s.automationBranch(ctx, orgID, project.ID, dedupKey, sanitizeGitBranchSegment(pkgName)+dirSlug, confidential)
 
-	commitMsg := fmt.Sprintf("chore(security): bump %s to %s in %s\n\nFixes: %s\nSeverity: %s\nAutomated by HEXU",
+	commitMsg := fmt.Sprintf("chore(security): bump %s to %s in %s\n\nFixes: %s\nSeverity: %s\nAutomated by Underbark",
 		pkgName, targetVersion, patchPath, strings.Join(vulnIDs, ", "), maxSev)
 	prTitle := fmt.Sprintf("chore(security): bump %s to %s (%s)", pkgName, targetVersion, maxSev)
 	prBody := buildSecurityPRBody(s.Cfg.PublicBaseURL, project, pkgName, curVersion, targetVersion, patchPath, note, dedupKey, matched)
 	if confidential {
-		commitMsg = fmt.Sprintf("chore(deps): %s in %s\n\nAutomated by HEXU", bumpPhrase(pkgName, curVersion, targetVersion), patchPath)
+		commitMsg = fmt.Sprintf("chore(deps): %s in %s\n\nAutomated by Underbark", bumpPhrase(pkgName, curVersion, targetVersion), patchPath)
 		prTitle = confidentialPRTitle(pkgName, curVersion, targetVersion)
 		prBody = buildConfidentialPRBody(s.Cfg.PublicBaseURL, project, pkgName, curVersion, targetVersion, patchPath, dedupKey)
 	}
@@ -1808,12 +1808,12 @@ func (s *Server) executeOpenGroupedSecurityPR(
 	vulnIDs, fingerprints, maxSev, hasKEV := summarizeFindingsGroup(patchedFindings, fallbackVulnIDs)
 	summaryNote := fmt.Sprintf("patched %d packages across %d manifests (%d skipped)", len(patched), len(sortedDirtyPaths), len(skipped))
 
-	commitMsg := fmt.Sprintf("chore(security): update %d %s packages\n\nFixes: %s\nSeverity: %s\nAutomated by HEXU",
+	commitMsg := fmt.Sprintf("chore(security): update %d %s packages\n\nFixes: %s\nSeverity: %s\nAutomated by Underbark",
 		len(patched), label, strings.Join(vulnIDs, ", "), maxSev)
 	prTitle := fmt.Sprintf("chore(security): update %d %s packages (%s)", len(patched), label, maxSev)
 	prBody := buildGroupedSecurityPRBody(s.Cfg.PublicBaseURL, project, label, dedupKey, patched, skipped, patchedFindings)
 	if confidential {
-		commitMsg = fmt.Sprintf("chore(deps): update %d %s packages\n\nAutomated by HEXU", len(patched), label)
+		commitMsg = fmt.Sprintf("chore(deps): update %d %s packages\n\nAutomated by Underbark", len(patched), label)
 		prTitle = confidentialGroupedPRTitle(len(patched), label)
 		prBody = buildConfidentialGroupedPRBody(s.Cfg.PublicBaseURL, project, label, dedupKey, patched, len(skipped))
 	}
@@ -2029,7 +2029,7 @@ func (s *Server) executeOpenSecurityIssue(
 	}
 	if automationConfidential(policy, project) {
 		return store.GitHubAutomationItem{}, false, http.StatusConflict, "disclosure_confidential",
-			fmt.Errorf("%s uses confidential disclosure, so HEXU keeps vulnerability detail in the control plane and does not open GitHub issues; set the automation policy's disclosure to public to allow them", project.RepoFullName)
+			fmt.Errorf("%s uses confidential disclosure, so Underbark keeps vulnerability detail in the control plane and does not open GitHub issues; set the automation policy's disclosure to public to allow them", project.RepoFullName)
 	}
 
 	forge, err := s.projectForgeAutomation(ctx, orgID, project)
@@ -2107,10 +2107,10 @@ func (s *Server) executeOpenSecurityIssue(
 	var dedupKey, title string
 	if mode == "package" {
 		dedupKey = fmt.Sprintf("pkg:%s:%s:%s", strings.ToLower(eco), strings.ToLower(pkgName), sourcePath)
-		title = fmt.Sprintf("[HEXU][%s] Security vulnerability in %s@%s (%d advisories)", maxSev, pkgName, matched[0].PackageVersion, len(matched))
+		title = fmt.Sprintf("[Underbark][%s] Security vulnerability in %s@%s (%d advisories)", maxSev, pkgName, matched[0].PackageVersion, len(matched))
 	} else {
 		dedupKey = fmt.Sprintf("digest:%s", minSev)
-		title = fmt.Sprintf("[HEXU][%s] Security advisories for %s (%d active findings)", maxSev, project.RepoFullName, len(matched))
+		title = fmt.Sprintf("[Underbark][%s] Security advisories for %s (%d active findings)", maxSev, project.RepoFullName, len(matched))
 	}
 	body := buildSecurityIssueBody(s.Cfg.PublicBaseURL, project, dedupKey, matched)
 
@@ -2305,10 +2305,10 @@ func (s *Server) executeSyncAutomationItems(ctx context.Context, orgID uuid.UUID
 					}
 				}
 				if remaining == 0 {
-					comment := fmt.Sprintf("Resolved: all %d tracked vulnerabilities are no longer present in the latest HEXU scan (`%s`). Automatically closing this PR and cleaning up the branch.",
+					comment := fmt.Sprintf("Resolved: all %d tracked vulnerabilities are no longer present in the latest Underbark scan (`%s`). Automatically closing this PR and cleaning up the branch.",
 						len(it.FindingFingerprints), pst.ev.ScanRequestID)
 					if pst.confidential {
-						comment = fmt.Sprintf("The latest HEXU scan (`%s`) no longer needs this update. Closing this PR and deleting its branch.", pst.ev.ScanRequestID)
+						comment = fmt.Sprintf("The latest Underbark scan (`%s`) no longer needs this update. Closing this PR and deleting its branch.", pst.ev.ScanRequestID)
 					}
 					_ = pst.forge.createChangeRequestComment(ctx, pr.Number, comment)
 					if _, closeErr := pst.forge.closeChangeRequest(ctx, pr.Number); closeErr == nil {
@@ -2354,7 +2354,7 @@ func (s *Server) executeSyncAutomationItems(ctx context.Context, orgID uuid.UUID
 					}
 				}
 				if remaining == 0 {
-					comment := fmt.Sprintf("Resolved: all %d tracked vulnerabilities are no longer present in the latest HEXU scan (`%s`). Automatically closing this issue.",
+					comment := fmt.Sprintf("Resolved: all %d tracked vulnerabilities are no longer present in the latest Underbark scan (`%s`). Automatically closing this issue.",
 						len(it.FindingFingerprints), pst.ev.ScanRequestID)
 					_ = pst.forge.createIssueComment(ctx, iss.Number, comment)
 					if _, closeErr := pst.forge.updateIssue(ctx, iss.Number, "", "", "closed", nil); closeErr == nil {
@@ -2795,13 +2795,13 @@ func ensureRepositoryLabels(ctx context.Context, client *github.Client, owner, r
 		if color == "" {
 			color = "5319e7"
 		}
-		_ = client.EnsureLabel(ctx, owner, repo, lbl, color, "Managed by HEXU")
+		_ = client.EnsureLabel(ctx, owner, repo, lbl, color, "Managed by Underbark")
 	}
 }
 
 func appendFindingsMarkdownTable(b *strings.Builder, findings []store.PortfolioFinding) {
 	if len(findings) == 0 {
-		b.WriteString("Targeted remediation requested via HEXU operator.\n")
+		b.WriteString("Targeted remediation requested via Underbark operator.\n")
 		return
 	}
 	b.WriteString("| Advisory | Package | Severity | Intelligence | Summary |\n")
@@ -2829,7 +2829,7 @@ func appendFindingsMarkdownTable(b *strings.Builder, findings []store.PortfolioF
 func buildSecurityPRBody(publicURL string, project store.Project, pkg, currentVer, targetVer, patchPath, note, dedupKey string, findings []store.PortfolioFinding) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "<!-- hexu:pr-key:%s -->\n", dedupKey)
-	fmt.Fprintf(&b, "## HEXU Security Update: `%s` -> `%s`\n\n", pkg, targetVer)
+	fmt.Fprintf(&b, "## Underbark Security Update: `%s` -> `%s`\n\n", pkg, targetVer)
 	fmt.Fprintf(&b, "- **Repository:** `%s`\n", project.RepoFullName)
 	fmt.Fprintf(&b, "- **Manifest modified:** `%s`\n", patchPath)
 	if currentVer != "" {
@@ -2840,21 +2840,21 @@ func buildSecurityPRBody(publicURL string, project store.Project, pkg, currentVe
 		fmt.Fprintf(&b, "- **Change summary:** %s\n", note)
 	}
 	if publicURL != "" {
-		fmt.Fprintf(&b, "- **HEXU Project:** %s/projects/%s\n", strings.TrimRight(publicURL, "/"), project.ID)
+		fmt.Fprintf(&b, "- **Underbark Project:** %s/projects/%s\n", strings.TrimRight(publicURL, "/"), project.ID)
 	}
 	b.WriteString("\n### Addressed Vulnerabilities\n\n")
 	appendFindingsMarkdownTable(&b, findings)
 	appendPRCommandsFooter(&b)
-	b.WriteString("\n---\n*Opened by HEXU security automation (`automerge` is permanently disabled by policy).*")
+	b.WriteString("\n---\n*Opened by Underbark security automation (`automerge` is permanently disabled by policy).*")
 	return b.String()
 }
 
 func appendPRCommandsFooter(b *strings.Builder) {
 	b.WriteString(`
 <details>
-<summary>HEXU commands and options</summary>
+<summary>Underbark commands and options</summary>
 
-You can trigger HEXU actions by commenting on this PR (repository write access required):
+You can trigger Underbark actions by commenting on this PR (repository write access required):
 - ` + "`@hexu rebase`" + ` will rebase/recreate this PR against the base branch
 - ` + "`@hexu close`" + ` will close this PR and delete the branch
 - ` + "`@hexu ignore`" + ` (maintain access) will defer the tracked advisories for 90 days as OpenVEX ` + "`affected`" + ` (risk accepted) and close this PR
@@ -2879,10 +2879,10 @@ func buildGroupedSecurityPRBody(
 ) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "<!-- hexu:pr-key:%s -->\n", dedupKey)
-	fmt.Fprintf(&b, "## HEXU Grouped Security Update: `%s` (%d packages)\n\n", label, len(patched))
+	fmt.Fprintf(&b, "## Underbark Grouped Security Update: `%s` (%d packages)\n\n", label, len(patched))
 	fmt.Fprintf(&b, "- **Repository:** `%s`\n", project.RepoFullName)
 	if publicURL != "" {
-		fmt.Fprintf(&b, "- **HEXU Project:** %s/projects/%s\n", strings.TrimRight(publicURL, "/"), project.ID)
+		fmt.Fprintf(&b, "- **Underbark Project:** %s/projects/%s\n", strings.TrimRight(publicURL, "/"), project.ID)
 	}
 	b.WriteString("\n### Updated Packages\n\n")
 	b.WriteString("| Package | Manifest | Upgrade | Notes |\n")
@@ -2904,16 +2904,16 @@ func buildGroupedSecurityPRBody(
 		}
 	}
 	appendPRCommandsFooter(&b)
-	b.WriteString("\n---\n*Opened by HEXU security automation (`automerge` is permanently disabled by policy).*")
+	b.WriteString("\n---\n*Opened by Underbark security automation (`automerge` is permanently disabled by policy).*")
 	return b.String()
 }
 
 func buildSecurityIssueBody(publicURL string, project store.Project, dedupKey string, findings []store.PortfolioFinding) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "<!-- hexu:issue-key:%s -->\n", dedupKey)
-	fmt.Fprintf(&b, "## HEXU Security Advisories for `%s`\n\n", project.RepoFullName)
+	fmt.Fprintf(&b, "## Underbark Security Advisories for `%s`\n\n", project.RepoFullName)
 	if publicURL != "" {
-		fmt.Fprintf(&b, "View full provenance, VEX triage, and remediation orchestration in [HEXU](%s/vulnerabilities?project=%s).\n\n",
+		fmt.Fprintf(&b, "View full provenance, VEX triage, and remediation orchestration in [Underbark](%s/vulnerabilities?project=%s).\n\n",
 			strings.TrimRight(publicURL, "/"), project.ID)
 	}
 	b.WriteString("| Severity | Advisory | Package | Fixed Version | Source | Intelligence |\n")
@@ -2940,6 +2940,6 @@ func buildSecurityIssueBody(publicURL string, project store.Project, dedupKey st
 	if len(findings) > limit {
 		fmt.Fprintf(&b, "\n*Showing top %d of %d matching findings.*\n", limit, len(findings))
 	}
-	b.WriteString("\n### Lifecycle\n- HEXU keeps this issue updated idempotently and will **auto-close** it with verification evidence once a subsequent scan confirms these findings are resolved.\n")
+	b.WriteString("\n### Lifecycle\n- Underbark keeps this issue updated idempotently and will **auto-close** it with verification evidence once a subsequent scan confirms these findings are resolved.\n")
 	return b.String()
 }

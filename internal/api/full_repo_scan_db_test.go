@@ -144,7 +144,7 @@ func TestFullRepositoryArchiveAndGitHubTarballScansDB(t *testing.T) {
 
 	appRow, err := st.PutGitHubApp(ctx, store.GitHubApp{
 		OrgID: user.OrgID, AppID: 88801, Slug: "hexu-full-" + uuid.NewString()[:6],
-		Name: "HEXU FullRepo Test", PEMCiphertext: pemCT, PEMNonce: pemNonce,
+		Name: "Underbark FullRepo Test", PEMCiphertext: pemCT, PEMNonce: pemNonce,
 		SecretCiphertext: secCT, SecretNonce: secNonce, HTMLURL: mockGH.URL, CreatedBy: user.ID,
 	})
 	if err != nil {

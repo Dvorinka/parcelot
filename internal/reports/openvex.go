@@ -44,7 +44,7 @@ type OpenVEXSubcomponent struct {
 	Identifiers map[string]string `json:"identifiers"`
 }
 
-// OpenVEXProduct binds an OpenVEX statement to one HEXU project and package PURL.
+// OpenVEXProduct binds an OpenVEX statement to one Underbark project and package PURL.
 type OpenVEXProduct struct {
 	ID            string                `json:"@id"`
 	Subcomponents []OpenVEXSubcomponent `json:"subcomponents"`
@@ -178,11 +178,11 @@ func OpenVEX(project store.Project, assessments []store.FindingAssessment, inclu
 	doc := OpenVEXDocument{
 		Context:    OpenVEXContext,
 		ID:         "https://hexu.local/openvex/" + project.ID.String() + "/" + digest[:16],
-		Author:     "HEXU 0.1.0",
+		Author:     "Underbark 0.1.0",
 		Role:       "control-plane",
 		Timestamp:  docTimestamp.Format(time.RFC3339),
 		Version:    1,
-		Tooling:    "HEXU/0.1.0",
+		Tooling:    "Underbark/0.1.0",
 		Statements: statements,
 	}
 	encoded, err := json.MarshalIndent(doc, "", "  ")

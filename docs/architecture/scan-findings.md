@@ -6,7 +6,7 @@ Date: 2026-12-04. Status: implemented and runtime-verified for the `dependency-v
 
 - `scan_evidence` — one row per succeeded scan run: `scan_type`, normalized `schema`, `normalized_sha256` (the artifact digest the rows were derived from), exact `package_count` / `finding_count`, `truncated`, `warnings`, `finished_at`.
 - `scan_packages` — every package row in the normalized output, including zero-vulnerability packages (this is why the adapter uses `--all-packages`). Unique per `(run, purl, source_path)`.
-- `scan_findings` — one row per `(run, package_purl, vulnerability_id, source_path)` with aliases, summary, severity string as reported, published/modified, fixed versions, group ids, the optional `called` analysis flag, compact affected-range evidence, and HEXU's independent `range_evaluation` verdict.
+- `scan_findings` — one row per `(run, package_purl, vulnerability_id, source_path)` with aliases, summary, severity string as reported, published/modified, fixed versions, group ids, the optional `called` analysis flag, compact affected-range evidence, and Underbark's independent `range_evaluation` verdict.
 
 All three cascade from the scan run/org/project. Rows are never updated.
 
@@ -43,17 +43,17 @@ No cross-run merging exists either. Each endpoint names the exact run that produ
 
 ## Severity provenance (`migrations/0041_finding_severity_source.sql`)
 
-`scan_findings.severity_source` records where a finding's severity came from, so a rating HEXU derived is never presented as one an advisory database published. The CI-ingest and quick-scan OSV client (`internal/ciscan`) resolves each advisory in this order and stops at the first answer:
+`scan_findings.severity_source` records where a finding's severity came from, so a rating Underbark derived is never presented as one an advisory database published. The CI-ingest and quick-scan OSV client (`internal/ciscan`) resolves each advisory in this order and stops at the first answer:
 
 | `severity_source` | Meaning |
 | --- | --- |
-| `malicious_package` | An OSV malicious-package report (`MAL-`). These carry no rating; HEXU rates them `CRITICAL` because installing one is already a compromise. |
+| `malicious_package` | An OSV malicious-package report (`MAL-`). These carry no rating; Underbark rates them `CRITICAL` because installing one is already a compromise. |
 | `advisory` | The advisory's own `database_specific.severity` (GitHub-reviewed rating). |
 | `cvss` | Highest rating from the advisory's CVSS vectors: CVSS 3.x and 4.0 are scored exactly (4.0 with FIRST's macrovector method), and CVSS 2 vectors are not rated. |
 | `affected` | Highest rating from per-package `affected[].database_specific`/`ecosystem_specific` severity. |
 | `alias` | The advisory had no rating, but an alias (for example the GHSA twin of a RustSec or Go advisory) did. |
 | `informational` | An informational advisory (for example "unmaintained"), rated `LOW`. |
-| `estimated_category` | No upstream rating exists; HEXU estimated one from the RustSec category. `code-execution`, `memory-corruption`, and `privilege-escalation` map to `HIGH`; `crypto-failure`, `denial-of-service`, `file-disclosure`, `format-injection`, `memory-exposure`, and `thread-safety` map to `MEDIUM`. An estimate is never `CRITICAL`. |
+| `estimated_category` | No upstream rating exists; Underbark estimated one from the RustSec category. `code-execution`, `memory-corruption`, and `privilege-escalation` map to `HIGH`; `crypto-failure`, `denial-of-service`, `file-disclosure`, `format-injection`, `memory-exposure`, and `thread-safety` map to `MEDIUM`. An estimate is never `CRITICAL`. |
 | `''` (empty) | Unclassified: `UNKNOWN` severity, or a row from a path that does not record provenance (the isolated-worker adapter and rows persisted before 0041). |
 
 When alias deduplication merges two advisories for the same package, an upstream rating always wins over an estimate, then the higher rating wins. Clients receive the value as `severity_source` on scan and portfolio findings; the web UI marks estimates with "est." and a tooltip. `UNKNOWN` now means that no advisory source rates the vulnerability and no category estimate applies.
@@ -66,7 +66,7 @@ Each portfolio finding (`GET /api/v1/findings`, `/findings/packages`, `/findings
 | --- | --- | --- |
 | `runtime` | any of `runtime`, `prod`, `optional`, `peer` | Ships with the application. Optional and peer dependencies install alongside runtime code, so they count. |
 | `development` | only `development`, `dev`, `test`, or `build` | Used to develop, test, or build the project; never shipped. |
-| `unknown` | none, or any `unknown` group | The lockfile records no scope, so HEXU does not claim either way. |
+| `unknown` | none, or any `unknown` group | The lockfile records no scope, so Underbark does not claim either way. |
 
 The class comes from the scan package with the same run, PURL, and source path; it is computed at read time, so it needs no migration and applies to existing scans. `exposure=runtime|development|unknown` filters all three endpoints, their summaries count `exposure_runtime`, `exposure_development`, and `exposure_unknown`, the CSV export appends an `exposure` column, and the MCP portfolio tools accept an `exposure` argument. The vulnerabilities page has a dependency-scope select and tags development-only packages "dev only".
 
@@ -74,7 +74,7 @@ A `development` finding is still a real vulnerability in the repository, for exa
 
 ### Scope for yarn.lock and Cargo.lock
 
-Lockfiles such as `package-lock.json`, `pnpm-lock.yaml`, `bun.lock`, and `Pipfile.lock` record each package's scope. `yarn.lock` and `Cargo.lock` do not, so their parsers alone would call every yarn package `runtime` and every Cargo package `unknown`. HEXU derives their scope from the lockfile's dependency graph and the manifests that declare its roots (`internal/deps/lockscope.go`):
+Lockfiles such as `package-lock.json`, `pnpm-lock.yaml`, `bun.lock`, and `Pipfile.lock` record each package's scope. `yarn.lock` and `Cargo.lock` do not, so their parsers alone would call every yarn package `runtime` and every Cargo package `unknown`. Underbark derives their scope from the lockfile's dependency graph and the manifests that declare its roots (`internal/deps/lockscope.go`):
 
 - **yarn.lock** (classic v1 and Berry): roots come from the `package.json` beside the lockfile and from workspace `package.json` files its `workspaces` patterns include. `dependencies` are runtime, `optionalDependencies` optional, `peerDependencies` peer, and `devDependencies` development.
 - **Cargo.lock**: workspace and path crates are the roots. Each crate's `Cargo.toml` says whether a direct dependency is normal, build, or dev, including target-specific tables and renamed dependencies. A dependency the manifest does not list is treated as runtime.
@@ -88,7 +88,7 @@ Secret- and misconfiguration-detection evidence is intentionally **not** forced 
 
 `scan_observations` stores rule id, kind, category, title, severity, source path, line range, scanner-native offset, and `redacted_match`. `scan_evidence.package_count` is zero and `finding_count` is the observation count because the terminal-result summary has no separate observation field. Rows are inserted atomically with the run's terminal evidence exactly like package findings. Ingestion validates schema, scan type, input scope, counts, uniqueness, bounded NUL-free text, sane lines/offsets, and explicit redaction evidence.
 
-Redaction is defense in depth. The worker removes Trivy line-context objects and canonicalizes every match to `[redacted]` before upload; the raw artifact schema is `trivy-json/v2-secret-redacted`. The API additionally rejects observation matches with no explicit redaction marker. HEXU never indexes raw secret bytes. Location evidence is intended to support rotation/revocation; it is not a credential value store.
+Redaction is defense in depth. The worker removes Trivy line-context objects and canonicalizes every match to `[redacted]` before upload; the raw artifact schema is `trivy-json/v2-secret-redacted`. The API additionally rejects observation matches with no explicit redaction marker. Underbark never indexes raw secret bytes. Location evidence is intended to support rotation/revocation; it is not a credential value store.
 
 Read API: `GET /api/v1/scan-requests/:id/observations?limit&offset` returns the evidence record plus a deterministic observation page for the exact run. There is no cross-run aggregation, project-level secret state, suppression/triage, or scan-to-scan observation diff yet.
 
@@ -105,18 +105,18 @@ Pagination follows the inventory API (`limit` 1–500, default 200). Order is de
 Migration `0013_scan_finding_range_evidence.sql` persists two queryable projections of normalized OSV evidence:
 
 - `affected_ranges` preserves the compact range events (`introduced`, `fixed`, `last_affected`, `limit`) for affected entries matching the scanned package name and ecosystem. Potentially huge explicit `versions` lists stay in the immutable raw/normalized artifacts rather than being copied wholesale into relational rows.
-- `range_evaluation` is HEXU's independent verdict. `confirmed_declared_version` means the exact scanned version was explicitly enumerated; `confirmed_semver_range` and `not_affected_semver_range` result from applying the OSV evaluation algorithm to SEMVER events with `golang.org/x/mod/semver` precedence. `confirmed_ecosystem_range` and `not_affected_ecosystem_range` apply the same algorithm to ECOSYSTEM events with the ecosystem's own version ordering: PEP 440 for PyPI, Maven's version order, and the RubyGems, Packagist, NuGet and other orderings implemented by `github.com/google/osv-scalibr/semantic`, the comparators osv-scanner uses. GIT ranges, ecosystems without a known ordering, and versions that ordering rejects produce explicit `unaudited_*` verdicts, never a fabricated clean/vulnerable answer.
+- `range_evaluation` is Underbark's independent verdict. `confirmed_declared_version` means the exact scanned version was explicitly enumerated; `confirmed_semver_range` and `not_affected_semver_range` result from applying the OSV evaluation algorithm to SEMVER events with `golang.org/x/mod/semver` precedence. `confirmed_ecosystem_range` and `not_affected_ecosystem_range` apply the same algorithm to ECOSYSTEM events with the ecosystem's own version ordering: PEP 440 for PyPI, Maven's version order, and the RubyGems, Packagist, NuGet and other orderings implemented by `github.com/google/osv-scalibr/semantic`, the comparators osv-scanner uses. GIT ranges, ecosystems without a known ordering, and versions that ordering rejects produce explicit `unaudited_*` verdicts, never a fabricated clean/vulnerable answer.
 
 The scanner adapter still decides which OSV entries it reports. This lane independently explains whether the scanned version lies inside the range evidence attached to those entries; it does not infer new vulnerabilities for packages OSV omitted.
 
-The same evaluator (`evidence.EvaluateAffected`) runs on every path: worker OSV-Scanner adapters, control-plane quick scans, and the `hexu ci` client. When alias records disagree, the strongest verdict and its ranges are kept. CI uploads keep a client verdict only if it is one HEXU defines; anything else is stored as `unaudited_no_range_evidence`.
+The same evaluator (`evidence.EvaluateAffected`) runs on every path: worker OSV-Scanner adapters, control-plane quick scans, and the `hexu ci` client. When alias records disagree, the strongest verdict and its ranges are kept. CI uploads keep a client verdict only if it is one Underbark defines; anything else is stored as `unaudited_no_range_evidence`.
 
 ## Execution labels
 
 Scans that did not run in an isolated worker say so in their isolation record instead of claiming the worker contract:
 
-- Quick scans: `network_policy: control-plane-in-process`, `credential_mode: control-plane`, egress limited to the OSV API host. The engine digest covers the HEXU build, commit, OSV endpoint, and normalized schema.
-- CI uploads: `network_policy: client-attested`, `credential_mode: client-attested`. HEXU enforces only the upload size; the scan itself ran on the client's runner.
+- Quick scans: `network_policy: control-plane-in-process`, `credential_mode: control-plane`, egress limited to the OSV API host. The engine digest covers the Underbark build, commit, OSV endpoint, and normalized schema.
+- CI uploads: `network_policy: client-attested`, `credential_mode: client-attested`. Underbark enforces only the upload size; the scan itself ran on the client's runner.
 
 Scan requests cannot select these labels: the worker contract validator rejects them.
 

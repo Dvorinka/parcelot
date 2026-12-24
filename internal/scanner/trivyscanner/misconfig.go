@@ -140,7 +140,7 @@ func NormalizeMisconfigurationsWithScope(raw []byte, inputScope string) (evidenc
 	}
 	warnings := []string{}
 	if inputScope != evidence.InputScopeFullRepository {
-		warnings = append(warnings, "misconfiguration scan coverage is limited to recognized Dockerfile, Terraform, Kubernetes, and CloudFormation inputs materialized by HEXU; it is not whole-repository IaC coverage")
+		warnings = append(warnings, "misconfiguration scan coverage is limited to recognized Dockerfile, Terraform, Kubernetes, and CloudFormation inputs materialized by Underbark; it is not whole-repository IaC coverage")
 	}
 	out := evidence.NormalizedObservations{
 		Schema: evidence.ObservationsSchema, ScanType: string(scancontract.ScanMisconfiguration),

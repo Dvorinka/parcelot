@@ -1,4 +1,4 @@
-# HEXU visual system
+# Underbark visual system
 
 Date: 2026-12-15. Status: implemented in `apps/web` (`src/index.css`,
 `src/components/ui.tsx`, `src/components/telemetry.tsx`), with Wave 4
@@ -6,7 +6,7 @@ additions tracked below.
 
 ## Direction
 
-HEXU uses an information-dense control-plane visual system - "Quiet
+Underbark uses an information-dense control-plane visual system - "Quiet
 Precision": layered `paper` (light) and `ink` (dark) surfaces, whisper-quiet
 hairline borders, crisp typographic hierarchy, dot+text semantic indicators
 (no pill soup), and zero gradients, glows, emojis, or synthetic data.

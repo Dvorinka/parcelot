@@ -173,7 +173,7 @@ func (s *Server) prepareDestination(req destinationRequest, withSecret bool) (st
 		return d, "", err
 	}
 	d.URL = redactedURL(d.URL)
-	// Generic and the Wave 6A adapters carry an optional HEXU signing secret
+	// Generic and the Wave 6A adapters carry an optional Underbark signing secret
 	// (generic requires one per the database CHECK); slack/email never do.
 	if withSecret && d.PayloadMode != notifications.ModeSlack {
 		secret, err := newSigningSecret()

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live end-to-end verification for HEXU's sanitized full-repository archive
+"""Live end-to-end verification for Underbark's sanitized full-repository archive
 scanning (Trivy secret detection and arbitrary-path IaC misconfiguration detection
 inside bubblewrap isolation)."""
 

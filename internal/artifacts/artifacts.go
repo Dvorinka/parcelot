@@ -1,4 +1,4 @@
-// Package artifacts implements HEXU's verified control-plane and S3-compatible
+// Package artifacts implements Underbark's verified control-plane and S3-compatible
 // object-store artifact byte plane. PostgreSQL stores references only; immutable
 // bytes live under a local root, an S3-compatible bucket, or both during
 // zero-downtime migration.
@@ -62,7 +62,7 @@ type BackendStatus struct {
 	ObjectStorePathStyle bool
 }
 
-// Store is HEXU's multi-backend artifact byte store. It is safe for concurrent use.
+// Store is Underbark's multi-backend artifact byte store. It is safe for concurrent use.
 type Store struct {
 	defaultStorage string
 	root           *os.Root

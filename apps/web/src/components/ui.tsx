@@ -11,7 +11,8 @@ import {
 } from "react";
 import { Link } from "react-router-dom";
 import { Skeleton } from "boneyard-js/react";
-import { Check, Copy, Inbox, X } from "lucide-react";
+import { Check, Copy, X } from "lucide-react";
+import { Mandu } from "./brand";
 
 export type ThemeMode = "paper" | "ink";
 
@@ -24,7 +25,7 @@ export function useTheme(): [ThemeMode, () => void] {
 		document.documentElement.dataset.theme = next;
 		localStorage.setItem("hexu-theme", next);
 		const meta = document.querySelector('meta[name="theme-color"]');
-		if (meta) meta.setAttribute("content", next === "ink" ? "#09090b" : "#fafafa");
+		if (meta) meta.setAttribute("content", next === "ink" ? "#1d1522" : "#edf0ea");
 		setTheme(next);
 	};
 	return [theme, toggle];
@@ -340,9 +341,13 @@ export function EmptyState({
 }) {
 	return (
 		<div className="empty">
-			<span className="empty-icon" aria-hidden>
-				{icon ?? <Inbox size={18} strokeWidth={1.6} />}
-			</span>
+			{icon ? (
+				<span className="empty-icon" aria-hidden>
+					{icon}
+				</span>
+			) : (
+				<Mandu pose="asleep" size={104} />
+			)}
 			<b>{title}</b>
 			{hint && <p>{hint}</p>}
 			{action}

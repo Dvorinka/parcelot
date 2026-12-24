@@ -77,7 +77,7 @@ type renovatePackageDep struct {
 }
 
 // ParseRenovatePlanReport parses a Renovate file report JSON document into a validated
-// HEXU plan artifact and deterministic SHA-256 plan digest.
+// Underbark plan artifact and deterministic SHA-256 plan digest.
 func ParseRenovatePlanReport(raw []byte, grouping updatecontract.GroupingPolicy, extraWarnings []string) (updatecontract.PlanArtifact, string, error) {
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return updatecontract.PlanArtifact{}, "", fmt.Errorf("renovate plan report is empty")

@@ -1,6 +1,6 @@
-# HEXU visual identity
+# Underbark visual identity
 
-HEXU is a control plane for dependency evidence. The identity should feel
+Underbark is a control plane for dependency evidence. The identity should feel
 mechanical, exact, and calm — closer to a precision instrument than to a
 security badge.
 
@@ -37,7 +37,7 @@ they are not decoration.
 
 IBM Plex Sans is the interface typeface. IBM Plex Mono is used for identifiers,
 versions, digests, endpoint paths, evidence metadata, and compact operational
-values. Do not substitute a geometric startup font; HEXU should read as an
+values. Do not substitute a geometric startup font; Underbark should read as an
 operator console, not a landing-page template.
 
 ## Interface principles

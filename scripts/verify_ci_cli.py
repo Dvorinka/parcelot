@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end verification for HEXU's dual-mode CI/CD CLI, standalone OSV/secrets/
+"""End-to-end verification for Underbark's dual-mode CI/CD CLI, standalone OSV/secrets/
 misconfig/SARIF/SBOM/VEX/baseline execution, browser device auth, and /api/v1/ci/ingest."""
 
 import atexit
@@ -257,7 +257,7 @@ assert cdx["bomFormat"] == "CycloneDX"
 assert any(c.get("purl") == "pkg:npm/lodash@4.17.20" for c in cdx["components"])
 with open(step_summary, "r", encoding="utf-8") as fh:
     md_text = fh.read()
-assert "HEXU Security Scan" in md_text and RAW_SECRET not in md_text
+assert "Underbark Security Scan" in md_text and RAW_SECRET not in md_text
 
 # VEX + baseline diff passes cleanly with exit code 0!
 run_cli(
@@ -392,7 +392,7 @@ upload_proc = run_cli(
     env=cli_env,
     expected=(2,),
 )
-assert "HEXU dashboard:" in upload_proc.stderr and RAW_SECRET not in upload_proc.stdout and RAW_SECRET not in upload_proc.stderr
+assert "Underbark dashboard:" in upload_proc.stderr and RAW_SECRET not in upload_proc.stdout and RAW_SECRET not in upload_proc.stderr
 
 # Verify persisted project, findings, and redacted secret observations via control-plane API.
 _, projs = call("GET", "/api/v1/projects", admin_token, expected=(200,))

@@ -1,4 +1,4 @@
-HEXU has been installed.
+Underbark has been installed.
 
   API service:  {{ include "hexu.fullname" . }}-api:{{ .Values.api.service.port }}
   Public URL:   {{ .Values.api.env.HEXU_PUBLIC_URL }}

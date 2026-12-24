@@ -1,6 +1,6 @@
 # Workers: deploying & scaling the isolated executors
 
-HEXU runs untrusted execution in three external workers. The control plane
+Underbark runs untrusted execution in three external workers. The control plane
 (`hexu-api`) never executes scanner, updater, or agent code; workers hold
 no PostgreSQL credentials and pull leases, materialization, and short-lived
 brokered credentials over HTTPS with per-pool scoped tokens.

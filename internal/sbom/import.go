@@ -85,7 +85,7 @@ type spdxImportDocument struct {
 }
 
 // ParseImport strictly validates and normalizes an uploaded CycloneDX (1.4-1.7)
-// or SPDX (2.2-2.3) JSON SBOM into HEXU's scan evidence schema without
+// or SPDX (2.2-2.3) JSON SBOM into Underbark's scan evidence schema without
 // fabricating vulnerabilities or unverified metadata.
 func ParseImport(raw []byte) (ImportedSBOM, error) {
 	if len(raw) == 0 {

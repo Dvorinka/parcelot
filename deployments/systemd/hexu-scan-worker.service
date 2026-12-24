@@ -1,5 +1,5 @@
 [Unit]
-Description=HEXU scan worker
+Description=Underbark scan worker
 After=network.target hexu-api.service
 Wants=hexu-api.service
 

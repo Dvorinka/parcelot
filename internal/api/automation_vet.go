@@ -27,7 +27,7 @@ func (b *fixTargetBlock) Error() string { return b.reason }
 
 // vetFixTarget decides whether a manifest bump of the dependency behind
 // sample to target can be proposed as a pull request. It refuses bumps whose
-// lockfile HEXU cannot regenerate, then re-checks the target against OSV and
+// lockfile Underbark cannot regenerate, then re-checks the target against OSV and
 // raises it to a version that also fixes any advisory affecting the target.
 // For Go modules the bump is allowed only when go.sum already records the
 // verified version. loadFile reads a repository file at the base branch.
@@ -40,7 +40,7 @@ func (s *Server) vetFixTarget(ctx context.Context, sample store.PortfolioFinding
 	lockfile, regenerate, stale := remediation.LockfileGate(sourcePath)
 	if stale && !goSource {
 		return "", &fixTargetBlock{http.StatusConflict, "lockfile_regeneration_required",
-			fmt.Sprintf("%s must be regenerated (`%s`) for the bump to take effect, and HEXU cannot run package managers yet", lockfile, regenerate)}
+			fmt.Sprintf("%s must be regenerated (`%s`) for the bump to take effect, and Underbark cannot run package managers yet", lockfile, regenerate)}
 	}
 	verified, block := s.verifyFixTarget(ctx, sample, target)
 	if block != nil {

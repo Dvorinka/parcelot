@@ -358,7 +358,7 @@ func FetchWithHeaders(ctx context.Context, rawURL string, maxBytes int64, header
 	if err != nil {
 		return nil, "", err
 	}
-	req.Header.Set("User-Agent", "HEXU/0.1 vulnerability-intelligence-sync")
+	req.Header.Set("User-Agent", "Underbark/0.1 vulnerability-intelligence-sync")
 	for k, v := range headers {
 		if strings.TrimSpace(k) != "" && v != "" {
 			req.Header.Set(k, v)
@@ -500,7 +500,7 @@ func FetchPaginatedGitHubAdvisories(ctx context.Context, rawURL string, maxBytes
 		if err != nil {
 			return nil, "", err
 		}
-		req.Header.Set("User-Agent", "HEXU/0.1 vulnerability-intelligence-sync")
+		req.Header.Set("User-Agent", "Underbark/0.1 vulnerability-intelligence-sync")
 		for k, v := range headers {
 			if strings.TrimSpace(k) != "" && v != "" {
 				req.Header.Set(k, v)

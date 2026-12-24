@@ -18,7 +18,7 @@ import (
 	"github.com/dvorinka/hexu/internal/telemetry"
 )
 
-// Client communicates with HEXU's /api/v1/agent-worker routes with zero DB access.
+// Client communicates with Underbark's /api/v1/agent-worker routes with zero DB access.
 type Client struct {
 	base  string
 	token string
@@ -166,7 +166,7 @@ func (c *Client) RevokeCredential(ctx context.Context, runID uuid.UUID) error {
 	return c.do(ctx, http.MethodPost, "/api/v1/agent-worker/runs/"+runID.String()+"/credentials/revoke", nil, nil, http.StatusOK, &response)
 }
 
-// Complete posts the terminal propose or apply result envelope to HEXU.
+// Complete posts the terminal propose or apply result envelope to Underbark.
 func (c *Client) Complete(ctx context.Context, result agentcontract.ResultEnvelope) error {
 	body, err := json.Marshal(result)
 	if err != nil {

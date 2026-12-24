@@ -331,7 +331,7 @@ export function IntegrationsPage() {
 									onChange={(e) => setSharedAppMode(e.target.checked)}
 								/>
 								<span>
-									Shared multi-org mode (create a public GitHub App reusable across HEXU
+									Shared multi-org mode (create a public GitHub App reusable across Underbark
 									organizations)
 								</span>
 							</label>
@@ -398,7 +398,9 @@ export function IntegrationsPage() {
 													disabled={removeGitHubApp.isPending}
 													onClick={() => {
 														if (
-															window.confirm(`Remove GitHub App "${a.name || a.slug}" from HEXU?`)
+															window.confirm(
+																`Remove GitHub App "${a.name || a.slug}" from Underbark?`,
+															)
 														) {
 															removeGitHubApp.mutate(a.id);
 														}

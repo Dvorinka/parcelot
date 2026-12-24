@@ -1,113 +1,124 @@
 @import "tailwindcss";
 
 /*
- * HEXU "Quiet Precision" design system.
- * Clean gallery-light (paper) & rich obsidian (ink) surfaces, whisper-quiet hairline
- * borders, crisp typographic hierarchy, dot+text semantic indicators (zero pill soup).
+ * Underbark "Peel" design system. Spec: docs/product/visual-system.md.
+ * paper = lichen light, ink = vest plum. `.on-vest` surfaces stay plum in both.
  */
 
 :root,
 [data-theme="paper"] {
 	color-scheme: light;
-	--bg: #f7f5f1;
-	--surface: #ffffff;
-	--surface-2: #f3f0ea;
-	--surface-3: #e9e4db;
-	--surface-elev: #ffffff;
-	--surface-well: #f6f3ee;
-	--edge-light: inset 0 1px 0 rgb(255 255 255 / 0.65);
-	--line: rgb(15 23 42 / 0.08);
-	--line-2: rgb(15 23 42 / 0.14);
-	--text: #0f1115;
-	--text-2: #525866;
-	--text-3: #868c98;
-	--accent: #2563eb;
-	--accent-soft: rgb(37 99 235 / 0.09);
-	--signal: #0891b2;
-	--signal-soft: rgb(8 145 178 / 0.09);
-	--primary: #18181b;
-	--primary-hover: #27272a;
-	--primary-ink: #ffffff;
-	--ok: #15803d;
-	--ok-soft: rgb(21 128 61 / 0.09);
-	--warn: #b45309;
-	--warn-soft: rgb(180 83 9 / 0.09);
-	--err: #dc2626;
-	--err-soft: rgb(220 38 38 / 0.09);
-	--live: #2563eb;
-	--live-soft: rgb(37 99 235 / 0.09);
-	--sev-critical: #dc2626;
-	--sev-high: #ea580c;
-	--sev-high-soft: rgb(234 88 12 / 0.09);
-	--sev-medium: #d97706;
-	--sev-low: #2563eb;
-	--sev-unknown: #71717a;
-	--shadow-sm:
-		0 1px 2px rgb(28 25 23 / 0.05), 0 1px 0 rgb(255 255 255 / 0.7) inset,
-		0 6px 16px -10px rgb(28 25 23 / 0.14);
-	--shadow-md:
-		0 2px 4px rgb(28 25 23 / 0.05), 0 14px 36px -12px rgb(28 25 23 / 0.18),
-		0 1px 0 rgb(255 255 255 / 0.7) inset;
-	--shadow-hover:
-		0 2px 6px rgb(28 25 23 / 0.06), 0 16px 32px -14px rgb(28 25 23 / 0.2),
-		0 1px 0 rgb(255 255 255 / 0.8) inset;
-	--topbar: rgb(247 245 241 / 0.86);
+	--bg: #edf0ea;
+	--surface: #fbfcf9;
+	--surface-2: #e9ede5;
+	--surface-3: #dbe1d6;
+	--surface-elev: #fbfcf9;
+	--surface-well: #f3f5f0;
+	--edge-light: inset 0 0 0 transparent;
+	--line: rgb(42 30 50 / 0.1);
+	--line-2: rgb(42 30 50 / 0.2);
+	--text: #211827;
+	--text-2: #594f60;
+	--text-3: #72687a;
+	--accent: #0b6b5f;
+	--accent-soft: rgb(11 107 95 / 0.1);
+	--signal: #2c62ad;
+	--signal-soft: rgb(44 98 173 / 0.1);
+	--primary: #f0c66b;
+	--primary-hover: #e8b850;
+	--primary-ink: #211827;
+	--ok: #2f7336;
+	--ok-soft: rgb(47 115 54 / 0.1);
+	--warn: #8f5f00;
+	--warn-soft: rgb(143 95 0 / 0.11);
+	--err: #bb2143;
+	--err-soft: rgb(187 33 67 / 0.09);
+	--live: #2c62ad;
+	--live-soft: rgb(44 98 173 / 0.1);
+	--sev-critical: #bb2143;
+	--sev-high: #d9601a;
+	--sev-high-soft: rgb(217 96 26 / 0.1);
+	--sev-medium: #c99412;
+	--sev-low: #3f78c9;
+	--sev-unknown: #83798a;
+	--shadow-sm: 0 1px 2px rgb(42 30 50 / 0.06);
+	--shadow-md: 0 14px 40px -12px rgb(42 30 50 / 0.28);
+	--shadow-hover: 0 12px 28px -14px rgb(42 30 50 / 0.26);
+	--topbar: #edf0ea;
+	--vest: #3a2944;
+	--claw: #3a2944;
 }
 
-[data-theme="ink"] {
+[data-theme="ink"],
+.rail,
+.trunk-hero,
+.login-scene {
 	color-scheme: dark;
-	--bg: #08090c;
-	--surface: #121317;
-	--surface-2: #1a1c21;
-	--surface-3: #262932;
-	--surface-elev: #171920;
-	--surface-well: #0d0f13;
-	--edge-light: inset 0 1px 0 rgb(255 255 255 / 0.045);
-	--line: rgb(255 255 255 / 0.08);
-	--line-2: rgb(255 255 255 / 0.15);
-	--text: #f4f4f5;
-	--text-2: #a1a1aa;
-	--text-3: #71717a;
-	--accent: #60a5fa;
-	--accent-soft: rgb(96 165 250 / 0.12);
-	--signal: #22d3ee;
-	--signal-soft: rgb(34 211 238 / 0.12);
-	--primary: #f4f4f5;
-	--primary-hover: #ffffff;
-	--primary-ink: #09090b;
-	--ok: #4ade80;
-	--ok-soft: rgb(74 222 128 / 0.12);
-	--warn: #fbbf24;
-	--warn-soft: rgb(251 191 36 / 0.12);
-	--err: #f87171;
-	--err-soft: rgb(248 113 113 / 0.12);
-	--live: #60a5fa;
-	--live-soft: rgb(96 165 250 / 0.12);
-	--sev-critical: #f87171;
-	--sev-high: #fb923c;
-	--sev-high-soft: rgb(251 146 60 / 0.12);
-	--sev-medium: #fbbf24;
-	--sev-low: #60a5fa;
-	--sev-unknown: #71717a;
-	--shadow-sm:
-		0 1px 2px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.045),
-		0 8px 20px -12px rgb(0 0 0 / 0.65);
-	--shadow-md:
-		0 2px 6px rgb(0 0 0 / 0.5), 0 22px 44px -16px rgb(0 0 0 / 0.75),
-		inset 0 1px 0 rgb(255 255 255 / 0.045);
-	--shadow-hover:
-		0 2px 8px rgb(0 0 0 / 0.55), 0 24px 48px -16px rgb(0 0 0 / 0.8),
-		inset 0 1px 0 rgb(255 255 255 / 0.06);
-	--topbar: rgb(8 9 12 / 0.86);
+	--bg: #1d1522;
+	--surface: #281d2f;
+	--surface-2: #32253a;
+	--surface-3: #443450;
+	--surface-elev: #281d2f;
+	--surface-well: #221928;
+	--edge-light: inset 0 0 0 transparent;
+	--line: rgb(244 232 250 / 0.1);
+	--line-2: rgb(244 232 250 / 0.2);
+	--text: #f7f1e6;
+	--text-2: #c6b9cb;
+	--text-3: #9d8ea5;
+	--accent: #73d2bd;
+	--accent-soft: rgb(115 210 189 / 0.13);
+	--signal: #8db8f2;
+	--signal-soft: rgb(141 184 242 / 0.13);
+	--primary: #f0c66b;
+	--primary-hover: #f7d68a;
+	--primary-ink: #211827;
+	--ok: #8fcf7a;
+	--ok-soft: rgb(143 207 122 / 0.13);
+	--warn: #ecb949;
+	--warn-soft: rgb(236 185 73 / 0.13);
+	--err: #ff7f96;
+	--err-soft: rgb(255 127 150 / 0.13);
+	--live: #8db8f2;
+	--live-soft: rgb(141 184 242 / 0.13);
+	--sev-critical: #f2486b;
+	--sev-high: #f58642;
+	--sev-high-soft: rgb(245 134 66 / 0.14);
+	--sev-medium: #e6b93c;
+	--sev-low: #6fa3ec;
+	--sev-unknown: #9d8ea5;
+	--shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
+	--shadow-md: 0 20px 48px -14px rgb(0 0 0 / 0.7);
+	--shadow-hover: 0 18px 36px -16px rgb(0 0 0 / 0.65);
+	--topbar: #1d1522;
+	--vest: #5a4268;
+	--claw: #c6b9cb;
 }
 
 :root {
-	--font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
+	--font-display: "Bricolage Grotesque Variable", ui-sans-serif, sans-serif;
+	--font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
 	--font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
-	--r-sm: 8px;
-	--r: 12px;
-	--max: 1180px;
-	--gutter: 32px;
+	--straw: #f0c66b;
+	--straw-ink: #211827;
+	--fur: #f0c66b;
+	--fur-2: #d9a544;
+	--tongue: #e0607e;
+	--vest-solid: #3a2944;
+	--peel: linear-gradient(
+		#8a5a3c 0 9%,
+		#c27a3a 9% 17%,
+		#7f9e3f 17% 38%,
+		#2e8f7e 38% 52%,
+		#3b6fb5 52% 61%,
+		#6f57b0 61% 74%,
+		#a3437c 74% 83%,
+		#7f9e3f 83% 100%
+	);
+	--r-sm: 9px;
+	--r: 16px;
+	--max: 1240px;
+	--gutter: 36px;
 	--ease: cubic-bezier(0.23, 1, 0.32, 1);
 	--ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 	--ring: 0 0 0 3px color-mix(in srgb, var(--accent) 26%, transparent);
@@ -130,13 +141,7 @@ body {
 	margin: 0;
 	min-width: 320px;
 	overflow-x: clip;
-	background:
-		radial-gradient(
-			ellipse 90% 42% at 50% -8%,
-			color-mix(in srgb, var(--accent) 5%, transparent),
-			transparent 70%
-		),
-		var(--bg);
+	background: var(--bg);
 	color: var(--text);
 	font-family: var(--font-sans);
 	font-size: 14px;
@@ -228,29 +233,10 @@ code,
 	}
 }
 
-/* Brand mark */
-
-.tm-loop {
-	stroke: var(--text);
-}
-.tm-node {
-	fill: var(--text);
-}
-.tm-tail {
-	stroke: var(--signal);
-	fill: var(--signal);
-}
-.tm-pivot {
-	fill: var(--accent);
-}
-
 .boot {
 	min-height: 100dvh;
 	display: grid;
 	place-items: center;
-}
-.boot svg {
-	animation: breathe 1.6s var(--ease) infinite;
 }
 
 /* Shell: serene left rail + airy content column */

@@ -1,6 +1,6 @@
 # Provider connections: setup & webhooks
 
-HEXU connects to forges through `internal/provider` (`RepoClient` read
+Underbark connects to forges through `internal/provider` (`RepoClient` read
 surface for sync/inventory/archive scans; `WriteClient`-style writers for
 fix PRs, issues, comments, and commit statuses where supported) and to OCI
 registries through the dedicated OCI v2 client. All provider secrets are
@@ -10,7 +10,7 @@ signatures before processing and record durable deliveries
 (`handlers_webhook_admin.go`).
 
 General flow for every forge: **Integrations -> New connection** (or
-`POST /api/v1/connections/provider`), paste credentials, HEXU verifies
+`POST /api/v1/connections/provider`), paste credentials, Underbark verifies
 identity, sync enqueues repository discovery + inventory, and you select
 repositories. Set `HEXU_PUBLIC_URL` to the public HTTPS base URL first -
 every webhook/redirect URL below derives from it.
@@ -18,7 +18,7 @@ every webhook/redirect URL below derives from it.
 ## GitHub App (recommended for GitHub)
 
 1. Settings -> Integrations -> GitHub App -> **Create via manifest flow**
-   (per-instance app; HEXU never centralizes a shared private key).
+   (per-instance app; Underbark never centralizes a shared private key).
 2. GitHub creates the app with permissions: Contents (read; write only if
    fix PRs are enabled), Metadata (read), Pull requests (write, if
    automation), Issues (write, if automation), Commit statuses (write, if
@@ -26,7 +26,7 @@ every webhook/redirect URL below derives from it.
    issue_comment, installation, installation_repositories.
 3. Webhook URL: `https://<your-hexu>/api/v1/webhooks/github` with the
    generated webhook secret (stored sealed).
-4. Install on the account/org; HEXU reconciles installations
+4. Install on the account/org; Underbark reconciles installations
    (`POST /api/v1/github-app/reconcile`, MCP `hexu_reconcile_github_app`)
    and syncs repositories. Multiple installations per instance are
    supported; a single shared public app is also supported for
@@ -52,7 +52,7 @@ every webhook/redirect URL below derives from it.
    `HEXU_GITLAB_CLIENT_ID`/`HEXU_GITLAB_CLIENT_SECRET` for OAuth mode.
 2. Webhook: project/group webhook URL
    `https://<your-hexu>/api/v1/webhooks/gitlab`, secret token configured
-   in HEXU (verified constant-time as `X-Gitlab-Token`); enable Push,
+   in Underbark (verified constant-time as `X-Gitlab-Token`); enable Push,
    Merge request, and Comment events.
 3. Nested subgroups are handled (full group path preserved).
 4. Writes: merge requests, issues, comments, external commit statuses.
@@ -69,7 +69,7 @@ every webhook/redirect URL below derives from it.
 
 Same client and flow as Gitea (`HEXU_FORGEJO_URL`, `*_CLIENT_ID/SECRET`),
 webhook `https://<your-hexu>/api/v1/webhooks/forgejo`. Instance settings
-may need webhook delivery allowed for private networks - HEXU rejects
+may need webhook delivery allowed for private networks - Underbark rejects
 metadata/private targets per SSRF policy only for outbound notification
 destinations; inbound forge webhooks are signature-verified.
 
@@ -105,7 +105,7 @@ For container-image digest resolution and scan queueing
 1. Settings -> Registry connections -> New: registry URL (e.g.
    `https://ghcr.io`), username, secret/password/token (sealed at rest),
    `insecure_skip_verify` only for private test registries.
-2. HEXU verifies connectivity with `GET /v2/` and follows the Bearer
+2. Underbark verifies connectivity with `GET /v2/` and follows the Bearer
    challenge flow (`WWW-Authenticate: Bearer ...`) with your credentials.
 3. Resolve `repository:tag` -> immutable `sha256:` digest
    (`POST /api/v1/connections/registries/:id/resolve`). Every resolved

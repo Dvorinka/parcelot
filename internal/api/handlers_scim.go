@@ -231,7 +231,7 @@ func (s *Server) scimServiceProviderConfig(c *gin.Context) {
 		"sort":             map[string]any{"supported": false},
 		"etag":             map[string]any{"supported": false},
 		"authenticationSchemes": []any{
-			map[string]any{"type": "oauthbearertoken", "name": "OAuth Bearer Token", "description": "HEXU SCIM token (hexu_scim_...)"},
+			map[string]any{"type": "oauthbearertoken", "name": "OAuth Bearer Token", "description": "Underbark SCIM token (hexu_scim_...)"},
 		},
 		"meta": map[string]any{"resourceType": "ServiceProviderConfig", "location": "/ServiceProviderConfig"},
 	})

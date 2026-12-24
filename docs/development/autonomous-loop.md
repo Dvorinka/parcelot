@@ -1,4 +1,4 @@
-# HEXU autonomous implementation loop
+# Underbark autonomous implementation loop
 
 This document is the operating contract for scheduled and delegated agents.
 It is intentionally self-contained because T3 child threads and scheduled
@@ -10,9 +10,9 @@ runs do not inherit chat history.
 - Do not push. Create local branches and local commits only.
 - Do not create a remote, delete data, reset the database, force-push, or rewrite history.
 - No fake repository connections, scan results, dependency data, intelligence data, or dead actions.
-- KERN is a pattern source only, never a HEXU runtime dependency.
+- KERN is a pattern source only, never a Underbark runtime dependency.
 - Scanner and updater execution must be isolated from `hexu-api` before running untrusted repository or package code.
-- Keep HEXU open source and self-hostable. Paid APIs and AI providers are optional adapters only.
+- Keep Underbark open source and self-hostable. Paid APIs and AI providers are optional adapters only.
 - Every schema change uses a new goose migration. Never edit an applied migration.
 - Every commit includes `Authored By: TDvorak <info@tdvorak.dev>` above co-author trailers.
 - Never commit secrets, tokens, cookies, or real private repository content.
@@ -68,7 +68,7 @@ repository.
 
 ## Visual identity doctrine
 
-HEXU is not a KERN reskin. Its interface should feel like a precision control
+Underbark is not a KERN reskin. Its interface should feel like a precision control
 room for software supply chains: dense enough for operators, calm enough for
 long triage sessions, and visually tied to torque, rotation, dependency graphs,
 and controlled mechanical force. Do not use generic SaaS-purple gradients,

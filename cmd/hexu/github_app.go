@@ -102,7 +102,7 @@ func runGitHubApp(args []string) error {
 }
 
 func githubAppUsage() {
-	fmt.Print(`hexu github-app - Manage HEXU GitHub App registration, installations, and sync
+	fmt.Print(`hexu github-app - Manage Underbark GitHub App registration, installations, and sync
 
 Usage:
   hexu github-app status [--profile p] [--url u] [--json]
@@ -117,7 +117,7 @@ Usage:
         --webhook-secret-file PATH  Optional file containing webhook secret (or HEXU_GITHUB_WEBHOOK_SECRET)
         --client-id ID              Optional GitHub App OAuth Client ID (required for --shared)
         --client-secret-file PATH   Optional file containing GitHub App OAuth Client Secret (required for --shared)
-        --shared                    Share this public GitHub App across organizations on this HEXU instance
+        --shared                    Share this public GitHub App across organizations on this Underbark instance
         --public                    Mark GitHub App as public
         --slug SLUG                 Optional GitHub App slug override
         --name NAME                 Optional GitHub App display name override
@@ -237,7 +237,7 @@ func runGitHubAppStatus(args []string) error {
 	fs := flag.NewFlagSet("github-app status", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	profileFlag := fs.String("profile", "", "profile name in config.json")
-	urlFlag := fs.String("url", "", "HEXU control-plane base URL")
+	urlFlag := fs.String("url", "", "Underbark control-plane base URL")
 	jsonOut := fs.Bool("json", false, "emit JSON output")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -259,7 +259,7 @@ func runGitHubAppConnect(args []string) error {
 	fs := flag.NewFlagSet("github-app connect", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	profileFlag := fs.String("profile", "", "profile name in config.json")
-	urlFlag := fs.String("url", "", "HEXU control-plane base URL")
+	urlFlag := fs.String("url", "", "Underbark control-plane base URL")
 	appIDFlag := fs.Int64("app-id", 0, "GitHub App numeric ID")
 	pemFileFlag := fs.String("pem-file", "", "path to GitHub App RSA private key PEM file")
 	secretFileFlag := fs.String("webhook-secret-file", "", "path to file containing GitHub App webhook secret")
@@ -457,7 +457,7 @@ func runGitHubAppReconcile(args []string) error {
 	fs := flag.NewFlagSet("github-app reconcile", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	profileFlag := fs.String("profile", "", "profile name in config.json")
-	urlFlag := fs.String("url", "", "HEXU control-plane base URL")
+	urlFlag := fs.String("url", "", "Underbark control-plane base URL")
 	appIDFlag := fs.String("app-id", "", "optional GitHub App UUID")
 	noSync := fs.Bool("no-sync", false, "refresh metadata and installations without queueing repository sync")
 	jsonOut := fs.Bool("json", false, "emit JSON output")
@@ -488,7 +488,7 @@ func runGitHubAppSync(args []string) error {
 	fs := flag.NewFlagSet("github-app sync", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	profileFlag := fs.String("profile", "", "profile name in config.json")
-	urlFlag := fs.String("url", "", "HEXU control-plane base URL")
+	urlFlag := fs.String("url", "", "Underbark control-plane base URL")
 	jsonOut := fs.Bool("json", false, "emit JSON output")
 	if err := fs.Parse(flagArgs); err != nil {
 		return err
@@ -543,7 +543,7 @@ func runGitHubAppDisconnect(args []string) error {
 	fs := flag.NewFlagSet("github-app disconnect", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	profileFlag := fs.String("profile", "", "profile name in config.json")
-	urlFlag := fs.String("url", "", "HEXU control-plane base URL")
+	urlFlag := fs.String("url", "", "Underbark control-plane base URL")
 	jsonOut := fs.Bool("json", false, "emit JSON output")
 	if err := fs.Parse(flagArgs); err != nil {
 		return err

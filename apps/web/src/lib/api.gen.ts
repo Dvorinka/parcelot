@@ -1733,7 +1733,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List tracked GitHub security pull requests and advisory tracking issues managed by HEXU. */
+        /** @description List tracked GitHub security pull requests and advisory tracking issues managed by Underbark. */
         get: operations["listAutomationItems"];
         put?: never;
         post?: never;
@@ -1752,7 +1752,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Synchronize open GitHub PR/Issue states and auto-close resolved HEXU PRs and tracking issues after verification scans. */
+        /** @description Synchronize open GitHub PR/Issue states and auto-close resolved Underbark PRs and tracking issues after verification scans. */
         post: operations["syncAutomationItems"];
         delete?: never;
         options?: never;
@@ -2232,7 +2232,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Publish the latest policy evaluation verdict for a commit as a native GitHub Check Run (or a commit status on GitLab/Gitea/Forgejo), optionally commenting on a pull/merge request. Confidential-disclosure projects (public repositories by default) receive only the neutral verdict plus a link back to HEXU; violation detail never leaves HEXU. Read-only providers return 409 provider_write_unsupported. Set pr_gate_enabled to opt the project into automatic gating on CI ingest. */
+        /** @description Publish the latest policy evaluation verdict for a commit as a native GitHub Check Run (or a commit status on GitLab/Gitea/Forgejo), optionally commenting on a pull/merge request. Confidential-disclosure projects (public repositories by default) receive only the neutral verdict plus a link back to Underbark; violation detail never leaves Underbark. Read-only providers return 409 provider_write_unsupported. Set pr_gate_enabled to opt the project into automatic gating on CI ingest. */
         post: operations["publishProjectGate"];
         delete?: never;
         options?: never;
@@ -6421,12 +6421,12 @@ export interface components {
             scan_url: string;
         };
         /**
-         * @description Where the severity came from. advisory is the advisory database's own rating, cvss is computed from a CVSS vector, affected is a per-package rating, alias is taken from an alias record, and informational marks notices (unmaintained, unsound) ranked LOW. estimated_category is HEXU's estimate from the RustSec category when no upstream rating exists; it never claims CRITICAL. malicious_package is HEXU's CRITICAL rating for OSV malicious-package reports (MAL-), which carry none. Empty means no rating exists or the finding predates source tracking.
+         * @description Where the severity came from. advisory is the advisory database's own rating, cvss is computed from a CVSS vector, affected is a per-package rating, alias is taken from an alias record, and informational marks notices (unmaintained, unsound) ranked LOW. estimated_category is Underbark's estimate from the RustSec category when no upstream rating exists; it never claims CRITICAL. malicious_package is Underbark's CRITICAL rating for OSV malicious-package reports (MAL-), which carry none. Empty means no rating exists or the finding predates source tracking.
          * @enum {string}
          */
         SeveritySource: "" | "advisory" | "cvss" | "affected" | "alias" | "informational" | "estimated_category" | "malicious_package";
         /**
-         * @description How the vulnerable package is used, from its scan package's dependency groups. runtime means it ships with the application (runtime, optional, or peer dependency). development means every group is development, test, or build. unknown means the scan recorded no groups or an unknown group, so HEXU does not claim either.
+         * @description How the vulnerable package is used, from its scan package's dependency groups. runtime means it ships with the application (runtime, optional, or peer dependency). development means every group is development, test, or build. unknown means the scan recorded no groups or an unknown group, so Underbark does not claim either.
          * @enum {string}
          */
         Exposure: "runtime" | "development" | "unknown";
@@ -6642,7 +6642,7 @@ export interface components {
             disclosure?: components["schemas"]["AutomationDisclosure"];
         };
         /**
-         * @description How much vulnerability detail HEXU writes to GitHub. confidential opens fix PRs that read as dependency bumps (no advisory IDs, severities, KEV or EPSS, or security labels) and opens no tracking issues; open HEXU issues are rewritten and closed. public writes full detail. auto (default) is confidential for public repositories and public for private ones.
+         * @description How much vulnerability detail Underbark writes to GitHub. confidential opens fix PRs that read as dependency bumps (no advisory IDs, severities, KEV or EPSS, or security labels) and opens no tracking issues; open Underbark issues are rewritten and closed. public writes full detail. auto (default) is confidential for public repositories and public for private ones.
          * @enum {string}
          */
         AutomationDisclosure: "auto" | "public" | "confidential";
@@ -6754,7 +6754,7 @@ export interface components {
             opened_issues: number;
             updated_issues: number;
             skipped: number;
-            /** @description Open HEXU issues closed and PRs neutralized because the project is confidential */
+            /** @description Open Underbark issues closed and PRs neutralized because the project is confidential */
             redacted: number;
             errors: string[];
         };

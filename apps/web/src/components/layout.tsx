@@ -25,7 +25,7 @@ import { Suspense, lazy, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { TorqueMark } from "./brand";
+import { BrandMark } from "./brand";
 const CommandPalette = lazy(() =>
 	import("./command-palette").then((m) => ({ default: m.CommandPalette })),
 );
@@ -118,7 +118,7 @@ export function Layout() {
 	if (loading || !user) {
 		return (
 			<div className="boot">
-				<TorqueMark size={40} title="Loading HEXU" />
+				<BrandMark size={64} title="Loading Underbark" />
 			</div>
 		);
 	}
@@ -136,7 +136,7 @@ export function Layout() {
 		: "";
 	const versionTitle = meta
 		? [
-				`HEXU ${versionLabel}`,
+				`Underbark ${versionLabel}`,
 				meta.commit ? `commit ${meta.commit}` : "",
 				meta.built_at ? `built ${meta.built_at}` : "",
 			]
@@ -176,9 +176,9 @@ export function Layout() {
 			<aside id="primary-nav" className={menuOpen ? "rail open" : "rail"} aria-label="Primary">
 				<div className="rail-head">
 					<div className="rail-brand-wrap">
-						<Link to="/" className="brand" aria-label="HEXU overview">
-							<TorqueMark size={20} />
-							<span>HEXU</span>
+						<Link to="/" className="brand" aria-label="Underbark overview">
+							<BrandMark size={28} />
+							<span>Underbark</span>
 						</Link>
 						{versionText && (
 							<span className="nav-version" data-testid="app-version" title={versionTitle}>
@@ -270,9 +270,9 @@ export function Layout() {
 						>
 							<Menu size={17} strokeWidth={1.8} aria-hidden="true" />
 						</button>
-						<Link to="/" className="brand topbar-brand" aria-label="HEXU overview">
-							<TorqueMark size={19} />
-							<span>HEXU</span>
+						<Link to="/" className="brand topbar-brand" aria-label="Underbark overview">
+							<BrandMark size={26} />
+							<span>Underbark</span>
 						</Link>
 						{versionText && (
 							<span className="nav-version topbar-version" title={versionTitle}>

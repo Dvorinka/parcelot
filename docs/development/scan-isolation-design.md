@@ -176,7 +176,7 @@ Verification gates, all automated through the real backend path (`internal/scanw
 | 9 | 64 MiB memory limit vs allocating probe; `TasksMax=32` vs 600-fork probe | OOM-killed at 48 MiB and reported `OOMKilled`; 5-6 children started, ~595 forks refused; worker unaffected |
 | 10 | Cancel and deadline with live children | returns in ~2.6 s; no surviving scanner, `hexu-sandbox`, extra `slirp4netns`, or leaked scope |
 | 11 | S1 matrix under `bubblewrap` | identical package counts and normalized sizes to `development` (e.g. NodeGoat 1091 packages / 345 findings, normalized 345,192 bytes both); raw JSON differs by tens of bytes because scanner-visible paths are `/work/input` |
-| 12 | Docker/Podman sockets, `/home`, `/root`, `/var`, `/run/user`, `/sys`, env containing HEXU/TOKEN/DATABASE/SECRET/XDG/DBUS | absent; root contains only the bound mounts; 2 visible PIDs |
+| 12 | Docker/Podman sockets, `/home`, `/root`, `/var`, `/run/user`, `/sys`, env containing Underbark/TOKEN/DATABASE/SECRET/XDG/DBUS | absent; root contains only the bound mounts; 2 visible PIDs |
 
 Also verified: sandbox preflight passes on this host and rejects a missing supervisor; a policy without memory/PID/CPU/disk limits is rejected before launch.
 

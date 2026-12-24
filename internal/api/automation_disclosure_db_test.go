@@ -36,7 +36,7 @@ type recordedGitHubRequest struct {
 	Body   string
 }
 
-// TestConfidentialDisclosurePublicRepositoryDB checks that HEXU writes no
+// TestConfidentialDisclosurePublicRepositoryDB checks that Underbark writes no
 // vulnerability detail to a public repository under the default policy:
 // fix PRs read as dependency bumps, tracking issues are refused, and an
 // issue opened before the policy existed is rewritten and closed.
@@ -88,7 +88,7 @@ func TestConfidentialDisclosurePublicRepositoryDB(t *testing.T) {
 	defer osvMock.Close()
 
 	goModContent := "module github.com/acme/open\n\ngo 1.25\n\nrequire github.com/jackc/pgx/v5 v5.7.6\n"
-	// The fix target must already have go.sum checksums, or HEXU refuses the Go bump.
+	// The fix target must already have go.sum checksums, or Underbark refuses the Go bump.
 	goSumContent := "github.com/jackc/pgx/v5 v5.9.0 h1:pgxzip=\ngithub.com/jackc/pgx/v5 v5.9.0/go.mod h1:pgxmod=\n"
 	goModBytes := []byte(goModContent)
 	blobHash := sha1.New()
@@ -205,7 +205,7 @@ func TestConfidentialDisclosurePublicRepositoryDB(t *testing.T) {
 	pemCT, pemN, _ := cipher.Encrypt(pemText)
 	secCT, secN, _ := cipher.Encrypt("webhook-secret")
 	ghApp, err := st.PutGitHubApp(ctx, store.GitHubApp{
-		OrgID: owner.OrgID, AppID: 6099211, Slug: "hexu-disclosure-test", Name: "HEXU Disclosure Test",
+		OrgID: owner.OrgID, AppID: 6099211, Slug: "hexu-disclosure-test", Name: "Underbark Disclosure Test",
 		PEMCiphertext: pemCT, PEMNonce: pemN, SecretCiphertext: secCT, SecretNonce: secN, CreatedBy: owner.ID,
 	})
 	if err != nil {
@@ -288,10 +288,10 @@ func TestConfidentialDisclosurePublicRepositoryDB(t *testing.T) {
 		t.Fatalf("public repository under the default policy = %q, want auto/confidential", got)
 	}
 
-	// A tracking issue HEXU opened before the policy existed.
+	// A tracking issue Underbark opened before the policy existed.
 	if _, err := st.UpsertGitHubAutomationItem(ctx, store.GitHubAutomationItem{
 		OrgID: owner.OrgID, ProjectID: project.ID, Kind: "issue", DedupKey: "digest:high", Status: "open",
-		Title: "[HEXU][CRITICAL] Security advisories for acme/open (1 active findings)", ExternalNumber: 7,
+		Title: "[Underbark][CRITICAL] Security advisories for acme/open (1 active findings)", ExternalNumber: 7,
 		ExternalURL: "https://github.com/acme/open/issues/7", PackageName: "portfolio-digest", Ecosystem: "multi",
 		MaxSeverity: "CRITICAL", FindingCount: 1, VulnerabilityIDs: []string{"GHSA-9jj7-4m8r-rfcm"},
 	}); err != nil {
@@ -301,18 +301,18 @@ func TestConfidentialDisclosurePublicRepositoryDB(t *testing.T) {
 	for _, seed := range []store.GitHubAutomationItem{
 		{
 			Kind: "issue", DedupKey: "digest:critical", Status: "closed", ClosedAt: &closedAt,
-			Title: "[HEXU][HIGH] Security advisories for acme/open (3 active findings)", ExternalNumber: 6,
+			Title: "[Underbark][HIGH] Security advisories for acme/open (3 active findings)", ExternalNumber: 6,
 			PackageName: "portfolio-digest", Ecosystem: "multi", MaxSeverity: "HIGH", VulnerabilityIDs: []string{"CVE-2025-0001"},
 		},
 		{
 			Kind: "pull_request", DedupKey: "pr:golang:github.com/old/pkg:go.mod", Status: "open",
-			Title: "[HEXU][CRITICAL] fix(security): bump github.com/old/pkg to 1.2.0 (GHSA-aaaa-bbbb-cccc)", ExternalNumber: 30,
+			Title: "[Underbark][CRITICAL] fix(security): bump github.com/old/pkg to 1.2.0 (GHSA-aaaa-bbbb-cccc)", ExternalNumber: 30,
 			BranchName: "hexu/security/github.com-old-pkg", PackageName: "github.com/old/pkg", Ecosystem: "golang",
 			SourcePath: "go.mod", TargetVersion: "1.2.0", MaxSeverity: "CRITICAL", VulnerabilityIDs: []string{"GHSA-aaaa-bbbb-cccc"},
 		},
 		{
 			Kind: "pull_request", DedupKey: "pr:golang:github.com/older/pkg:go.mod", Status: "merged", ClosedAt: &closedAt,
-			Title: "[HEXU][HIGH] fix(security): bump github.com/older/pkg to 2.0.1 (CVE-2025-0001)", ExternalNumber: 29,
+			Title: "[Underbark][HIGH] fix(security): bump github.com/older/pkg to 2.0.1 (CVE-2025-0001)", ExternalNumber: 29,
 			BranchName: "hexu/security/github.com-older-pkg", PackageName: "github.com/older/pkg", Ecosystem: "golang",
 			SourcePath: "go.mod", TargetVersion: "2.0.1", MaxSeverity: "HIGH", VulnerabilityIDs: []string{"CVE-2025-0001"},
 		},
@@ -340,7 +340,7 @@ func TestConfidentialDisclosurePublicRepositoryDB(t *testing.T) {
 	if prTitle != "chore(deps): bump github.com/jackc/pgx/v5 from v5.7.6 to v5.9.0" {
 		t.Fatalf("PR title = %q", prTitle)
 	}
-	// HEXU still records why the PR exists.
+	// Underbark still records why the PR exists.
 	if prResp.Item.MaxSeverity != "CRITICAL" || len(prResp.Item.VulnerabilityIDs) != 1 {
 		t.Fatalf("automation item lost its evidence: %+v", prResp.Item)
 	}
@@ -420,7 +420,7 @@ func TestConfidentialDisclosurePublicRepositoryDB(t *testing.T) {
 			}
 		}
 		if req.Method == http.MethodPost && strings.HasSuffix(req.Path, "/issues") {
-			t.Errorf("HEXU opened a GitHub issue on a public repository: %s", req.Body)
+			t.Errorf("Underbark opened a GitHub issue on a public repository: %s", req.Body)
 		}
 	}
 

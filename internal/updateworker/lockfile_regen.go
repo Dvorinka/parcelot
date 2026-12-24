@@ -25,7 +25,7 @@ import (
 )
 
 // lockfileRegenEnv builds the explicit script-blocking environment for regen
-// subprocesses. No parent HEXU credentials are inherited.
+// subprocesses. No parent Underbark credentials are inherited.
 func lockfileRegenEnv(workDir, tmpDir string) []string {
 	pathEnv := os.Getenv("PATH")
 	if strings.TrimSpace(pathEnv) == "" {

@@ -1,4 +1,4 @@
-# Default values for the HEXU Helm chart.
+# Default values for the Underbark Helm chart.
 # Secrets are never given usable defaults: set HEXU_SECRET_KEY,
 # the database credentials, and the worker tokens via a values file
 # kept outside git, or bring your own Secrets (existingSecret*).

@@ -1,6 +1,6 @@
 # Notifications
 
-HEXU sends terminal scan events (`scan.succeeded`, `scan.failed`), test
+Underbark sends terminal scan events (`scan.succeeded`, `scan.failed`), test
 events (`notification.test`), and event-alert events (`intel.kev_matched`,
 `intel.malicious_detected`, `risk_acceptance.expiring`, `policy.sla_breached`,
 `digest.summary`; migration `0047`) to notification destinations. Delivery is
@@ -16,7 +16,7 @@ header. Implementation: `internal/notifications` +
 | `generic` | Signed JSON webhook (HTTPS) | Default. HMAC-SHA256 signature headers below. |
 | `slack` | Slack incoming webhook URL | Slack-compatible payload shape (`channel`/`text`-style blocks); the URL itself is a bearer credential and is stored AES-256-GCM encrypted. |
 | `email` | SMTP / STARTTLS / SMTPS (`internal/notifications/email.go`) | 1-10 recipients; remote relays must use STARTTLS or SMTPS; `tls_mode` one of `starttls`, `smtps`, `none` (none only for private/network-trusted relays). Username required when a password is set. |
-| `pagerduty` | PagerDuty Events API (HTTPS) | Optional HEXU signing secret; signed only when configured. |
+| `pagerduty` | PagerDuty Events API (HTTPS) | Optional Underbark signing secret; signed only when configured. |
 | `discord` | Discord webhook URL (HTTPS) | Discord-compatible payload shape. |
 | `teams` | Microsoft Teams webhook URL (HTTPS) | Teams-compatible payload shape. |
 | `linear` | Linear issue create (HTTPS) | Alert payload shaped as a Linear issue. |
@@ -25,7 +25,7 @@ header. Implementation: `internal/notifications` +
 All 8 payload modes (`generic`, `slack`, `email`, `pagerduty`, `discord`,
 `teams`, `linear`, `jira`) share the SSRF policy, bounded bodies, retry/backoff,
 and append-only attempt evidence below. The five webhook adapters may carry an
-optional HEXU signing secret (`notification_destinations_secret_mode_check`,
+optional Underbark signing secret (`notification_destinations_secret_mode_check`,
 migration `0047`); Slack/email forbid one and `generic` requires one.
 
 ## Flow
@@ -40,7 +40,7 @@ migration `0047`); Slack/email forbid one and `generic` requires one.
    retry with backoff 5s, 10s, 20s, 40s (cap 5 min, 5 attempts); other 4xx
    and redirects fail permanently (`URLPolicyError` is never retried).
 4. Payloads are bounded: max 32 KiB request body, max 64 KiB response body
-   read. HEXU does not follow webhook redirects.
+   read. Underbark does not follow webhook redirects.
 
 ## Destination policy (SSRF)
 

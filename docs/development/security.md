@@ -1,6 +1,6 @@
-# HEXU Security Architecture and Hardening Invariants
+# Underbark Security Architecture and Hardening Invariants
 
-HEXU is security software. Its default posture across control plane, isolated workers, credential brokerage, and deployments is fail-closed.
+Underbark is security software. Its default posture across control plane, isolated workers, credential brokerage, and deployments is fail-closed.
 
 ## Authentication, Sessions & Tokens
 

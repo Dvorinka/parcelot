@@ -86,7 +86,7 @@ func TestAgentScopeACLCredentialBrokerAndLifecycleDB(t *testing.T) {
 
 	appRow, err := st.PutGitHubApp(ctx, store.GitHubApp{
 		OrgID: owner.OrgID, AppID: 88801, Slug: "hexu-agent-" + uuid.NewString()[:6],
-		Name: "HEXU Agent Test", PEMCiphertext: pemCT, PEMNonce: pemNonce,
+		Name: "Underbark Agent Test", PEMCiphertext: pemCT, PEMNonce: pemNonce,
 		SecretCiphertext: secCT, SecretNonce: secNonce, HTMLURL: mockGH.URL, CreatedBy: owner.ID,
 	})
 	if err != nil {

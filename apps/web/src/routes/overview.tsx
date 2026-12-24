@@ -6,9 +6,10 @@ import { api, APIError, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { compactVersion, scanTypeLabel, shortSHA } from "../lib/format";
 import { Severity } from "../components/findings";
+import { Mandu } from "../components/brand";
+import { TrunkRings } from "../components/trunk-rings";
 import {
 	EPSSMeter,
-	EcosystemSpectrum,
 	PostureTrendChart,
 	RiskSpectrumBar,
 	ScanCadenceChart,
@@ -21,7 +22,6 @@ import {
 	Card,
 	EmptyState,
 	Notice,
-	PageHeader,
 	PageLoading,
 	Segmented,
 	StatusTag,
@@ -47,6 +47,7 @@ export function OverviewPage() {
 	const { user } = useAuth();
 	const canAdmin = user?.role === "owner" || user?.role === "admin";
 	const qc = useQueryClient();
+	const [activeRing, setActiveRing] = useState<string | null>(null);
 	const [openingKey, setOpeningKey] = useState<string | null>(null);
 	const [matrixFilter, setMatrixFilter] = useState<"risk" | "all" | "clean">("risk");
 	const [activityTab, setActivityTab] = useState<"scans" | "jobs">("scans");
@@ -236,7 +237,6 @@ export function OverviewPage() {
 	const low = summary?.low_findings ?? 0;
 	const unknown = summary?.unknown_findings ?? 0;
 	const scannedProjects = summary?.scanned_projects ?? 0;
-	const activeProjects = summary?.active_projects ?? o.projects ?? 0;
 	const fixableTotal = portfolio.data?.fixable_findings ?? 0;
 	const fixablePct = totalFindings > 0 ? Math.round((fixableTotal / totalFindings) * 100) : 0;
 	const prReadyTotal = portfolio.data?.pr_ready_findings ?? 0;
@@ -257,6 +257,7 @@ export function OverviewPage() {
 		if (matrixFilter === "clean") return row.scanned && row.finding_count === 0;
 		return true;
 	});
+	const vulnerableCount = sortedProjects.filter((p) => p.finding_count > 0).length;
 	const visibleProjects = filteredProjects.slice(0, 8);
 
 	const matches = (intelMatches.data?.matches ?? []).slice(0, 5);
@@ -265,12 +266,14 @@ export function OverviewPage() {
 		.filter((g) => g.suggested_version !== "")
 		.slice(0, 5);
 
+	const topFix = opportunities[0];
+
 	const sevSegments = [
-		{ key: "CRITICAL", label: "Critical", count: critical, color: "var(--sev-critical)" },
-		{ key: "HIGH", label: "High", count: high, color: "var(--sev-high)" },
-		{ key: "MEDIUM", label: "Medium", count: medium, color: "var(--sev-medium)" },
-		{ key: "LOW", label: "Low", count: low, color: "var(--sev-low)" },
-		{ key: "UNKNOWN", label: "Unknown", count: unknown, color: "var(--sev-unknown)" },
+		{ key: "CRITICAL", label: "Critical", count: critical },
+		{ key: "HIGH", label: "High", count: high },
+		{ key: "MEDIUM", label: "Medium", count: medium },
+		{ key: "LOW", label: "Low", count: low },
+		{ key: "UNKNOWN", label: "Unknown", count: unknown },
 	];
 
 	const fleetPools = fleet.data?.fleet.pools ?? [];
@@ -278,26 +281,11 @@ export function OverviewPage() {
 
 	return (
 		<>
-			<PageHeader
-				title="Overview"
-				desc={`${activeProjects} repositories${sources.length > 0 ? ` · ${syncedSources}/${sources.length} threat feeds synced` : ""}`}
-				actions={
-					<>
-						<ButtonLink to="/vulnerabilities" size="sm">
-							Triage findings
-						</ButtonLink>
-						<ButtonLink to="/scans" variant="primary" size="sm">
-							Scans
-						</ButtonLink>
-					</>
-				}
-			/>
-
 			{!onboardingDismissed &&
 				(liveConns.length === 0 || totalWorkersOnline === 0 || scannedProjects === 0) && (
 					<Card
-						title="Get HEXU running"
-						sub="First-run checklist — dismiss anytime; this card returns until setup is complete."
+						title="Get Underbark running"
+						sub="Four steps to your first real result."
 						actions={
 							<Button size="sm" variant="ghost" onClick={dismissOnboarding}>
 								Dismiss
@@ -349,183 +337,113 @@ export function OverviewPage() {
 					</Card>
 				)}
 
-			<section className="posture-hero" aria-label="Security posture summary">
-				<div className="posture-kpis">
-					<Link className="posture-kpi" to="/vulnerabilities">
-						<span className="posture-kpi-label">Open findings</span>
-						<span className="posture-kpi-value">
-							{unscanned ? "—" : totalFindings.toLocaleString()}
-						</span>
-						<span className="posture-kpi-sub">
-							{unscanned
-								? "No scans run yet"
-								: `${critical.toLocaleString()} critical · ${high.toLocaleString()} high`}
-						</span>
-					</Link>
-
-					<Link
-						className={`posture-kpi ${fixableTotal > 0 ? "is-ok" : ""}`}
-						to="/vulnerabilities?fixable=true"
-					>
-						<span className="posture-kpi-label">Fix available</span>
-						<span className="posture-kpi-value">{totalFindings > 0 ? `${fixablePct}%` : "—"}</span>
-						<span className="posture-kpi-sub">
-							{fixableTotal.toLocaleString()} of {totalFindings.toLocaleString()} ·{" "}
-							{prReadyTotal.toLocaleString()} PR-ready
-						</span>
-					</Link>
-
-					<Link
-						className={`posture-kpi ${kevCount > 0 ? "is-alert" : ""}`}
-						to={kevCount > 0 ? "/intelligence" : "/vulnerabilities"}
-					>
-						<span className="posture-kpi-label">Exploited (KEV)</span>
-						<span className="posture-kpi-value">{kevCount.toLocaleString()}</span>
-						<span className="posture-kpi-sub">
-							{matchTotal.toLocaleString()} threat intelligence matches
-						</span>
-					</Link>
-
-					<Link className="posture-kpi" to="/projects">
-						<span className="posture-kpi-label">Repositories</span>
-						<span className="posture-kpi-value">
-							{scannedProjects}/{activeProjects}
-						</span>
-						<span className="posture-kpi-sub">
-							{atRiskCount} at risk · {cleanCount} clean
-						</span>
-					</Link>
-				</div>
-
-				<div className="posture-bar-strip">
-					<div className="posture-sev-bar" role="img" aria-label="Findings by severity">
-						{!unscanned && totalFindings === 0 ? (
-							<span
-								className="posture-sev-seg"
-								style={{ width: "100%", background: "var(--ok)" }}
-							/>
+			<section className="trunk-hero" aria-label="Security posture">
+				<div className="trunk-lead">
+					<h1 className="sr-only">Overview</h1>
+					<h2>
+						{unscanned ? (
+							"Nothing scanned yet. Let's look under the bark."
+						) : totalFindings === 0 ? (
+							"All clear. No known vulnerabilities in your scanned repositories."
 						) : (
-							sevSegments
-								.filter((s) => s.count > 0)
-								.map((s) => (
-									<span
-										key={s.key}
-										className="posture-sev-seg"
-										title={`${s.label}: ${s.count.toLocaleString()}`}
-										style={{
-											width: `${Math.max(2, (s.count / Math.max(1, totalFindings)) * 100)}%`,
-											background: s.color,
-										}}
-									/>
-								))
+							<>
+								<em className="num">{totalFindings.toLocaleString()}</em> known vulnerabilities in{" "}
+								{vulnerableCount} of {scannedProjects}{" "}
+								{scannedProjects === 1 ? "repository" : "repositories"}
+							</>
 						)}
-					</div>
-					<div className="posture-bar-row">
-						<div className="posture-sev-legend">
-							{sevSegments.map((s) => (
-								<Link
-									key={s.key}
-									to={`/vulnerabilities?severity=${s.key}`}
-									className={`posture-sev-item ${!unscanned && s.count === 0 ? "is-zero" : ""}`}
-								>
-									<span className="sev-dot" style={{ background: s.color }} aria-hidden="true" />
-									<span>{s.label}</span>
-									<strong>{unscanned ? "—" : s.count.toLocaleString()}</strong>
-								</Link>
-							))}
-						</div>
-						{ecoItems.length > 0 && (
-							<div className="posture-eco-links">
-								{ecoItems.map((eco) => (
-									<Link
-										key={eco.ecosystem}
-										className="posture-eco-link"
-										to={`/vulnerabilities?ecosystem=${encodeURIComponent(eco.ecosystem)}`}
-									>
-										<span
-											className="eco-dot"
-											style={{ background: ecosystemColor(eco.ecosystem) }}
-											aria-hidden="true"
-										/>
-										<span>{ecosystemLabel(eco.ecosystem)}</span>
-										<strong className="num text-(--text)">{eco.findings.toLocaleString()}</strong>
-									</Link>
-								))}
-							</div>
-						)}
-					</div>
-				</div>
-			</section>
-
-			<div className="grid-2">
-				<Card
-					title="Ecosystem distribution"
-					sub="Findings by ecosystem — select a segment to triage"
-				>
-					<div className="pad">
-						<EcosystemSpectrum
-							items={ecoItems.map((e) => ({
-								ecosystem: e.ecosystem,
-								count: e.findings,
-								critical: e.critical,
-								high: e.high,
-							}))}
-							linkBase="/vulnerabilities"
-							unitLabel="findings"
-						/>
-					</div>
-				</Card>
-				<Card title="Scan cadence" sub="Last 14 days from recent scan requests">
-					<div className="pad">
-						<ScanCadenceChart scans={scans.data?.scan_requests ?? []} />
-					</div>
-				</Card>
-			</div>
-
-			<Card
-				title="Historical posture trends"
-				sub="Severity, KEV and reachable counts from daily snapshots of latest scans"
-				actions={
-					<Segmented<"30" | "90">
-						label="Posture trend window"
-						value={trendDays}
-						onChange={setTrendDays}
-						options={[
-							{ id: "30", label: "30d" },
-							{ id: "90", label: "90d" },
-						]}
-					/>
-				}
-			>
-				<div className="pad">
-					{trends.isLoading ? (
-						<p className="note">Loading posture history…</p>
-					) : trends.isError ? (
-						<Notice tone="err">Could not load posture trends.</Notice>
-					) : (
+					</h2>
+					{!unscanned && totalFindings > 0 && (
 						<>
-							<PostureTrendChart snapshots={trends.data?.snapshots ?? []} />
-							{trends.data?.summary && (
-								<p className="cell-sub" style={{ marginTop: 8 }}>
-									<span className="num">
-										Δ {trendDays}d: findings{" "}
-										{trends.data.summary.delta_total_findings >= 0 ? "+" : ""}
-										{trends.data.summary.delta_total_findings} · critical{" "}
-										{trends.data.summary.delta_critical >= 0 ? "+" : ""}
-										{trends.data.summary.delta_critical} · high{" "}
-										{trends.data.summary.delta_high >= 0 ? "+" : ""}
-										{trends.data.summary.delta_high} · KEV{" "}
-										{trends.data.summary.delta_kev >= 0 ? "+" : ""}
-										{trends.data.summary.delta_kev}
-										{trends.data.summary.policy_compliance_pct != null &&
-											` · policy compliance ${trends.data.summary.policy_compliance_pct.toFixed(1)}%`}
-									</span>
-								</p>
-							)}
+							<p>
+								<Link className="link" to="/vulnerabilities?fixable=true">
+									{fixableTotal.toLocaleString()} ({fixablePct}%) already have a fixed version
+								</Link>
+								, and {prReadyTotal.toLocaleString()} can be fixed by pull request now.{" "}
+								{kevCount > 0 ? (
+									<Link className="errtext" to="/vulnerabilities?kev=true">
+										{kevCount.toLocaleString()} are being exploited in the wild.
+									</Link>
+								) : syncedSources > 0 ? (
+									"None are on CISA's exploited list."
+								) : (
+									<Link className="link" to="/intelligence?tab=mirrors">
+										Sync threat feeds to see which are exploited.
+									</Link>
+								)}
+							</p>
+							<div className="trunk-sev">
+								{sevSegments
+									.filter((s) => s.count > 0)
+									.map((s) => (
+										<Link key={s.key} to={`/vulnerabilities?severity=${s.key}`}>
+											<span
+												className="sev-dot"
+												style={{ background: `var(--sev-${s.key.toLowerCase()})` }}
+												aria-hidden="true"
+											/>
+											{s.label}
+											<strong className="num">{s.count.toLocaleString()}</strong>
+										</Link>
+									))}
+							</div>
 						</>
 					)}
 				</div>
-			</Card>
+				{sortedProjects.length > 0 ? (
+					<TrunkRings projects={sortedProjects} active={activeRing} onActive={setActiveRing} />
+				) : (
+					<Mandu pose="guard" size={260} />
+				)}
+				<div className="pick">
+					<Mandu pose="rest" size={132} />
+					{topFix ? (
+						<>
+							<p>
+								<strong>Start with {topFix.package_name}.</strong> Moving{" "}
+								<code>{compactVersion(topFix.package_version)}</code> to{" "}
+								<code>{compactVersion(topFix.suggested_version)}</code> in {topFix.project_name}{" "}
+								clears {topFix.finding_count}{" "}
+								{topFix.finding_count === 1 ? "advisory" : "advisories"}.
+							</p>
+							<ButtonLink
+								to={`/vulnerabilities?project=${topFix.project_id}&q=${encodeURIComponent(topFix.package_name)}`}
+							>
+								Review the fix
+							</ButtonLink>
+						</>
+					) : (
+						<>
+							<p>
+								<strong>{unscanned ? "Scan a repository to begin." : "No fixes waiting."}</strong>{" "}
+								{unscanned
+									? "Scans read lockfiles. They never run your code."
+									: "New advisories are matched against your inventory as they arrive."}
+							</p>
+							<ButtonLink to="/scans">Go to scans</ButtonLink>
+						</>
+					)}
+				</div>
+			</section>
+
+			{ecoItems.length > 0 && (
+				<nav className="peel" aria-label="Findings by ecosystem">
+					{ecoItems.map((e) => (
+						<Link
+							key={e.ecosystem}
+							to={`/vulnerabilities?ecosystem=${encodeURIComponent(e.ecosystem)}`}
+							style={{
+								flexGrow: e.findings,
+								flexBasis: 0,
+								background: ecosystemColor(e.ecosystem),
+							}}
+						>
+							<span>{ecosystemLabel(e.ecosystem)}</span>
+							<strong className="num">{e.findings.toLocaleString()}</strong>
+						</Link>
+					))}
+				</nav>
+			)}
 
 			<div className="grid-main">
 				<div className="stack-sm">
@@ -865,6 +783,58 @@ export function OverviewPage() {
 						)}
 					</Card>
 				</div>
+			</div>
+
+			<div className="grid-main">
+				<Card
+					title="Findings over time"
+					sub="Daily snapshot of the latest scan of each repository"
+					actions={
+						<Segmented<"30" | "90">
+							label="Posture trend window"
+							value={trendDays}
+							onChange={setTrendDays}
+							options={[
+								{ id: "30", label: "30d" },
+								{ id: "90", label: "90d" },
+							]}
+						/>
+					}
+				>
+					<div className="pad">
+						{trends.isLoading ? (
+							<p className="note">Loading posture history…</p>
+						) : trends.isError ? (
+							<Notice tone="err">Could not load posture trends.</Notice>
+						) : (
+							<>
+								<PostureTrendChart snapshots={trends.data?.snapshots ?? []} />
+								{trends.data?.summary && (
+									<p className="cell-sub" style={{ marginTop: 8 }}>
+										<span className="num">
+											Δ {trendDays}d: findings{" "}
+											{trends.data.summary.delta_total_findings >= 0 ? "+" : ""}
+											{trends.data.summary.delta_total_findings} · critical{" "}
+											{trends.data.summary.delta_critical >= 0 ? "+" : ""}
+											{trends.data.summary.delta_critical} · high{" "}
+											{trends.data.summary.delta_high >= 0 ? "+" : ""}
+											{trends.data.summary.delta_high} · KEV{" "}
+											{trends.data.summary.delta_kev >= 0 ? "+" : ""}
+											{trends.data.summary.delta_kev}
+											{trends.data.summary.policy_compliance_pct != null &&
+												` · policy compliance ${trends.data.summary.policy_compliance_pct.toFixed(1)}%`}
+										</span>
+									</p>
+								)}
+							</>
+						)}
+					</div>
+				</Card>
+				<Card title="Scan activity" sub="Last 14 days">
+					<div className="pad">
+						<ScanCadenceChart scans={scans.data?.scan_requests ?? []} />
+					</div>
+				</Card>
 			</div>
 
 			<footer className="status-footer" aria-label="Control plane status">
