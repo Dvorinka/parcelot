@@ -143,11 +143,11 @@
       "id": "T-15",
       "title": "Intelligence",
       "phase": 13,
-      "status": "pending",
+      "status": "completed",
       "needs": [
         "T-01"
       ],
-      "evidence": ""
+      "evidence": "Intelligence now lets the getting-started state own the page when no feed is synced: header sentence and ordered feed cards with prototype descriptions, first idle feed highlighted coral as the next action, sync actions, and no empty tables. With synced feeds, the Exploited & matched tab leads, the risk-signal filter defaults to KEV when exploited matches exist, and source cards live in the Sources & mirrors tab. New e2e/intelligence.spec.ts covers 1440/390 ink/paper page health, getting-started grid, sync queueing, tab navigation and inspector drawers; 9 passed, 1 skipped (no KEV seed match). Test picks a built-in syncable idle feed because community-research is opt-in behind HEXU_INTEL_RESEARCH_URL. pnpm typecheck, oxlint and vite build clean."
     },
     {
       "id": "T-16",

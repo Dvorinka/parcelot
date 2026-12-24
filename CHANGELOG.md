@@ -4,6 +4,11 @@
 ## Unreleased
 
 ### Added
+- Intelligence now leads with what is exploited: when no feed is synced the
+  getting-started feed grid is the whole page, with the first idle feed as the
+  coral next action; once feeds are synced the Exploited & matched tab defaults
+  to KEV when exploited matches exist and source cards live under Sources &
+  mirrors.
 - Scan detail now tells the story of what ran: a live-number headline and
   four steps for what was read, what could not be read, what was found and
   what changed since the previous scan, while keeping the findings, packages,
