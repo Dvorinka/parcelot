@@ -121,12 +121,12 @@
       "id": "T-13",
       "title": "Dependencies",
       "phase": 13,
-      "status": "pending",
+      "status": "completed",
       "needs": [
         "T-01",
         "T-04"
       ],
-      "evidence": ""
+      "evidence": "Dependencies page now groups rows by package identity with versions as segments sized by repositories using it (flexGrow = project_count) and advisory counts in brackets; ecosystem blocks filter the list via GET /api/v1/dependency-packages (new store DependencyPackagesFiltered; summary has 1041 packages, 1123 versions, 75 sprawled), with a single search + Filters menu (repository, relationship, sort, vulnerable, KEV, sprawl) and removable chips; package drawer lists all versions, repositories and advisories. Store dbtest TestDependencyPackagesFilteredGroupsVersionsSprawlAndSummary; API dbtest /dependency-packages assertions; Playwright filter-by-ecosystem test; manual .cache/t13-check script and ink/paper 1440/390 screenshots show 0 errors/overflow; ./scripts/verify and just backend-dbtest green."
     },
     {
       "id": "T-14",

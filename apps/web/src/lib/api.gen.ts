@@ -759,6 +759,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dependency-packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Cross-project dependency index grouped by package identity (ecosystem, namespace, name), with every exact version as segments sized by the repositories using it. */
+        get: operations["dependencyPackages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects": {
         parameters: {
             query?: never;
@@ -3609,6 +3626,38 @@ export interface components {
             total_packages: number;
             vulnerable_packages: number;
             ecosystems: components["schemas"]["DependencyEcosystemCount"][];
+        };
+        DependencyPackageGroup: {
+            ecosystem: string;
+            namespace: string;
+            name: string;
+            version_count: number;
+            project_count: number;
+            occurrences: number;
+            direct_count: number;
+            transitive_count: number;
+            unknown_count: number;
+            vuln_count: number;
+            max_severity: string;
+            kev_exploited: boolean;
+            sprawled: boolean;
+            /** Format: date-time */
+            last_updated_at: string;
+            versions: components["schemas"]["DependencyIndexEntry"][];
+        };
+        DependencyPackageEcosystemCount: {
+            ecosystem: string;
+            packages: number;
+            versions: number;
+            vulnerable: number;
+            sprawled: number;
+        };
+        DependencyPackageIndexSummary: {
+            total_packages: number;
+            total_versions: number;
+            vulnerable_packages: number;
+            sprawled_packages: number;
+            ecosystems: components["schemas"]["DependencyPackageEcosystemCount"][];
         };
         DependencyOccurrence: {
             /** Format: uuid */
@@ -9303,6 +9352,54 @@ export interface operations {
                 };
             };
             /** @description Invalid ecosystem or pagination */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    dependencyPackages: {
+        parameters: {
+            query?: {
+                ecosystem?: "npm" | "golang" | "pypi" | "cargo" | "maven" | "gem" | "composer" | "nuget" | "pub" | "docker" | "githubactions" | "terraform";
+                project_id?: string;
+                relationship?: "direct" | "transitive" | "unknown";
+                q?: string;
+                vulnerable_only?: boolean;
+                kev_only?: boolean;
+                sprawl_only?: boolean;
+                sort?: "projects" | "vulns" | "occurrences" | "name";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Package identity page with versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        packages: components["schemas"]["DependencyPackageGroup"][];
+                        summary: components["schemas"]["DependencyPackageIndexSummary"];
+                        page: {
+                            limit: number;
+                            offset: number;
+                            total: number;
+                        };
+                    };
+                };
+            };
+            /** @description Invalid ecosystem */
             400: {
                 headers: {
                     [name: string]: unknown;

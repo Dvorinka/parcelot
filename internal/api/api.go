@@ -249,6 +249,7 @@ func (s *Server) buildRouter() *gin.Engine {
 		authed.GET("/teams/:id", s.getTeam)
 		authed.GET("/projects", s.listProjects)
 		authed.GET("/dependency-index", s.dependencyIndex)
+		authed.GET("/dependency-packages", s.dependencyPackages)
 		authed.GET("/projects/:id/inventory", s.requireProjectPermission("read"), s.projectInventory)
 		authed.GET("/projects/:id/inventory/snapshots", s.requireProjectPermission("read"), s.projectInventorySnapshots)
 		authed.GET("/projects/:id/dependency-diff", s.requireProjectPermission("read"), s.projectDependencyDiff)

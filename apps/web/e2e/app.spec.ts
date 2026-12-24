@@ -168,8 +168,45 @@ test.describe("core flows", () => {
 	test("filter by ecosystem", async ({ page }) => {
 		await login(page);
 		await page.goto("/dependencies", { waitUntil: "networkidle" });
-		await page.locator(".pn-block").first().click();
+		await expect(
+			page.getByText(/packages in use, .* of them in more than one version/),
+		).toBeVisible();
+		const rows = page.getByTestId("dependency-package-row");
+		await expect(rows.first()).toBeVisible();
+		const multi = rows
+			.filter({ has: page.locator('[data-testid="dependency-version-segments"] u:nth-child(2)') })
+			.first();
+		await expect(multi).toBeVisible();
+		const segments = multi.locator('[data-testid="dependency-version-segments"] u');
+		expect(await segments.count()).toBeGreaterThan(1);
+		for (const grow of await segments.evaluateAll((els) =>
+			els.map((el) => Number(getComputedStyle(el).flexGrow)),
+		)) {
+			expect(grow).toBeGreaterThan(0);
+		}
+		const block = page.locator(".pn-block").first();
+		const ecosystem = await block.getAttribute("data-ecosystem");
+		await block.click();
+		await expect(block).toHaveAttribute("aria-pressed", "true");
 		await expect(page.getByText(/matching · every package in this ecosystem/)).toBeVisible();
+		await expect
+			.poll(async () => {
+				const ecos = await rows.evaluateAll((els) =>
+					els.map((el) => el.getAttribute("data-ecosystem")),
+				);
+				return ecos.length > 0 && ecos.every((eco) => eco === ecosystem);
+			})
+			.toBe(true);
+		await rows.first().getByRole("button").click();
+		await expect(page.getByTestId("dependency-blast-radius-drawer")).toBeVisible();
+		await page.getByRole("button", { name: "Close panel" }).click();
+		await page.getByRole("button", { name: /Filters/ }).click();
+		await expect(page.getByRole("dialog", { name: "Dependency filter options" })).toBeVisible();
+		await page.keyboard.press("Escape");
+		await page.getByLabel("Search dependencies").fill("eslint");
+		await expect
+			.poll(async () => rows.first().textContent(), { timeout: 5000 })
+			.toContain("eslint");
 	});
 
 	test("toggle theme", async ({ page }) => {

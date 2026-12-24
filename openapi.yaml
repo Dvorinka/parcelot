@@ -618,6 +618,24 @@ paths:
       responses:
         '200': { description: Dependency index page, content: { application/json: { schema: { type: object, required: [entries, summary, page], properties: { entries: { type: array, items: { $ref: '#/components/schemas/DependencyIndexEntry' } }, summary: { $ref: '#/components/schemas/DependencyIndexSummary' }, page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } } } } } } }
         '400': { description: Invalid ecosystem or pagination, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /dependency-packages:
+    get:
+      operationId: dependencyPackages
+      description: Cross-project dependency index grouped by package identity (ecosystem, namespace, name), with every exact version as segments sized by the repositories using it.
+      parameters:
+        - { name: ecosystem, in: query, schema: { type: string, enum: [npm, golang, pypi, cargo, maven, gem, composer, nuget, pub, docker, githubactions, terraform] } }
+        - { name: project_id, in: query, schema: { type: string, format: uuid } }
+        - { name: relationship, in: query, schema: { type: string, enum: [direct, transitive, unknown] } }
+        - { name: q, in: query, schema: { type: string, maxLength: 200 } }
+        - { name: vulnerable_only, in: query, schema: { type: boolean } }
+        - { name: kev_only, in: query, schema: { type: boolean } }
+        - { name: sprawl_only, in: query, schema: { type: boolean } }
+        - { name: sort, in: query, schema: { type: string, enum: [projects, vulns, occurrences, name] } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200': { description: Package identity page with versions, content: { application/json: { schema: { type: object, required: [packages, summary, page], properties: { packages: { type: array, items: { $ref: '#/components/schemas/DependencyPackageGroup' } }, summary: { $ref: '#/components/schemas/DependencyPackageIndexSummary' }, page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } } } } } } }
+        '400': { description: Invalid ecosystem, sort or pagination, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /projects:
     get:
       operationId: listProjects
@@ -3277,6 +3295,43 @@ components:
         total_packages: { type: integer }
         vulnerable_packages: { type: integer }
         ecosystems: { type: array, items: { $ref: '#/components/schemas/DependencyEcosystemCount' } }
+    DependencyPackageGroup:
+      type: object
+      required: [ecosystem, namespace, name, version_count, project_count, occurrences, direct_count, transitive_count, unknown_count, vuln_count, max_severity, kev_exploited, sprawled, last_updated_at, versions]
+      properties:
+        ecosystem: { type: string }
+        namespace: { type: string }
+        name: { type: string }
+        version_count: { type: integer, minimum: 1 }
+        project_count: { type: integer, minimum: 0 }
+        occurrences: { type: integer, minimum: 0 }
+        direct_count: { type: integer, minimum: 0 }
+        transitive_count: { type: integer, minimum: 0 }
+        unknown_count: { type: integer, minimum: 0 }
+        vuln_count: { type: integer, minimum: 0 }
+        max_severity: { type: string }
+        kev_exploited: { type: boolean }
+        sprawled: { type: boolean }
+        last_updated_at: { type: string, format: date-time }
+        versions: { type: array, items: { $ref: '#/components/schemas/DependencyIndexEntry' } }
+    DependencyPackageEcosystemCount:
+      type: object
+      required: [ecosystem, packages, versions, vulnerable, sprawled]
+      properties:
+        ecosystem: { type: string }
+        packages: { type: integer }
+        versions: { type: integer }
+        vulnerable: { type: integer }
+        sprawled: { type: integer }
+    DependencyPackageIndexSummary:
+      type: object
+      required: [total_packages, total_versions, vulnerable_packages, sprawled_packages, ecosystems]
+      properties:
+        total_packages: { type: integer }
+        total_versions: { type: integer }
+        vulnerable_packages: { type: integer }
+        sprawled_packages: { type: integer }
+        ecosystems: { type: array, items: { $ref: '#/components/schemas/DependencyPackageEcosystemCount' } }
     DependencyOccurrence:
       type: object
       required: [id, org_id, project_id, snapshot_id, file_entry_id, manifest_ingestion_id, dependency_package_id, relationship, scope, requirement, resolved_version, integrity, locator, parent_locator, depth, parser, evidence, package, created_at, updated_at]

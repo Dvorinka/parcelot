@@ -575,7 +575,36 @@ func TestLargeDataEndpointsFilteringAndCSVExportDB(t *testing.T) {
 	if len(depUnkBody.Entries) != 1 || depUnkBody.Entries[0].Package.Name != "check.v1" || depUnkBody.Entries[0].UnknownCount != 1 {
 		t.Fatalf("expected 1 check.v1 entry with unknown_count=1, got %+v", depUnkBody.Entries)
 	}
-
+	groupRec := doJSONRequest(srv, http.MethodGet, "/api/v1/dependency-packages?q=lodash&sprawl_only=false", nil, nil, cookie)
+	if groupRec.Code != http.StatusOK {
+		t.Fatalf("GET /dependency-packages = %d: %s", groupRec.Code, groupRec.Body.String())
+	}
+	var groupBody struct {
+		Packages []store.DependencyPackageGroup      `json:"packages"`
+		Summary  store.DependencyPackageIndexSummary `json:"summary"`
+		Page     struct {
+			Total int `json:"total"`
+		} `json:"page"`
+	}
+	if err := json.Unmarshal(groupRec.Body.Bytes(), &groupBody); err != nil {
+		t.Fatalf("decode /dependency-packages: %v", err)
+	}
+	if groupBody.Page.Total != 1 || len(groupBody.Packages) != 1 {
+		t.Fatalf("expected one lodash package group, got total=%d packages=%+v", groupBody.Page.Total, groupBody.Packages)
+	}
+	lodashPkg := groupBody.Packages[0]
+	if lodashPkg.VersionCount != 1 || len(lodashPkg.Versions) != 1 || lodashPkg.Versions[0].Package.Name != "lodash" || lodashPkg.ProjectCount != 2 || !lodashPkg.KEVExploited {
+		t.Fatalf("unexpected lodash package group: %+v", lodashPkg)
+	}
+	if groupBody.Summary.TotalPackages < 1 || groupBody.Summary.TotalVersions < groupBody.Summary.TotalPackages {
+		t.Fatalf("unexpected dependency package summary: %+v", groupBody.Summary)
+	}
+	if bad := doJSONRequest(srv, http.MethodGet, "/api/v1/dependency-packages?sort=bad", nil, nil, cookie); bad.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid /dependency-packages sort, got %d", bad.Code)
+	}
+	if bad := doJSONRequest(srv, http.MethodGet, "/api/v1/dependency-packages?sprawl_only=maybe", nil, nil, cookie); bad.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid sprawl_only, got %d", bad.Code)
+	}
 	// 7. /api/v1/projects/:id/inventory dependency search, relationship, and file_entry_id filters.
 	goEntryID := proj1Entries["apps/api/go.mod"]
 	invRec := doJSONRequest(srv, http.MethodGet, "/api/v1/projects/"+proj1.ID.String()+"/inventory?relationship=direct&file_entry_id="+goEntryID.String()+"&q=pgx", nil, nil, cookie)

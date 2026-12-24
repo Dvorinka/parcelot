@@ -27,6 +27,26 @@ type DependencyIndexEntry struct {
 	LastUpdatedAt   time.Time         `json:"last_updated_at"`
 }
 
+// DependencyPackageGroup is one package identity (ecosystem, namespace, name)
+// with every exact version entry grouped together for the Dependencies page.
+type DependencyPackageGroup struct {
+	Ecosystem       string                 `json:"ecosystem"`
+	Namespace       string                 `json:"namespace"`
+	Name            string                 `json:"name"`
+	VersionCount    int                    `json:"version_count"`
+	ProjectCount    int                    `json:"project_count"`
+	Occurrences     int                    `json:"occurrences"`
+	DirectCount     int                    `json:"direct_count"`
+	TransitiveCount int                    `json:"transitive_count"`
+	UnknownCount    int                    `json:"unknown_count"`
+	VulnCount       int                    `json:"vuln_count"`
+	MaxSeverity     string                 `json:"max_severity"`
+	KEVExploited    bool                   `json:"kev_exploited"`
+	Sprawled        bool                   `json:"sprawled"`
+	LastUpdatedAt   time.Time              `json:"last_updated_at"`
+	Versions        []DependencyIndexEntry `json:"versions"`
+}
+
 // DependencyEcosystemCount summarizes package inventory and vulnerable counts for one ecosystem.
 type DependencyEcosystemCount struct {
 	Ecosystem  string `json:"ecosystem"`
@@ -41,6 +61,24 @@ type DependencyIndexSummary struct {
 	Ecosystems         []DependencyEcosystemCount `json:"ecosystems"`
 }
 
+// DependencyPackageEcosystemCount summarizes package identities, versions and vulnerable/sprawled packages per ecosystem.
+type DependencyPackageEcosystemCount struct {
+	Ecosystem  string `json:"ecosystem"`
+	Packages   int    `json:"packages"`
+	Versions   int    `json:"versions"`
+	Vulnerable int    `json:"vulnerable"`
+	Sprawled   int    `json:"sprawled"`
+}
+
+// DependencyPackageIndexSummary summarizes the grouped package index.
+type DependencyPackageIndexSummary struct {
+	TotalPackages      int                               `json:"total_packages"`
+	TotalVersions      int                               `json:"total_versions"`
+	VulnerablePackages int                               `json:"vulnerable_packages"`
+	SprawledPackages   int                               `json:"sprawled_packages"`
+	Ecosystems         []DependencyPackageEcosystemCount `json:"ecosystems"`
+}
+
 // DependencyIndexFilter configures filtering and ordering of the dependency index.
 type DependencyIndexFilter struct {
 	Ecosystem      string
@@ -49,9 +87,17 @@ type DependencyIndexFilter struct {
 	Query          string
 	VulnerableOnly bool
 	KEVOnly        bool
+	SprawlOnly     bool
 	Sort           string
 	Limit          int
 	Offset         int
+}
+
+type dependencyIndexQueryBase struct {
+	baseCTE       string
+	baseArgs      []any
+	filteredConds []string
+	filteredArgs  []any
 }
 
 func validDependencyIndexEcosystem(v string) bool {
@@ -64,52 +110,18 @@ func validDependencyIndexEcosystem(v string) bool {
 	}
 }
 
-// DependencyIndex lists package versions across the latest inventory snapshot
-// of every project in the organization.
-func (s *Store) DependencyIndex(ctx context.Context, orgID uuid.UUID, ecosystem, query string, limit, offset int) ([]DependencyIndexEntry, int, error) {
-	entries, _, total, err := s.DependencyIndexFiltered(ctx, orgID, DependencyIndexFilter{
-		Ecosystem: ecosystem,
-		Query:     query,
-		Limit:     limit,
-		Offset:    offset,
-	})
-	return entries, total, err
-}
-
-// DependencyIndexFiltered lists package versions across latest inventory snapshots with
-// ecosystem facets, optional vulnerable-only filter, sort ordering, and vulnerability counts.
-func (s *Store) DependencyIndexFiltered(ctx context.Context, orgID uuid.UUID, filter DependencyIndexFilter) ([]DependencyIndexEntry, DependencyIndexSummary, int, error) {
+// buildDependencyIndexQuery assembles the shared inventory/vulnerability CTE
+// and the filtered WHERE conditions used by both the version and package views.
+func (s *Store) buildDependencyIndexQuery(ctx context.Context, orgID uuid.UUID, filter DependencyIndexFilter) (dependencyIndexQueryBase, error) {
 	ecosystem := strings.ToLower(strings.TrimSpace(filter.Ecosystem))
 	if !validDependencyIndexEcosystem(ecosystem) {
-		return nil, DependencyIndexSummary{}, 0, fmt.Errorf("unsupported ecosystem %q", filter.Ecosystem)
+		return dependencyIndexQueryBase{}, fmt.Errorf("unsupported ecosystem %q", filter.Ecosystem)
 	}
 	relationship := strings.ToLower(strings.TrimSpace(filter.Relationship))
 	switch relationship {
 	case "", "direct", "transitive", "unknown":
 	default:
-		return nil, DependencyIndexSummary{}, 0, fmt.Errorf("unsupported relationship %q", filter.Relationship)
-	}
-	limit := filter.Limit
-	if limit <= 0 || limit > 200 {
-		limit = 100
-	}
-	offset := filter.Offset
-	if offset < 0 {
-		offset = 0
-	}
-
-	var orderSQL string
-	switch strings.ToLower(strings.TrimSpace(filter.Sort)) {
-	case "", "projects":
-		orderSQL = "project_count DESC, occurrences DESC, vuln_count DESC, ecosystem, namespace, name, version"
-	case "vulns":
-		orderSQL = "kev_exploited DESC, max_sev_rank DESC, vuln_count DESC, project_count DESC, name, version"
-	case "occurrences":
-		orderSQL = "occurrences DESC, project_count DESC, vuln_count DESC, name, version"
-	case "name":
-		orderSQL = "name ASC, version ASC, ecosystem ASC"
-	default:
-		return nil, DependencyIndexSummary{}, 0, fmt.Errorf("unsupported sort %q", filter.Sort)
+		return dependencyIndexQueryBase{}, fmt.Errorf("unsupported relationship %q", filter.Relationship)
 	}
 
 	args := []any{orgID}
@@ -212,12 +224,103 @@ func (s *Store) DependencyIndexFiltered(ctx context.Context, orgID uuid.UUID, fi
 			WHERE ` + projScopeCond + `
 		)`
 
+	filteredArgs := append([]any(nil), args...)
+	filteredConds := []string{"1=1"}
+	if ecosystem != "" {
+		filteredArgs = append(filteredArgs, ecosystem)
+		filteredConds = append(filteredConds, fmt.Sprintf("ecosystem=$%d", len(filteredArgs)))
+	}
+	if filter.VulnerableOnly {
+		filteredConds = append(filteredConds, "vuln_count > 0")
+	}
+	if filter.KEVOnly {
+		filteredConds = append(filteredConds, "kev_exploited")
+	}
+	switch relationship {
+	case "direct":
+		filteredConds = append(filteredConds, "direct_count > 0")
+	case "transitive":
+		filteredConds = append(filteredConds, "transitive_count > 0")
+	case "unknown":
+		filteredConds = append(filteredConds, "(occurrences - direct_count - transitive_count) > 0")
+	}
+
+	return dependencyIndexQueryBase{
+		baseCTE:       baseCTE,
+		baseArgs:      args,
+		filteredConds: filteredConds,
+		filteredArgs:  filteredArgs,
+	}, nil
+}
+
+func dependencyIndexVersionOrderSQL(sort string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(sort)) {
+	case "", "projects":
+		return "project_count DESC, occurrences DESC, vuln_count DESC, ecosystem, namespace, name, version", nil
+	case "vulns":
+		return "kev_exploited DESC, max_sev_rank DESC, vuln_count DESC, project_count DESC, name, version", nil
+	case "occurrences":
+		return "occurrences DESC, project_count DESC, vuln_count DESC, name, version", nil
+	case "name":
+		return "name ASC, version ASC, ecosystem ASC", nil
+	default:
+		return "", fmt.Errorf("unsupported sort %q", sort)
+	}
+}
+
+func dependencyPackageOrderSQL(sort string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(sort)) {
+	case "", "projects":
+		return "COALESCE(SUM(project_count), 0) DESC, COALESCE(SUM(occurrences), 0) DESC, COALESCE(SUM(vuln_count), 0) DESC, ecosystem, namespace, name", nil
+	case "vulns":
+		return "COALESCE(BOOL_OR(kev_exploited), false) DESC, COALESCE(MAX(max_sev_rank), 0) DESC, COALESCE(SUM(vuln_count), 0) DESC, COALESCE(SUM(project_count), 0) DESC, name, ecosystem, namespace", nil
+	case "occurrences":
+		return "COALESCE(SUM(occurrences), 0) DESC, COALESCE(SUM(project_count), 0) DESC, COALESCE(SUM(vuln_count), 0) DESC, name, ecosystem, namespace", nil
+	case "name":
+		return "name ASC, ecosystem ASC, namespace ASC", nil
+	default:
+		return "", fmt.Errorf("unsupported sort %q", sort)
+	}
+}
+
+// DependencyIndex lists package versions across the latest inventory snapshot
+// of every project in the organization.
+func (s *Store) DependencyIndex(ctx context.Context, orgID uuid.UUID, ecosystem, query string, limit, offset int) ([]DependencyIndexEntry, int, error) {
+	entries, _, total, err := s.DependencyIndexFiltered(ctx, orgID, DependencyIndexFilter{
+		Ecosystem: ecosystem,
+		Query:     query,
+		Limit:     limit,
+		Offset:    offset,
+	})
+	return entries, total, err
+}
+
+// DependencyIndexFiltered lists package versions across latest inventory snapshots with
+// ecosystem facets, optional vulnerable-only filter, sort ordering, and vulnerability counts.
+func (s *Store) DependencyIndexFiltered(ctx context.Context, orgID uuid.UUID, filter DependencyIndexFilter) ([]DependencyIndexEntry, DependencyIndexSummary, int, error) {
+	base, err := s.buildDependencyIndexQuery(ctx, orgID, filter)
+	if err != nil {
+		return nil, DependencyIndexSummary{}, 0, err
+	}
+	limit := filter.Limit
+	if limit <= 0 || limit > 200 {
+		limit = 100
+	}
+	offset := filter.Offset
+	if offset < 0 {
+		offset = 0
+	}
+	orderSQL, err := dependencyIndexVersionOrderSQL(filter.Sort)
+	if err != nil {
+		return nil, DependencyIndexSummary{}, 0, err
+	}
+
 	summary := DependencyIndexSummary{Ecosystems: []DependencyEcosystemCount{}}
-	ecoRows, err := s.pool.Query(ctx, baseCTE+`
+	ecoRows, err := s.pool.Query(ctx, base.baseCTE+`
 		SELECT ecosystem, COUNT(*)::int AS packages, COUNT(*) FILTER (WHERE vuln_count > 0)::int AS vulnerable
 		FROM enriched
 		GROUP BY ecosystem
-		ORDER BY packages DESC, ecosystem ASC`, args...)
+		ORDER BY packages DESC, ecosystem ASC`, base.baseArgs...)
 	if err != nil {
 		return nil, DependencyIndexSummary{}, 0, err
 	}
@@ -237,36 +340,17 @@ func (s *Store) DependencyIndexFiltered(ctx context.Context, orgID uuid.UUID, fi
 	}
 	ecoRows.Close()
 
-	queryArgs := append([]any(nil), args...)
-	filteredConds := []string{"1=1"}
-	if ecosystem != "" {
-		queryArgs = append(queryArgs, ecosystem)
-		filteredConds = append(filteredConds, fmt.Sprintf("ecosystem=$%d", len(queryArgs)))
-	}
-	if filter.VulnerableOnly {
-		filteredConds = append(filteredConds, "vuln_count > 0")
-	}
-	if filter.KEVOnly {
-		filteredConds = append(filteredConds, "kev_exploited")
-	}
-	switch relationship {
-	case "direct":
-		filteredConds = append(filteredConds, "direct_count > 0")
-	case "transitive":
-		filteredConds = append(filteredConds, "transitive_count > 0")
-	case "unknown":
-		filteredConds = append(filteredConds, "(occurrences - direct_count - transitive_count) > 0")
-	}
-
+	queryArgs := append([]any(nil), base.filteredArgs...)
+	filteredConds := base.filteredConds
 	var total int
-	if err := s.pool.QueryRow(ctx, baseCTE+` SELECT count(*)::int FROM enriched WHERE `+strings.Join(filteredConds, " AND "), queryArgs...).Scan(&total); err != nil {
+	if err := s.pool.QueryRow(ctx, base.baseCTE+` SELECT count(*)::int FROM enriched WHERE `+strings.Join(filteredConds, " AND "), queryArgs...).Scan(&total); err != nil {
 		return nil, DependencyIndexSummary{}, 0, err
 	}
 
 	queryArgs = append(queryArgs, limit, offset)
 	limitPos := len(queryArgs) - 1
 	offsetPos := len(queryArgs)
-	rows, err := s.pool.Query(ctx, baseCTE+`
+	rows, err := s.pool.Query(ctx, base.baseCTE+`
 		SELECT id, org_id, ecosystem, namespace, name, version, purl, created_at, updated_at,
 			project_count, occurrences, direct_count, transitive_count, projects_json, vuln_count, max_sev_rank, kev_exploited, last_updated_at
 		FROM enriched
@@ -299,4 +383,208 @@ func (s *Store) DependencyIndexFiltered(ctx context.Context, orgID uuid.UUID, fi
 		out = append(out, entry)
 	}
 	return out, summary, total, rows.Err()
+}
+
+// DependencyPackagesFiltered lists package identities across the latest
+// inventory snapshots with every exact version grouped into one row.
+func (s *Store) DependencyPackagesFiltered(ctx context.Context, orgID uuid.UUID, filter DependencyIndexFilter) ([]DependencyPackageGroup, DependencyPackageIndexSummary, int, error) {
+	base, err := s.buildDependencyIndexQuery(ctx, orgID, filter)
+	if err != nil {
+		return nil, DependencyPackageIndexSummary{}, 0, err
+	}
+	limit := filter.Limit
+	if limit <= 0 || limit > 200 {
+		limit = 100
+	}
+	offset := filter.Offset
+	if offset < 0 {
+		offset = 0
+	}
+	groupOrderSQL, err := dependencyPackageOrderSQL(filter.Sort)
+	if err != nil {
+		return nil, DependencyPackageIndexSummary{}, 0, err
+	}
+
+	summaryFilter := filter
+	summaryFilter.Query = ""
+	summaryFilter.ProjectID = nil
+	summaryBase, err := s.buildDependencyIndexQuery(ctx, orgID, summaryFilter)
+	if err != nil {
+		return nil, DependencyPackageIndexSummary{}, 0, err
+	}
+
+	summary := DependencyPackageIndexSummary{Ecosystems: []DependencyPackageEcosystemCount{}}
+	ecoRows, err := s.pool.Query(ctx, summaryBase.baseCTE+`
+		, grouped AS (
+			SELECT ecosystem, namespace, name,
+				COUNT(*)::int AS versions,
+				COUNT(*) FILTER (WHERE vuln_count > 0)::int AS vuln_versions
+			FROM enriched
+			GROUP BY ecosystem, namespace, name
+		)
+		SELECT ecosystem, COUNT(*)::int AS packages,
+			COALESCE(SUM(versions), 0)::int AS versions,
+			COUNT(*) FILTER (WHERE vuln_versions > 0)::int AS vulnerable,
+			COUNT(*) FILTER (WHERE versions > 1)::int AS sprawled
+		FROM grouped
+		GROUP BY ecosystem
+		ORDER BY versions DESC, ecosystem ASC`, summaryBase.baseArgs...)
+	if err != nil {
+		return nil, DependencyPackageIndexSummary{}, 0, err
+	}
+	for ecoRows.Next() {
+		var ec DependencyPackageEcosystemCount
+		if err := ecoRows.Scan(&ec.Ecosystem, &ec.Packages, &ec.Versions, &ec.Vulnerable, &ec.Sprawled); err != nil {
+			ecoRows.Close()
+			return nil, DependencyPackageIndexSummary{}, 0, err
+		}
+		summary.TotalPackages += ec.Packages
+		summary.TotalVersions += ec.Versions
+		summary.VulnerablePackages += ec.Vulnerable
+		summary.SprawledPackages += ec.Sprawled
+		summary.Ecosystems = append(summary.Ecosystems, ec)
+	}
+	if err := ecoRows.Err(); err != nil {
+		ecoRows.Close()
+		return nil, DependencyPackageIndexSummary{}, 0, err
+	}
+	ecoRows.Close()
+
+	whereSQL := strings.Join(base.filteredConds, " AND ")
+	havingSQL := ""
+	if filter.SprawlOnly {
+		havingSQL = " HAVING COUNT(*) > 1"
+	}
+	var total int
+	countSQL := base.baseCTE + `
+		SELECT COUNT(*)::int FROM (
+			SELECT ecosystem, namespace, name
+			FROM enriched
+			WHERE ` + whereSQL + `
+			GROUP BY ecosystem, namespace, name` + havingSQL + `
+		) grouped`
+	if err := s.pool.QueryRow(ctx, countSQL, base.filteredArgs...).Scan(&total); err != nil {
+		return nil, DependencyPackageIndexSummary{}, 0, err
+	}
+
+	pageArgs := append(append([]any(nil), base.filteredArgs...), limit, offset)
+	limitPos := len(pageArgs) - 1
+	offsetPos := len(pageArgs)
+	rows, err := s.pool.Query(ctx, base.baseCTE+`
+		SELECT ecosystem, namespace, name,
+			COUNT(*)::int AS version_count,
+			COALESCE(SUM(project_count), 0)::int AS project_count,
+			COALESCE(SUM(occurrences), 0)::int AS occurrences,
+			COALESCE(SUM(direct_count), 0)::int AS direct_count,
+			COALESCE(SUM(transitive_count), 0)::int AS transitive_count,
+			COALESCE(SUM(vuln_count), 0)::int AS vuln_count,
+			COALESCE(MAX(max_sev_rank), 0)::int AS max_sev_rank,
+			COALESCE(BOOL_OR(kev_exploited), false) AS kev_exploited,
+			MAX(last_updated_at) AS last_updated_at
+		FROM enriched
+		WHERE `+whereSQL+`
+		GROUP BY ecosystem, namespace, name`+havingSQL+`
+		ORDER BY `+groupOrderSQL+`
+		LIMIT $`+fmt.Sprint(limitPos)+` OFFSET $`+fmt.Sprint(offsetPos), pageArgs...)
+	if err != nil {
+		return nil, DependencyPackageIndexSummary{}, 0, err
+	}
+
+	groups := []DependencyPackageGroup{}
+	for rows.Next() {
+		var group DependencyPackageGroup
+		var sevRank int
+		if err := rows.Scan(&group.Ecosystem, &group.Namespace, &group.Name, &group.VersionCount,
+			&group.ProjectCount, &group.Occurrences, &group.DirectCount, &group.TransitiveCount,
+			&group.VulnCount, &sevRank, &group.KEVExploited, &group.LastUpdatedAt); err != nil {
+			rows.Close()
+			return nil, DependencyPackageIndexSummary{}, 0, err
+		}
+		if sevRank > 0 {
+			group.MaxSeverity = severityFromRank(sevRank)
+		}
+		if unk := group.Occurrences - group.DirectCount - group.TransitiveCount; unk > 0 {
+			group.UnknownCount = unk
+		}
+		group.Sprawled = group.VersionCount > 1
+		group.Versions = []DependencyIndexEntry{}
+		groups = append(groups, group)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, DependencyPackageIndexSummary{}, 0, err
+	}
+	rows.Close()
+
+	if len(groups) > 0 {
+		ecos := make([]string, len(groups))
+		namespaces := make([]string, len(groups))
+		names := make([]string, len(groups))
+		for i, group := range groups {
+			ecos[i] = group.Ecosystem
+			namespaces[i] = group.Namespace
+			names[i] = group.Name
+		}
+		versionArgs := append([]any(nil), base.filteredArgs...)
+		ecoPos := len(versionArgs) + 1
+		nsPos := ecoPos + 1
+		namePos := ecoPos + 2
+		versionArgs = append(versionArgs, ecos, namespaces, names)
+		versionRows, err := s.pool.Query(ctx, base.baseCTE+`
+			SELECT id, org_id, ecosystem, namespace, name, version, purl, created_at, updated_at,
+				project_count, occurrences, direct_count, transitive_count, projects_json, vuln_count, max_sev_rank, kev_exploited, last_updated_at
+			FROM enriched
+			JOIN unnest($`+fmt.Sprint(ecoPos)+`::text[], $`+fmt.Sprint(nsPos)+`::text[], $`+fmt.Sprint(namePos)+`::text[]) AS keys(eco_key, ns_key, name_key)
+				ON keys.eco_key = enriched.ecosystem AND keys.ns_key = enriched.namespace AND keys.name_key = enriched.name
+			WHERE `+whereSQL+`
+			ORDER BY ecosystem, namespace, name, project_count DESC, occurrences DESC, version ASC`, versionArgs...)
+		if err != nil {
+			return nil, DependencyPackageIndexSummary{}, 0, err
+		}
+		versionsByKey := map[string][]DependencyIndexEntry{}
+		for versionRows.Next() {
+			var entry DependencyIndexEntry
+			var projectsRaw json.RawMessage
+			var sevRank int
+			if err := versionRows.Scan(&entry.Package.ID, &entry.Package.OrgID, &entry.Package.Ecosystem,
+				&entry.Package.Namespace, &entry.Package.Name, &entry.Package.Version, &entry.Package.PURL,
+				&entry.Package.CreatedAt, &entry.Package.UpdatedAt, &entry.ProjectCount, &entry.Occurrences,
+				&entry.DirectCount, &entry.TransitiveCount, &projectsRaw, &entry.VulnCount, &sevRank, &entry.KEVExploited, &entry.LastUpdatedAt); err != nil {
+				versionRows.Close()
+				return nil, DependencyPackageIndexSummary{}, 0, err
+			}
+			if entry.VulnCount > 0 {
+				entry.MaxSeverity = severityFromRank(sevRank)
+			}
+			if unk := entry.Occurrences - entry.DirectCount - entry.TransitiveCount; unk > 0 {
+				entry.UnknownCount = unk
+			}
+			entry.ProjectIDs, entry.ProjectNames = decodeProjectRefs(projectsRaw)
+			key := entry.Package.Ecosystem + "\x00" + entry.Package.Namespace + "\x00" + entry.Package.Name
+			versionsByKey[key] = append(versionsByKey[key], entry)
+		}
+		if err := versionRows.Err(); err != nil {
+			versionRows.Close()
+			return nil, DependencyPackageIndexSummary{}, 0, err
+		}
+		versionRows.Close()
+		for i := range groups {
+			key := groups[i].Ecosystem + "\x00" + groups[i].Namespace + "\x00" + groups[i].Name
+			versions := versionsByKey[key]
+			if versions == nil {
+				versions = []DependencyIndexEntry{}
+			}
+			groups[i].Versions = versions
+			projects := map[uuid.UUID]struct{}{}
+			for _, version := range versions {
+				for _, projectID := range version.ProjectIDs {
+					projects[projectID] = struct{}{}
+				}
+			}
+			if len(projects) > 0 {
+				groups[i].ProjectCount = len(projects)
+			}
+		}
+	}
+	return groups, summary, total, nil
 }

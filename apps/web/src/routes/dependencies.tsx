@@ -1,10 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Boxes } from "lucide-react";
 import { api, type ResponseOf } from "../lib/api";
-import { compactVersion } from "../lib/format";
-import { BlastRadiusBar, ecosystemLabel } from "../components/telemetry";
+import { ecosystemLabel } from "../components/telemetry";
 import { useDebouncedValue } from "../lib/hooks";
 import { Severity } from "../components/findings";
 import {
@@ -12,23 +10,34 @@ import {
 	Card,
 	CopyButton,
 	EmptyState,
-	Input,
 	KV,
 	PageHeader,
 	PageLoading,
 	Pager,
 	SlideDrawer,
-	Table,
 	Tag,
 	Time,
 } from "../components/ui";
+import {
+	DependencyFilterBar,
+	type DependencyFilterPatch,
+	type DependencySort,
+	type DependencyRelationship,
+} from "../components/dependencies/filter-bar";
 
 type Projects = ResponseOf<"/projects", "get">;
-type IndexResponse = ResponseOf<"/dependency-index", "get">;
-type IndexEntry = IndexResponse["entries"][number];
+type PackagesResponse = ResponseOf<"/dependency-packages", "get">;
+type PackageGroup = PackagesResponse["packages"][number];
+type VersionEntry = PackageGroup["versions"][number];
 const PAGE_OPTIONS = [25, 50, 100];
 
-function formatRelationshipParts(entry: IndexEntry): string {
+function packageFullName(group: PackageGroup): string {
+	return group.namespace ? `${group.namespace}/${group.name}` : group.name;
+}
+
+function formatRelationshipParts(
+	entry: Pick<VersionEntry, "direct_count" | "transitive_count" | "unknown_count" | "occurrences">,
+): string {
 	const parts: string[] = [];
 	if (entry.direct_count > 0) parts.push(`${entry.direct_count} direct`);
 	if (entry.transitive_count > 0) parts.push(`${entry.transitive_count} transitive`);
@@ -39,17 +48,36 @@ function formatRelationshipParts(entry: IndexEntry): string {
 	return parts.join(" · ");
 }
 
+function versionLabel(version: VersionEntry): string {
+	const raw = version.package.version;
+	const shown = raw ? (raw.length > 24 ? raw.slice(0, 7) : raw) : "any";
+	return version.vuln_count > 0 ? `${shown} (${version.vuln_count})` : shown;
+}
+
+function versionTitle(version: VersionEntry): string {
+	const repos =
+		version.project_names.length > 6
+			? `${version.project_names.slice(0, 6).join(", ")} +${version.project_names.length - 6} more`
+			: version.project_names.join(", ");
+	const label = version.package.version || "any version";
+	const advisories =
+		version.vuln_count > 0
+			? `, ${version.vuln_count} ${version.vuln_count === 1 ? "advisory" : "advisories"}`
+			: "";
+	return `${label} in ${repos || "no repositories"}${advisories}`;
+}
+
 export function DependenciesPage() {
 	const [q, setQ] = useState("");
 	const debouncedQ = useDebouncedValue(q.trim(), 220);
 	const [ecosystem, setEcosystem] = useState("");
 	const [projectId, setProjectId] = useState("");
-	const [relationship, setRelationship] = useState<"" | "direct" | "transitive" | "unknown">("");
+	const [relationship, setRelationship] = useState<DependencyRelationship>("");
 	const [vulnerableOnly, setVulnerableOnly] = useState(false);
 	const [kevOnly, setKevOnly] = useState(false);
 	const [sprawlOnly, setSprawlOnly] = useState(false);
-	const [selected, setSelected] = useState<IndexEntry | null>(null);
-	const [sortBy, setSortBy] = useState<"projects" | "vulns" | "occurrences" | "name">("projects");
+	const [selected, setSelected] = useState<PackageGroup | null>(null);
+	const [sortBy, setSortBy] = useState<DependencySort>("projects");
 	const [pageSize, setPageSize] = useState(25);
 	const [offset, setOffset] = useState(0);
 
@@ -70,108 +98,146 @@ export function DependenciesPage() {
 	if (relationship) params.set("relationship", relationship);
 	if (vulnerableOnly) params.set("vulnerable_only", "true");
 	if (kevOnly) params.set("kev_only", "true");
+	if (sprawlOnly) params.set("sprawl_only", "true");
 
 	const query = useQuery({
 		queryKey: [
-			"dependency-index",
+			"dependency-packages",
 			debouncedQ,
 			ecosystem,
 			projectId,
 			relationship,
 			vulnerableOnly,
 			kevOnly,
+			sprawlOnly,
 			sortBy,
 			pageSize,
 			offset,
 		],
-		queryFn: () => api.get<IndexResponse>(`/dependency-index?${params}`),
+		queryFn: () => api.get<PackagesResponse>(`/dependency-packages?${params}`),
 		placeholderData: (prev) => prev,
 	});
 
 	if (query.isLoading && !query.data) return <PageLoading />;
 
-	const entries = query.data?.entries ?? [];
+	const packages = query.data?.packages ?? [];
 	const total = query.data?.page.total ?? 0;
 	const summary = query.data?.summary;
-	const ecoItems = (summary?.ecosystems ?? []).map((e) => ({
-		ecosystem: e.ecosystem,
-		count: e.packages,
-		vulnerable: e.vulnerable,
-	}));
-	const maxProjects = Math.max(1, ...entries.map((e) => e.project_count));
-	// The index paginates by exact package version and exposes no server sprawl
-	// filter, so sprawl is computed honestly from the versions on this page.
-	const versionsByPackage = new Map<string, Set<string>>();
-	for (const e of entries) {
-		const key = `${e.package.ecosystem}\0${e.package.namespace}\0${e.package.name}`;
-		const set = versionsByPackage.get(key) ?? new Set<string>();
-		set.add(e.package.version);
-		versionsByPackage.set(key, set);
-	}
-	const packageKey = (e: IndexEntry) =>
-		`${e.package.ecosystem}\0${e.package.namespace}\0${e.package.name}`;
-	const versionsFor = (e: IndexEntry) => versionsByPackage.get(packageKey(e)) ?? new Set<string>();
-	const isSprawl = (e: IndexEntry) => versionsFor(e).size > 1;
-	const sprawlCount = entries.filter(isSprawl).length;
-	const visibleEntries = sprawlOnly ? entries.filter(isSprawl) : entries;
+	const ecoItems = [...(summary?.ecosystems ?? [])].sort((a, b) => b.versions - a.versions);
+	const totalEco = ecoItems.reduce((sum, eco) => sum + eco.versions, 0) || 1;
 	const anyFilter =
+		q.trim() !== "" ||
 		ecosystem !== "" ||
 		projectId !== "" ||
 		relationship !== "" ||
-		debouncedQ !== "" ||
 		vulnerableOnly ||
 		kevOnly ||
 		sprawlOnly;
+
+	const resetAll = () => {
+		setQ("");
+		setEcosystem("");
+		setProjectId("");
+		setRelationship("");
+		setVulnerableOnly(false);
+		setKevOnly(false);
+		setSprawlOnly(false);
+		setSortBy("projects");
+		setOffset(0);
+	};
+
+	const applyPatch = (patch: DependencyFilterPatch) => {
+		setOffset(0);
+		if ("ecosystem" in patch) setEcosystem(patch.ecosystem ?? "");
+		if ("project" in patch) setProjectId(patch.project ?? "");
+		if ("relationship" in patch) {
+			setRelationship((patch.relationship ?? "") as DependencyRelationship);
+		}
+		if ("sort" in patch) setSortBy((patch.sort ?? "projects") as DependencySort);
+		if ("vulnerable" in patch) setVulnerableOnly(Boolean(patch.vulnerable));
+		if ("kev" in patch) setKevOnly(Boolean(patch.kev));
+		if ("sprawl" in patch) setSprawlOnly(Boolean(patch.sprawl));
+	};
+
+	const selectedName = selected ? packageFullName(selected) : "";
+	const vulnerabilityHref = selected
+		? `/vulnerabilities?q=${encodeURIComponent(selectedName)}&ecosystem=${encodeURIComponent(selected.ecosystem)}`
+		: "/vulnerabilities";
+	const selectedRepos = new Map<string, string>();
+	if (selected) {
+		for (const version of selected.versions) {
+			version.project_ids.forEach((id, index) => {
+				selectedRepos.set(id, version.project_names[index] ?? id);
+			});
+		}
+	}
 
 	return (
 		<>
 			<PageHeader
 				title={
 					summary
-						? `${summary.total_packages.toLocaleString()} package versions in use${summary.vulnerable_packages > 0 ? `, ${summary.vulnerable_packages.toLocaleString()} vulnerable.` : ", none vulnerable."}`
+						? `${summary.total_packages.toLocaleString()} ${summary.total_packages === 1 ? "package" : "packages"} in use, ${summary.sprawled_packages.toLocaleString()} of them in more than one version.`
 						: "Dependencies"
 				}
-				desc="Each block is an ecosystem, sized by the packages in it. Pick one to narrow the index. Rows carry the exact version, blast radius and known advisories."
+				desc="Each block is an ecosystem; pick one to filter. Each segment is a version, sized by the repositories using it, with advisories in brackets."
 			/>
 
 			{ecoItems.length > 0 && (
 				<div className="pn-blocks" role="group" aria-label="Filter by ecosystem">
-					{[...ecoItems]
-						.sort((a, b) => b.count - a.count)
-						.map((eco, i) => {
-							const totalEco = ecoItems.reduce((n, e) => n + e.count, 0) || 1;
-							const active = ecosystem === eco.ecosystem;
-							const tone = eco.vulnerable > 0 ? 4 : i < 3 ? 3 : 1;
-							return (
-								<button
-									key={eco.ecosystem}
-									type="button"
-									className={`pn-block pn-t${tone}${active ? "" : ecosystem ? " pn-dim" : ""}`}
-									aria-pressed={active}
-									style={{ flex: `${Math.max(6, (eco.count / totalEco) * 100)} 1 0` }}
-									title={`${ecosystemLabel(eco.ecosystem)}: ${eco.count.toLocaleString()} packages${eco.vulnerable ? `, ${eco.vulnerable} vulnerable` : ""}`}
-									onClick={() => {
-										setOffset(0);
-										setEcosystem(active ? "" : eco.ecosystem);
-									}}
-								>
-									<b>{eco.count / totalEco > 0.05 ? ecosystemLabel(eco.ecosystem) : ""}</b>
-									<span className="pn-num">
-										{eco.count.toLocaleString()}
-										{eco.vulnerable > 0 ? ` · ${eco.vulnerable} vuln` : ""}
-									</span>
-								</button>
-							);
-						})}
+					{ecoItems.map((eco, index) => {
+						const active = ecosystem === eco.ecosystem;
+						const tone = index === 0 ? 4 : index < 3 ? 3 : 1;
+						return (
+							<button
+								key={eco.ecosystem}
+								type="button"
+								className={`pn-block pn-t${tone}${active ? "" : ecosystem ? " pn-dim" : ""}`}
+								aria-pressed={active}
+								data-ecosystem={eco.ecosystem}
+								style={{ flex: `${(eco.versions / totalEco) * 100 + 5} 1 0` }}
+								title={`${ecosystemLabel(eco.ecosystem)}: ${eco.versions.toLocaleString()} versions across ${eco.packages.toLocaleString()} packages${eco.vulnerable ? `, ${eco.vulnerable.toLocaleString()} vulnerable` : ""}`}
+								onClick={() => {
+									setOffset(0);
+									setEcosystem(active ? "" : eco.ecosystem);
+								}}
+							>
+								<b>{eco.versions / totalEco > 0.04 ? ecosystemLabel(eco.ecosystem) : ""}</b>
+								<span className="pn-num">{eco.versions.toLocaleString()}</span>
+							</button>
+						);
+					})}
 				</div>
 			)}
+
+			<DependencyFilterBar
+				searchInput={q}
+				onSearchInput={(value) => {
+					setOffset(0);
+					setQ(value);
+				}}
+				ecosystem={ecosystem}
+				projectFilter={projectId}
+				relationshipFilter={relationship}
+				sortBy={sortBy}
+				vulnerableOnly={vulnerableOnly}
+				kevOnly={kevOnly}
+				sprawlOnly={sprawlOnly}
+				projects={projectList}
+				counts={{
+					vulnerable: summary?.vulnerable_packages ?? 0,
+					sprawl: summary?.sprawled_packages ?? 0,
+				}}
+				onPatch={applyPatch}
+				onResetAll={resetAll}
+			/>
 
 			<Card
 				title={ecosystem ? `${ecosystemLabel(ecosystem)} packages` : "Package index"}
 				sub={
 					ecosystem
 						? `${total.toLocaleString()} matching · every package in this ecosystem appears below`
-						: `${total.toLocaleString()} matching packages across ${projectList.length || 0} repositories`
+						: `${total.toLocaleString()} matching ${total === 1 ? "package" : "packages"} across ${projectList.length || 0} repositories`
 				}
 				actions={
 					<Pager
@@ -187,273 +253,78 @@ export function DependenciesPage() {
 					/>
 				}
 			>
-				<div className="card-toolbar">
-					<div className="toolbar-row">
-						<Input
-							type="search"
-							className="toolbar-search"
-							value={q}
-							onChange={(event) => {
-								setOffset(0);
-								setQ(event.target.value);
-							}}
-							placeholder="Search package, namespace, or PURL…"
-							aria-label="Dependency search"
-							spellCheck={false}
-						/>
-						{ecoItems.length > 0 && (
-							<select
-								className="input"
-								value={ecosystem}
-								onChange={(event) => {
-									setOffset(0);
-									setEcosystem(event.target.value);
-								}}
-								aria-label="Filter by ecosystem"
-							>
-								<option value="">All ecosystems</option>
-								{ecoItems.map((eco) => (
-									<option key={eco.ecosystem} value={eco.ecosystem}>
-										{ecosystemLabel(eco.ecosystem)} ({eco.count.toLocaleString()})
-									</option>
-								))}
-							</select>
-						)}
-						{projectList.length > 0 && (
-							<select
-								className="input"
-								value={projectId}
-								onChange={(event) => {
-									setOffset(0);
-									setProjectId(event.target.value);
-								}}
-								aria-label="Filter by repository"
-							>
-								<option value="">All repositories ({projectList.length})</option>
-								{projectList.map((p) => (
-									<option key={p.id} value={p.id}>
-										{p.repo_full_name}
-									</option>
-								))}
-							</select>
-						)}
-						<select
-							className="input"
-							value={relationship}
-							onChange={(event) => {
-								setOffset(0);
-								setRelationship(event.target.value as "" | "direct" | "transitive" | "unknown");
-							}}
-							aria-label="Filter by dependency relationship"
-						>
-							<option value="">Direct + transitive</option>
-							<option value="direct">Direct only</option>
-							<option value="transitive">Transitive only</option>
-							<option value="unknown">Unspecified</option>
-						</select>
-						<select
-							className="input"
-							value={sortBy}
-							onChange={(event) => {
-								setOffset(0);
-								setSortBy(event.target.value as "projects" | "vulns" | "occurrences" | "name");
-							}}
-							aria-label="Sort dependencies"
-						>
-							<option value="projects">Sort: Blast radius</option>
-							<option value="vulns">Sort: Vulnerabilities</option>
-							<option value="occurrences">Sort: Occurrences</option>
-							<option value="name">Sort: Package A-Z</option>
-						</select>
-					</div>
-					<div className="toolbar-facets">
-						<button
-							type="button"
-							className="facet-chip"
-							aria-pressed={vulnerableOnly}
-							data-testid="deps-vulnerable-toggle"
-							onClick={() => {
-								setOffset(0);
-								setVulnerableOnly((prev) => !prev);
-							}}
-						>
-							<span>Vulnerable only</span>
-							{summary && (
-								<span className="facet-count">{summary.vulnerable_packages.toLocaleString()}</span>
-							)}
-						</button>
-						<button
-							type="button"
-							className="facet-chip"
-							aria-pressed={kevOnly}
-							data-testid="deps-kev-toggle"
-							onClick={() => {
-								setOffset(0);
-								setKevOnly((prev) => !prev);
-							}}
-						>
-							<span>KEV only</span>
-						</button>
-						<button
-							type="button"
-							className="facet-chip"
-							aria-pressed={sprawlOnly}
-							data-testid="deps-sprawl-toggle"
-							title="Packages with more than one distinct version on this page"
-							onClick={() => {
-								setOffset(0);
-								setSprawlOnly((prev) => !prev);
-							}}
-						>
-							<span>Sprawl only</span>
-							<span className="facet-count">{sprawlCount.toLocaleString()}</span>
-						</button>
-						{anyFilter && (
-							<Button
-								size="sm"
-								variant="ghost"
-								onClick={() => {
-									setOffset(0);
-									setQ("");
-									setEcosystem("");
-									setProjectId("");
-									setRelationship("");
-									setVulnerableOnly(false);
-									setKevOnly(false);
-									setSprawlOnly(false);
-								}}
-							>
-								Clear
-							</Button>
-						)}
-					</div>
-				</div>
-
 				{query.isError ? (
 					<EmptyState
 						title="Package index unavailable"
 						hint="The control plane could not read the cross-repository dependency index."
 					/>
-				) : entries.length === 0 ? (
+				) : packages.length === 0 ? (
 					<EmptyState
-						icon={<Boxes size={18} strokeWidth={1.6} aria-hidden="true" />}
-						title="No matching indexed dependencies"
-						hint="Adjust filters or ensure inventory parsing has completed for active repositories."
-					/>
-				) : sprawlOnly && visibleEntries.length === 0 ? (
-					<EmptyState
-						title="No version sprawl on this page"
-						hint="No package on this page appears in more than one distinct version. Clear the filter or page through results."
+						title={anyFilter ? "No matching packages" : "No indexed dependencies yet"}
+						hint={
+							anyFilter
+								? "Clear the search or filters, or wait for the next inventory sync."
+								: "Dependencies appear after an inventory sync or an uploaded scan."
+						}
+						action={
+							anyFilter ? (
+								<Button size="sm" onClick={resetAll}>
+									Clear filters
+								</Button>
+							) : undefined
+						}
 					/>
 				) : (
-					<Table<IndexEntry>
-						rows={visibleEntries}
-						rowKey={(entry) => entry.package.id}
-						minWidth={0}
-						columns={[
-							{
-								key: "package",
-								label: "Package",
-								primary: true,
-								render: (entry) => (
-									<>
-										<div className="cell-main wrap-break-word">
-											<button
-												type="button"
-												className="link text-left bg-transparent border-0 p-0 cursor-pointer"
-												onClick={() => setSelected(entry)}
-											>
-												{entry.package.namespace ? `${entry.package.namespace}/` : ""}
-												{entry.package.name}
-											</button>{" "}
-											{entry.package.version ? (
-												<code title={entry.package.version}>
-													{compactVersion(entry.package.version)}
-												</code>
-											) : (
-												<span className="muted text-[12px]">manifest range</span>
-											)}{" "}
-											{isSprawl(entry) && (
-												<Tag
-													tone="warn"
-													title="More than one distinct version of this package appears on this page"
-												>
-													version sprawl · {versionsFor(entry).size} versions
-												</Tag>
-											)}
-										</div>
-										<div className="cell-sub max-w-[44ch]">
-											<span>{ecosystemLabel(entry.package.ecosystem)}</span> ·{" "}
-											<code className="mono" title={entry.package.purl}>
-												{entry.package.purl}
-											</code>
-										</div>
-									</>
-								),
-							},
-							{
-								key: "security",
-								label: "Security",
-								nowrap: true,
-								render: (entry) => {
-									const fullPkgName = entry.package.namespace
-										? `${entry.package.namespace}/${entry.package.name}`
-										: entry.package.name;
-									return entry.vuln_count > 0 ? (
-										<Link
-											className="row-actions"
-											to={`/vulnerabilities?q=${encodeURIComponent(fullPkgName)}&ecosystem=${encodeURIComponent(entry.package.ecosystem)}`}
+					<div className="pn-list" data-testid="dependency-package-list">
+						{packages.map((group) => {
+							const key = `${group.ecosystem}\0${group.namespace}\0${group.name}`;
+							return (
+								<div
+									key={key}
+									className="pn-row pn-cols-d pn-hover"
+									data-testid="dependency-package-row"
+									data-ecosystem={group.ecosystem}
+								>
+									<span style={{ minWidth: 0 }}>
+										<button
+											type="button"
+											className="pn-pkg-link wrap-break-word"
+											onClick={() => setSelected(group)}
 										>
-											<Severity value={entry.max_severity} />
-											<span className="muted text-[12px] num">
-												{entry.vuln_count} {entry.vuln_count === 1 ? "advisory" : "advisories"}
-											</span>
-											{entry.kev_exploited && <Tag tone="err">KEV</Tag>}
-										</Link>
-									) : (
-										<span className="muted text-[12px]">clean</span>
-									);
-								},
-							},
-							{
-								key: "blast",
-								label: "Blast radius",
-								render: (entry) => (
-									<div className="stack-xs">
-										<BlastRadiusBar
-											count={entry.project_count}
-											max={maxProjects}
-											occurrences={entry.occurrences}
-										/>
-										<div className="cell-sub num">{formatRelationshipParts(entry)}</div>
-										<div className="row-actions text-[12.5px]">
-											{entry.project_names.slice(0, 3).map((name, idx) => {
-												const pid = entry.project_ids[idx];
-												return (
-													<Link
-														key={pid ?? name}
-														className="link"
-														to={pid ? `/projects/${pid}` : "/projects"}
-													>
-														{name}
-													</Link>
-												);
-											})}
-											{entry.project_names.length > 3 && (
-												<span className="muted">+{entry.project_names.length - 3} more</span>
-											)}
-										</div>
-									</div>
-								),
-							},
-							{
-								key: "updated",
-								label: "Updated",
-								nowrap: true,
-								render: (entry) => <Time value={entry.last_updated_at} />,
-							},
-						]}
-					/>
+											<b>{packageFullName(group)}</b>
+										</button>
+										<small>{ecosystemLabel(group.ecosystem)}</small>
+									</span>
+									<span
+										className="pn-versions"
+										data-testid="dependency-version-segments"
+										aria-label={`${packageFullName(group)} versions`}
+									>
+										{group.versions.map((version) => (
+											<u
+												key={version.package.id}
+												className={version.vuln_count > 0 ? "pn-vuln" : "pn-ok"}
+												style={{
+													flexGrow: Math.max(1, version.project_count),
+													flexBasis: 0,
+												}}
+												title={versionTitle(version)}
+											>
+												{versionLabel(version)}
+											</u>
+										))}
+									</span>
+									<span
+										className="pn-right pn-muted"
+										style={{ fontSize: 13.5, whiteSpace: "nowrap" }}
+									>
+										{group.version_count.toLocaleString()}{" "}
+										{group.version_count === 1 ? "version" : "versions"}
+									</span>
+								</div>
+							);
+						})}
+					</div>
 				)}
 			</Card>
 
@@ -463,26 +334,16 @@ export function DependenciesPage() {
 				testId="dependency-blast-radius-drawer"
 				title={
 					selected ? (
-						<span className="wrap-break-word">
-							{selected.package.namespace ? `${selected.package.namespace}/` : ""}
-							{selected.package.name}{" "}
-							{selected.package.version ? (
-								<code className="muted">@{compactVersion(selected.package.version)}</code>
-							) : (
-								<span className="muted text-[12px]">manifest range</span>
-							)}
-						</span>
+						<span className="wrap-break-word">{packageFullName(selected)}</span>
 					) : (
-						"Dependency blast radius"
+						"Dependency details"
 					)
 				}
 				subtitle={
 					selected && (
 						<span>
-							{ecosystemLabel(selected.package.ecosystem)} ·{" "}
-							<code className="mono" title={selected.package.purl}>
-								{selected.package.purl}
-							</code>
+							{ecosystemLabel(selected.ecosystem)} · {selected.version_count.toLocaleString()}{" "}
+							{selected.version_count === 1 ? "version" : "versions"}
 						</span>
 					)
 				}
@@ -491,28 +352,14 @@ export function DependenciesPage() {
 					<>
 						<KV
 							rows={[
-								["Versions on this page", [...versionsFor(selected)].sort().join(", ") || "—"],
-								[
-									"Repositories",
-									<>
-										{selected.project_ids.map((pid, idx) => (
-											<Link key={pid} className="link" to={`/projects/${pid}`}>
-												{selected.project_names[idx] ?? pid}
-											</Link>
-										))}
-										{selected.project_ids.length === 0 && (
-											<span className="muted">none indexed</span>
-										)}
-									</>,
-								],
+								["Versions", selected.version_count.toLocaleString()],
+								["Repositories", selected.project_count.toLocaleString()],
+								["Occurrences", selected.occurrences.toLocaleString()],
 								["Relationship", formatRelationshipParts(selected)],
 								[
 									"Vulnerabilities",
 									selected.vuln_count > 0 ? (
-										<Link
-											className="row-actions"
-											to={`/vulnerabilities?q=${encodeURIComponent(selected.package.namespace ? `${selected.package.namespace}/${selected.package.name}` : selected.package.name)}&ecosystem=${encodeURIComponent(selected.package.ecosystem)}`}
-										>
+										<Link className="row-actions" to={vulnerabilityHref}>
 											<Severity value={selected.max_severity} />
 											<span className="muted text-[12px] num">
 												{selected.vuln_count}{" "}
@@ -524,23 +371,68 @@ export function DependenciesPage() {
 										<span className="muted">clean</span>
 									),
 								],
-								["Occurrences", selected.occurrences.toLocaleString()],
 								["Last updated", <Time value={selected.last_updated_at} />],
 							]}
 						/>
+						<div className="pn-list" data-testid="dependency-drawer-versions">
+							{selected.versions.map((version) => (
+								<div
+									key={version.package.id}
+									className="pn-parcel pn-quiet"
+									style={{ display: "grid", gap: 6, marginTop: 6 }}
+								>
+									<div className="row-actions" style={{ justifyContent: "space-between" }}>
+										<b className="pn-mono wrap-break-word">
+											{version.package.version || "any version"}
+										</b>
+										<span className="muted text-[12px] num">
+											{version.project_count}{" "}
+											{version.project_count === 1 ? "repository" : "repositories"}
+										</span>
+									</div>
+									<div className="row-actions">
+										{version.project_ids.length > 0 ? (
+											version.project_ids.slice(0, 6).map((pid, index) => (
+												<Link key={pid} className="link" to={`/projects/${pid}`}>
+													{version.project_names[index] ?? pid}
+												</Link>
+											))
+										) : (
+											<span className="muted text-[12px]">No repositories linked</span>
+										)}
+										{version.project_ids.length > 6 && (
+											<span className="muted text-[12px]">
+												+{version.project_ids.length - 6} more
+											</span>
+										)}
+									</div>
+									<div className="row-actions" style={{ justifyContent: "space-between" }}>
+										{version.vuln_count > 0 ? (
+											<Link className="row-actions" to={vulnerabilityHref}>
+												<Severity value={version.max_severity} />
+												<span className="muted text-[12px] num">
+													{version.vuln_count}{" "}
+													{version.vuln_count === 1 ? "advisory" : "advisories"}
+												</span>
+												{version.kev_exploited && <Tag tone="err">KEV</Tag>}
+											</Link>
+										) : (
+											<span className="muted text-[12px]">clean</span>
+										)}
+										<CopyButton value={version.package.purl} label="Copy PURL" />
+									</div>
+								</div>
+							))}
+						</div>
 						<div className="row-actions">
-							<CopyButton value={selected.package.purl} label="Copy PURL" />
-							<Link
-								className="btn btn-sm"
-								to={`/vulnerabilities?q=${encodeURIComponent(selected.package.name)}&ecosystem=${encodeURIComponent(selected.package.ecosystem)}`}
-							>
+							<Link className="btn btn-sm" to={vulnerabilityHref}>
 								Open in vulnerabilities
 							</Link>
 						</div>
-						{isSprawl(selected) && (
+						{selected.sprawled && (
 							<p className="note">
-								Version sprawl: {versionsFor(selected).size} distinct versions of this package
-								appear on the current page — align them to reduce duplicated exposure.
+								Version sprawl: {selected.version_count} distinct versions of this package are in
+								use. Align them to reduce duplicated exposure.
 							</p>
 						)}
 					</>

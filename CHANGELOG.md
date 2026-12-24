@@ -4,6 +4,13 @@
 ## Unreleased
 
 ### Added
+- The Dependencies page now groups the index by package identity. Ecosystem
+  blocks act as the filter, each row shows the package's versions as segments
+  sized by the repositories using them (with advisories in brackets), and a
+  single search field plus a Filters menu replaces the old toolbar. Opening a
+  package lists every version with its repositories and advisories. The new
+  `GET /api/v1/dependency-packages` endpoint serves the grouped view with live
+  package, sprawl and ecosystem counts.
 - The Vulnerabilities page now leads with one filter bar instead of seven
   dropdowns: search, severity toggles, a Filters menu (ecosystem, dependency
   scope, reachability, repository, intelligence source, PR status, sort, quick
