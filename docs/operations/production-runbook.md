@@ -1,6 +1,6 @@
 # Underbark Production Operations Runbook
 
-Date: 2026-12-15. Authoritative operational guide for running Underbark in production. Schema `0001`..`0052` (52 migrations); see also [workers.md](workers.md), [enterprise.md](enterprise.md), and [performance.md](performance.md).
+Date: 2026-12-15. Authoritative operational guide for running Underbark in production. Schema `0001`..`0055` (55 migrations); see also [workers.md](workers.md), [enterprise.md](enterprise.md), and [performance.md](performance.md).
 
 ## 1. Deployment topology
 
@@ -19,7 +19,7 @@ workers behind the per-worker profiles `scan-worker`/`update-worker`/
 (`deployments/systemd/hexu-{api,scan-worker,update-worker,agent-worker}.service`
 with `/etc/hexu/*.env` environment files, `User=hexu`, `ProtectSystem=strict`,
 `ReadWritePaths=/var/lib/hexu/work`), or the production Helm chart
-(`deployments/helm/hexu/`, chart/app version `1.0.0`: API deployment + service
+(`deployments/helm/hexu/`, chart `1.0.0`, app `1.0.3`: API deployment + service
 + ingress/HPA/PDB/NetworkPolicy, configmap/secret, and scan/update/agent
 worker deployments):
 

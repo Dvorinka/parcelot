@@ -4,6 +4,8 @@
 
 # Underbark
 
+> Formerly HEXU. Binaries, environment variables and the repository still use the `hexu` name.
+
 Underbark is an open-source, self-hosted dependency-intelligence and software
 supply-chain security control plane. It inventories repository dependency files
 across multiple forges, executes pinned scanners in isolated workers,
@@ -15,11 +17,8 @@ Underbark orchestrates proven tools; it does not reimplement Renovate,
 OSV-Scanner, Syft, Grype, or Trivy inside the control plane. Scanner and
 updater execution run outside `hexu-api` in leased, sandboxed workers.
 
-Status: **v1.0.0 — production-ready self-hosted control plane (schema
-`0001`..`0055`, 55 migrations, build version `1.0.3`).** Phases 0–10 are
-shipped; all shipped phases are described in
-[docs/product/roadmap.md](docs/product/roadmap.md), with release notes in
-[CHANGELOG.md](CHANGELOG.md).
+Status: build `1.0.3`, schema `0001`..`0055`. The core is in production use; known
+gaps and the plan are in the [roadmap](docs/product/roadmap.md).
 
 ## Why Underbark
 
@@ -143,11 +142,11 @@ systemd units for the API and all three workers live in
 
 | Doc | Contents |
 | --- | --- |
-| [docs/product/roadmap.md](docs/product/roadmap.md) | Shipped phases 0-10 (v1.0.0) and post-v1.0 horizon |
+| [docs/product/roadmap.md](docs/product/roadmap.md) | What is next, with acceptance criteria |
 | [TODO.md](TODO.md) | Active backlog synced with the roadmap |
 | [CHANGELOG.md](CHANGELOG.md) | Release notes |
 | [docs/development/execution-state.json](docs/development/execution-state.json) | Machine-readable implementation ledger |
-| [docs/product/visual-system.md](docs/product/visual-system.md) | `paper`/`ink` design system and telemetry kit |
+| [docs/product/visual-system.md](docs/product/visual-system.md) | Peel design system and page specs |
 | [docs/architecture/overview.md](docs/architecture/overview.md) | System shape, binaries, boundaries |
 | [docs/architecture/scanner-adapters.md](docs/architecture/scanner-adapters.md) | Scanner adapter contracts |
 | [docs/architecture/sbom-export.md](docs/architecture/sbom-export.md) | CycloneDX/SPDX export and NTIA/CRA enrichment |
@@ -176,6 +175,5 @@ MIT - see [LICENSE](LICENSE). Third-party scanner and vulnerability-data
 licenses remain with their respective projects and are documented in
 `docs/research/licensing.md`.
 
-Underbark replaced the original TORQ codename after a pre-publication trademark
-screen prior to release; treat the rename notice as engineering context
-rather than legal clearance before commercial use.
+The project was previously named TORQ, then HEXU. No trademark clearance has been
+done for "Underbark"; get one before commercial use.

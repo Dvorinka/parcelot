@@ -1,83 +1,68 @@
-# Underbark autonomous implementation loop
+# Working loop for agents
 
-This document is the operating contract for scheduled and delegated agents.
-It is intentionally self-contained because T3 child threads and scheduled
-runs do not inherit chat history.
+Self-contained: assume you have no chat history.
 
-## Non-negotiables
+## Before the first task
 
-- Work only in `<repo-root>` unless reading a reference.
-- Do not push. Create local branches and local commits only.
-- Do not create a remote, delete data, reset the database, force-push, or rewrite history.
-- No fake repository connections, scan results, dependency data, intelligence data, or dead actions.
-- KERN is a pattern source only, never a Underbark runtime dependency.
-- Scanner and updater execution must be isolated from `hexu-api` before running untrusted repository or package code.
-- Keep Underbark open source and self-hostable. Paid APIs and AI providers are optional adapters only.
-- Every schema change uses a new goose migration. Never edit an applied migration.
-- Every commit includes `Authored By: TDvorak <info@tdvorak.dev>` above co-author trailers.
-- Never commit secrets, tokens, cookies, or real private repository content.
+```sh
+export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+just compose-up && until docker exec hexu-postgres psql -U hexu -d hexu -c 'select 1' >/dev/null 2>&1; do sleep 1; done
+just web-install && just test
+```
+
+If `pnpm` fails with `MODULE_NOT_FOUND` under `~/.cache/node/corepack`, the
+corepack cache is broken: `npm i -g pnpm@12.21.0`. Do not change the pinned version.
+
+To see the product with real data, run the API and web app (`just api`,
+`just web`), then `HEXU_EMAIL=... HEXU_PASSWORD=... scripts/dev-seed` with the
+bootstrap credentials from `.env`. If port 5173 is taken, vite picks another;
+read its output.
 
 ## Loop
 
-1. Read, in this order:
-   - `AGENTS.md`
-   - `HANDOFF.md`
-   - `docs/product/roadmap.md`
-   - `docs/development/execution-state.json`
-   - `TODO.md`
-   - this file
-2. Claim the loop with `scripts/autonomy-lock acquire`.
-   - If it prints `busy`, inspect `scripts/autonomy-lock status`; do not start parallel writes.
-   - If the lock is stale, the script may safely clear only its own lock directory.
-3. Inspect `git status --short --branch` and `git log -5 --oneline`.
-4. If the worktree has unrelated uncommitted changes, preserve them. Do not revert user or other-agent work.
-5. Pick the highest-priority `pending` item in `execution-state.json`; prefer the smallest coherent vertical slice.
-   - If an item is marked `in_progress`, first determine whether the previous agent left valid partial work. Finish or repair it before starting another item.
-   - Do not jump to intelligence, agents, or Renovate orchestration before inventory and scanner foundations exist.
-6. Create a local branch named `agent/<task-id>-<yyyymmdd>` unless already on the correct agent branch.
-7. Implement the slice completely:
-   - backend and schema where needed;
-   - OpenAPI contract and generated TypeScript types when API shape changes;
-   - UI surface when the feature is operator-visible;
-   - focused tests for non-trivial logic;
-   - docs updates in the same change.
-8. Run `./scripts/verify` after meaningful changes. For runtime-affecting milestones also run `./scripts/verify --runtime`.
-9. If verification fails, diagnose and fix the root cause. Do not mark the task complete with red checks.
-10. Browser-verify UI-visible changes with T3 preview tools when available, at desktop and mobile widths. Fix layout defects rather than merely noting them.
-11. Update `docs/development/execution-state.json`, `TODO.md`, and `HANDOFF.md` before committing.
-12. Commit the validated slice locally. Merge the agent branch back into `main` locally only when the branch is complete and verified.
-13. Release the loop with `scripts/autonomy-lock release`.
-14. If interrupted by a model, usage, or tool limit, leave the worktree and ledger truthful. The next 30-minute scheduled run resumes from repository state.
+1. Read `AGENTS.md`, then this file. Run `scripts/autonomy-lock acquire`; if it
+   prints `busy`, stop.
+2. `git status`. Never discard changes you did not make.
+3. Get the next task with the command in `TODO.md`. An `in_progress` task comes
+   first: finish or repair it.
+4. Read that task in `docs/product/roadmap.md`. Set it to `in_progress`.
+5. Branch from an up-to-date `main`: `agent/<task-id>-<short-name>`.
+6. **Reproduce the problem first.** If it no longer exists, record that as
+   evidence and complete the task. Do not build something for a solved problem.
+7. Implement the smallest complete change: migration, store, API, OpenAPI,
+   generated client (`just web-generate`), UI, tests, docs. Skip what does not apply.
+8. Check every "Done when" line by using the product, not only by running tests.
+9. Run the gate for what you touched (table below). Fix causes, not symptoms.
+10. In the ledger set `completed` and write `evidence`: the commands you ran and
+    what they showed. Update `CHANGELOG.md`.
+11. Commit locally. Push or open a PR only when the owner has asked for it.
+12. `scripts/autonomy-lock release`, then start again at step 1.
 
-## Agent concurrency
+| Touched | Run |
+| --- | --- |
+| Anything | `./scripts/verify` |
+| Store, API handlers, migrations | `just backend-dbtest` |
+| Workers, sandbox, scanners | `./scripts/verify --runtime` |
+| UI | 1440px and 390px, light and dark, with seeded data |
+| OpenAPI | `just web-generate`, commit the result |
 
-At most one delegated child implementation agent may be active at a time. The
-parent or scheduled run must not start another delegate while one is working.
-Scheduled runs are serialized for writes by `scripts/autonomy-lock`; if a
-delegated lane is active, the scheduled run may inspect and document state but
-must not spawn parallel write lanes. Prefer doing small fixes inline rather
-than spending another agent lane.
+## Never
 
-## Priority doctrine
+- Fake data, results, connections or buttons that do nothing.
+- Run repository, package-manager, scanner or agent code inside `hexu-api`.
+- Edit an applied migration. Next number is one above the highest in `migrations/`.
+- Rename `hexu`/`HEXU_*` identifiers outside roadmap task R-01.
+- Skip, delete or loosen a test to get green. A skipped test is not a passed test.
+- Commit secrets, force-push, reset shared databases, or delete others' work.
+- Start more than one implementation agent at a time.
 
-Dependency inventory comes before vulnerability posture. Real repository file
-inventory comes before scanner adapters. Scanner provenance comes before
-normalization claims. Explainable prioritization comes before remediation.
-Approval gates and audit evidence come before any write action against a
-repository.
+## Stuck?
 
-## Visual identity doctrine
+After two failed attempts at the same thing, write what you tried in the task's
+`evidence`, set it back to `pending`, and take the next task. Use `blocked_user`
+only for secrets, money, legal, the product name, or destroying real data.
+Everything else: choose the safer option and continue.
 
-Underbark is not a KERN reskin. Its interface should feel like a precision control
-room for software supply chains: dense enough for operators, calm enough for
-long triage sessions, and visually tied to torque, rotation, dependency graphs,
-and controlled mechanical force. Do not use generic SaaS-purple gradients,
-cartoon shields, or copy-pasted dashboard card grids without hierarchy.
+## Commits
 
-## Stop conditions
-
-Stop and document `blocked_user` in the ledger only when a decision genuinely
-requires the user: production secrets, public product positioning, legal
-acceptance of a copyleft boundary, or destructive migration of real data.
-Implementation uncertainty is not a user blocker; choose the conservative
-self-hosted default and continue.
+End with `Authored By: TDvorak <info@tdvorak.dev>` above any co-author line.

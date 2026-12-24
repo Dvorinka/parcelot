@@ -1,50 +1,30 @@
-# Underbark visual identity
+# Underbark identity
 
-Underbark is a control plane for dependency evidence. The identity should feel
-mechanical, exact, and calm — closer to a precision instrument than to a
-security badge.
+**Name.** Bugs in a tree live under the bark. So do the ones in a dependency
+tree. Written "Underbark", one capital, never "UnderBark".
 
-## Mark
+**Line.** Finds the bugs living in your dependency tree. Opens the fix.
 
-The mark is an open hexagonal dependency loop:
+**Mandu, the mascot.** A tamandua: a small anteater that climbs trees, eats the
+bugs, and naturally wears a black vest. When threatened it stands up and spreads
+its arms, which is our `guard` pose.
 
-- five restrained hexagon sides represent connected dependency structure;
-- the open right side becomes a cobalt torque lever, representing controlled
-  remediation force;
-- two ink nodes represent dependencies pinned into the system;
-- the rotated square pivot is the control-plane center.
+| Pose | Use |
+| --- | --- |
+| `rest` | Recommending something useful |
+| `guard` | Sign-in, first run, a blocked gate |
+| `asleep` | Nothing to do, empty lists |
 
-It deliberately avoids shields, checkmarks, gears, padlocks, scanning reticles,
-and generic orbit clipart. Canonical SVG assets live in `docs/brand/`; the
-inline application implementation is `TorqueMark` in
-`apps/web/src/components/brand.tsx`.
+Mandu is helpful, never a joke about someone's incident: not beside critical
+findings, errors or destructive confirmations. One per screen. Do not redraw,
+recolour, add props, or generate new poses with an image model; new poses are
+hand-written SVG in `components/brand.tsx` using the same parts.
 
-## Color
+**Assets** (`docs/brand/`): `mark.svg` (head, for in-product use), `icon.svg` and
+`icon-512.png` (app icon, avatar), `mandu.svg` (full body), `banner.png` (README,
+social). Keep `components/brand.tsx` and these files in step. Minimum mark size
+20px; clear space is one ear on each side.
 
-| Role | Light | Dark | Use |
-| --- | --- | --- | --- |
-| ink | `#111113` | `#f4f4f5` | primary text and loop structure |
-| cobalt | `#2754e6` | `#7a9cff` | control action, pivot, torque lever |
-| paper | `#f6f5f1` | `#0c0c0d` | application surface |
-| evidence green | `#14704a` | `#63d99d` | verified / clean evidence |
-| attention amber | `#9a6200` | `#e2b45d` | degraded or pending state |
-| critical red | `#a83232` | `#ef7777` | vulnerability or failure |
-
-Cobalt is reserved for action and control. Evidence colors communicate state;
-they are not decoration.
-
-## Typography
-
-IBM Plex Sans is the interface typeface. IBM Plex Mono is used for identifiers,
-versions, digests, endpoint paths, evidence metadata, and compact operational
-values. Do not substitute a geometric startup font; Underbark should read as an
-operator console, not a landing-page template.
-
-## Interface principles
-
-1. Dense but legible operational layouts.
-2. Real state over optimistic empty illustration.
-3. Tables and evidence before marketing cards.
-4. No gradients, glows, glass panels, floating blobs, or stock security art.
-5. Motion only for state transitions; never as ornament.
-6. Mobile layouts preserve the same information hierarchy rather than hiding it.
+**Voice.** Plain and specific. Lead with the number or the action: "Moving 1.8.1
+to 1.19.5 clears 47 advisories." No hype, no slogans in the product, no
+exclamation marks, no emojis.

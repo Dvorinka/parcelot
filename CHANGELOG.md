@@ -1,5 +1,20 @@
 # Changelog
 
+
+## Unreleased
+
+### Changed
+- HEXU is now **Underbark**: new name, mark, mascot, palette, type, shell, sign-in
+  and overview. Technical identifiers are unchanged.
+- Agent documentation rebuilt around one task queue; old plans are in `docs/archive/`.
+
+### Fixed
+- Multi-platform `Gemfile.lock` files were discarded, hiding every RubyGems finding.
+- Dart/Pub packages were never checked against OSV.
+- `/vulnerabilities` crashed on a cold load. `react/rules-of-hooks` now runs in lint.
+- SAML providers now appear on the sign-in page.
+- The dependency index accepts NuGet, Pub, Docker, GitHub Actions and Terraform.
+
 ## v1.0.0 (2026-12-15)
 
 Phases 8-10 shipped on database migrations `0047`..`0052` (schema

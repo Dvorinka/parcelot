@@ -1,128 +1,307 @@
 {
-  "schema": 1,
-  "updated_at": "2026-12-15T00:00:00Z",
-  "current_focus": "v1.0.3-shipped",
+  "schema": 2,
+  "updated_at": "2026-12-24",
+  "product": "Underbark",
   "build_version": "1.0.3",
   "migrations": "0001..0055",
-  "binaries": [
-    "hexu",
-    "hexu-api",
-    "hexu-mcp",
-    "hexu-sandbox",
-    "hexu-scan-worker",
-    "hexu-update-worker",
-    "hexu-agent-worker"
+  "statuses": [
+    "pending",
+    "in_progress",
+    "completed",
+    "blocked_user"
   ],
-  "mcp_tools": {
-    "total": 52,
-    "read_only": 45,
-    "opt_in_write": 7
-  },
-  "parser_version": "hexu-dependency-parser/5",
   "tasks": [
     {
-      "id": "phase-0-foundation",
-      "priority": 10,
-      "status": "completed",
-      "phase": "Phase 0",
-      "summary": "Identity, app shell, GitHub App manifest/install/reconcile, repository sync, webhook durability, internal jobs, tree inventory, bounded manifest ingestion, Package URL dependency rows, project inventory UI, CLI foundation.",
-      "notes": "Shipped. See docs/product/roadmap.md Phase 0."
+      "id": "T-01",
+      "title": "Browser tests in CI",
+      "phase": 11,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
     },
     {
-      "id": "phase-1-connection-maturity",
-      "priority": 20,
-      "status": "completed",
-      "phase": "Phase 1",
-      "summary": "Multi-installation reconciliation, repository selection, GitHub Enterprise hosts, provider capability interface, webhook delivery logs, GitLab/Gitea/Forgejo adapters.",
-      "notes": "Webhook replay UI item superseded by atomic webhook replay admin API (handlers_webhook_admin.go) in Phase 7."
+      "id": "T-02",
+      "title": "A failed lockfile must not pass as clean",
+      "phase": 11,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
     },
     {
-      "id": "phase-2-inventory-and-updates",
-      "priority": 30,
-      "status": "completed",
-      "phase": "Phase 2",
-      "summary": "Static parsers through hexu-dependency-parser/5 (npm, Go, Python, Cargo, Ruby, PHP, Maven/Gradle, NuGet, Dart/Pub, Terraform lock, GitHub Actions, Dockerfile/Compose); dependency graph and index; hexu.update.v1 approval-gated updates with isolated hexu-update-worker (ADR 0002).",
-      "notes": "Lockfile scope/exposure derived from lockfile graphs (lockscope.go). Phase 8 adds sandboxed MIT lockfile-regen."
+      "id": "T-03",
+      "title": "Real-world parser corpus",
+      "phase": 11,
+      "status": "pending",
+      "needs": [
+        "T-02"
+      ],
+      "evidence": ""
     },
     {
-      "id": "phase-3-scanning-sbom",
-      "priority": 40,
-      "status": "completed",
-      "phase": "Phase 3",
-      "summary": "hexu.scan.v1 isolated workers (bubblewrap default), credential broker, local + S3 object-store artifacts, pinned OSV-Scanner/Grype/Trivy/Syft, full-repository archive scans, CycloneDX 1.6/SPDX 2.3 export and import.",
-      "notes": "NTIA/CRA SBOM enrichment and buildinfo stamping added in Phase 7."
+      "id": "T-04",
+      "title": "Dependencies page must include CI scans",
+      "phase": 11,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
     },
     {
-      "id": "phase-4-intelligence",
-      "priority": 50,
-      "status": "completed",
-      "phase": "Phase 4",
-      "summary": "Customer-local KEV/EPSS/OSV/GHSA/NVD/RustSec/GoVulnDB/OpenSSF-malicious/PyPA mirrors, bidirectional exact/alias matching, severity policies, Advisory Feed Explorer.",
-      "notes": "Scoped matching, streaming imports, OSV dedup/pagination and local streaming OSV mirror (0043) shipped in Phase 7."
+      "id": "T-05",
+      "title": "Explain scans that do not count",
+      "phase": 11,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
     },
     {
-      "id": "phase-5-remediation-agents-mcp",
-      "priority": 60,
-      "status": "completed",
-      "phase": "Phase 5",
-      "summary": "OpenVEX lifecycle, compliance reports, confidential-disclosure automation (0040), severity provenance (0041), governed remediation plans and risk acceptances, isolated remediation agents, stdio MCP server.",
-      "notes": "MCP now 52 tools (45 read-only + 7 opt-in write); was 44 read-only at the Phase 5 snapshot."
+      "id": "T-06",
+      "title": "Runtime verification in CI",
+      "phase": 11,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
     },
     {
-      "id": "phase-6-scale-enterprise-ops",
-      "priority": 70,
-      "status": "completed",
-      "phase": "Phase 6",
-      "summary": "CI gates, production runbook, Hard Protect hardening, teams/ACLs (0027), OTLP tracing + Prometheus, HA leases and multi-worker pools (0030), dual-mode CLI (0031), composite indexes (0039), scripts/verify runtime proof.",
-      "notes": "All planned phases 0-6 delivered at build 0.3.0; superseded by v1.0.0 (schema 0001..0052)."
+      "id": "T-07",
+      "title": "Publish images",
+      "phase": 12,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
     },
     {
-      "id": "phase-7-engine-enterprise-depth",
-      "priority": 80,
-      "status": "completed",
-      "phase": "Phase 7 (v0.4.0)",
-      "summary": "Waves 1-3: scoped intel matching & streaming imports, OSV dedup/pagination, parser/5 ecosystems, NTIA/CRA SBOM + buildinfo, bulk COPY ingestion, streaming local OSV mirror (0043) + quick-scan matching, LISTEN/NOTIFY + lease fencing, scoped repo identity, atomic webhook replay, broker retry, audit events API + compliance profiles (cra/nis2/soc2/iso27001/ntia), multi-forge connections/OCI/writes (0045), OIDC SSO & sessions + org policy engine (0046), prod Compose/systemd fleet ops, opt-in Sentry.",
-      "notes": "Schema through 0046_sso_and_org_policies.sql. Verified against internal/osvmirror, internal/policy, internal/provider, handlers_sso/policies/registries/osv_mirror/audit/webhook_admin/reports."
+      "id": "T-08",
+      "title": "Publish binaries",
+      "phase": 12,
+      "status": "pending",
+      "needs": [
+        "T-07"
+      ],
+      "evidence": ""
     },
     {
-      "id": "phase-7-wave4-ui-craft",
-      "priority": 90,
-      "status": "completed",
-      "phase": "Phase 7 (v0.4.0)",
-      "summary": "Layered paper/ink UI completion: Field/FormGrid/CheckRow/Disclosure/Subpanel primitives, SlideDrawer rollout, FleetCapacityMeter/ScanCadenceChart/LicenseBreakdownBar telemetry additions; browser verification desktop + mobile.",
-      "notes": "Shipped in the v0.4.0 lane: SlideDrawer, form primitives, telemetry additions, lazy route chunks; included in v1.0.0."
+      "id": "T-09",
+      "title": "First-run setup",
+      "phase": 12,
+      "status": "pending",
+      "needs": [
+        "T-07"
+      ],
+      "evidence": ""
     },
     {
-      "id": "phase-7-wave4b-docs-guides-roadmap",
-      "priority": 91,
-      "status": "completed",
-      "phase": "Phase 7 (v0.4.0)",
-      "summary": "Wave 4B docs overhaul: README/AGENTS/TODO/CHANGELOG/roadmap/execution-state rewritten; new providers/workers/enterprise/performance guides; MCP 52-tool reference; parser matrix; historical banners on Dec 4 scanning docs.",
-      "notes": "Docs-only lane (markdown/JSON). JSON validated; relative links verified."
+      "id": "T-10",
+      "title": "Version consistency",
+      "phase": 12,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
     },
     {
-      "id": "phase-8-v0.5.0",
-      "priority": 100,
-      "status": "completed",
-      "phase": "Phase 8 (v0.5.0)",
-      "summary": "Sandboxed MIT lockfile-regen remediation worker (npm/pnpm/yarn/bun/go/cargo/uv) for 1-click green Fix PRs; native GitHub Check Runs + GitLab/Gitea PR gating comments; event-driven alerting (KEV, MAL-*, expiring risk acceptances, SLA breaches, digests) + PagerDuty/Discord/Teams/Linear/Jira adapters.",
-      "notes": "Shipped in v1.0.0: migrations 0047 (event alerts/PR gating, 8 payload modes) and 0048 (MIT lockfile-regen, POST /projects/:id/updates/security-fix, AllowApply=false default). Streamed archive spooling and engine version probe caching shipped alongside."
+      "id": "T-11",
+      "title": "Vulnerabilities",
+      "phase": 13,
+      "status": "pending",
+      "needs": [
+        "T-01"
+      ],
+      "evidence": ""
     },
     {
-      "id": "phase-9-v0.6.0",
-      "priority": 110,
-      "status": "completed",
-      "phase": "Phase 9 (v0.6.0)",
-      "summary": "govulncheck symbol reachability + JS/TS/Python import reachability; OCI image scanning workers (Trivy/Grype/Syft); endoflife.date EOL tracking; OpenSSF Scorecard adapter (revisit ADR 0003) + npm/PyPI install-script/typosquat signals.",
-      "notes": "Shipped in v1.0.0: migrations 0049 (govulncheck/AST reachability, EOL/install-script/typosquat signals, opt-in Scorecard via include_scorecard=true; ADR 0003 superseded for opt-in lane) and 0050 (registry_image_digests, digest-pinned TargetContainerImage scans via Trivy/Grype/Syft)."
+      "id": "T-12",
+      "title": "Project detail",
+      "phase": 13,
+      "status": "pending",
+      "needs": [
+        "T-01"
+      ],
+      "evidence": ""
     },
     {
-      "id": "phase-10-v1.0.0",
-      "priority": 120,
-      "status": "completed",
-      "phase": "Phase 10 (v1.0.0)",
-      "summary": "SAML 2.0 + SCIM provisioning; historical posture snapshots + executive SLA/MTTR trend packs; signed offline air-gap bundles; SIEM audit streaming (Syslog/OTLP/Webhook); multi-tenant hardening + Helm chart.",
-      "notes": "Shipped in v1.0.0: migrations 0051 (SAML 2.0 SP /auth/saml/:slug/{metadata,start,acs} hexu_saml_state Strict DOM; SCIM 2.0 /scim/v2 hexu_scim_ tokens; SIEM webhook/syslog_tls/otlp_logs) and 0052 (org_posture_snapshots /reports/{trends,executive}; Ed25519 hexu airgap bundles; Helm chart deployments/helm/hexu/)."
+      "id": "T-13",
+      "title": "Dependencies",
+      "phase": 13,
+      "status": "pending",
+      "needs": [
+        "T-01",
+        "T-04"
+      ],
+      "evidence": ""
+    },
+    {
+      "id": "T-14",
+      "title": "Scan detail",
+      "phase": 13,
+      "status": "pending",
+      "needs": [
+        "T-01",
+        "T-02"
+      ],
+      "evidence": ""
+    },
+    {
+      "id": "T-15",
+      "title": "Intelligence",
+      "phase": 13,
+      "status": "pending",
+      "needs": [
+        "T-01"
+      ],
+      "evidence": ""
+    },
+    {
+      "id": "T-16",
+      "title": "Updates and agents",
+      "phase": 13,
+      "status": "pending",
+      "needs": [
+        "T-01"
+      ],
+      "evidence": ""
+    },
+    {
+      "id": "T-17",
+      "title": "Settings, integrations, notifications, jobs",
+      "phase": 13,
+      "status": "pending",
+      "needs": [
+        "T-01"
+      ],
+      "evidence": ""
+    },
+    {
+      "id": "T-18",
+      "title": "Accessibility",
+      "phase": 13,
+      "status": "pending",
+      "needs": [
+        "T-01"
+      ],
+      "evidence": ""
+    },
+    {
+      "id": "T-19",
+      "title": "CSS cleanup",
+      "phase": 13,
+      "status": "pending",
+      "needs": [
+        "T-11",
+        "T-12",
+        "T-13",
+        "T-14",
+        "T-15",
+        "T-16",
+        "T-17"
+      ],
+      "evidence": ""
+    },
+    {
+      "id": "T-20",
+      "title": "Regenerate more lockfiles",
+      "phase": 14,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "T-21",
+      "title": "Bitbucket and Azure DevOps writes",
+      "phase": 14,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "T-22",
+      "title": "Missing controls in the UI",
+      "phase": 14,
+      "status": "pending",
+      "needs": [
+        "T-01"
+      ],
+      "evidence": ""
+    },
+    {
+      "id": "T-23",
+      "title": "Split `handlers_automation.go`",
+      "phase": 14,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "T-24",
+      "title": "Ownership",
+      "phase": 15,
+      "status": "pending",
+      "needs": [
+        "T-20"
+      ],
+      "evidence": ""
+    },
+    {
+      "id": "T-25",
+      "title": "Where it runs",
+      "phase": 15,
+      "status": "pending",
+      "needs": [
+        "T-20"
+      ],
+      "evidence": ""
+    },
+    {
+      "id": "T-26",
+      "title": "Incremental monorepo scans",
+      "phase": 15,
+      "status": "pending",
+      "needs": [
+        "T-20"
+      ],
+      "evidence": ""
+    },
+    {
+      "id": "T-27",
+      "title": "Upgrade confidence",
+      "phase": 15,
+      "status": "pending",
+      "needs": [
+        "T-20"
+      ],
+      "evidence": ""
+    },
+    {
+      "id": "T-28",
+      "title": "Public site and docs",
+      "phase": 15,
+      "status": "pending",
+      "needs": [
+        "T-20"
+      ],
+      "evidence": ""
+    },
+    {
+      "id": "R-01",
+      "title": "Rename the technical identifiers",
+      "phase": null,
+      "status": "blocked_user",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "R-02",
+      "title": "Agent apply in production",
+      "phase": null,
+      "status": "blocked_user",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "R-03",
+      "title": "Name clearance",
+      "phase": null,
+      "status": "blocked_user",
+      "needs": [],
+      "evidence": ""
     }
   ]
 }

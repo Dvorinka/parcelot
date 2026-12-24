@@ -1,9 +1,17 @@
 # Underbark agent notes
 
-Underbark v1.0.0 is a self-hosted dependency-intelligence control plane (Go/Gin/PostgreSQL
-+ React console, goose migrations `0001`..`0055`, 55 migrations). See
-[docs/product/roadmap.md](docs/product/roadmap.md), [TODO.md](TODO.md), and the
-architecture docs under [docs/](docs/).
+Underbark is a self-hosted dependency-security control plane (Go/Gin/PostgreSQL,
+React console). Build `1.0.3`, migrations `0001`..`0055`.
+
+**Building the product? Follow [docs/development/autonomous-loop.md](docs/development/autonomous-loop.md).**
+Tasks: [roadmap](docs/product/roadmap.md). Status:
+[execution-state.json](docs/development/execution-state.json). UI:
+[visual-system.md](docs/product/visual-system.md). `docs/archive/` is history;
+never plan from it.
+
+**Names.** The product was HEXU. Say "Underbark" in anything a person reads. Keep
+`hexu` binaries, `HEXU_*` variables, `hexu.*.v1` contracts, `HEXU-*` rule ids and
+the module path exactly as they are (roadmap task R-01).
 
 ## Architecture (7 binaries)
 

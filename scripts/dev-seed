@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Seed a running local API with REAL findings by scanning public repositories
+# at old tags. Only for local development: queries api.osv.dev.
+# usage: HEXU_EMAIL=... HEXU_PASSWORD=... scripts/dev-seed [api-url]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+url="${1:-http://localhost:18080}"
+case "$url" in http://localhost:* | http://127.0.0.1:*) ;; *) echo "refusing non-local url: $url" >&2; exit 2 ;; esac
+: "${HEXU_EMAIL:?set HEXU_EMAIL}" "${HEXU_PASSWORD:?set HEXU_PASSWORD}"
+work="$PWD/.cache/dev-seed"
+mkdir -p "$work" bin
+GOTMPDIR="$PWD/.cache/go-tmp" go build -o bin/hexu ./cmd/hexu
+jar="$(mktemp)"
+trap 'rm -f "$jar"' EXIT
+jq -n '{email: env.HEXU_EMAIL, password: env.HEXU_PASSWORD}' |
+  curl -sf -c "$jar" -H "Origin: $url" -H 'Content-Type: application/json' -d @- "$url/api/v1/auth/login" >/dev/null
+token="$(curl -sf -b "$jar" -H "Origin: $url" -H 'Content-Type: application/json' \
+  -d '{"name":"dev-seed","scopes":["read","write"],"days":1}' "$url/api/v1/auth/tokens" | jq -r .token)"
+for spec in rails/rails:v5.2.0 psf/requests:v2.20.0 juice-shop/juice-shop:v15.0.0 expressjs/express:4.17.0 BurntSushi/ripgrep:12.0.0 gin-gonic/gin:v1.7.0; do
+  repo="${spec%%:*}" tag="${spec##*:}"
+  dir="$work/${repo##*/}"
+  [ -d "$dir" ] || git clone -q --depth 1 -b "$tag" "https://github.com/$repo" "$dir" 2>/dev/null
+  # --branch main: only default-branch scans count toward posture.
+  (cd "$dir" && HEXU_TOKEN="$token" "$OLDPWD/bin/hexu" ci scan . --quiet --upload --branch main \
+    --url "$url" --token "$token" --repo "$repo" --provider github --step-summary=false >/dev/null 2>&1) &&
+    echo "seeded $repo@$tag" || echo "FAILED $repo@$tag" >&2
+done

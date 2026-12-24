@@ -1,111 +1,71 @@
-# Underbark visual system
+# Peel design system
 
-Date: 2026-12-15. Status: implemented in `apps/web` (`src/index.css`,
-`src/components/ui.tsx`, `src/components/telemetry.tsx`), with Wave 4
-additions tracked below.
+Source of truth: tokens in `apps/web/src/index.css`, brand layer in
+`apps/web/src/brand.css`, components in `components/ui.tsx`,
+`components/telemetry.tsx`, `components/brand.tsx`, `components/trunk-rings.tsx`.
 
-## Direction
+**Idea.** Peel back bark and you see layers and colour. Rainbow eucalyptus bark
+gives the palette, tree rings give the charts, Mandu's vest gives the dark surfaces.
 
-Underbark uses an information-dense control-plane visual system - "Quiet
-Precision": layered `paper` (light) and `ink` (dark) surfaces, whisper-quiet
-hairline borders, crisp typographic hierarchy, dot+text semantic indicators
-(no pill soup), and zero gradients, glows, emojis, or synthetic data.
+## Tokens
 
-## Identity & Typography
+| Token | Light (`paper`) | Dark (`ink`) | Use |
+| --- | --- | --- | --- |
+| `--bg` | `#edf0ea` lichen | `#1d1522` vest plum | page |
+| `--surface` | `#fbfcf9` | `#281d2f` | cards |
+| `--text` | `#211827` | `#f7f1e6` | text |
+| `--straw` / `--primary` | `#f0c66b` | same | one primary action, active nav, Mandu |
+| `--accent` | `#0b6b5f` cambium | `#73d2bd` | links, focus, selection |
+| `--sev-*` | crimson, orange, amber, blue, grey | brighter set | severity only |
+| `--peel` | hard-edged bark bands | same | rail edge, sign-in, banner |
 
-- Mark: open hex-loop geometric emblem (`components/brand.tsx`,
-  `public/favicon.svg`) with `IBM Plex Sans Variable` UI typography and
-  `IBM Plex Mono` for hashes, digests, PURLs, versions, endpoints, and
-  timestamps (`--font-sans`/`--font-mono` in `index.css`).
-- Numerals: `.num` applies tabular alignment across metrics, counts,
-  EPSS/CVSS values, attempts, and table columns.
-- Headings: `h1` uses `text-wrap: balance` against orphaned wraps.
+`.rail`, `.trunk-hero` and `.login-scene` use the dark tokens in both themes; that
+constant plum is the brand's signature. Always use tokens, never raw hex.
+Ecosystem colours live in `ECO_META` in `telemetry.tsx`; they avoid the severity
+hues and must reach 4.5:1 with white text.
 
-## Color & Theme Synchronization (`paper` / `ink`)
+**Type.** Bricolage Grotesque (`--font-display`) for headings and big numbers,
+Instrument Sans for everything else, IBM Plex Mono only for versions, hashes,
+paths and commands. **Shape.** Cards 16px, controls 9px, no shadow on resting
+cards. **Motion.** Mandu blinks and flicks his tail; everything else moves only in
+response to the user. `prefers-reduced-motion` stops all of it.
 
-`index.css` defines two layered token sets on `[data-theme]`:
+## Rules
 
-- `paper` (light, also `:root` default): `--bg #fafafa`, `--surface #ffffff`,
-  `--text #0f1115`, cobalt `--accent #2563eb`, cyan `--signal #0891b2`,
-  semantic `--ok`/`--warn`/`--err`/`--live`, per-severity tokens
-  (`--sev-critical` .. `--sev-unknown`), `--shadow-sm`/`--shadow-md`,
-  `--topbar` translucency.
-- `ink` (dark): `--bg #09090b`, `--surface #111114`, `--text #f4f4f5`,
-  `--accent #60a5fa`, `--signal #22d3ee`, with matching semantic/severity
-  tokens tuned for AA on obsidian surfaces.
+1. Start each page with a sentence that answers the visitor's question, using
+   live numbers. Not a row of four stat boxes.
+2. Every chart encodes real data, has a text equivalent, and links to the rows
+   behind it.
+3. One straw button per view.
+4. No instructional filler ("Hover or focus a segment..."). If it needs
+   instructions, redesign it.
+5. No blended gradients, glows, glass, badges on everything, or uppercase labels.
+6. Long lists get one search field and a "Filters" menu, not a wall of selects.
+7. States: loading skeleton, empty (Mandu `asleep` and the next action), error
+   (what failed, how to retry). Build all three.
+8. 390px keeps every feature. Nothing scrolls sideways except wide tables.
 
-Theme boot (`public/theme.js`) and `useTheme()` (`ui.tsx`) persist the mode,
-set `data-theme` on `<html>`, and sync `<meta name="theme-color">`. Native
-`<select>` controls inherit the dark palette in `ink`;
-`touch-action: manipulation` avoids mobile double-tap zoom delay.
+## Page specs
 
-## Layout & Navigation
-
-Desktop uses a persistent grouped left rail (`components/layout.tsx`):
-Operate (overview, scans, jobs, integrations, notifications), Inventory
-(projects, dependencies, SBOM), Risk (vulnerabilities, intelligence,
-updates), Automation (agents); footer pins Settings, operator identity, and
-sign-out. The sticky topbar shows route context, an attention pill, the
-`Cmd/Ctrl+K` command palette, and the theme toggle. Mobile collapses the
-rail to a slide-over (`.rail-backdrop`, Escape/route-change dismissal);
-`.skip-link` jumps focus to `<main>` and `overflow-x: clip` prevents
-horizontal scroll.
-
-## UI primitives (`components/ui.tsx`)
-
-Shipped:
-
-- `Button`/`ButtonLink`, `Input`, `PageHeader`, `Card`, `Stat`/`Stats`
-  (metric rail with tone calibration bars), `Tag`/`StatusTag`
-  (`statusTone`), `Notice`, `EmptyState`, `KV`, `Table<T>`, `Pager`,
-  `Segmented`, `Loading`/`PageLoading` (Boneyard skeletons), `Time`,
-  `CopyButton`, `cn`, `useTheme`.
-- `SlideDrawer`: right-hand inspector (`role="dialog"`, `aria-modal`,
-  Escape/backdrop close, body scroll lock) used for the Package Inspector
-  on `/vulnerabilities` and the Match Inspector on `/intelligence`.
-
-Wave 4 additions (target names; not yet in tree - tracked in TODO.md):
-
-- `Field` (labelled control with hint/error), `FormGrid` (responsive form
-  layout), `CheckRow` (checkbox + label row), `Disclosure` (progressive
-  disclosure section), `Subpanel` (nested surface inside a card/drawer).
-  Until they land, forms compose `Field`-equivalent label/control markup
-  inline; do not document them as shipped components.
-
-## Telemetry kit (`components/telemetry.tsx`)
-
-Shipped:
-
-- `EcosystemSpectrum` - clickable ecosystem distribution/filter (used on
-  Overview and `/dependencies`).
-- `EPSSMeter` - EPSS probability gauge on intelligence matches.
-- `BlastRadiusBar` - affected-project reach on `/dependencies`.
-- `RiskSpectrumBar` - severity spectrum on Overview.
-
-Wave 4 additions (target names; not yet in tree):
-
-- `FleetCapacityMeter` - HA worker pool capacity/demand from
-  `GET /api/v1/fleet/status`.
-- `ScanCadenceChart` - scan activity cadence.
-- `LicenseBreakdownBar` - SPDX license totals from the dependency graph.
-
-## Surfaces By Route
-
-- Overview: instrument hero (PostureRing, LeverageMeter,
-  `EcosystemSpectrum`, ActivityMosaic), server-grouped Priority Fix Queue
-  (`GET /findings/packages`), Repository Risk Matrix
-  (`GET /reports/portfolio`), tabbed Scans/Jobs feed, HA fleet footer.
-- Vulnerabilities: URL-synced severity/ecosystem/exposure facets, 25/page
-  server-grouped packages, sticky `.bulk-dock`, `SlideDrawer` Package
-  Inspector with OpenVEX actions.
-- Intelligence: Threat matches | Mirrors | Scoring policy tabs, signal
-  filters (`All`, `KEV`, `High EPSS`, `Crit/High`), `EPSSMeter`,
-  `SlideDrawer` Match Inspector with score breakdown.
-- Dependencies: `EcosystemSpectrum` filter, vulnerable-only toggle,
-  multi-mode sort, `BlastRadiusBar`.
-- Operational routes (projects, scans, jobs, SBOM, updates): `.card-toolbar`
-  filters and 25-row pagination so large repositories never sprawl.
-
-Loading/feedback: `PageLoading` Boneyard skeletons; hover states scoped to
-`@media (hover: hover) and (pointer: fine)`;
-`@media (prefers-reduced-motion: reduce)` suppresses motion.
+- **Overview, sign-in (done).** Reference quality. Copy their hierarchy.
+- **Vulnerabilities (T-11).** Sentence, with live numbers: "126 packages need attention; 121 have a
+  fix." Below it one bar: search, severity toggles, a Filters menu (ecosystem,
+  scope, reachability, repository, source, PR state) and removable chips for
+  active filters. Presets move into the menu. The table starts above the fold at
+  1440x900. Rows: package, versions as `1.8.1 → 1.19.5`, severity, advisories
+  cleared, one action.
+- **Project detail (T-12).** The project's own trunk section: rings are its
+  lockfiles, arcs are severity. Beside it: last scan, branch, coverage, policy
+  verdict. Then tabs: Fixes, Packages, Scans, Automation, Settings.
+- **Dependencies (T-13).** Full-width peel by ecosystem as the filter. Rows show
+  each package's versions as segments sized by repositories using them, so
+  version sprawl is visible without opening anything.
+- **Scan detail (T-14).** A vertical story: what was read, what could not be read,
+  what was found, what changed since the last scan. Raw artifacts last.
+- **Intelligence (T-15).** First: exploited advisories that affect your packages,
+  with where. Feeds and scoring policy become secondary tabs. If no feed is
+  synced, that is the page.
+- **Updates and agents (T-16).** An inbox of things waiting for approval, each
+  with its diff, risk and Approve/Reject. Workers and tokens move to Settings.
+- **Settings and operations (T-17).** Left sub-navigation, one topic per page,
+  no stat row. Jobs lead with failures and what to do about them.

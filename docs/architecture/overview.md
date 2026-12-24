@@ -1,6 +1,6 @@
 # Underbark architecture overview
 
-Status: shipped through schema `0046` (build `0.3.0`, `v0.4.0` lane).
+Status: build `1.0.3`, schema `0001`..`0055`.
 Underbark is a modular monolith control plane with isolated execution at every
 untrusted boundary - no premature microservices, no scanner/updater/agent
 code inside `hexu-api`.
