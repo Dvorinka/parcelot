@@ -13,21 +13,28 @@ Parcelot separates control-plane state from untrusted parser, scanner, and updat
 5. **MCP server (`cmd/hexu-mcp`)**: optional local/operator stdio client authenticating exclusively over HTTP API tokens (never direct PostgreSQL access; **52 tools: 45 read-only by default plus 7 opt-in write tools** gated on `HEXU_MCP_ENABLE_WRITE=true` and server-side scopes, never `/approve`). Full reference: [docs/integrations/mcp.md](../integrations/mcp.md).
 
 Deployment shapes: production Compose overlay
-(`deployments/docker-compose.yml` + `deployments/docker-compose.prod.yml`,
-workers behind the per-worker profiles `scan-worker`/`update-worker`/
-`agent-worker` - there is no single `workers` profile), systemd fleet
+(`deployments/docker-compose.yml` + `deployments/docker-compose.prod.yml`):
+the production overlay pulls the published GHCR release images
+(`ghcr.io/dvorinka/parcelot-api`, `-scan-worker`, `-update-worker`,
+`-agent-worker`, tag `1.0.3` by default or `${PARCELOT_VERSION}` override) and
+removes local builds; workers are behind the per-worker profiles
+`scan-worker`/`update-worker`/`agent-worker` - there is no single `workers`
+profile. Systemd fleet
 (`deployments/systemd/hexu-{api,scan-worker,update-worker,agent-worker}.service`
 with `/etc/hexu/*.env` environment files, `User=hexu`, `ProtectSystem=strict`,
 `ReadWritePaths=/var/lib/hexu/work`), or the production Helm chart
 (`deployments/helm/hexu/`, chart `1.0.0`, app `1.0.3`: API deployment + service
 + ingress/HPA/PDB/NetworkPolicy, configmap/secret, and scan/update/agent
-worker deployments):
+worker deployments), which defaults to the same GHCR images:
 
 ```sh
 helm upgrade --install hexu deployments/helm/hexu \
   --namespace hexu --create-namespace \
   -f deployments/helm/hexu/values.yaml
 ```
+
+`helm install` and the production Compose overlay work without a local source
+checkout or image build; use `--build` only for development.
 
 Keep the same invariants on Kubernetes as on Compose/systemd: workers hold no
 PostgreSQL credentials, `ALLOW_APPLY=false` by default, and secrets come from

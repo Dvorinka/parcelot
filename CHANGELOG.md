@@ -3,7 +3,11 @@
 
 ## Unreleased
 
-### Changed
+### Added
+- A `v*` release workflow publishes multi-arch (`amd64`/`arm64`) GHCR images
+  for the API, scan worker, update worker and agent worker with SBOM and
+  provenance. Helm and production Compose default to those published images, so
+  installs need no local source build (`PARCELOT_VERSION` overrides the tag).
 - Added nightly and release-tag runtime verification workflow; sandbox
   probes now fail the run if any probe is skipped.
 - HEXU is now **Parcelot**: new name, knight mark, palette, type, navigation and

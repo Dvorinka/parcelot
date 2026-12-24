@@ -80,6 +80,33 @@ Step-by-step setup: [docs/integrations/providers.md](docs/integrations/providers
 | `bin/parcelot-sandbox` (`cmd/hexu-sandbox`) | Isolation supervisor and sandbox execution helper |
 | `cmd/hexu-mcp` | Official stdio MCP server (52 tools: 45 read-only + 7 opt-in write) |
 
+### Install release binaries
+
+Released `v*` tags publish Linux/macOS `amd64`/`arm64` archives containing all
+seven binaries, plus `SHA256SUMS` and a keyless Sigstore signature
+(`SHA256SUMS.sigstore.json`). Install `parcelot` (verifying `SHA256SUMS`) with:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Dvorinka/parcelot/main/scripts/install.sh | sh
+"$HOME/.local/bin/parcelot" --version
+```
+
+Set `PARCELOT_VERSION=v1.0.3` to pin a release,
+`PARCELOT_INSTALL_DIR=/usr/local/bin` to choose the destination (add it to
+`PATH` if it is not already there), or `PARCELOT_INSTALL_ALL=1` to install every
+binary in the archive. To verify the signature too:
+
+```sh
+curl -fsSLO https://github.com/Dvorinka/parcelot/releases/latest/download/SHA256SUMS
+curl -fsSLO https://github.com/Dvorinka/parcelot/releases/latest/download/SHA256SUMS.sigstore.json
+cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity-regexp 'https://github.com/Dvorinka/parcelot/\.github/workflows/release-binaries.yml@refs/tags/.*' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
+```
+
+The `Parcelot Security Scan` composite Action downloads and checksum-verifies
+the same release binary instead of compiling from source.
+
 ## Quickstart
 
 Requires Go 1.27+, Node 24+, pnpm 12+, PostgreSQL 16+, Docker, and `just`.
@@ -123,17 +150,24 @@ go run ./cmd/hexu connect --url http://localhost:18080
 ## Deployment
 
 The production Compose profile fails closed unless secrets and the public
-URL are explicit. Generate real values; do not reuse the examples:
+URL are explicit. Release images are published to GHCR
+(`ghcr.io/dvorinka/parcelot-*`, default tag `1.0.3`) so production pulls them
+without building locally; override the tag with `PARCELOT_VERSION`. Generate
+real values; do not reuse the examples:
 
 ```sh
 export HEXU_POSTGRES_PASSWORD='generate-a-long-random-database-password'
 export HEXU_SECRET_KEY='generate-exactly-32-random-bytes!!'
 export HEXU_BOOTSTRAP_PASSWORD='generate-a-long-random-admin-password'
 export HEXU_PUBLIC_URL='https://hexu.example.invalid'
-docker compose -f deployments/docker-compose.yml -f deployments/docker-compose.prod.yml up --build -d
+docker compose -f deployments/docker-compose.yml -f deployments/docker-compose.prod.yml up -d
 docker compose -f deployments/docker-compose.yml -f deployments/docker-compose.prod.yml \
   --profile scan-worker --profile update-worker --profile agent-worker up -d
 ```
+
+The Helm chart defaults to the same published GHCR images, so
+`helm install hexu deployments/helm/hexu` needs no source build either; add
+`--build` to either Compose command only when developing from a checkout.
 
 systemd units for the API and all three workers live in
 `deployments/systemd/`; the production Helm chart lives in

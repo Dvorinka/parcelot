@@ -65,9 +65,9 @@
       "id": "T-07",
       "title": "Publish images",
       "phase": 12,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "release-images.yml builds linux/amd64+arm64 images for api/scan/update/agent on v* tags to ghcr.io/dvorinka/parcelot-* with SBOM + provenance (actionlint clean); Helm values default repository ghcr.io/dvorinka/parcelot and helpers render parcelot-api/-scan-worker/-update-worker/-agent-worker:1.0.3 (helm lint + template); docker-compose.prod.yml sets image and resets build for all four services, verified with docker compose config; README/runbook updated."
     },
     {
       "id": "T-08",
