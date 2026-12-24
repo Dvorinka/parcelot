@@ -968,6 +968,22 @@ const DATA = {
 			copy: "Each scan preserves its normalized digest, package and finding counts, and the exact changes since the previous scan. A clean result is never confused with missing evidence.",
 			alt: "Parcelot scan evidence page showing packages, findings and changes since previous scan",
 		},
+		vulns: {
+			src: "/screens/vulnerabilities.jpg",
+			url: "parcelot.local/vulnerabilities",
+			kicker: "Vulnerabilities - triage queue",
+			title: "One filter bar. Production and owner context.",
+			copy: "Filter by severity, ecosystem, reachability, CODEOWNERS owner, or deployment environment from a single bar, or switch to One at a time keyboard triage.",
+			alt: "Parcelot vulnerabilities page showing the single filter bar, severity meters, owner and environment context",
+		},
+		deps: {
+			src: "/screens/dependencies.jpg",
+			url: "parcelot.local/dependencies",
+			kicker: "Dependencies - fleet inventory",
+			title: "Every package across your fleet, grouped by sprawl.",
+			copy: "Ecosystem blocks filter the inventory directly. Rows show each package's installed versions sized by how many repositories use them, with advisory counts beside them.",
+			alt: "Parcelot dependencies page showing ecosystem blocks and version sprawl segments across repositories",
+		},
 	};
 	const tabs = [...document.querySelectorAll(".shot-tab")];
 	const img = document.getElementById("shot-img");

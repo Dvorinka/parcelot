@@ -193,12 +193,37 @@ function startsBlock(line: string): boolean {
 	);
 }
 
+function resolveDocImageSrc(rawUrl: string, sourcePath: string): string | null {
+	const clean = rawUrl.trim().split("#")[0]?.split("?")[0] ?? "";
+	if (!clean || /^https?:/i.test(clean) || /^data:/i.test(clean)) return null;
+	if (clean.startsWith("/showcase/") || clean.startsWith("/screens/")) return clean;
+	const resolved = normalizeRelativePath(sourcePath, clean);
+	if (resolved.startsWith("apps/web/public/showcase/")) {
+		return `/showcase/${resolved.slice("apps/web/public/showcase/".length)}`;
+	}
+	if (resolved.startsWith("apps/web/public/screens/")) {
+		return `/screens/${resolved.slice("apps/web/public/screens/".length)}`;
+	}
+	return null;
+}
+
+function parseStandaloneImage(line: string): { alt: string; url: string } | null {
+	const trimmed = line.trim();
+	const linked = trimmed.match(/^\[!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)\]\([^)]+\)$/);
+	if (linked) return { alt: linked[1] ?? "", url: linked[2] ?? "" };
+	const plain = trimmed.match(/^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)$/);
+	if (plain) return { alt: plain[1] ?? "", url: plain[2] ?? "" };
+	return null;
+}
+
 export function renderMarkdown(
 	markdown: string,
 	sourcePath = "",
 ): { html: string; headings: DocsHeading[] } {
 	let source = markdown.replace(/\r\n?/g, "\n");
-	if (sourcePath === "README.md") source = source.replace(/^<p[\s\S]*?<\/p>\s*/i, "");
+	if (sourcePath === "README.md") {
+		source = source.replace(/^(?:<p[\s\S]*?<\/p>\s*)+/i, "");
+	}
 	const lines = source.split("\n");
 	const html: string[] = [];
 	const headings: DocsHeading[] = [];
@@ -245,6 +270,22 @@ export function renderMarkdown(
 		}
 		if (/^\s*(?:[-*_]\s*){3,}$/.test(line)) {
 			html.push("<hr />");
+			index++;
+			continue;
+		}
+		const standaloneImage = parseStandaloneImage(line);
+		if (standaloneImage) {
+			const src = resolveDocImageSrc(standaloneImage.url, sourcePath);
+			if (src) {
+				const alt = escapeHtml(standaloneImage.alt);
+				html.push(
+					`<figure class="docs-figure"><img src="${escapeHtml(src)}" alt="${alt}" loading="lazy" decoding="async" />${alt ? `<figcaption>${alt}</figcaption>` : ""}</figure>`,
+				);
+				index++;
+				continue;
+			}
+		}
+		if (sourcePath === "README.md" && /^\s*\[!\[[^\]]*\]\(https?:\/\//.test(line)) {
 			index++;
 			continue;
 		}

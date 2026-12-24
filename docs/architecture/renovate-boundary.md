@@ -1,6 +1,6 @@
 # Renovate isolated-worker boundary design (`parcelot.update.v1`)
 
-Date: 2026-12-06. Status: accepted design (`ADR 0002`) and implemented runtime boundary (`parcelot.update.v1` control-plane contract, Postgres store `0017`/`0021`/`0022`, API routes, `cmd/parcelot-update-worker` + `internal/updateworker`, opt-in `deployments/update-worker.Dockerfile` + `deployments/docker-compose.update-worker.yml`, 22-tool `parcelot-mcp`, `/updates` UI, and `scripts/verify_updates.py` runtime proof executing `./bin/parcelot-update-worker`). See [update-worker.md](update-worker.md) for the runtime implementation reference.
+Date: 2026-12-24. Status: accepted design (`ADR 0002`) and implemented runtime boundary (`parcelot.update.v1` control-plane contract, Postgres store `0017`/`0021`/`0022`, API routes, `cmd/parcelot-update-worker` + `internal/updateworker`, opt-in `deployments/update-worker.Dockerfile` + `deployments/docker-compose.update-worker.yml`, 52-tool `parcelot-mcp`, `/updates` UI, and `scripts/verify_updates.py` runtime proof executing `./bin/parcelot-update-worker`). See [update-worker.md](update-worker.md) for the runtime implementation reference.
 
 ## Architectural & legal isolation
 
@@ -51,9 +51,9 @@ Analogous to [scan-worker-contract.md](scan-worker-contract.md):
 - Every worker spawn runs under rootless user/network namespaces, default-drop `nft` firewalling, minimal filesystem mounts, `CapBnd=0`, seccomp syscall filtering, and cgroup resource limits.
 - Every state change (`update.plan_queued`, `update.plan_ready`, `update.approved`, `update.rejected`, `update.apply_queued`, `update.pr_opened`, `update.cancelled`) writes an immutable org-scoped audit event attributing actor, repository, plan digest, and credential lease ID.
 
-## Mandatory verification gates before implementation lands
+## Verified invariants
 
-Implementation will not ship without:
+Implementation ships with:
 
 1. Unit tests proving `automerge` and `postUpgradeTasks` stripping/rejection even when present in repository configuration.
 2. PostgreSQL `-race -tags=dbtest` tests proving `apply` rejects unapproved or mismatched `plan_digest` envelopes (`ErrConflict`).

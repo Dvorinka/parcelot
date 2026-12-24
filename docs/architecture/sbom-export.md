@@ -25,7 +25,7 @@ vulnerability-relevant metadata) without inventing values the evidence does
 not contain: absent fields stay `NOASSERTION`/omitted rather than fabricated.
 Creator strings stamp the dynamic build identity from
 `internal/buildinfo.Current()` (ldflags `Version`/`Commit`/`BuildTime` with
-Go VCS fallback), e.g. `Tool: PARCELOT-2.0.0`, so exports from different builds
+Go VCS fallback), e.g. `Tool: PARCELOT-2.0.1`, so exports from different builds
 are distinguishable and reproducible per evidence set.
 
 Truncated evidence, package-count mismatches, missing package identity, missing engine provenance, non-succeeded scans, and absent evidence are rejected. All endpoints are authenticated and organization-scoped; scan evidence remains immutable.
@@ -38,4 +38,6 @@ Implemented:
 - External SBOM upload (`POST /api/v1/projects/:id/sboms/import`) accepting CycloneDX 1.4-1.7 or SPDX 2.2-2.3 JSON (`<= 16 MiB`, `<= 50,000` packages), storing content-addressed raw and normalized evidence under `sbom-import` provenance with duplicate-digest idempotency (`409`) and no fabricated vulnerability claims;
 - `/api/v1/sboms` catalog, `/api/v1/scan-requests/:id/sbom/diff` cross-scan package comparison, scan-detail exports, and live `/sbom` control-plane hub.
 
-Not yet implemented: container-image scanning or arbitrary non-manifest binary inspection.
+- Digest-pinned container-image SBOM/vulnerability scans (`TargetContainerImage`, migration `0050`).
+
+Not yet implemented: arbitrary non-manifest binary inspection.

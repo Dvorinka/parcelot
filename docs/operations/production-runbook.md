@@ -1,6 +1,6 @@
 # Parcelot Production Operations Runbook
 
-Date: 2026-12-15. Authoritative operational guide for running Parcelot in production. Schema `0001`..`0060` (59 migrations); see also [workers.md](workers.md), [enterprise.md](enterprise.md), and [performance.md](performance.md).
+Date: 2026-12-24. Authoritative operational guide for running Parcelot in production. Schema `0001`..`0060` (60 migrations); see also [workers.md](workers.md), [enterprise.md](enterprise.md), and [performance.md](performance.md).
 
 ## 1. Deployment topology
 
@@ -16,14 +16,14 @@ Deployment shapes: production Compose overlay
 (`deployments/docker-compose.yml` + `deployments/docker-compose.prod.yml`):
 the production overlay pulls the published GHCR release images
 (`ghcr.io/dvorinka/parcelot-api`, `-scan-worker`, `-update-worker`,
-`-agent-worker`, tag `2.0.0` by default or `${PARCELOT_VERSION}` override) and
+`-agent-worker`, tag `2.0.1` by default or `${PARCELOT_VERSION}` override) and
 removes local builds; workers are behind the per-worker profiles
 `scan-worker`/`update-worker`/`agent-worker` - there is no single `workers`
 profile. Systemd fleet
 (`deployments/systemd/parcelot-{api,scan-worker,update-worker,agent-worker}.service`
 with `/etc/parcelot/*.env` environment files, `User=parcelot`, `ProtectSystem=strict`,
 `ReadWritePaths=/var/lib/parcelot/work`), or the production Helm chart
-(`deployments/helm/parcelot/`, chart `2.0.0`, app `2.0.0`: API deployment + service
+(`deployments/helm/parcelot/`, chart `2.0.1`, app `2.0.1`: API deployment + service
 + ingress/HPA/PDB/NetworkPolicy, configmap/secret, and scan/update/agent
 worker deployments), which defaults to the same GHCR images:
 
@@ -161,6 +161,7 @@ fail closed. Key production variables:
 | `PARCELOT_OSV_MIRROR_ECOSYSTEMS`, `PARCELOT_OSV_MIRROR_URL`, `PARCELOT_OSV_MIRROR_INTERVAL`, `PARCELOT_OSV_MIRROR_FULL_REFRESH` | mirror off when ecosystems empty | Local streaming OSV mirror (0043). See [performance.md](performance.md). |
 | `PARCELOT_INTEL_*_URL`, `PARCELOT_INTEL_GHSA_TOKEN`, `PARCELOT_INTEL_NVD_API_KEY`, `PARCELOT_INTEL_RESEARCH_URL`/`TOKEN`, `PARCELOT_AUTO_SYNC_INTELLIGENCE` | mirrors optional | Upstream overrides for offline setups; credentials are sent only to their own upstream. |
 | `PARCELOT_ARTIFACT_STORAGE`, `PARCELOT_ARTIFACT_DIR`, `PARCELOT_ARTIFACT_S3_*` | `control-plane` default | `object-store` requires endpoint/bucket/region/keys; HTTPS enforced outside development. |
+| `PARCELOT_SIEM_FLUSH_INTERVAL` | `5m` default | HA leader-fenced periodic flush cadence for enabled SIEM sinks (`0` disables scheduled flushes). |
 | `PARCELOT_METRICS_TOKEN` | recommended | Bearer for `/metrics`; without it, prod scrape is admin/session-gated. |
 | `OTEL_EXPORTER_OTLP_*`, `PARCELOT_OTEL_SAMPLE_RATIO`, `PARCELOT_OTEL_FLUSH_INTERVAL` | optional | OTLP/HTTP tracing (protobuf or JSON; gRPC unsupported). |
 | `SENTRY_DSN`, `PARCELOT_SENTRY_CONNECT_ORIGIN` | optional (disabled when unset) | Opt-in Sentry envelope delivery (`internal/telemetry/sentry.go`). |

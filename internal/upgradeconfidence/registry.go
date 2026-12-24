@@ -241,7 +241,8 @@ func (f *registryFetcher) fetchCratesIO(ctx context.Context, name, version strin
 	return &t, host, nil
 }
 
-// fetchRubyGems reads the built_at time from the RubyGems versions API.
+// fetchRubyGems reads the created_at time from the RubyGems versions API, falling
+// back to built_at only when created_at is absent (reproducible builds pin built_at to 1980-01-02).
 func (f *registryFetcher) fetchRubyGems(ctx context.Context, name, version string) (*time.Time, string, error) {
 	rawURL := "https://rubygems.org/api/v1/versions/" + url.PathEscape(name) + ".json"
 	var doc []struct {
@@ -257,7 +258,7 @@ func (f *registryFetcher) fetchRubyGems(ctx context.Context, name, version strin
 		if v.Number != version {
 			continue
 		}
-		for _, raw := range []string{v.BuiltAt, v.CreatedAt} {
+		for _, raw := range []string{v.CreatedAt, v.BuiltAt} {
 			if raw == "" {
 				continue
 			}

@@ -23,8 +23,9 @@ read its output.
 1. Read `AGENTS.md`, then this file. Run `scripts/autonomy-lock acquire`; if it
    prints `busy`, stop.
 2. `git status`. Never discard changes you did not make.
-3. Get the next task with the command in `TODO.md`. An `in_progress` task comes
-   first: finish or repair it.
+3. Get the next task from `docs/development/execution-state.json` using `jq`
+   (an `in_progress` task comes first, otherwise the first `pending` task whose
+   `needs` are all `completed`).
 4. Read that task in `docs/product/roadmap.md`. Set it to `in_progress`.
 5. Branch from an up-to-date `main`: `agent/<task-id>-<short-name>`.
 6. **Reproduce the problem first.** If it no longer exists, record that as

@@ -184,8 +184,8 @@ without a secret pull anonymously as before.
   control plane auto-sync intelligence mirrors, or point
   `PARCELOT_OSV_MIRROR_URL` at a local/file mirror and enable
   `PARCELOT_OSV_MIRROR_ECOSYSTEMS` so quick scans match locally.
-- Air-gap bundles ship in v2.0.0: `parcelot airgap keygen|export|verify|import`
-  creates/verifies/imports Ed25519-signed `.tar.gz` bundles
+- Air-gap bundles ship as `parcelot airgap keygen|export|verify|import`,
+  creating, verifying, and importing Ed25519-signed `.tar.gz` bundles
   (`internal/airgap`) for disconnected scanner/intelligence data transfer.
   Mirror the OSV export (`fileSource` in `internal/osvmirror/source.go`) and
   vendor pinned scanner binaries with `scripts/ensure-*` inside the bundle

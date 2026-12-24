@@ -1,6 +1,6 @@
 # Scanner adapter boundary
 
-Date: 2026-12-15. Status: OSV-Scanner, Grype, and Trivy dependency scanning, Trivy secret detection, and Syft manifest-evidence SBOM generation are implemented through the worker adapter dispatch under the default Linux `bubblewrap` isolation backend (explicit opt-in `development` mode remains available for non-Linux development; see `scan-worker.md`). Full-repository archive scanning (sanitized regular-file tar inputs for secret/misconfiguration lanes, migration `0029`) and server-side OSV quick scans (which match the streaming local OSV mirror, migration `0043`) are shipped. Container-image scanning workers remain Phase 9 work (see `docs/product/roadmap.md`); OCI registry connections already resolve image digests for queueing.
+Date: 2026-12-24. Status: OSV-Scanner, Grype, and Trivy dependency scanning, Trivy secret and IaC misconfiguration detection, Syft manifest-evidence SBOM generation, full-repository sanitized archive scanning (`filesystem-archive`, migration `0029`), server-side OSV quick scans matching the streaming local OSV mirror (migration `0043`), and digest-pinned container-image scans (`TargetContainerImage`, migration `0050`, with brokered private registry credentials in migration `0055`) are implemented through the worker adapter dispatch under the default Linux `bubblewrap` isolation backend (explicit opt-in `development` mode remains available for non-Linux development; see `scan-worker.md`).
 
 ## Adapter rule
 
@@ -166,7 +166,7 @@ The worker executable verifies exact engine version and default-config digest, m
 ## Execution blockers still open
 
 - arbitrary engine configuration materialization, if ever needed beyond the explicit default-config contract;
-- findings ingestion for future scanners beyond OSV-Scanner, Syft, Grype, and Trivy package scans plus the Trivy observation lanes;
-- container-image scanning (Phase 9: Trivy/Grype/Syft over OCI digests from registry connections) and Syft image/full-repository SBOM beyond the manifest-evidence slice. Full-repository secret/misconfiguration archive scanning is shipped (`0029_scan_input_scope.sql`, `filesystem-archive` targets). OpenSSF Scorecard remains deferred per ADR 0003 until Phase 9 revisits it with full-repository targets.
+- findings ingestion for future scanners beyond OSV-Scanner, Syft, Grype, and Trivy package/container scans plus the Trivy observation lanes;
+- Syft full-repository SBOM beyond the manifest-evidence and container-image slices.
 
-Do not claim those pieces exist until implemented and verified.
+Full-repository secret/misconfiguration archive scanning (`0029_scan_input_scope.sql`, `filesystem-archive` targets), digest-pinned container-image scanning (`0050`, `TargetContainerImage`, brokered registry credentials in `0055`), and opt-in OpenSSF Scorecard repository-health queries (`include_scorecard=true` via supply-chain signals) are shipped. Do not claim unimplemented pieces exist until verified.

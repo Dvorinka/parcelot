@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: ${PARCELOT_POSTGRES_PASSWORD:?set PARCELOT_POSTGRES_PASSWORD for production compose}
 
   api:
-    image: ghcr.io/dvorinka/parcelot-api:${PARCELOT_VERSION:-2.0.0}
+    image: ghcr.io/dvorinka/parcelot-api:${PARCELOT_VERSION:-2.0.1}
     build: !reset null
     read_only: true
     cap_drop:
@@ -29,7 +29,7 @@ services:
   # Worker profiles (launch with: docker compose --profile scan-worker up -d scan-worker)
   scan-worker:
     profiles: ["scan-worker"]
-    image: ghcr.io/dvorinka/parcelot-scan-worker:${PARCELOT_VERSION:-2.0.0}
+    image: ghcr.io/dvorinka/parcelot-scan-worker:${PARCELOT_VERSION:-2.0.1}
     build: !reset null
     container_name: parcelot-scan-worker
     depends_on:
@@ -47,7 +47,7 @@ services:
 
   update-worker:
     profiles: ["update-worker"]
-    image: ghcr.io/dvorinka/parcelot-update-worker:${PARCELOT_VERSION:-2.0.0}
+    image: ghcr.io/dvorinka/parcelot-update-worker:${PARCELOT_VERSION:-2.0.1}
     build: !reset null
     container_name: parcelot-update-worker
     depends_on:
@@ -69,7 +69,7 @@ services:
 
   agent-worker:
     profiles: ["agent-worker"]
-    image: ghcr.io/dvorinka/parcelot-agent-worker:${PARCELOT_VERSION:-2.0.0}
+    image: ghcr.io/dvorinka/parcelot-agent-worker:${PARCELOT_VERSION:-2.0.1}
     build: !reset null
     container_name: parcelot-agent-worker
     depends_on:

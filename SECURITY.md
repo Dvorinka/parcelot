@@ -1,33 +1,52 @@
-# Security policy
+# Security Policy
 
-## Supported versions
+## Supported Versions
 
-Parcelot is pre-1.0. Only the latest `main` branch receives security fixes.
+| Version | Supported |
+| --- | --- |
+| `2.0.x` | Yes |
+| `< 2.0` | No |
 
-## Reporting a vulnerability
+Security fixes ship on the latest `2.0.x` release and `main`. Self-hosted
+installations should track the newest tagged release (`v2.0.x`) and pull
+corresponding GHCR images (`ghcr.io/dvorinka/parcelot-*`).
 
-Do not open a public GitHub issue for an exploitable vulnerability. Use GitHub
-private vulnerability reporting when enabled, or contact the maintainer through
-the security contact listed on the repository profile.
+## Reporting a Vulnerability
+
+Do not open a public GitHub issue for an exploitable vulnerability. Report
+issues privately through GitHub Private Vulnerability Reporting:
+
+- [Open a private security advisory](https://github.com/Dvorinka/parcelot/security/advisories/new)
 
 Include:
 
-- affected commit or deployment version;
-- reproduction steps;
-- expected and actual behavior;
-- whether the issue requires authentication, worker access, or repository
-  provider access;
-- any relevant logs with secrets redacted.
+- affected version or commit SHA;
+- deployment mode (Compose, Helm, systemd, source build, or standalone CLI);
+- clear reproduction steps;
+- whether exploitation requires authentication, worker access, or forge access;
+- relevant logs with tokens, keys, cookies, and private repository data redacted.
 
-## Scope notes
+## Response Expectations
 
-Parcelot handles repository credentials, scan artifacts, and vulnerability evidence.
-Reports involving credential disclosure, artifact integrity bypass, sandbox
-escape, webhook signature bypass, cross-tenant access, or remote code execution
-are treated as high priority.
+Maintainers aim to acknowledge valid reports within 72 hours, assess severity
+and affected boundaries, and coordinate disclosure and patch release notes once
+a fix is verified.
 
-The default Linux `bubblewrap` isolation backend enforces namespaces, seccomp,
-zero capabilities, bounded workspace disk, and cgroup memory/PID/CPU limits,
-while documenting its single-host/Linux prerequisites. Read
-`docs/architecture/scan-worker.md` before treating it as a hard multi-tenant
-hypervisor boundary.
+## Security Scope
+
+Parcelot handles repository credentials, immutable scan artifacts, and
+vulnerability evidence. High-priority findings include:
+
+- credential or secret disclosure across API responses, logs, or artifacts;
+- artifact digest/size integrity bypass;
+- sandbox escape or unintended egress from `parcelot-scan-worker` / `parcelot-sandbox`;
+- webhook HMAC/token verification bypass;
+- cross-organization or project ACL authorization bypass;
+- remote code execution in `parcelot-api` or workers;
+- SSRF bypass in outbound notifications, intelligence mirrors, or SIEM sinks.
+
+The default Linux `bubblewrap` isolation backend enforces namespaces, seccomp
+filtering, zero capabilities, bounded `noexec` tmpfs disk, and cgroup
+memory/PID/CPU limits, with documented single-host Linux prerequisites. Review
+[docs/architecture/scan-worker.md](docs/architecture/scan-worker.md) before
+treating it as a multi-tenant hypervisor boundary.

@@ -1,13 +1,12 @@
 # Parcelot agent notes
 
 Parcelot is a self-hosted dependency-security control plane (Go/Gin/PostgreSQL,
-React console). Build `2.0.0`, migrations `0001`..`0060`.
+React console). Build `2.0.1`, migrations `0001`..`0060`.
 
 **Building the product? Follow [docs/development/autonomous-loop.md](docs/development/autonomous-loop.md).**
 Tasks: [roadmap](docs/product/roadmap.md). Status:
 [execution-state.json](docs/development/execution-state.json). UI:
-[visual-system.md](docs/product/visual-system.md). `docs/archive/` is history;
-never plan from it.
+[visual-system.md](docs/product/visual-system.md).
 
 **Names.** The product is Parcelot. Say "Parcelot" in anything a person reads. The
 repository and Go module are `parcelot`; sources, binaries, environment variables,
@@ -57,8 +56,9 @@ as encoded in `justfile` to keep temp build directories inside the workspace cac
 ## Current constraints
 
 - No fake scan results, fake repository connections, or dead action buttons.
-- Parcelot must remain independently installable; KERN is a source of patterns,
-  not a runtime dependency.
+- Parcelot must remain independently installable; its control plane, domain
+  model, and deployment stay self-contained with no runtime dependency on
+  another project's control plane.
 - Scanner/update/agent execution runs **only** in the isolated external
   workers above. The control-plane job runner executes trusted orchestration
   jobs only (sync, inventory, scheduling, notifications, intelligence sync).
