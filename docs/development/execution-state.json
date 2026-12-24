@@ -57,7 +57,7 @@
       "id": "T-06",
       "title": "Runtime verification in CI",
       "phase": 11,
-      "status": "pending",
+      "status": "in_progress",
       "needs": [],
       "evidence": ""
     },

@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Changed
+- Added nightly and release-tag runtime verification workflow; sandbox
+  probes now fail the run if any probe is skipped.
 - HEXU is now **Parcelot**: new name, knight mark, palette, type, navigation and
   sign-in. Dark is the default theme. Technical identifiers are unchanged.
 - The overview is now the board: a zoomable map of every vulnerable package. Shade it

@@ -96,10 +96,21 @@ if ! command -v docker >/dev/null 2>&1; then
 fi
 
 echo '== sandbox isolation probes =='
-HEXU_TEST_SANDBOX=1 HEXU_TEST_SANDBOX_NETWORK=1 GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" go test -count=1 -run 'TestSandbox' ./internal/scanworker
+osv_scanner="$(scripts/ensure-osv-scanner)"
+probe_log=".cache/sandbox-probes.log"
+HEXU_TEST_SANDBOX=1 HEXU_TEST_SANDBOX_NETWORK=1 GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" \
+  go test -v -count=1 -run 'TestSandbox' ./internal/scanworker 2>&1 | tee "$probe_log"
+if grep -q -- '--- SKIP' "$probe_log"; then
+  echo 'runtime verification failed: a sandbox probe was skipped' >&2
+  grep -- '--- SKIP' "$probe_log" >&2
+  exit 1
+fi
+if ! grep -q -- '--- PASS' "$probe_log"; then
+  echo 'runtime verification failed: no sandbox probe ran' >&2
+  exit 1
+fi
 
 echo '== runtime smoke =='
-osv_scanner="$(scripts/ensure-osv-scanner)"
 syft="$(scripts/ensure-syft)"
 grype="$(scripts/ensure-grype)"
 grype_db="$(scripts/ensure-grype-db 2>.cache/ensure-grype-db.log)" || {
