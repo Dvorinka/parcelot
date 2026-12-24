@@ -71,8 +71,36 @@ def call(method, path, token=None, opener=None, json_body=None, expected=(200,))
     return status, json.loads(payload) if payload else {}
 
 
+AMBIENT_CI_ENV = (
+    "GITHUB_ACTIONS",
+    "GITHUB_REPOSITORY",
+    "GITHUB_SHA",
+    "GITHUB_REF",
+    "GITHUB_REF_NAME",
+    "GITHUB_SERVER_URL",
+    "GITHUB_RUN_ID",
+    "GITHUB_RUN_ATTEMPT",
+    "GITHUB_STEP_SUMMARY",
+    "KERN_CI",
+    "KERN_RUN_ID",
+    "KERN_REPOSITORY",
+    "KERN_BRANCH",
+    "KERN_SHA",
+    "GITLAB_CI",
+    "CI_PROJECT_PATH",
+    "CI_PROJECT_URL",
+    "CI_COMMIT_REF_NAME",
+    "CI_COMMIT_SHA",
+    "CI_PIPELINE_URL",
+    "CI_JOB_ID",
+)
+
+
 def run_cli(args, env=None, expected=(0,)):
-    merged_env = dict(os.environ)
+    # The fixture supplies its own repo, commit and branch flags. Ambient CI
+    # metadata from the runner would override them (for example a pull_request
+    # GITHUB_REF sets pr_number and makes the upload non-default-branch).
+    merged_env = {k: v for k, v in os.environ.items() if k not in AMBIENT_CI_ENV}
     if env:
         merged_env.update(env)
     proc = subprocess.run(
