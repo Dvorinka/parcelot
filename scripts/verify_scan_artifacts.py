@@ -651,6 +651,24 @@ def valid_matrix_path(path):
     return path == str(parsed) and not parsed.is_absolute() and ".." not in parsed.parts and "\x00" not in path
 
 
+def fetch_matrix_case_manifest(url):
+    last_error = None
+    for attempt in range(4):
+        try:
+            with request.urlopen(url, timeout=30) as resp:
+                return resp.read(8 * 1024 * 1024 + 1)
+        except error.HTTPError as exc:
+            last_error = exc
+            if exc.code not in (429, 500, 502, 503, 504) or attempt == 3:
+                raise
+        except error.URLError as exc:
+            last_error = exc
+            if attempt == 3:
+                raise
+        time.sleep(2**attempt)
+    raise last_error
+
+
 def fetch_matrix_case_files(case):
     cache_dir = Path.cwd() / ".cache" / "real-manifest-matrix" / case["id"]
     fetched = {}
@@ -670,8 +688,7 @@ def fetch_matrix_case_files(case):
         if data is None:
             url = f"https://raw.githubusercontent.com/{case['repository']}/{case['revision']}/{path}"
             try:
-                with request.urlopen(url, timeout=30) as resp:
-                    data = resp.read(8 * 1024 * 1024 + 1)
+                data = fetch_matrix_case_manifest(url)
             except Exception as exc:
                 if target.exists():
                     raise AssertionError(f"cached matrix file {target} failed integrity and refresh failed: {exc}") from exc
