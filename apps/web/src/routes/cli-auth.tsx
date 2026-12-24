@@ -95,7 +95,7 @@ export function CLIAuthPage() {
 	if (loading || !user) {
 		return (
 			<div className="boot">
-				<BrandMark size={64} title="Loading Underbark" />
+				<BrandMark size={64} title="Loading Parcelot" />
 			</div>
 		);
 	}
@@ -124,9 +124,9 @@ export function CLIAuthPage() {
 				)}
 			</button>
 			<div className="login-inner">
-				<div className="brand justify-self-center" aria-label="Underbark">
+				<div className="brand justify-self-center" aria-label="Parcelot">
 					<BrandMark size={26} />
-					<span>Underbark</span>
+					<span>Parcelot</span>
 				</div>
 				<div className="login-card">
 					<header>

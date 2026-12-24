@@ -219,7 +219,7 @@ export function ProjectAutomationPanel({
 							disabled={archived || confidential || openDigestIssue.isPending}
 							title={
 								confidential
-									? "Confidential disclosure: Underbark opens no GitHub issues for this repository"
+									? "Confidential disclosure: Parcelot opens no GitHub issues for this repository"
 									: undefined
 							}
 							onClick={() => openDigestIssue.mutate()}
@@ -236,7 +236,7 @@ export function ProjectAutomationPanel({
 				{confidential && (
 					<Notice>
 						Confidential disclosure: fix PRs on {repoFullName} read as dependency bumps, with no
-						advisory IDs, severities, or security labels. Underbark opens no GitHub issues here and
+						advisory IDs, severities, or security labels. Parcelot opens no GitHub issues here and
 						keeps the details in this control plane.
 					</Notice>
 				)}
@@ -324,7 +324,7 @@ export function ProjectAutomationPanel({
 								<span>Disclosure on GitHub</span>
 								<select
 									className="input"
-									aria-label="How much vulnerability detail Underbark writes to GitHub"
+									aria-label="How much vulnerability detail Parcelot writes to GitHub"
 									value={disclosure}
 									onChange={(e) => setDisclosureDraft(e.target.value as Disclosure)}
 								>

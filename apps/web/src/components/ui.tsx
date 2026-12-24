@@ -12,7 +12,7 @@ import {
 import { Link } from "react-router-dom";
 import { Skeleton } from "boneyard-js/react";
 import { Check, Copy, X } from "lucide-react";
-import { Mandu } from "./brand";
+import { Knight } from "./brand";
 
 export type ThemeMode = "paper" | "ink";
 
@@ -25,7 +25,7 @@ export function useTheme(): [ThemeMode, () => void] {
 		document.documentElement.dataset.theme = next;
 		localStorage.setItem("hexu-theme", next);
 		const meta = document.querySelector('meta[name="theme-color"]');
-		if (meta) meta.setAttribute("content", next === "ink" ? "#1d1522" : "#edf0ea");
+		if (meta) meta.setAttribute("content", next === "ink" ? "#1c1e22" : "#d8dadf");
 		setTheme(next);
 	};
 	return [theme, toggle];
@@ -346,7 +346,7 @@ export function EmptyState({
 					{icon}
 				</span>
 			) : (
-				<Mandu pose="asleep" size={104} />
+				<Knight size={88} calm />
 			)}
 			<b>{title}</b>
 			{hint && <p>{hint}</p>}

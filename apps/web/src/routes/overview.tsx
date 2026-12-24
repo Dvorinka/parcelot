@@ -1,20 +1,16 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { ExternalLink, GitPullRequest, ShieldAlert, Wrench } from "lucide-react";
-import { api, APIError, type ResponseOf } from "../lib/api";
+import { api, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { compactVersion, scanTypeLabel, shortSHA } from "../lib/format";
 import { Severity } from "../components/findings";
-import { Mandu } from "../components/brand";
-import { TrunkRings } from "../components/trunk-rings";
+import { Board, BoardEmpty } from "../components/board";
 import {
 	EPSSMeter,
 	PostureTrendChart,
 	RiskSpectrumBar,
 	ScanCadenceChart,
-	ecosystemColor,
-	ecosystemLabel,
 } from "../components/telemetry";
 import {
 	Button,
@@ -33,30 +29,19 @@ type Overview = ResponseOf<"/overview", "get">;
 type Connections = ResponseOf<"/connections", "get">;
 type Jobs = ResponseOf<"/jobs", "get">;
 type Scans = ResponseOf<"/scan-requests", "get">;
-type IntelSources = ResponseOf<"/intelligence/sources", "get">;
 type PortfolioReport = ResponseOf<"/reports/portfolio", "get">;
 type PostureTrends = ResponseOf<"/reports/trends", "get">;
 type FleetStatus = ResponseOf<"/fleet/status", "get">;
 type IntelMatches = ResponseOf<"/intelligence/matches", "get">;
 type PackageGroupsResponse = ResponseOf<"/findings/packages", "get">;
-type PackageGroup = PackageGroupsResponse["packages"][number];
-type OpenPRResponse = ResponseOf<"/projects/{id}/automation/open-pr", "post">;
-type OpenIssueResponse = ResponseOf<"/projects/{id}/automation/open-issue", "post">;
 
 export function OverviewPage() {
 	const { user } = useAuth();
 	const canAdmin = user?.role === "owner" || user?.role === "admin";
 	const qc = useQueryClient();
-	const [activeRing, setActiveRing] = useState<string | null>(null);
-	const [openingKey, setOpeningKey] = useState<string | null>(null);
 	const [matrixFilter, setMatrixFilter] = useState<"risk" | "all" | "clean">("risk");
 	const [activityTab, setActivityTab] = useState<"scans" | "jobs">("scans");
 	const [trendDays, setTrendDays] = useState<"30" | "90">("30");
-	const [remediationNotice, setRemediationNotice] = useState<{
-		tone: "ok" | "err";
-		message: string;
-		url?: string;
-	} | null>(null);
 	const [onboardingDismissed, setOnboardingDismissed] = useState<boolean>(() => {
 		try {
 			return localStorage.getItem("hexu-onboarding-dismissed") === "1";
@@ -127,89 +112,15 @@ export function OverviewPage() {
 		refetchInterval: getActivePoll,
 		enabled: activityTab === "jobs",
 	});
-	const intelSources = useQuery({
-		queryKey: ["intelligence-sources"],
-		queryFn: () => api.get<IntelSources>("/intelligence/sources"),
-	});
 	const intelMatches = useQuery({
 		queryKey: ["intelligence-matches", "overview"],
 		queryFn: () => api.get<IntelMatches>("/intelligence/matches?limit=5"),
 		refetchInterval: getActivePoll,
 	});
-	const fixablePackages = useQuery({
-		queryKey: ["portfolio-packages", "overview-fixable"],
-		queryFn: () => api.get<PackageGroupsResponse>("/findings/packages?fixable=true&limit=10"),
+	const packages = useQuery({
+		queryKey: ["portfolio-packages", "board"],
+		queryFn: () => api.get<PackageGroupsResponse>("/findings/packages?sort=impact&limit=200"),
 		refetchInterval: getActivePoll,
-	});
-
-	const openPR = useMutation({
-		mutationFn: async (g: PackageGroup) => {
-			setOpeningKey(g.key);
-			return api.post<OpenPRResponse>(
-				`/projects/${encodeURIComponent(g.project_id)}/automation/open-pr`,
-				{
-					package_name: g.package_name,
-					ecosystem: g.ecosystem,
-					source_path: g.source_path,
-					target_version: g.suggested_version || undefined,
-					vulnerability_ids: g.vulnerability_ids,
-				},
-			);
-		},
-		onSuccess: (res, g) => {
-			setOpeningKey(null);
-			setRemediationNotice({
-				tone: "ok",
-				message: `${res.updated ? "Updated" : "Opened"} PR #${res.item.external_number} for ${g.package_name} in ${g.project_name}.`,
-				url: res.item.external_url,
-			});
-			void qc.invalidateQueries({ queryKey: ["portfolio-packages"] });
-			void qc.invalidateQueries({ queryKey: ["portfolio-findings"] });
-			void qc.invalidateQueries({ queryKey: ["automation-items"] });
-		},
-		onError: (err, g) => {
-			setOpeningKey(null);
-			const msg = err instanceof APIError ? err.message : "Could not open PR.";
-			setRemediationNotice({
-				tone: "err",
-				message: `${g.project_name} (${g.package_name}): ${msg}`,
-			});
-		},
-	});
-
-	const openIssue = useMutation({
-		mutationFn: async (g: PackageGroup) => {
-			setOpeningKey(g.key);
-			return api.post<OpenIssueResponse>(
-				`/projects/${encodeURIComponent(g.project_id)}/automation/open-issue`,
-				{
-					mode: "package",
-					package_name: g.package_name,
-					ecosystem: g.ecosystem,
-					source_path: g.source_path,
-					vulnerability_ids: g.vulnerability_ids,
-				},
-			);
-		},
-		onSuccess: (res, g) => {
-			setOpeningKey(null);
-			setRemediationNotice({
-				tone: "ok",
-				message: `${res.updated ? "Updated" : "Opened"} tracking issue #${res.item.external_number} for ${g.package_name} in ${g.project_name}.`,
-				url: res.item.external_url,
-			});
-			void qc.invalidateQueries({ queryKey: ["portfolio-packages"] });
-			void qc.invalidateQueries({ queryKey: ["portfolio-findings"] });
-			void qc.invalidateQueries({ queryKey: ["automation-items"] });
-		},
-		onError: (err, g) => {
-			setOpeningKey(null);
-			const msg = err instanceof APIError ? err.message : "Could not open issue.";
-			setRemediationNotice({
-				tone: "err",
-				message: `${g.project_name} (${g.package_name}): ${msg}`,
-			});
-		},
 	});
 
 	if (overview.isLoading) return <PageLoading />;
@@ -226,24 +137,12 @@ export function OverviewPage() {
 	const visibleConns = liveConns.length > 0 ? liveConns : conns.slice(0, 2);
 	const jobRows = (jobs.data?.jobs ?? []).slice(0, 5);
 	const recentScans = (scans.data?.scan_requests ?? []).slice(0, 5);
-	const sources = intelSources.data?.sources ?? [];
-	const syncedSources = sources.filter((s) => s.status === "succeeded").length;
 
 	const summary = portfolio.data?.summary;
-	const totalFindings = summary?.total_findings ?? 0;
-	const critical = summary?.critical_findings ?? 0;
-	const high = summary?.high_findings ?? 0;
-	const medium = summary?.medium_findings ?? 0;
-	const low = summary?.low_findings ?? 0;
-	const unknown = summary?.unknown_findings ?? 0;
 	const scannedProjects = summary?.scanned_projects ?? 0;
-	const fixableTotal = portfolio.data?.fixable_findings ?? 0;
-	const fixablePct = totalFindings > 0 ? Math.round((fixableTotal / totalFindings) * 100) : 0;
-	const prReadyTotal = portfolio.data?.pr_ready_findings ?? 0;
 	const kevCount = summary?.kev_exploited_findings ?? 0;
 	const unscanned = scannedProjects === 0;
 
-	const ecoItems = (portfolio.data?.ecosystems ?? []).filter((e) => e.findings > 0);
 	const sortedProjects = [...(portfolio.data?.projects ?? [])].sort((a, b) => {
 		if (a.kev_exploited !== b.kev_exploited) return b.kev_exploited - a.kev_exploited;
 		if (a.critical !== b.critical) return b.critical - a.critical;
@@ -257,34 +156,45 @@ export function OverviewPage() {
 		if (matrixFilter === "clean") return row.scanned && row.finding_count === 0;
 		return true;
 	});
-	const vulnerableCount = sortedProjects.filter((p) => p.finding_count > 0).length;
 	const visibleProjects = filteredProjects.slice(0, 8);
 
 	const matches = (intelMatches.data?.matches ?? []).slice(0, 5);
 	const matchTotal = intelMatches.data?.summary?.total ?? matches.length;
-	const opportunities = (fixablePackages.data?.packages ?? [])
-		.filter((g) => g.suggested_version !== "")
-		.slice(0, 5);
-
-	const topFix = opportunities[0];
-
-	const sevSegments = [
-		{ key: "CRITICAL", label: "Critical", count: critical },
-		{ key: "HIGH", label: "High", count: high },
-		{ key: "MEDIUM", label: "Medium", count: medium },
-		{ key: "LOW", label: "Low", count: low },
-		{ key: "UNKNOWN", label: "Unknown", count: unknown },
-	];
+	const groups = packages.data?.packages ?? [];
 
 	const fleetPools = fleet.data?.fleet.pools ?? [];
 	const totalWorkersOnline = fleetPools.reduce((sum, p) => sum + p.workers_online, 0);
 
 	return (
 		<>
+			{groups.length > 0 ? (
+				<Board
+					groups={groups}
+					total={packages.data?.summary.total ?? 0}
+					packageTotal={packages.data?.page.total ?? groups.length}
+					exploited={kevCount}
+					canAdmin={canAdmin}
+				/>
+			) : packages.isError ? (
+				<Notice tone="err">Could not load the board. Reload the page to try again.</Notice>
+			) : packages.isLoading || portfolio.isLoading ? null : unscanned ? (
+				<BoardEmpty
+					title="Nothing scanned yet."
+					hint="Scan a repository and its packages take their place here. Scans read lockfiles. They never run your code."
+					action={<ButtonLink to="/scans">Go to scans</ButtonLink>}
+				/>
+			) : (
+				<BoardEmpty
+					title="All clear."
+					hint="No known vulnerabilities in your scanned repositories. New advisories are matched against your inventory as they arrive."
+					action={<ButtonLink to="/scans">Go to scans</ButtonLink>}
+				/>
+			)}
+
 			{!onboardingDismissed &&
 				(liveConns.length === 0 || totalWorkersOnline === 0 || scannedProjects === 0) && (
 					<Card
-						title="Get Underbark running"
+						title="Get Parcelot running"
 						sub="Four steps to your first real result."
 						actions={
 							<Button size="sm" variant="ghost" onClick={dismissOnboarding}>
@@ -299,7 +209,7 @@ export function OverviewPage() {
 									<span>
 										<strong>Connect a provider</strong>
 										<span className="cell-sub block">
-											GitHub, GitLab, Gitea, or Forgejo — {liveConns.length} live connection
+											GitHub, GitLab, Gitea, or Forgejo: {liveConns.length} live connection
 											{liveConns.length === 1 ? "" : "s"} right now.
 										</span>
 									</span>
@@ -309,8 +219,8 @@ export function OverviewPage() {
 									<span>
 										<strong>Register a worker</strong>
 										<span className="cell-sub block">
-											{totalWorkersOnline} worker{totalWorkersOnline === 1 ? "" : "s"} online —
-											scans run on isolated workers.
+											{totalWorkersOnline} worker{totalWorkersOnline === 1 ? "" : "s"} online. Scans
+											run on isolated workers.
 										</span>
 									</span>
 								</Link>
@@ -337,259 +247,8 @@ export function OverviewPage() {
 					</Card>
 				)}
 
-			<section className="trunk-hero" aria-label="Security posture">
-				<div className="trunk-lead">
-					<h1 className="sr-only">Overview</h1>
-					<h2>
-						{unscanned ? (
-							"Nothing scanned yet. Let's look under the bark."
-						) : totalFindings === 0 ? (
-							"All clear. No known vulnerabilities in your scanned repositories."
-						) : (
-							<>
-								<em className="num">{totalFindings.toLocaleString()}</em> known vulnerabilities in{" "}
-								{vulnerableCount} of {scannedProjects}{" "}
-								{scannedProjects === 1 ? "repository" : "repositories"}
-							</>
-						)}
-					</h2>
-					{!unscanned && totalFindings > 0 && (
-						<>
-							<p>
-								<Link className="link" to="/vulnerabilities?fixable=true">
-									{fixableTotal.toLocaleString()} ({fixablePct}%) already have a fixed version
-								</Link>
-								, and {prReadyTotal.toLocaleString()} can be fixed by pull request now.{" "}
-								{kevCount > 0 ? (
-									<Link className="errtext" to="/vulnerabilities?kev=true">
-										{kevCount.toLocaleString()} are being exploited in the wild.
-									</Link>
-								) : syncedSources > 0 ? (
-									"None are on CISA's exploited list."
-								) : (
-									<Link className="link" to="/intelligence?tab=mirrors">
-										Sync threat feeds to see which are exploited.
-									</Link>
-								)}
-							</p>
-							<div className="trunk-sev">
-								{sevSegments
-									.filter((s) => s.count > 0)
-									.map((s) => (
-										<Link key={s.key} to={`/vulnerabilities?severity=${s.key}`}>
-											<span
-												className="sev-dot"
-												style={{ background: `var(--sev-${s.key.toLowerCase()})` }}
-												aria-hidden="true"
-											/>
-											{s.label}
-											<strong className="num">{s.count.toLocaleString()}</strong>
-										</Link>
-									))}
-							</div>
-						</>
-					)}
-				</div>
-				{sortedProjects.length > 0 ? (
-					<TrunkRings projects={sortedProjects} active={activeRing} onActive={setActiveRing} />
-				) : (
-					<Mandu pose="guard" size={260} />
-				)}
-				<div className="pick">
-					<Mandu pose="rest" size={132} />
-					{topFix ? (
-						<>
-							<p>
-								<strong>Start with {topFix.package_name}.</strong> Moving{" "}
-								<code>{compactVersion(topFix.package_version)}</code> to{" "}
-								<code>{compactVersion(topFix.suggested_version)}</code> in {topFix.project_name}{" "}
-								clears {topFix.finding_count}{" "}
-								{topFix.finding_count === 1 ? "advisory" : "advisories"}.
-							</p>
-							<ButtonLink
-								to={`/vulnerabilities?project=${topFix.project_id}&q=${encodeURIComponent(topFix.package_name)}`}
-							>
-								Review the fix
-							</ButtonLink>
-						</>
-					) : (
-						<>
-							<p>
-								<strong>{unscanned ? "Scan a repository to begin." : "No fixes waiting."}</strong>{" "}
-								{unscanned
-									? "Scans read lockfiles. They never run your code."
-									: "New advisories are matched against your inventory as they arrive."}
-							</p>
-							<ButtonLink to="/scans">Go to scans</ButtonLink>
-						</>
-					)}
-				</div>
-			</section>
-
-			{ecoItems.length > 0 && (
-				<nav className="peel" aria-label="Findings by ecosystem">
-					{ecoItems.map((e) => (
-						<Link
-							key={e.ecosystem}
-							to={`/vulnerabilities?ecosystem=${encodeURIComponent(e.ecosystem)}`}
-							style={{
-								flexGrow: e.findings,
-								flexBasis: 0,
-								background: ecosystemColor(e.ecosystem),
-							}}
-						>
-							<span>{ecosystemLabel(e.ecosystem)}</span>
-							<strong className="num">{e.findings.toLocaleString()}</strong>
-						</Link>
-					))}
-				</nav>
-			)}
-
 			<div className="grid-main">
 				<div className="stack-sm">
-					<Card
-						title="Priority fixes"
-						actions={
-							<Link
-								className="link text-[12.5px] text-(--text-2)"
-								to="/vulnerabilities?fixable=true"
-							>
-								View all
-							</Link>
-						}
-					>
-						{remediationNotice && (
-							<div className="pad">
-								<Notice tone={remediationNotice.tone}>
-									<div className="row-actions">
-										<span>{remediationNotice.message}</span>
-										{remediationNotice.url && (
-											<a
-												className="link inline-flex items-center gap-1"
-												href={remediationNotice.url}
-												target="_blank"
-												rel="noreferrer"
-											>
-												Open PR
-												<ExternalLink size={12} strokeWidth={1.8} aria-hidden="true" />
-											</a>
-										)}
-									</div>
-								</Notice>
-							</div>
-						)}
-						{opportunities.length === 0 ? (
-							<div className="list-empty">
-								No patchable vulnerabilities reported on the latest scans.
-							</div>
-						) : (
-							<ul className="list">
-								{opportunities.map((g) => (
-									<li className="list-row" key={g.key}>
-										<div className="list-main">
-											<div className="list-title row-actions">
-												<Link
-													className="link"
-													to={`/vulnerabilities?project=${g.project_id}&q=${encodeURIComponent(g.package_name)}`}
-												>
-													{g.package_name}
-												</Link>
-												<code className="muted" title={g.package_version}>
-													{compactVersion(g.package_version)}
-												</code>
-												<span
-													className="mono text-[12px] font-medium"
-													style={{ color: "var(--ok)" }}
-													title={g.suggested_version}
-												>
-													→ {compactVersion(g.suggested_version)}
-												</span>
-											</div>
-											<div className="list-sub">
-												<Link className="link text-(--text-2)" to={`/projects/${g.project_id}`}>
-													{g.project_name}
-												</Link>{" "}
-												· <span className="num">{g.finding_count}</span>{" "}
-												{g.finding_count === 1 ? "advisory" : "advisories"}
-											</div>
-											{!g.can_try_pr && g.pr_blocker && (
-												<div className="list-sub" title={g.pr_blocker}>
-													No direct PR: {g.pr_blocker}
-												</div>
-											)}
-										</div>
-										<div className="list-end">
-											{g.kev_exploited && <Tag tone="err">KEV</Tag>}
-											<Severity value={g.max_severity} />
-											{g.open_pr_url ? (
-												<a
-													className="tag"
-													data-tone="ok"
-													href={g.open_pr_url}
-													target="_blank"
-													rel="noreferrer"
-												>
-													PR #{g.open_pr_number}
-												</a>
-											) : (
-												<>
-													{g.open_issue_url && (
-														<a
-															className="tag"
-															data-tone="live"
-															href={g.open_issue_url}
-															target="_blank"
-															rel="noreferrer"
-														>
-															Issue #{g.open_issue_number}
-														</a>
-													)}
-													{canAdmin && (
-														<>
-															{g.can_try_pr && (
-																<Button
-																	size="sm"
-																	variant="accent"
-																	disabled={openPR.isPending || openIssue.isPending}
-																	onClick={() => openPR.mutate(g)}
-																>
-																	<GitPullRequest size={12} strokeWidth={1.8} aria-hidden="true" />
-																	{openingKey === g.key ? "Opening…" : "Fix PR"}
-																</Button>
-															)}
-															{g.can_plan_update && (
-																<ButtonLink
-																	to={`/updates?project=${g.project_id}`}
-																	size="sm"
-																	variant="ghost"
-																>
-																	<Wrench size={12} strokeWidth={1.8} aria-hidden="true" />
-																	Plan update
-																</ButtonLink>
-															)}
-															{!g.open_issue_url && !g.can_try_pr && g.can_track_issue && (
-																<Button
-																	size="sm"
-																	variant="ghost"
-																	title={g.pr_blocker}
-																	disabled={openPR.isPending || openIssue.isPending}
-																	onClick={() => openIssue.mutate(g)}
-																>
-																	<ShieldAlert size={12} strokeWidth={1.8} aria-hidden="true" />
-																	{openingKey === g.key ? "Opening…" : "Track fix"}
-																</Button>
-															)}
-														</>
-													)}
-												</>
-											)}
-										</div>
-									</li>
-								))}
-							</ul>
-						)}
-					</Card>
-
 					<Card
 						title="Repositories"
 						actions={

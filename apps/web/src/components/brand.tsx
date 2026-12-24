@@ -1,117 +1,197 @@
-export const BRAND = "Underbark";
+import { useEffect, useRef } from "react";
 
-/** Mandu's head: the logo mark. Geometry is mirrored in docs/brand/mark.svg. */
-function Head() {
-	return (
-		<>
-			<circle cx="24" cy="22" r="11" fill="var(--fur-2)" />
-			<circle cx="24" cy="22" r="5.5" fill="var(--vest)" />
-			<circle cx="62" cy="16" r="11" fill="var(--fur-2)" />
-			<circle cx="62" cy="16" r="5.5" fill="var(--vest)" />
-			<path
-				className="mandu-tongue"
-				d="M87 85C86 97 68 99 57 92"
-				fill="none"
-				stroke="var(--tongue)"
-				strokeWidth="4.5"
-				strokeLinecap="round"
-				pathLength={1}
-			/>
-			<path
-				d="M15 42C15 24 30 14 47 15C65 16 74 28 75 43C76 58 85 67 91 80C94 87 86 92 79 87C67 78 58 73 43 70C26 67 15 58 15 42Z"
-				fill="var(--fur)"
-			/>
-			<path d="M45 41C50 31 63 32 66 44C69 58 78 68 84 78C70 71 40 60 45 41Z" fill="var(--vest)" />
-		</>
-	);
+export const BRAND = "Parcelot";
+
+type Point = [number, number];
+type Rect = [x: number, y: number, w: number, h: number];
+
+/* The mark is one silhouette cut by a treemap. Mirrored in docs/brand/mark.svg. */
+function bezier(a: Point, b: Point, c: Point, d: Point): Point[] {
+	return Array.from({ length: 20 }, (_, i) => {
+		const t = (i + 1) / 20;
+		const u = 1 - t;
+		const at = (j: 0 | 1) =>
+			u ** 3 * a[j] + 3 * u * u * t * b[j] + 3 * u * t * t * c[j] + t ** 3 * d[j];
+		return [at(0), at(1)];
+	});
 }
 
-function Eye({ asleep = false }: { asleep?: boolean }) {
+const SILHOUETTE: Point[] = [
+	[100, 16],
+	[114, 36],
+	[130, 10],
+	[150, 42],
+	...bezier([150, 42], [192, 58], [214, 104], [212, 204]),
+	[68, 204],
+	...bezier([68, 204], [68, 168], [92, 152], [118, 122]),
+	[88, 134],
+	[68, 154],
+	[44, 152],
+	[24, 130],
+	[32, 104],
+	[74, 60],
+	[94, 40],
+];
+
+/** Sutherland-Hodgman: the part of the silhouette inside one rectangle. */
+function clip([x, y, w, h]: Rect): Point[] {
+	const edges: [axis: 0 | 1, value: number, sign: 1 | -1][] = [
+		[0, x, 1],
+		[0, x + w, -1],
+		[1, y, 1],
+		[1, y + h, -1],
+	];
+	return edges.reduce<Point[]>((poly, [axis, value, sign]) => {
+		const out: Point[] = [];
+		poly.forEach((b, i) => {
+			const a = poly.at(i - 1)!;
+			const aIn = (a[axis] - value) * sign >= 0;
+			const bIn = (b[axis] - value) * sign >= 0;
+			if (aIn !== bIn) {
+				const t = (value - a[axis]) / (b[axis] - a[axis]);
+				out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
+			}
+			if (bIn) out.push(b);
+		});
+		return out;
+	}, SILHOUETTE);
+}
+
+type Piece = { d: string; mid: Point; coral?: boolean };
+
+function piece(rect: Rect, extra: { eye?: string; coral?: boolean } = {}): Piece {
+	const poly = clip(rect);
+	const xs = poly.map((p) => p[0]);
+	const ys = poly.map((p) => p[1]);
+	return {
+		d: `M${poly.map((p) => p.map((n) => n.toFixed(1)).join(" ")).join("L")}Z${extra.eye ?? ""}`,
+		mid: [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2],
+		coral: extra.coral,
+	};
+}
+
+const BASE: Piece = { d: "M52 214H224V232H52Z", mid: [138, 223] };
+const FULL: Piece[] = [
+	piece([0, 0, 68, 100]),
+	piece([0, 108, 68, 54]),
+	piece([76, 0, 70, 162], { eye: "M88 74L116 66L112 86Z" }),
+	piece([154, 0, 90, 90]),
+	piece([154, 98, 90, 44], { coral: true }),
+	piece([0, 170, 104, 42]),
+	piece([112, 170, 34, 42]),
+	piece([154, 150, 24, 62]),
+	piece([186, 150, 60, 62]),
+	BASE,
+];
+/** Under 24px the thin cuts would blur, so the mark drops to four pieces. */
+const SMALL: Piece[] = [
+	piece([0, 0, 144, 212], { eye: "M84 74L118 62L113 90Z" }),
+	piece([158, 0, 82, 84]),
+	piece([158, 96, 82, 50], { coral: true }),
+	piece([158, 158, 82, 54]),
+	BASE,
+];
+
+/**
+ * The knight. Its pieces slide away from the cursor, like the hero on the landing page.
+ * They react to the pointer anywhere inside the nearest `data-knight-field` ancestor.
+ * `calm` drops the coral piece: use it where there is nothing to do (empty, clean).
+ */
+export function Knight({
+	size,
+	title,
+	calm = false,
+	still = false,
+	className = "",
+}: {
+	size?: number;
+	title?: string;
+	calm?: boolean;
+	still?: boolean;
+	className?: string;
+}) {
+	const ref = useRef<SVGSVGElement>(null);
+	const pieces = size && size < 24 ? SMALL : FULL;
+
+	useEffect(() => {
+		const svg = ref.current;
+		if (!svg || still || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+		if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+		const field = svg.closest<HTMLElement | SVGSVGElement>("[data-knight-field]") ?? svg;
+		const paths = [...svg.querySelectorAll<SVGPathElement>("path")];
+		const offsets: Point[] = paths.map(() => [0, 0]);
+		let mouse: Point | null = null;
+		let raf = 0;
+		const frame = () => {
+			raf = 0;
+			const box = svg.getBoundingClientRect();
+			const scale = box.width / 212;
+			if (!scale) return;
+			// Small marks get a wider reach and a longer push so the motion stays visible.
+			const reach = Math.max(80, 26 / scale);
+			const push = Math.min(24, Math.max(13, 3.2 / scale));
+			let moving = false;
+			paths.forEach((path, i) => {
+				let want: Point = [0, 0];
+				if (mouse) {
+					const dx = pieces[i]!.mid[0] - ((mouse[0] - box.left) / scale + 16);
+					const dy = pieces[i]!.mid[1] - ((mouse[1] - box.top) / scale + 6);
+					const dist = Math.hypot(dx, dy) || 1;
+					const force = push * Math.exp(-((dist / reach) ** 2));
+					want = [(dx / dist) * force, (dy / dist) * force];
+				}
+				const now = offsets[i]!;
+				now[0] += (want[0] - now[0]) * 0.16;
+				now[1] += (want[1] - now[1]) * 0.16;
+				if (Math.hypot(want[0] - now[0], want[1] - now[1]) > 0.05) moving = true;
+				path.style.transform = `translate(${now[0].toFixed(2)}px, ${now[1].toFixed(2)}px)`;
+			});
+			if (moving) kick();
+		};
+		const kick = () => {
+			if (!raf) raf = requestAnimationFrame(frame);
+		};
+		const move: EventListener = (e) => {
+			if (!(e instanceof PointerEvent) || e.pointerType === "touch") return;
+			mouse = [e.clientX, e.clientY];
+			kick();
+		};
+		const leave = () => {
+			mouse = null;
+			kick();
+		};
+		field.addEventListener("pointermove", move);
+		field.addEventListener("pointerleave", leave);
+		return () => {
+			cancelAnimationFrame(raf);
+			field.removeEventListener("pointermove", move);
+			field.removeEventListener("pointerleave", leave);
+		};
+	}, [pieces, still]);
+
 	return (
-		<>
-			{asleep ? (
+		<svg
+			ref={ref}
+			className={`knight ${className}`}
+			width={size}
+			height={size}
+			viewBox="16 6 212 228"
+			role={title ? "img" : undefined}
+			aria-label={title}
+			aria-hidden={title ? undefined : true}
+		>
+			{pieces.map((p) => (
 				<path
-					d="M50 44C53 48 59 48 62 44"
-					fill="none"
-					stroke="#fff"
-					strokeWidth="3"
-					strokeLinecap="round"
+					key={p.d}
+					d={p.d}
+					fillRule="evenodd"
+					className={p.coral && !calm ? "knight-coral" : undefined}
 				/>
-			) : (
-				<g className="mandu-eye">
-					<circle cx="56" cy="43" r="5.5" fill="#fff" />
-					<circle cx="57.6" cy="44" r="3" fill="#1a1220" />
-				</g>
-			)}
-			<ellipse cx="87" cy="84" rx="5.5" ry="4.6" transform="rotate(40 87 84)" fill="#1a1220" />
-		</>
+			))}
+		</svg>
 	);
 }
 
 export function BrandMark({ size = 24, title }: { size?: number; title?: string }) {
-	return (
-		<svg
-			className="mark"
-			width={size}
-			height={size}
-			viewBox="5 2 98 98"
-			role={title ? "img" : "presentation"}
-			aria-label={title}
-			aria-hidden={title ? undefined : true}
-		>
-			<Head />
-			<Eye />
-		</svg>
-	);
-}
-
-const ARMS = {
-	guard: {
-		arms: "M82 130C56 128 40 112 26 96M152 130C178 128 196 114 210 98",
-		claws: "M22 92l-12-8M27 87l-7-13M33 85l0-14M214 94l12-8M209 89l7-13M203 87l0-14",
-	},
-	rest: {
-		arms: "M82 132C64 146 62 168 78 184M152 132C170 146 172 168 156 184",
-		claws: "M80 186l10 8M84 180l13 3M154 186l-10 8M150 180l-13 3",
-	},
-} as const;
-
-/**
- * Mandu the tamandua. "guard" is the real animal's arms-out defensive stance:
- * use it for blocked or first-run states, "rest" for neutral, "asleep" for idle.
- * Never place Mandu next to a critical finding as a joke.
- */
-export function Mandu({
-	pose = "rest",
-	size = 120,
-}: {
-	pose?: "rest" | "guard" | "asleep";
-	size?: number;
-}) {
-	const limb = ARMS[pose === "guard" ? "guard" : "rest"];
-	return (
-		<svg className="mandu" height={size} viewBox="0 0 240 250" aria-hidden="true">
-			<path
-				className="mandu-tail"
-				d="M150 214C206 222 226 184 208 150C200 136 184 142 190 156C200 182 178 192 148 184Z"
-				fill="var(--fur-2)"
-			/>
-			<path
-				d="M78 120C60 150 56 196 72 226C92 240 142 240 162 226C178 196 172 150 156 120Z"
-				fill="var(--fur)"
-			/>
-			<path
-				d="M80 116C64 144 62 178 70 204C88 194 96 172 98 146C106 154 126 154 134 146C136 172 146 194 164 204C172 178 170 144 154 116C132 106 102 106 80 116Z"
-				fill="var(--vest)"
-			/>
-			<ellipse cx="86" cy="234" rx="22" ry="10" fill="var(--fur-2)" />
-			<ellipse cx="148" cy="234" rx="22" ry="10" fill="var(--fur-2)" />
-			<path d={limb.arms} stroke="var(--fur)" strokeWidth="22" strokeLinecap="round" fill="none" />
-			<path d={limb.claws} stroke="var(--claw)" strokeWidth="5" strokeLinecap="round" />
-			<g transform="translate(56 14) scale(1.22)">
-				<Head />
-				<Eye asleep={pose === "asleep"} />
-			</g>
-		</svg>
-	);
+	return <Knight size={size} title={title} className="mark" />;
 }

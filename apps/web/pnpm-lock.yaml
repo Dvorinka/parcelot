@@ -175,9 +175,6 @@ importers:
 
   .:
     dependencies:
-      '@fontsource-variable/bricolage-grotesque':
-        specifier: 5.3.2
-        version: 5.3.2
       '@fontsource-variable/instrument-sans':
         specifier: 5.3.1
         version: 5.3.1
@@ -255,9 +252,6 @@ packages:
 
   '@chenglou/pretext@0.0.5':
     resolution: {integrity: sha512-A8GZN10REdFGsyuiUgLV8jjPDDFMg5GmgxGWV0I3igxBOnzj+jgz2VMmVD7g+SFyoctfeqHFxbNatKSzVRWtRg==}
-
-  '@fontsource-variable/bricolage-grotesque@5.3.2':
-    resolution: {integrity: sha512-Q4zdPkiFwxUc4xSvYU5fUrmBErcyiB/Il1ovE91Esz5GG/IzVHRK5GJsYmc/TINqlWnoM8UVqJkpjP7x2awYIQ==}
 
   '@fontsource-variable/instrument-sans@5.3.1':
     resolution: {integrity: sha512-wzGCv+XcXpLmEGHols6perKNHgP9yzf4Qvrr2Q7z10wb2SxAHmYJDsVzXSGhBrabKMalfFHBC0zOIL6MiGkK9A==}
@@ -1196,8 +1190,6 @@ snapshots:
 
   '@chenglou/pretext@0.0.5':
     optional: true
-
-  '@fontsource-variable/bricolage-grotesque@5.3.2': {}
 
   '@fontsource-variable/instrument-sans@5.3.1': {}
 

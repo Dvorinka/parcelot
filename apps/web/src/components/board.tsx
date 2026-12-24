@@ -1,0 +1,800 @@
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { api, APIError, type ResponseOf } from "../lib/api";
+import { compactVersion } from "../lib/format";
+import { squarify, type Box } from "../lib/treemap";
+import { Knight } from "./brand";
+import { Button, Notice } from "./ui";
+
+type PackagesResponse = ResponseOf<"/findings/packages", "get">;
+export type PackageGroup = PackagesResponse["packages"][number];
+type OpenPRResponse = ResponseOf<"/projects/{id}/automation/open-pr", "post">;
+type OpenIssueResponse = ResponseOf<"/projects/{id}/automation/open-issue", "post">;
+type SecurityFixResponse = ResponseOf<"/projects/{id}/updates/security-fix", "post">;
+
+type Lens = "severity" | "effort" | "scope";
+type Effort = "patch" | "minor" | "major" | "none";
+type Result = { key: string; ok: boolean; text: string; url?: string; to?: string };
+
+const LENSES: { id: Lens; label: string }[] = [
+	{ id: "severity", label: "Severity" },
+	{ id: "effort", label: "Upgrade size" },
+	{ id: "scope", label: "Where it runs" },
+];
+const LEVELS = ["Unknown", "Low", "Medium", "High", "Critical"] as const;
+const LENS_HELP: Record<Lens, string> = {
+	severity: "Bigger blocks carry more advisories. Stronger blocks are worse.",
+	effort: "The strongest blocks are the smallest upgrades. The faintest have no fix yet.",
+	scope: "Strong blocks ship to production. Fainter ones are for development, or not known.",
+};
+const EFFORT_TONE: Record<Effort, number> = { patch: 4, minor: 3, major: 2, none: 1 };
+const EFFORT_LABEL: Record<Effort, string> = {
+	patch: "Patch release",
+	minor: "Same major version",
+	major: "Major version, read the changelog",
+	none: "No fix published yet",
+};
+const SCOPE_LABEL: Record<string, string> = {
+	runtime: "Ships to production",
+	development: "Used in development only",
+};
+const PLAN_SIZE = 10;
+
+const advisories = (n: number) => `${n.toLocaleString()} ${n === 1 ? "advisory" : "advisories"}`;
+
+function level(g: PackageGroup): number {
+	const value = (g.effective_severity || g.max_severity).toUpperCase();
+	if (value === "MODERATE") return 2;
+	return Math.max(
+		0,
+		LEVELS.findIndex((name) => name.toUpperCase() === value),
+	);
+}
+
+function effort(g: PackageGroup): Effort {
+	if (!g.suggested_version || g.fixable_count === 0) return "none";
+	const parts = (v: string) => (v.match(/\d+/g) ?? []).map(Number);
+	const from = parts(g.package_version);
+	const to = parts(g.suggested_version);
+	if (from[0] !== to[0]) return "major";
+	// Below 1.0 a minor bump may break, so it counts as major.
+	if ((from[1] ?? 0) !== (to[1] ?? 0)) return from[0] === 0 ? "major" : "minor";
+	return "patch";
+}
+
+function tone(g: PackageGroup, lens: Lens): number {
+	if (lens === "severity") return level(g) || 1;
+	if (lens === "effort") return EFFORT_TONE[effort(g)];
+	return g.exposure === "runtime" ? 4 : g.exposure === "development" ? 1 : 2;
+}
+
+/** What the lockfile engine can regenerate. Mirrors RegenCommands in internal/remediation. */
+const REGEN_FILES =
+	/(^|\/)(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|go\.(mod|sum|work\.sum)|cargo\.lock|uv\.lock|poetry\.lock|pdm\.lock|pipfile\.lock)$/i;
+const REGEN_ECOSYSTEMS = new Set(["npm", "cargo", "golang", "go"]);
+
+/**
+ * How the plan can carry this fix. Null means the plan cannot: `can_plan_update` alone
+ * is a Renovate plan, which is set up per repository on the Updates page.
+ */
+function route(g: PackageGroup): "pr" | "update" | null {
+	if (g.can_try_pr) return "pr";
+	const regenerates =
+		REGEN_FILES.test(g.source_path) || REGEN_ECOSYSTEMS.has(g.ecosystem.toLowerCase());
+	return g.can_plan_update && regenerates ? "update" : null;
+}
+
+const fixable = (g: PackageGroup) => effort(g) !== "none";
+const sum = (list: PackageGroup[]) => list.reduce((total, g) => total + g.fixable_count, 0);
+/** Exploited packages first, then whatever clears the most. */
+const byImpact = (a: PackageGroup, b: PackageGroup) =>
+	Number(b.kev_exploited) - Number(a.kev_exploited) ||
+	b.fixable_count - a.fixable_count ||
+	level(b) - level(a);
+
+async function submitFix(g: PackageGroup): Promise<Result> {
+	const base = `/projects/${encodeURIComponent(g.project_id)}`;
+	const body = {
+		package_name: g.package_name,
+		ecosystem: g.ecosystem,
+		source_path: g.source_path,
+		target_version: g.suggested_version,
+	};
+	const name = `${g.package_name} in ${g.project_name}`;
+	try {
+		if (route(g) === "pr") {
+			const res = await api.post<OpenPRResponse>(`${base}/automation/open-pr`, {
+				...body,
+				vulnerability_ids: g.vulnerability_ids,
+			});
+			return {
+				key: g.key,
+				ok: true,
+				text: `${res.updated ? "Updated" : "Opened"} pull request #${res.item.external_number} for ${name}.`,
+				url: res.item.external_url,
+			};
+		}
+		await api.post<SecurityFixResponse>(`${base}/updates/security-fix`, body);
+		return {
+			key: g.key,
+			ok: true,
+			text: `Queued an update for ${name}.`,
+			to: `/updates?project=${g.project_id}`,
+		};
+	} catch (err) {
+		return {
+			key: g.key,
+			ok: false,
+			text: `${name}: ${err instanceof APIError ? err.message : "the request failed."}`,
+		};
+	}
+}
+
+function useWidth() {
+	const ref = useRef<HTMLDivElement>(null);
+	const [width, setWidth] = useState(0);
+	useEffect(() => {
+		const el = ref.current;
+		if (!el) return;
+		let settle = 0;
+		const observer = new ResizeObserver(() => {
+			// Follow a resize directly; only zooming and new data animate.
+			el.dataset.still = "";
+			setWidth(el.clientWidth);
+			window.clearTimeout(settle);
+			settle = window.setTimeout(() => delete el.dataset.still, 120);
+		});
+		observer.observe(el);
+		return () => {
+			window.clearTimeout(settle);
+			observer.disconnect();
+		};
+	}, []);
+	return [ref, width] as const;
+}
+
+type Placed = Box & { g: PackageGroup };
+type Area = { id: string; name: string; count: number; box: Box };
+
+function place(groups: PackageGroup[], focus: string, width: number, height: number) {
+	const cells = new Map<string, Placed>();
+	const areas: Area[] = [];
+	const fill = (list: PackageGroup[], box: Box) => {
+		const items = list
+			.map((g) => ({ g, weight: g.finding_count }))
+			.sort((a, b) => b.weight - a.weight);
+		for (const c of squarify(items, box)) cells.set(c.g.key, c);
+	};
+	const byProject = new Map<string, PackageGroup[]>();
+	for (const g of groups) {
+		byProject.set(g.project_id, [...(byProject.get(g.project_id) ?? []), g]);
+	}
+	if (focus) {
+		fill(byProject.get(focus) ?? [], { x: -2, y: -2, w: width + 4, h: height + 4 });
+		return { cells, areas };
+	}
+	const projects = [...byProject].map(([id, list]) => {
+		const count = list.reduce((total, g) => total + g.finding_count, 0);
+		// A floor on the area keeps a nearly clean repository clickable.
+		return { id, list, count, weight: Math.max(count, 16) };
+	});
+	projects.sort((a, b) => b.weight - a.weight);
+	for (const p of squarify(projects, { x: -5, y: -5, w: width + 10, h: height + 10 })) {
+		const box = { x: p.x + 5, y: p.y + 5, w: p.w - 10, h: p.h - 10 };
+		areas.push({ id: p.id, name: p.list[0]!.project_name, count: p.count, box });
+		fill(p.list, { x: box.x - 2, y: box.y + 22, w: box.w + 4, h: box.h - 20 });
+	}
+	return { cells, areas };
+}
+
+const ARROWS: Record<string, [number, number]> = {
+	ArrowLeft: [-1, 0],
+	ArrowRight: [1, 0],
+	ArrowUp: [0, -1],
+	ArrowDown: [0, 1],
+};
+
+function neighbour(cells: Map<string, Placed>, from: Placed, [dx, dy]: [number, number]) {
+	let best: Placed | undefined;
+	let bestScore = Infinity;
+	for (const c of cells.values()) {
+		const ax = c.x + c.w / 2 - (from.x + from.w / 2);
+		const ay = c.y + c.h / 2 - (from.y + from.h / 2);
+		const along = ax * dx + ay * dy;
+		if (along <= 1) continue;
+		const score = along + Math.abs(ax * dy + ay * dx) * 2;
+		if (score < bestScore) {
+			bestScore = score;
+			best = c;
+		}
+	}
+	return best;
+}
+
+/**
+ * The board: every vulnerable package as a block sized by its advisories.
+ * Coral marks one block, the upgrade to do next: exploited first, then what clears the most. Nothing is sent until the plan is.
+ */
+export function Board({
+	groups,
+	total,
+	packageTotal,
+	exploited,
+	canAdmin,
+}: {
+	groups: PackageGroup[];
+	total: number;
+	packageTotal: number;
+	exploited: number;
+	canAdmin: boolean;
+}) {
+	const qc = useQueryClient();
+	const [mapRef, width] = useWidth();
+	const [lens, setLens] = useState<Lens>("severity");
+	const [focus, setFocus] = useState("");
+	const [selected, setSelected] = useState("");
+	const [hidden, setHidden] = useState<ReadonlySet<number>>(new Set());
+	// ponytail: the plan lives for this visit; store it per user if people build it over days.
+	const [plan, setPlan] = useState<string[]>([]);
+	const [sent, setSent] = useState<ReadonlySet<string>>(new Set());
+	const [progress, setProgress] = useState<number | null>(null);
+	const [results, setResults] = useState<Result[]>([]);
+
+	const height = width < 560 ? 560 : 500;
+	const { cells, areas } = useMemo(
+		() => place(groups, focus, width, height),
+		[groups, focus, width, height],
+	);
+	const byKey = useMemo(() => new Map(groups.map((g) => [g.key, g])), [groups]);
+	const ranked = useMemo(() => groups.filter(fixable).sort(byImpact), [groups]);
+	const handled = (g: PackageGroup) => g.open_pr_url !== "" || sent.has(g.key);
+	const open = ranked.filter(
+		(g) => !handled(g) && !plan.includes(g.key) && (!focus || g.project_id === focus),
+	);
+	const plannable = open.filter((g) => route(g) !== null);
+	const next = open.find((g) => route(g) !== null || g.can_plan_update);
+	const planned = plan.map((key) => byKey.get(key)).filter((g) => g !== undefined);
+	const current = byKey.get(selected) ?? next ?? groups[0];
+	const inUpdates = ranked.filter(handled);
+	const cleared = sum(planned);
+	const focusName = groups.find((g) => g.project_id === focus)?.project_name;
+	const focusTotal = groups
+		.filter((g) => !focus || g.project_id === focus)
+		.reduce((n, g) => n + g.finding_count, 0);
+	const prs = planned.filter((g) => route(g) === "pr").length;
+	const busy = progress !== null;
+
+	const zoom = (id: string) => {
+		setFocus(id);
+		setSelected("");
+	};
+	const add = (keys: string[]) => setPlan((p) => [...new Set([...p, ...keys])]);
+	const drop = (key: string) => setPlan((p) => p.filter((k) => k !== key));
+
+	const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+		if (e.key === "Escape" && focus) return zoom("");
+		const from = current && cells.get(current.key);
+		const step = ARROWS[e.key];
+		if (!step || !from) return;
+		e.preventDefault();
+		const to = neighbour(cells, from, step);
+		if (!to) return;
+		setSelected(to.g.key);
+		e.currentTarget.querySelector<HTMLElement>(`[data-key="${CSS.escape(to.g.key)}"]`)?.focus();
+	};
+
+	const send = async () => {
+		setResults([]);
+		const done: Result[] = [];
+		// One at a time: each request talks to the provider and can hit its rate limit.
+		for (const [i, g] of planned.entries()) {
+			setProgress(i + 1);
+			// eslint-disable-next-line no-await-in-loop
+			done.push(await submitFix(g));
+		}
+		const ok = done.filter((r) => r.ok).map((r) => r.key);
+		setSent((s) => new Set([...s, ...ok]));
+		setPlan((p) => p.filter((key) => !ok.includes(key)));
+		setResults(done);
+		setProgress(null);
+		void qc.invalidateQueries({ queryKey: ["portfolio-packages"] });
+		void qc.invalidateQueries({ queryKey: ["portfolio-findings"] });
+		void qc.invalidateQueries({ queryKey: ["automation-items"] });
+		void qc.invalidateQueries({ queryKey: ["update-requests"] });
+	};
+
+	const track = async (g: PackageGroup) => {
+		setProgress(1);
+		try {
+			const res = await api.post<OpenIssueResponse>(
+				`/projects/${encodeURIComponent(g.project_id)}/automation/open-issue`,
+				{
+					mode: "package",
+					package_name: g.package_name,
+					ecosystem: g.ecosystem,
+					source_path: g.source_path,
+					vulnerability_ids: g.vulnerability_ids,
+				},
+			);
+			const text = `${res.updated ? "Updated" : "Opened"} issue #${res.item.external_number} for ${g.package_name}.`;
+			setResults([{ key: g.key, ok: true, text, url: res.item.external_url }]);
+			void qc.invalidateQueries({ queryKey: ["portfolio-packages"] });
+		} catch (err) {
+			const text = err instanceof APIError ? err.message : "Could not open the issue.";
+			setResults([{ key: g.key, ok: false, text }]);
+		}
+		setProgress(null);
+	};
+
+	return (
+		<section className="bd" aria-label="Board">
+			<header className="bd-head">
+				<h1>
+					{planned.length > 0
+						? `Your plan clears ${Math.round((cleared / Math.max(total, 1)) * 100)}% of the problem.`
+						: `${(focus ? focusTotal : total).toLocaleString()} known ${(focus ? focusTotal : total) === 1 ? "vulnerability" : "vulnerabilities"}. ${
+								next ? `Start with ${next.package_name}.` : "Every available fix is under way."
+							}`}
+				</h1>
+				<p>
+					{exploited > 0 && (
+						<>
+							<Link className="bd-kev" to="/vulnerabilities?kev=true">
+								{exploited.toLocaleString()} known to be exploited in the wild.
+							</Link>{" "}
+						</>
+					)}
+					{LENS_HELP[lens]}
+					{packageTotal > groups.length &&
+						` Showing the ${groups.length} heaviest of ${packageTotal.toLocaleString()} packages.`}
+				</p>
+			</header>
+
+			<div className="bd-grid">
+				<div>
+					<div className="bd-bar">
+						<div className="bd-crumb">
+							{focus ? (
+								<>
+									<button type="button" onClick={() => zoom("")}>
+										All repositories
+									</button>
+									<b>{focusName}</b>
+									<Link to={`/projects/${focus}`}>Open project</Link>
+								</>
+							) : (
+								<>
+									<b>All repositories</b>
+									<span>Click a repository name to zoom in</span>
+								</>
+							)}
+						</div>
+						<div className="bd-lens" role="group" aria-label="Shade the board by">
+							{LENSES.map((l) => (
+								<button
+									key={l.id}
+									type="button"
+									aria-pressed={lens === l.id}
+									onClick={() => setLens(l.id)}
+								>
+									{l.label}
+								</button>
+							))}
+						</div>
+					</div>
+					<div
+						ref={mapRef}
+						className="bd-map"
+						style={{ height }}
+						role="group"
+						aria-label="Map of vulnerable packages. Use the arrow keys to move."
+						onKeyDown={onKeyDown}
+					>
+						{areas.map((a) => (
+							<button
+								key={a.id}
+								type="button"
+								className="bd-area"
+								title={`Zoom into ${a.name}`}
+								style={{ left: a.box.x, top: a.box.y, width: a.box.w }}
+								onClick={() => zoom(a.id)}
+							>
+								{a.box.w < 200 ? a.name.split("/").at(-1) : a.name} <span>{a.count}</span>
+							</button>
+						))}
+						{width > 0 &&
+							groups.map((g) => (
+								<Cell
+									key={g.key}
+									g={g}
+									box={cells.get(g.key)}
+									tone={tone(g, lens)}
+									zoomed={focus !== ""}
+									next={g === next}
+									current={g === current}
+									status={
+										plan.includes(g.key) ? "On your plan" : handled(g) ? "In updates" : undefined
+									}
+									dim={lens === "severity" && hidden.has(level(g) || 1)}
+									onPick={() => setSelected(g.key)}
+								/>
+							))}
+					</div>
+					<Legend
+						groups={groups}
+						lens={lens}
+						hidden={hidden}
+						onToggle={(n) =>
+							setHidden((h) => {
+								const copy = new Set(h);
+								if (!copy.delete(n)) copy.add(n);
+								return copy;
+							})
+						}
+					/>
+				</div>
+				{current && (
+					<Inspector g={current}>
+						{handled(current) ? (
+							current.open_pr_url ? (
+								<a className="btn" href={current.open_pr_url} target="_blank" rel="noreferrer">
+									Open pull request #{current.open_pr_number}
+								</a>
+							) : (
+								<Link className="btn" to={`/updates?project=${current.project_id}`}>
+									See it in Updates
+								</Link>
+							)
+						) : plan.includes(current.key) ? (
+							<Button disabled={busy} onClick={() => drop(current.key)}>
+								Take off the plan
+							</Button>
+						) : (
+							fixable(current) &&
+							(route(current) !== null ? (
+								<Button
+									variant="primary"
+									className={current === next ? "btn-next" : ""}
+									disabled={busy}
+									onClick={() => {
+										add([current.key]);
+										setSelected("");
+									}}
+								>
+									Add to plan
+								</Button>
+							) : (
+								current.can_plan_update && (
+									<Link
+										className={current === next ? "btn btn-next" : "btn"}
+										to={`/updates?project=${current.project_id}`}
+									>
+										Plan it in Updates
+									</Link>
+								)
+							))
+						)}
+						<Link
+							className="btn"
+							to={`/vulnerabilities?project=${current.project_id}&q=${encodeURIComponent(current.package_name)}`}
+						>
+							Read the advisories
+						</Link>
+						{canAdmin && current.can_track_issue && !current.open_issue_url && (
+							<Button variant="ghost" disabled={busy} onClick={() => void track(current)}>
+								Track in an issue
+							</Button>
+						)}
+						{current.open_issue_url && (
+							<a
+								className="btn btn-ghost"
+								href={current.open_issue_url}
+								target="_blank"
+								rel="noreferrer"
+							>
+								Open issue #{current.open_issue_number}
+							</a>
+						)}
+					</Inspector>
+				)}
+			</div>
+
+			<div className="bd-dock">
+				<div
+					className="bd-meter"
+					role="group"
+					aria-label={`${cleared} of ${total} advisories cleared by your plan`}
+				>
+					{inUpdates.map((g) => (
+						<i
+							key={g.key}
+							style={{ flexGrow: g.fixable_count }}
+							title={`${g.package_name}, in updates`}
+						/>
+					))}
+					{planned.map((g) => (
+						<button
+							key={g.key}
+							type="button"
+							disabled={busy}
+							style={{ flexGrow: g.fixable_count }}
+							title={`Take ${g.package_name} off the plan`}
+							aria-label={`Take ${g.package_name} off the plan`}
+							onClick={() => drop(g.key)}
+						>
+							{g.fixable_count / Math.max(total, 1) > 0.025 && g.package_name}
+						</button>
+					))}
+					<span style={{ flexGrow: Math.max(0, total - cleared - sum(inUpdates)) }} />
+				</div>
+				<div className="bd-dock-row">
+					<p>
+						{planned.length > 0 ? (
+							<>
+								<b>
+									{planned.length} {planned.length === 1 ? "upgrade" : "upgrades"} on your plan
+								</b>{" "}
+								{[
+									prs > 0 && `${prs} by pull request`,
+									planned.length > prs && `${planned.length - prs} by lockfile update`,
+								]
+									.filter(Boolean)
+									.join(", ")}
+							</>
+						) : (
+							<>
+								<b>Your plan is empty</b> Add blocks from the map, or start with the ones that clear
+								the most.
+							</>
+						)}
+					</p>
+					<div className="bd-dock-actions">
+						{planned.length > 0 && (
+							<Button disabled={busy} onClick={() => setPlan([])}>
+								Clear
+							</Button>
+						)}
+						{planned.length < PLAN_SIZE && plannable.length > 0 && (
+							<Button
+								disabled={busy}
+								onClick={() =>
+									add(plannable.slice(0, PLAN_SIZE - planned.length).map((g) => g.key))
+								}
+							>
+								{planned.length > 0 ? "Fill up to ten" : "Pick the best ten"}
+							</Button>
+						)}
+						{canAdmin ? (
+							<Button
+								variant="primary"
+								disabled={busy || planned.length === 0}
+								onClick={() => void send()}
+							>
+								{busy
+									? `Working on ${progress} of ${Math.max(planned.length, 1)}`
+									: planned.length > 0
+										? `Create ${planned.length} ${planned.length === 1 ? "update" : "updates"}`
+										: "Create updates"}
+							</Button>
+						) : (
+							<span className="bd-note">An admin can create the updates.</span>
+						)}
+					</div>
+				</div>
+			</div>
+
+			<div aria-live="polite">
+				{results.length > 0 && (
+					<Notice tone={results.every((r) => r.ok) ? "ok" : "err"}>
+						<ul className="bd-results">
+							{results.map((r) => (
+								<li key={r.key}>
+									{r.text}{" "}
+									{r.url && (
+										<a className="link" href={r.url} target="_blank" rel="noreferrer">
+											Open
+										</a>
+									)}
+									{r.to && (
+										<Link className="link" to={r.to}>
+											Review
+										</Link>
+									)}
+								</li>
+							))}
+						</ul>
+					</Notice>
+				)}
+			</div>
+		</section>
+	);
+}
+
+function Cell({
+	g,
+	box,
+	tone: shade,
+	zoomed,
+	next,
+	current,
+	status,
+	dim,
+	onPick,
+}: {
+	g: PackageGroup;
+	box?: Placed;
+	tone: number;
+	zoomed: boolean;
+	next: boolean;
+	current: boolean;
+	status?: string;
+	dim: boolean;
+	onPick: () => void;
+}) {
+	const w = Math.max(2, (box?.w ?? 4) - 4);
+	const h = Math.max(2, (box?.h ?? 4) - 4);
+	const tiny = w < 46 || h < 27;
+	const large = w > 130 && h > 84 && (next || zoomed);
+	const label = `${g.package_name} ${compactVersion(g.package_version)}, ${advisories(g.finding_count)}`;
+	return (
+		<button
+			type="button"
+			className="bd-cell"
+			data-key={g.key}
+			data-tone={shade}
+			data-next={next || undefined}
+			data-large={large || undefined}
+			data-tiny={tiny || undefined}
+			data-planned={status !== undefined || undefined}
+			data-dim={dim || undefined}
+			data-out={!box || undefined}
+			aria-pressed={current}
+			tabIndex={current && box ? 0 : -1}
+			title={label}
+			aria-label={status ? `${label}, ${status.toLowerCase()}` : label}
+			// Without a box the block keeps its last place and fades out there.
+			style={box && { left: box.x + 2, top: box.y + 2, width: w, height: h }}
+			onClick={onPick}
+		>
+			{!tiny && <b>{g.package_name}</b>}
+			{!tiny && h > 47 && (
+				<span>{status ?? (large ? advisories(g.finding_count) : g.finding_count)}</span>
+			)}
+		</button>
+	);
+}
+
+function Legend({
+	groups,
+	lens,
+	hidden,
+	onToggle,
+}: {
+	groups: PackageGroup[];
+	lens: Lens;
+	hidden: ReadonlySet<number>;
+	onToggle: (level: number) => void;
+}) {
+	if (lens === "severity") {
+		const counts = [
+			0,
+			groups.reduce((n, g) => n + g.low + g.unknown, 0),
+			groups.reduce((n, g) => n + g.medium, 0),
+			groups.reduce((n, g) => n + g.high, 0),
+			groups.reduce((n, g) => n + g.critical, 0),
+		];
+		const hasUnknown = groups.some((g) => g.unknown > 0);
+		return (
+			<div className="bd-key" role="group" aria-label="Severity filter">
+				{[4, 3, 2, 1].map((n) => (
+					<button key={n} type="button" aria-pressed={!hidden.has(n)} onClick={() => onToggle(n)}>
+						<i data-tone={n} />
+						{n === 1 && hasUnknown ? "Low or unrated" : LEVELS[n]} <span>{counts[n]}</span>
+					</button>
+				))}
+			</div>
+		);
+	}
+	const entries: [tone: number, label: string][] =
+		lens === "effort"
+			? [
+					[4, "Patch"],
+					[3, "Minor"],
+					[2, "Major"],
+					[1, "No fix yet"],
+				]
+			: [
+					[4, "Ships to production"],
+					[2, "Not known"],
+					[1, "Development only"],
+				];
+	return (
+		<div className="bd-key">
+			{entries.map(([n, label]) => (
+				<span key={n}>
+					<i data-tone={n} />
+					{label} <span>{groups.filter((g) => tone(g, lens) === n).length}</span>
+				</span>
+			))}
+		</div>
+	);
+}
+
+function Inspector({ g, children }: { g: PackageGroup; children: ReactNode }) {
+	const parts = [
+		{ n: g.critical, name: "critical", tone: 4 },
+		{ n: g.high, name: "high", tone: 3 },
+		{ n: g.medium, name: "medium", tone: 2 },
+		{ n: g.low, name: "low", tone: 1 },
+		{ n: g.unknown, name: "unrated", tone: 1 },
+	].filter((p) => p.n > 0);
+	const size = effort(g);
+	return (
+		<aside className="bd-side" aria-live="polite">
+			<div>
+				<h2>{g.package_name}</h2>
+				<Link className="bd-repo" to={`/projects/${g.project_id}`}>
+					{g.project_name}
+				</Link>
+			</div>
+			<div className="bd-move">
+				<div>
+					<span>Now</span>
+					<b title={g.package_version}>{compactVersion(g.package_version)}</b>
+				</div>
+				<div>
+					<span>{size === "none" ? "Fix" : "Move to"}</span>
+					<b title={g.suggested_version}>
+						{size === "none" ? "Not yet" : compactVersion(g.suggested_version)}
+					</b>
+				</div>
+			</div>
+			<div>
+				<div className="bd-count">
+					<strong>{size === "none" ? g.finding_count : g.fixable_count}</strong>
+					<span>
+						{size === "none" ? "with no fix yet" : `of ${advisories(g.finding_count)} cleared`}
+					</span>
+				</div>
+				<div className="bd-split" aria-hidden="true">
+					{parts.map((p) => (
+						<i key={p.name} data-tone={p.tone} style={{ flexGrow: p.n }} />
+					))}
+				</div>
+				<ul>
+					<li>{parts.map((p) => `${p.n} ${p.name}`).join(", ")}</li>
+					{g.kev_exploited && <li className="bd-kev">Known to be exploited in the wild</li>}
+					<li>{EFFORT_LABEL[size]}</li>
+					<li>{SCOPE_LABEL[g.exposure] ?? "Where it runs is not known"}</li>
+					{size !== "none" && route(g) === null && (
+						<li>{g.can_plan_update ? "Needs a Renovate plan" : g.pr_blocker || "To do by hand"}</li>
+					)}
+				</ul>
+			</div>
+			<div className="bd-side-actions">{children}</div>
+		</aside>
+	);
+}
+
+/** The board with nothing on it: before the first scan, or when every repository is clean. */
+export function BoardEmpty({
+	title,
+	hint,
+	action,
+}: {
+	title: string;
+	hint: string;
+	action: ReactNode;
+}) {
+	return (
+		<section className="bd-empty" data-knight-field aria-label="Board">
+			<div>
+				<h1>{title}</h1>
+				<p>{hint}</p>
+				{action}
+			</div>
+			<Knight size={240} calm />
+		</section>
+	);
+}

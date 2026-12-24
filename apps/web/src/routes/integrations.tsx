@@ -331,7 +331,7 @@ export function IntegrationsPage() {
 									onChange={(e) => setSharedAppMode(e.target.checked)}
 								/>
 								<span>
-									Shared multi-org mode (create a public GitHub App reusable across Underbark
+									Shared multi-org mode (create a public GitHub App reusable across Parcelot
 									organizations)
 								</span>
 							</label>
@@ -399,7 +399,7 @@ export function IntegrationsPage() {
 													onClick={() => {
 														if (
 															window.confirm(
-																`Remove GitHub App "${a.name || a.slug}" from Underbark?`,
+																`Remove GitHub App "${a.name || a.slug}" from Parcelot?`,
 															)
 														) {
 															removeGitHubApp.mutate(a.id);

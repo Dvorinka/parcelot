@@ -1,31 +1,11 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import {
-	Activity,
-	Bell,
-	Bot,
-	Boxes,
-	FileCode2,
-	FolderGit2,
-	GitPullRequest,
-	LayoutDashboard,
-	LogOut,
-	Menu,
-	Moon,
-	Plug,
-	Radar,
-	ScanSearch,
-	Search,
-	Settings,
-	ShieldAlert,
-	Sun,
-	X,
-	type LucideIcon,
-} from "lucide-react";
+import { LogOut, Menu, Moon, Search, Sun, X } from "lucide-react";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { BrandMark } from "./brand";
+import { BRAND, BrandMark } from "./brand";
+import { Glyph, type GlyphName } from "./glyph";
 const CommandPalette = lazy(() =>
 	import("./command-palette").then((m) => ({ default: m.CommandPalette })),
 );
@@ -34,34 +14,44 @@ import { useTheme } from "./ui";
 type NavItem = {
 	to: string;
 	label: string;
-	icon: LucideIcon;
+	icon: GlyphName;
 	end?: boolean;
 };
 
 const PRIMARY_NAV: NavItem[] = [
-	{ to: "/", label: "Overview", icon: LayoutDashboard, end: true },
-	{ to: "/projects", label: "Projects", icon: FolderGit2 },
-	{ to: "/vulnerabilities", label: "Vulnerabilities", icon: ShieldAlert },
-	{ to: "/intelligence", label: "Intelligence", icon: Radar },
-	{ to: "/dependencies", label: "Dependencies", icon: Boxes },
+	{ to: "/", label: "Board", icon: "board", end: true },
+	{ to: "/projects", label: "Projects", icon: "projects" },
+	{ to: "/vulnerabilities", label: "Vulnerabilities", icon: "vulnerabilities" },
+	{ to: "/intelligence", label: "Intelligence", icon: "intelligence" },
+	{ to: "/dependencies", label: "Dependencies", icon: "dependencies" },
 ];
 
 const OPS_NAV: NavItem[] = [
-	{ to: "/scans", label: "Scans", icon: ScanSearch },
-	{ to: "/sbom", label: "SBOM", icon: FileCode2 },
-	{ to: "/updates", label: "Updates", icon: GitPullRequest },
-	{ to: "/agents", label: "Agents", icon: Bot },
-	{ to: "/jobs", label: "Jobs", icon: Activity },
+	{ to: "/scans", label: "Scans", icon: "scans" },
+	{ to: "/sbom", label: "SBOM", icon: "sbom" },
+	{ to: "/updates", label: "Updates", icon: "updates" },
+	{ to: "/agents", label: "Agents", icon: "agents" },
+	{ to: "/jobs", label: "Jobs", icon: "jobs" },
 ];
 
 const WORKSPACE_NAV: NavItem[] = [
-	{ to: "/integrations", label: "Integrations", icon: Plug },
-	{ to: "/notifications", label: "Notifications", icon: Bell },
-	{ to: "/settings", label: "Settings", icon: Settings },
+	{ to: "/integrations", label: "Integrations", icon: "integrations" },
+	{ to: "/notifications", label: "Notifications", icon: "notifications" },
+	{ to: "/settings", label: "Settings", icon: "settings" },
 ];
 
 type Overview = ResponseOf<"/overview", "get">;
 type Meta = ResponseOf<"/meta", "get">;
+
+const RAIL_KEY = "hexu-rail";
+
+function readCollapsed(): boolean {
+	try {
+		return localStorage.getItem(RAIL_KEY) === "closed";
+	} catch {
+		return false;
+	}
+}
 
 export function Layout() {
 	const { user, loading, logout } = useAuth();
@@ -70,6 +60,15 @@ export function Layout() {
 	const [theme, toggleTheme] = useTheme();
 	const [menuOpen, setMenuOpen] = useState(false);
 	const [paletteOpen, setPaletteOpen] = useState(false);
+	const [collapsed, setCollapsed] = useState(readCollapsed);
+
+	useEffect(() => {
+		try {
+			localStorage.setItem(RAIL_KEY, collapsed ? "closed" : "open");
+		} catch {
+			// Storage unavailable: the choice still holds for this visit.
+		}
+	}, [collapsed]);
 
 	const { data: meta } = useQuery({
 		queryKey: ["meta"],
@@ -110,6 +109,10 @@ export function Layout() {
 				e.preventDefault();
 				setPaletteOpen((open) => !open);
 			}
+			if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
+				e.preventDefault();
+				setCollapsed((c) => !c);
+			}
 		};
 		window.addEventListener("keydown", onGlobalKey);
 		return () => window.removeEventListener("keydown", onGlobalKey);
@@ -118,7 +121,7 @@ export function Layout() {
 	if (loading || !user) {
 		return (
 			<div className="boot">
-				<BrandMark size={64} title="Loading Underbark" />
+				<BrandMark size={64} title={`Loading ${BRAND}`} />
 			</div>
 		);
 	}
@@ -136,7 +139,7 @@ export function Layout() {
 		: "";
 	const versionTitle = meta
 		? [
-				`Underbark ${versionLabel}`,
+				`${BRAND} ${versionLabel}`,
 				meta.commit ? `commit ${meta.commit}` : "",
 				meta.built_at ? `built ${meta.built_at}` : "",
 			]
@@ -146,10 +149,15 @@ export function Layout() {
 	const userInitial = (user.name || user.email || "H").trim().slice(0, 1).toUpperCase();
 
 	const renderNavItem = (item: NavItem) => {
-		const Icon = item.icon;
 		return (
-			<NavLink key={item.to} to={item.to} end={item.end} className="rail-link">
-				<Icon size={15} strokeWidth={1.75} aria-hidden="true" />
+			<NavLink
+				key={item.to}
+				to={item.to}
+				end={item.end}
+				className="rail-link"
+				title={collapsed ? item.label : undefined}
+			>
+				<Glyph name={item.icon} />
 				<span>{item.label}</span>
 				{item.to === "/jobs" && running > 0 && (
 					<span className="rail-count" aria-label={`${running} running`}>
@@ -161,7 +169,7 @@ export function Layout() {
 	};
 
 	return (
-		<div className="shell">
+		<div className="shell" data-rail={collapsed ? "closed" : "open"}>
 			<a className="skip-link" href="#main-content">
 				Skip to content
 			</a>
@@ -174,11 +182,11 @@ export function Layout() {
 				/>
 			)}
 			<aside id="primary-nav" className={menuOpen ? "rail open" : "rail"} aria-label="Primary">
-				<div className="rail-head">
+				<div className="rail-head" data-knight-field>
 					<div className="rail-brand-wrap">
-						<Link to="/" className="brand" aria-label="Underbark overview">
-							<BrandMark size={28} />
-							<span>Underbark</span>
+						<Link to="/" className="brand" aria-label={`${BRAND} board`}>
+							<BrandMark size={34} />
+							<span>{BRAND}</span>
 						</Link>
 						{versionText && (
 							<span className="nav-version" data-testid="app-version" title={versionTitle}>
@@ -187,6 +195,17 @@ export function Layout() {
 						)}
 					</div>
 					<div className="rail-head-actions">
+						<button
+							type="button"
+							className="iconbtn rail-collapse"
+							aria-label={collapsed ? "Open sidebar" : "Close sidebar"}
+							title={`${collapsed ? "Open" : "Close"} sidebar (Ctrl+B / Cmd+B)`}
+							aria-expanded={!collapsed}
+							aria-controls="primary-nav"
+							onClick={() => setCollapsed((c) => !c)}
+						>
+							<Glyph name="rail" />
+						</button>
 						<button
 							type="button"
 							className="iconbtn rail-theme-btn"
@@ -259,7 +278,7 @@ export function Layout() {
 			</aside>
 			<div className="shell-main">
 				<header className={attention > 0 ? "topbar has-attention" : "topbar"}>
-					<div className="topbar-left">
+					<div className="topbar-left" data-knight-field>
 						<button
 							type="button"
 							className="iconbtn rail-toggle"
@@ -270,9 +289,9 @@ export function Layout() {
 						>
 							<Menu size={17} strokeWidth={1.8} aria-hidden="true" />
 						</button>
-						<Link to="/" className="brand topbar-brand" aria-label="Underbark overview">
+						<Link to="/" className="brand topbar-brand" aria-label={`${BRAND} board`}>
 							<BrandMark size={26} />
-							<span>Underbark</span>
+							<span>{BRAND}</span>
 						</Link>
 						{versionText && (
 							<span className="nav-version topbar-version" title={versionTitle}>

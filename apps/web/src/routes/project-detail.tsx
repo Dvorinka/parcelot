@@ -541,7 +541,7 @@ export function ProjectDetailPage() {
 							) : (
 								<EmptyState
 									title="No inventory snapshot yet"
-									hint="Underbark creates one after repository synchronization. Inventory reads repository metadata only; no package-manager or repository code runs in the API."
+									hint="Parcelot creates one after repository synchronization. Inventory reads repository metadata only; no package-manager or repository code runs in the API."
 									action={<ButtonLink to="/integrations">Open integrations</ButtonLink>}
 								/>
 							)}

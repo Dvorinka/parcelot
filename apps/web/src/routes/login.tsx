@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Moon, Sun } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { Button, Input, Notice, useTheme } from "../components/ui";
-import { BRAND, BrandMark, Mandu } from "../components/brand";
+import { BRAND, BrandMark, Knight } from "../components/brand";
 import { APIError, api, type ResponseOf } from "../lib/api";
 
 type OIDCProviders = ResponseOf<"/auth/oidc/providers", "get">;
@@ -86,19 +86,16 @@ export function LoginPage() {
 					<Sun size={16} strokeWidth={1.8} aria-hidden="true" />
 				)}
 			</button>
-			<aside className="login-scene">
+			<aside className="login-scene" data-knight-field>
 				<div className="brand">
-					<BrandMark size={34} />
+					<BrandMark size={36} />
 					<span>{BRAND}</span>
 				</div>
-				<div>
-					<h2>See what lives under the bark.</h2>
-					<p>
-						Every dependency tree has bugs in it. {BRAND} climbs yours, finds them, and opens the
-						fix.
-					</p>
+				<Knight className="login-knight" />
+				<div className="login-words">
+					<h2>Every dependency has its place.</h2>
+					<p>{BRAND} shows which ones are vulnerable, and which upgrade clears the most.</p>
 				</div>
-				<Mandu pose="guard" size={300} />
 			</aside>
 			<div className="login-inner">
 				<form className="login-card" onSubmit={submit}>
@@ -129,7 +126,7 @@ export function LoginPage() {
 						/>
 					</label>
 					{error && <Notice tone="err">{error}</Notice>}
-					<Button type="submit" variant="primary" disabled={busy}>
+					<Button type="submit" variant="primary" className="btn-next" disabled={busy}>
 						{busy ? "Signing in…" : "Sign in"}
 					</Button>
 					{saml.length > 0 && (
