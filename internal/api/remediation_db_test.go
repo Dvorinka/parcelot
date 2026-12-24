@@ -33,12 +33,12 @@ func uploadScanArtifactsForTest(t *testing.T, srv *Server, workerToken string, r
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/scan-worker/runs/"+runID.String()+"/artifacts", bytes.NewReader(payload))
 		req.Header.Set("Authorization", "Bearer "+workerToken)
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("X-Hexu-Artifact-Kind", string(kind))
-		req.Header.Set("X-Hexu-Artifact-Key", artifacts.RunKeyPrefix(orgID, runID)+filename)
-		req.Header.Set("X-Hexu-Artifact-SHA256", sumHex)
-		req.Header.Set("X-Hexu-Artifact-Size-Bytes", strconv.Itoa(len(payload)))
+		req.Header.Set("X-Parcelot-Artifact-Kind", string(kind))
+		req.Header.Set("X-Parcelot-Artifact-Key", artifacts.RunKeyPrefix(orgID, runID)+filename)
+		req.Header.Set("X-Parcelot-Artifact-SHA256", sumHex)
+		req.Header.Set("X-Parcelot-Artifact-Size-Bytes", strconv.Itoa(len(payload)))
 		if schema != "" {
-			req.Header.Set("X-Hexu-Artifact-Schema", schema)
+			req.Header.Set("X-Parcelot-Artifact-Schema", schema)
 		}
 		rec := httptest.NewRecorder()
 		srv.Engine.ServeHTTP(rec, req)
@@ -54,7 +54,7 @@ func uploadScanArtifactsForTest(t *testing.T, srv *Server, workerToken string, r
 		return out.Artifact
 	}
 	rawRef := upload(scancontract.ArtifactRawOutput, "raw.json", "", rawData)
-	normRef := upload(scancontract.ArtifactNormalizedOutput, "normalized.json", "hexu.scan.normalized.v1", normData)
+	normRef := upload(scancontract.ArtifactNormalizedOutput, "normalized.json", "parcelot.scan.normalized.v1", normData)
 	return rawRef, normRef
 }
 
@@ -119,7 +119,7 @@ func completeClaimedScanForTest(t *testing.T, srv *Server, workerToken string, p
 
 func TestRemediationPlanAPILifecycleAndVerificationDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	user := seedAuthOrgUser(t, st, ctx, password)
 	t.Cleanup(func() {
 		bg := context.Background()

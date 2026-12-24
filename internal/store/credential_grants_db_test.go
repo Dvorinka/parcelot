@@ -26,7 +26,7 @@ func TestCredentialGrantsAndActiveUpdateRunDB(t *testing.T) {
 		OrgID:        orgID,
 		Name:         "cred-worker-" + uuid.NewString()[:8],
 		TokenHash:    hex.EncodeToString(hashRaw[:]),
-		TokenPrefix:  "hexu_upd",
+		TokenPrefix:  "parcelot_upd",
 		Capabilities: json.RawMessage(`{"phases":["plan","apply"]}`),
 		RegisteredBy: &userID,
 	})
@@ -37,7 +37,7 @@ func TestCredentialGrantsAndActiveUpdateRunDB(t *testing.T) {
 		OrgID:        orgID,
 		Name:         "cred-other-" + uuid.NewString()[:8],
 		TokenHash:    hex.EncodeToString(sha256.New().Sum([]byte("other-" + uuid.NewString()))[:32]),
-		TokenPrefix:  "hexu_upd",
+		TokenPrefix:  "parcelot_upd",
 		Capabilities: json.RawMessage(`{"phases":["plan"]}`),
 		RegisteredBy: &userID,
 	})

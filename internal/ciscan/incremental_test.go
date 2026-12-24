@@ -302,7 +302,7 @@ func TestIncrementalScanFallsBackWhenPriorReportUnusable(t *testing.T) {
 		reason string
 	}{
 		{"wrong schema", &Report{Schema: "other.v9", FileDigests: map[string]string{"a": "b"}}, "schema"},
-		{"no digests", &Report{Schema: "hexu.ciscan.v1"}, "no file digests"},
+		{"no digests", &Report{Schema: "parcelot.ciscan.v1"}, "no file digests"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

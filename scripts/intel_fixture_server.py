@@ -101,7 +101,7 @@ PYPA = build_zip_entry("PYSEC-2026-0042.json", {
     "references": [{"type": "ADVISORY", "url": "https://github.com/pypa/advisory-database/blob/main/vulns/fixture/PYSEC-2026-0042.yaml"}],
 })
 RESEARCH = json.dumps({
-    "schema": "hexu.intel.research.v1",
+    "schema": "parcelot.intel.research.v1",
     "revision": "2026-12-06-fixture",
     "items": [{
         "id": "RES-2026-0001",

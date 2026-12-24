@@ -4,7 +4,7 @@ package evidence
 // output such as secret detection. Observations are deliberately separate
 // from vulnerability findings: they have a location and rule identity, but no
 // package version, affected range, or remediation version semantics.
-const ObservationsSchema = "hexu.scan.observations.v1"
+const ObservationsSchema = "parcelot.scan.observations.v1"
 
 // InputScopeDependencyAndRecognizedConfig is the current honest secret-scan
 // input boundary. Repository materialization reconstructs dependency manifests,

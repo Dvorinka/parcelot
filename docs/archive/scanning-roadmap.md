@@ -16,7 +16,7 @@ Implemented and verified:
 - control-plane scan runtime, leases, cancellation, terminal envelopes;
 - digest-verified local artifact bytes;
 - deterministic manifest-only snapshot materialization;
-- `cmd/hexu-scan-worker` for OSV-Scanner `2.3.1`, Grype `0.122.1`, and Trivy `0.76.2` dependency scans; Syft `1.57.2` manifest-evidence SBOM generation; and Trivy `0.76.2` manifest/lockfile-scoped secret detection, repository-snapshot targets, explicit default config digests;
+- `cmd/parcelot-scan-worker` for OSV-Scanner `2.3.1`, Grype `0.122.1`, and Trivy `0.76.2` dependency scans; Syft `1.57.2` manifest-evidence SBOM generation; and Trivy `0.76.2` manifest/lockfile-scoped secret detection, repository-snapshot targets, explicit default config digests;
 - the hardened Linux `bubblewrap` backend as default, with process-level development isolation only as explicit opt-in.
 
 Real-engine probing exposed and corrected two important adapter defects:
@@ -26,7 +26,7 @@ Real-engine probing exposed and corrected two important adapter defects:
 
 Normalized output now rewrites workspace-local absolute source paths to stable repository-relative paths. Raw scanner output remains immutable and unchanged.
 
-Automated end-to-end HEXU worker proof now exists in `scripts/real-manifest-matrix.json` and `scripts/verify_scan_artifacts.py`. The matrix downloads immutable upstream manifest bytes by commit-pinned URL and SHA-256, inserts them as immutable snapshot/blob evidence, queues real scan requests, lets `cmd/hexu-scan-worker` claim/materialize/execute/upload/terminate, and verifies raw, normalized, and execution-log artifacts.
+Automated end-to-end PARCELOT worker proof now exists in `scripts/real-manifest-matrix.json` and `scripts/verify_scan_artifacts.py`. The matrix downloads immutable upstream manifest bytes by commit-pinned URL and SHA-256, inserts them as immutable snapshot/blob evidence, queues real scan requests, lets `cmd/parcelot-scan-worker` claim/materialize/execute/upload/terminate, and verifies raw, normalized, and execution-log artifacts.
 
 Measured on 2026-12-04 through the real worker path:
 
@@ -104,7 +104,7 @@ Goal: add scanners only when they can be honestly executed and normalized.
 - Trivy filesystem/config scanning where appropriate.
 - Offline database acquisition, update provenance, license review, cache isolation, and deterministic evidence handling.
 
-Status: Syft `sbom-analysis`, Grype `dependency-vulnerabilities`, Trivy `dependency-vulnerabilities`, Trivy `secret-detection`, and Trivy `misconfiguration-detection` are implemented over scan-type-specific immutable materialization. None is full-repository or container-image scanning. Secret and misconfiguration detection use the separate `hexu.scan.observations.v1` evidence shape with worker-side redaction and explicit narrow input scopes. Project operators can start dependency, SBOM, secret, and IaC configuration scans from the project page; scheduling currently remains dependency-scan-only with the default engine.
+Status: Syft `sbom-analysis`, Grype `dependency-vulnerabilities`, Trivy `dependency-vulnerabilities`, Trivy `secret-detection`, and Trivy `misconfiguration-detection` are implemented over scan-type-specific immutable materialization. None is full-repository or container-image scanning. Secret and misconfiguration detection use the separate `parcelot.scan.observations.v1` evidence shape with worker-side redaction and explicit narrow input scopes. Project operators can start dependency, SBOM, secret, and IaC configuration scans from the project page; scheduling currently remains dependency-scan-only with the default engine.
 
 ### S7 — Artifact/object storage and credential broker
 

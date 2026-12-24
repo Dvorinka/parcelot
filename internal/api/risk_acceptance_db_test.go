@@ -44,7 +44,7 @@ func seedMemberUserInOrg(t *testing.T, st *store.Store, ctx context.Context, org
 
 func TestRiskAcceptanceAPILifecycleRBACAndVEXDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 	member, memberEmail := seedMemberUserInOrg(t, st, ctx, owner.OrgID, password)
 	otherOrgUser := seedAuthOrgUser(t, st, ctx, password)

@@ -124,7 +124,7 @@ func TestParseResearchAndCommunityArchives(t *testing.T) {
 
 func TestParseResearchFeedAndFailClosedRejections(t *testing.T) {
 	valid := `{
-		"schema": "hexu.intel.research.v1",
+		"schema": "parcelot.intel.research.v1",
 		"revision": "2026-12-06T01",
 		"items": [
 			{
@@ -159,13 +159,13 @@ func TestParseResearchFeedAndFailClosedRejections(t *testing.T) {
 
 	for name, body := range map[string]string{
 		"wrong schema":    `{"schema":"other.v1","items":[{"id":"RES-1","title":"t","evidence_url":"https://a.invalid/1"}]}`,
-		"unknown field":   `{"schema":"hexu.intel.research.v1","extra":1,"items":[{"id":"RES-1","title":"t","evidence_url":"https://a.invalid/1"}]}`,
-		"empty items":     `{"schema":"hexu.intel.research.v1","items":[]}`,
-		"missing link":    `{"schema":"hexu.intel.research.v1","items":[{"id":"RES-2026-1","title":"t","evidence_url":""}]}`,
-		"javascript link": `{"schema":"hexu.intel.research.v1","items":[{"id":"RES-2026-1","title":"t","evidence_url":"javascript:alert(1)"}]}`,
-		"bad ref link":    `{"schema":"hexu.intel.research.v1","items":[{"id":"RES-2026-1","title":"t","evidence_url":"https://a.invalid/1","references":["ftp://bad"]}]}`,
-		"duplicate id":    `{"schema":"hexu.intel.research.v1","items":[{"id":"RES-2026-1","title":"t1","evidence_url":"https://a.invalid/1"},{"id":"RES-2026-1","title":"t2","evidence_url":"https://a.invalid/2"}]}`,
-		"missing title":   `{"schema":"hexu.intel.research.v1","items":[{"id":"RES-2026-1","title":"   ","evidence_url":"https://a.invalid/1"}]}`,
+		"unknown field":   `{"schema":"parcelot.intel.research.v1","extra":1,"items":[{"id":"RES-1","title":"t","evidence_url":"https://a.invalid/1"}]}`,
+		"empty items":     `{"schema":"parcelot.intel.research.v1","items":[]}`,
+		"missing link":    `{"schema":"parcelot.intel.research.v1","items":[{"id":"RES-2026-1","title":"t","evidence_url":""}]}`,
+		"javascript link": `{"schema":"parcelot.intel.research.v1","items":[{"id":"RES-2026-1","title":"t","evidence_url":"javascript:alert(1)"}]}`,
+		"bad ref link":    `{"schema":"parcelot.intel.research.v1","items":[{"id":"RES-2026-1","title":"t","evidence_url":"https://a.invalid/1","references":["ftp://bad"]}]}`,
+		"duplicate id":    `{"schema":"parcelot.intel.research.v1","items":[{"id":"RES-2026-1","title":"t1","evidence_url":"https://a.invalid/1"},{"id":"RES-2026-1","title":"t2","evidence_url":"https://a.invalid/2"}]}`,
+		"missing title":   `{"schema":"parcelot.intel.research.v1","items":[{"id":"RES-2026-1","title":"   ","evidence_url":"https://a.invalid/1"}]}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, _, err := ParseResearchFeed([]byte(body), 100); err == nil {

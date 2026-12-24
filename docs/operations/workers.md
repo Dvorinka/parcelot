@@ -11,10 +11,6 @@ brokered credentials over HTTPS with per-pool scoped tokens.
 | Update | `parcelot-update-worker` | `/api/v1/update-worker/*` (`parcelot_updateworker_...`) | `ALLOW_APPLY=false` |
 | Agent | `parcelot-agent-worker` | `/api/v1/agent-worker/*` (`parcelot_agentworker_...`) | `ALLOW_APPLY=false`, propose-first |
 
-New worker tokens use the `parcelot_*` prefixes shown above; legacy
-`hexu_scanworker_`, `hexu_updateworker_`, and `hexu_agentworker_` tokens
-remain accepted on the wire until they expire (roadmap R-01).
-
 ## Compose (`--profile scan-worker|update-worker|agent-worker`)
 
 The Compose files use **per-worker profiles** (there is no single
@@ -41,9 +37,6 @@ worker (see `deployments/docker-compose*.yml`):
 - Scan worker only: `PARCELOT_SCAN_WORKER_CONCURRENCY` (1-16 slots, must match
   the registered `max_concurrency`).
 
-`PARCELOT_*` variables are preferred; legacy `HEXU_*` equivalents remain valid
-as fallback (roadmap R-01).
-
 Scale by launching more worker processes/containers with distinct tokens
 in the same `pool` (default `default`) - claiming is capability- and
 pool-aware, and `/api/v1/fleet/status` reports capacity/demand per pool.
@@ -53,23 +46,21 @@ pool-aware, and `/api/v1/fleet/status` reports capacity/demand per pool.
 `deployments/systemd/` ships units for the API and all three workers:
 
 ```sh
-install -m644 deployments/systemd/hexu-*.service /etc/systemd/system/
-# /etc/hexu/{api,scan-worker,update-worker,agent-worker}.env  (mode 0600, owned by hexu)
+install -m644 deployments/systemd/parcelot-*.service /etc/systemd/system/
+# /etc/parcelot/{api,scan-worker,update-worker,agent-worker}.env  (mode 0600, owned by parcelot)
 systemctl daemon-reload
-systemctl enable --now hexu-api hexu-scan-worker hexu-update-worker hexu-agent-worker
+systemctl enable --now parcelot-api parcelot-scan-worker parcelot-update-worker parcelot-agent-worker
 ```
 
-Units run as `User=hexu` with `NoNewPrivileges`, `PrivateTmp`,
-`ProtectSystem=strict`, `ProtectHome`, and `ReadWritePaths=/var/lib/hexu/work`
-(workers) / `/var/lib/hexu` (API). Binaries install to `/usr/local/bin/`
-via `just backend-build` output. The `hexu-*.service` file names, `hexu` user,
-and `/etc/hexu/` / `/var/lib/hexu/` paths are intentional compatibility
-identifiers (roadmap R-01); they are not renamed in this release.
+Units run as `User=parcelot` with `NoNewPrivileges`, `PrivateTmp`,
+`ProtectSystem=strict`, `ProtectHome`, and `ReadWritePaths=/var/lib/parcelot/work`
+(workers) / `/var/lib/parcelot` (API). Binaries install to `/usr/local/bin/`
+via `just backend-build` output.
 
 ## Scan worker isolation (`bubblewrap` + seccomp)
 
 `parcelot-scan-worker` defaults to the enforced `bubblewrap` backend
-(`cmd/hexu-sandbox` supervisor); `development` is an explicit opt-in with
+(`cmd/parcelot-sandbox` supervisor); `development` is an explicit opt-in with
 no enforcement and must never process untrusted input. The startup
 preflight refuses to claim work unless present: `bwrap`,
 `systemd-run --user --scope` with delegated cgroup controllers
@@ -78,7 +69,7 @@ preflight refuses to claim work unless present: `bwrap`,
 
 Nested-container hosts (LXC/Docker-in-Docker) additionally need: the
 worker's subuid/subgid range inside the outer container's uid mapping,
-`loginctl enable-linger` for the `hexu` user (user scopes), and
+`loginctl enable-linger` for the `parcelot` user (user scopes), and
 `ProtectHome=false` on the unit (the user bus breaks under `ProtectHome`).
 Bubblewrap ≥0.12 also requires a writable
 `/proc/sys/user/max_user_namespaces`; where the outer runtime masks it
@@ -152,7 +143,7 @@ without a secret pull anonymously as before.
 ## Update & agent workers
 
 - Update worker runs the external Renovate binary under
-  `hexu.update.v1`: credential-free `plan` always; `apply` only after
+  `parcelot.update.v1`: credential-free `plan` always; `apply` only after
   admin approval of the exact plan digest, with sanitized config
   (`automerge: false`, hooks disabled) and a short-lived brokered
   PR-write token. Opt-in hardened image:
@@ -182,7 +173,7 @@ without a secret pull anonymously as before.
   Fixture proof with real git and real HTTP lives in
   `internal/updateworker/lockfile_regen_fixture_test.go`.
 - Agent worker runs `command`/`claude-code`/`codex` adapters in fresh
-  mode-0700 workspaces (`hexu.agent.v1`): propose phase has zero
+  mode-0700 workspaces (`parcelot.agent.v1`): propose phase has zero
   credentials; apply requires digest-pinned human approval and mints
   task-scoped `brokered-pr-write` grants, auto-revoked on completion.
 

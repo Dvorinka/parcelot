@@ -31,7 +31,7 @@ import (
 
 func TestGitHubAppRegisterReconcileAndStatusDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 
 	priv, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -50,10 +50,10 @@ func TestGitHubAppRegisterReconcileAndStatusDB(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/app":
-			slug := "hexu-initial"
-			name := "hexu-initial"
+			slug := "parcelot-initial"
+			name := "parcelot-initial"
 			if renamed.Load() {
-				slug = "hexu-polished"
+				slug = "parcelot-polished"
 				name = "Parcelot — TDvorak"
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{
@@ -87,7 +87,7 @@ func TestGitHubAppRegisterReconcileAndStatusDB(t *testing.T) {
 	srv := New(&config.Config{
 		Env:           "development",
 		SessionTTL:    time.Hour,
-		PublicBaseURL: "https://hexu.example.invalid",
+		PublicBaseURL: "https://parcelot.example.invalid",
 		GitHubAPIURL:  ghMock.URL,
 	}, st, cipher, zap.NewNop(), nil)
 
@@ -154,9 +154,9 @@ func TestGitHubAppRegisterReconcileAndStatusDB(t *testing.T) {
 	if err := json.Unmarshal(regRec.Body.Bytes(), &regPayload); err != nil {
 		t.Fatalf("decode register payload: %v", err)
 	}
-	if regPayload.App.Slug != "hexu-initial" || !regPayload.App.HasWebhookSecret ||
-		regPayload.App.WebhookURL != "https://hexu.example.invalid/api/v1/webhooks/github" ||
-		regPayload.App.InstallURL != "https://github.com/apps/hexu-initial/installations/new" ||
+	if regPayload.App.Slug != "parcelot-initial" || !regPayload.App.HasWebhookSecret ||
+		regPayload.App.WebhookURL != "https://parcelot.example.invalid/api/v1/webhooks/github" ||
+		regPayload.App.InstallURL != "https://github.com/apps/parcelot-initial/installations/new" ||
 		len(regPayload.Connections) != 1 || regPayload.Connections[0].Status != "setup_pending" {
 		t.Fatalf("unexpected register payload: %+v", regPayload)
 	}
@@ -194,7 +194,7 @@ func TestGitHubAppRegisterReconcileAndStatusDB(t *testing.T) {
 		t.Fatalf("decode reconcile response: %v", err)
 	}
 	if recPayload.InstallationsDiscovered != 1 || len(recPayload.Apps) != 1 ||
-		recPayload.Apps[0].Slug != "hexu-polished" || recPayload.Apps[0].Name != "Parcelot — TDvorak" ||
+		recPayload.Apps[0].Slug != "parcelot-polished" || recPayload.Apps[0].Name != "Parcelot — TDvorak" ||
 		len(recPayload.Connections) != 1 || recPayload.Connections[0].Status != "installed" ||
 		recPayload.Connections[0].InstallationID == nil || *recPayload.Connections[0].InstallationID != 424242 ||
 		recPayload.Connections[0].AccountLogin != "Dvorinka" ||
@@ -207,7 +207,7 @@ func TestGitHubAppRegisterReconcileAndStatusDB(t *testing.T) {
 	if stRec.Code != http.StatusOK {
 		t.Fatalf("GET /github-app/status code=%d body=%s", stRec.Code, stRec.Body.String())
 	}
-	if !strings.Contains(stRec.Body.String(), `"hexu-polished"`) || !strings.Contains(stRec.Body.String(), `"Dvorinka"`) {
+	if !strings.Contains(stRec.Body.String(), `"parcelot-polished"`) || !strings.Contains(stRec.Body.String(), `"Dvorinka"`) {
 		t.Fatalf("expected updated app metadata and connection in status: %s", stRec.Body.String())
 	}
 }
@@ -231,7 +231,7 @@ func signTestGitHubWebhook(secret string, body []byte) string {
 
 func TestGitHubAppManifestInstallCallbackSharedTenantsAndWebhooksDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	ownerA := seedAuthOrgUser(t, st, ctx, password)
 	ownerB := seedAuthOrgUser(t, st, ctx, password)
 
@@ -247,7 +247,7 @@ func TestGitHubAppManifestInstallCallbackSharedTenantsAndWebhooksDB(t *testing.T
 	pemAlt := string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(privAlt)}))
 
 	const sharedAppNumID int64 = 6099001
-	const sharedSlug = "hexu-shared-saas"
+	const sharedSlug = "parcelot-shared-saas"
 	const sharedWebhookSecret = "whsec_shared_saas_secret"
 
 	ghMock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -296,9 +296,9 @@ func TestGitHubAppManifestInstallCallbackSharedTenantsAndWebhooksDB(t *testing.T
 		case r.Method == http.MethodGet && r.URL.Path == "/app":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"id":       6099002,
-				"slug":     "hexu-private-orga",
+				"slug":     "parcelot-private-orga",
 				"name":     "Parcelot Private Org A",
-				"html_url": "https://github.com/apps/hexu-private-orga",
+				"html_url": "https://github.com/apps/parcelot-private-orga",
 			})
 		case r.Method == http.MethodGet && r.URL.Path == "/app/installations":
 			// Only used when Org A reconciles private app or shared if wrongly called.
@@ -332,7 +332,7 @@ func TestGitHubAppManifestInstallCallbackSharedTenantsAndWebhooksDB(t *testing.T
 		Env:           "development",
 		SecretKey:     secretKey,
 		SessionTTL:    time.Hour,
-		PublicBaseURL: "https://hexu.example.invalid",
+		PublicBaseURL: "https://parcelot.example.invalid",
 		GitHubAPIURL:  ghMock.URL,
 	}, st, cipher, zap.NewNop(), nil)
 
@@ -351,7 +351,7 @@ func TestGitHubAppManifestInstallCallbackSharedTenantsAndWebhooksDB(t *testing.T
 	_ = json.Unmarshal(manPrivRec.Body.Bytes(), &manPriv)
 	if manPriv.Manifest["public"] != false ||
 		manPriv.Manifest["request_oauth_on_install"] != true ||
-		manPriv.Manifest["setup_url"] != "https://hexu.example.invalid/api/v1/github-app/install/callback" {
+		manPriv.Manifest["setup_url"] != "https://parcelot.example.invalid/api/v1/github-app/install/callback" {
 		t.Fatalf("unexpected private manifest: %+v", manPriv.Manifest)
 	}
 	permsMap, _ := manPriv.Manifest["default_permissions"].(map[string]any)
@@ -452,7 +452,7 @@ func TestGitHubAppManifestInstallCallbackSharedTenantsAndWebhooksDB(t *testing.T
 
 	// setup_action=request redirects without error.
 	reqOnly := doJSONRequest(srv, http.MethodGet, "/api/v1/github-app/install/callback?setup_action=request", nil, nil, sessB)
-	if reqOnly.Code != http.StatusFound || reqOnly.Header().Get("Location") != "https://hexu.example.invalid/integrations?github_install=requested" {
+	if reqOnly.Code != http.StatusFound || reqOnly.Header().Get("Location") != "https://parcelot.example.invalid/integrations?github_install=requested" {
 		t.Fatalf("setup_action=request resp=%d loc=%q", reqOnly.Code, reqOnly.Header().Get("Location"))
 	}
 

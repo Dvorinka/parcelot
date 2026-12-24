@@ -20,7 +20,7 @@ import (
 
 func TestHAAPIWorkerPoolsDrainEnableFleetStatusAndMetricsDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	user := seedAuthOrgUser(t, st, ctx, password)
 	t.Cleanup(func() {
 		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM scan_runs WHERE org_id=$1`, user.OrgID)
@@ -181,9 +181,9 @@ func TestHAAPIWorkerPoolsDrainEnableFleetStatusAndMetricsDB(t *testing.T) {
 	metricsRec := doJSONRequest(srv, http.MethodGet, "/metrics", nil, nil)
 	body := metricsRec.Body.String()
 	for _, want := range []string{
-		"hexu_scheduler_is_leader 1",
-		`hexu_worker_pool_capacity{pool="eu-west"} 2`,
-		`hexu_worker_pool_active_runs{pool="eu-west"} 1`,
+		"parcelot_scheduler_is_leader 1",
+		`parcelot_worker_pool_capacity{pool="eu-west"} 2`,
+		`parcelot_worker_pool_active_runs{pool="eu-west"} 1`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("/metrics missing %q:\n%s", want, body)

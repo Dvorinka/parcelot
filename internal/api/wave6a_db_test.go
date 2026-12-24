@@ -70,7 +70,7 @@ func TestWave6AAlertSweepDigestAndGateDisclosure(t *testing.T) {
 		OrgID: orgID, ProjectID: proj.ID, RequestedBy: userID,
 		ScanRequestID: uuid.New(), ScanRunID: runID, ScanType: string(scancontract.ScanDependencyVulnerabilities),
 		Target: scancontract.ScanTarget{Kind: scancontract.TargetFilesystemArchive, Reference: digest},
-		Engine: scancontract.EngineSpec{Name: "hexu-ci", Version: "0.1.0", ConfigSHA256: strings.Repeat("a", 64)},
+		Engine: scancontract.EngineSpec{Name: "parcelot-ci", Version: "0.1.0", ConfigSHA256: strings.Repeat("a", 64)},
 		Isolation: scancontract.IsolationPolicy{
 			NetworkPolicy: "none", CredentialMode: "none", ReadOnlyRootFilesystem: true, NoNewPrivileges: true,
 			MaxOutputBytes: 1 << 20, MaxArtifactBytes: 2 << 20, MaxMemoryMiB: 256, MaxPIDs: 16, MaxCPUMillicores: 1000, MaxDiskMiB: 128,
@@ -145,7 +145,7 @@ func TestWave6AAlertSweepDigestAndGateDisclosure(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	server := &Server{Store: st, Cfg: &config.Config{Env: "development", PublicBaseURL: "https://hexu.example"}}
+	server := &Server{Store: st, Cfg: &config.Config{Env: "development", PublicBaseURL: "https://parcelot.example"}}
 	now := time.Now().UTC()
 	first, err := server.runAlertSweep(ctx, orgID, now)
 	if err != nil {
@@ -192,11 +192,11 @@ func TestWave6AAlertSweepDigestAndGateDisclosure(t *testing.T) {
 		Package: "kev-pkg", Severity: "CRITICAL", VulnID: "CVE-2026-1111",
 	}})
 	ev := store.PolicyEvaluation{Verdict: "fail", ViolationCount: 1, Violations: violRaw, PolicyRevision: 1}
-	_, confSummary, confText := buildGateTexts(true, ev, proj, "https://hexu.example")
+	_, confSummary, confText := buildGateTexts(true, ev, proj, "https://parcelot.example")
 	if strings.Contains(confText, "CVE-2026-1111") || strings.Contains(confText, "kev-pkg") || strings.Contains(confSummary, "CVE-") {
 		t.Fatalf("confidential gate text leaked detail: %q / %q", confSummary, confText)
 	}
-	_, _, detText := buildGateTexts(false, ev, proj, "https://hexu.example")
+	_, _, detText := buildGateTexts(false, ev, proj, "https://parcelot.example")
 	if !strings.Contains(detText, "CVE-2026-1111") {
 		t.Fatalf("detailed gate text should carry the violation:\n%s", detText)
 	}

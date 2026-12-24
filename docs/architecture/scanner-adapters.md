@@ -8,10 +8,10 @@ A scanner adapter is worker-side code. It may plan an engine command and normali
 
 `internal/scanner/osvscanner` provides two separable pieces:
 
-1. `SourceCommand`: validates a `hexu.scan.v1` work envelope and returns the explicit OSV-Scanner v2 source-scan argv.
-2. `Normalize`: parses OSV-Scanner JSON into deterministic `hexu.scan.normalized.v1` evidence and a result-summary shape compatible with the scan contract.
+1. `SourceCommand`: validates a `parcelot.scan.v1` work envelope and returns the explicit OSV-Scanner v2 source-scan argv.
+2. `Normalize`: parses OSV-Scanner JSON into deterministic `parcelot.scan.normalized.v1` evidence and a result-summary shape compatible with the scan contract.
 
-`cmd/hexu-scan-worker` owns adapter dispatch and process execution. Adapter packages do not execute scanner binaries.
+`cmd/parcelot-scan-worker` owns adapter dispatch and process execution. Adapter packages do not execute scanner binaries.
 
 ## OSV-Scanner v2 command plan
 
@@ -104,7 +104,7 @@ Supported slice:
 trivy fs --scanners secret --offline-scan --skip-db-update --skip-java-db-update --skip-check-update --format json --output <raw-output> --quiet <disposable-input-dir>
 ```
 
-Secret findings are not package-version vulnerability findings. They therefore use `hexu.scan.observations.v1`, not `hexu.scan.normalized.v1`: rule id, kind, category, title, severity, source path, line range, scanner-native offset, and a canonical `[redacted]` match marker. The result summary's generic `finding_count` is the observation count; `package_count` is zero.
+Secret findings are not package-version vulnerability findings. They therefore use `parcelot.scan.observations.v1`, not `parcelot.scan.normalized.v1`: rule id, kind, category, title, severity, source path, line range, scanner-native offset, and a canonical `[redacted]` match marker. The result summary's generic `finding_count` is the observation count; `package_count` is zero.
 
 Redaction is part of the worker evidence boundary before upload. Trivy masks the causing secret, but its `Code.Lines` context is verbatim file content and can expose a different neighboring secret; even the remainder of a masked match line cannot be trusted to distinguish harmless syntax from another credential. The worker therefore removes all line-content objects, replaces matches with `[redacted]`, and persists the artifact as schema `trivy-json/v2-secret-redacted`. This is no longer byte-identical scanner output; it is the immutable redacted engine-output evidence artifact, while rule/location/engine provenance remain intact. Operators can rotate or revoke a suspected credential from the location evidence without Parcelot retaining the secret.
 
@@ -126,11 +126,11 @@ Migration `0020_iac_config_inventory.sql` makes the inventory boundary explicit.
 trivy fs --scanners misconfig --offline-scan --skip-db-update --skip-java-db-update --skip-check-update --format json --output <raw-output> --quiet <disposable-input-dir>
 ```
 
-Failing rows normalize into `hexu.scan.observations.v1` with kind `misconfiguration`. File-level rows use line zero rather than invented locations. Before persistence the worker redacts `Message` and cause-code content into schema `trivy-json/v2-misconfig-redacted`, because Trivy can embed verbatim Dockerfile command lines that may contain credentials even when the evaluated policy is unrelated. Rule id, title, severity, path, and line evidence remain intact.
+Failing rows normalize into `parcelot.scan.observations.v1` with kind `misconfiguration`. File-level rows use line zero rather than invented locations. Before persistence the worker redacts `Message` and cause-code content into schema `trivy-json/v2-misconfig-redacted`, because Trivy can embed verbatim Dockerfile command lines that may contain credentials even when the evaluated policy is unrelated. Rule id, title, severity, path, and line evidence remain intact.
 
 ## Normalized output
 
-`hexu.scan.normalized.v1` is intentionally smaller than raw package-scan output. Non-package observations use the separate schema documented above. Raw output remains immutable scanner evidence; normalized output contains stable operator/indexing fields:
+`parcelot.scan.normalized.v1` is intentionally smaller than raw package-scan output. Non-package observations use the separate schema documented above. Raw output remains immutable scanner evidence; normalized output contains stable operator/indexing fields:
 
 - packages: ecosystem, name, version, Package URL, source path/type, dependency groups;
 - findings: vulnerability id, aliases, summary, severity, timestamps, fixed versions, grouping ids, call-analysis state when present, package identity, and source path;

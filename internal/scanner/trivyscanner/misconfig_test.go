@@ -35,7 +35,7 @@ func TestRedactMisconfigOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(redacted)
-	if strings.Contains(text, "secret-prefix") || !strings.Contains(text, "hexu.misconfig-evidence.v1") {
+	if strings.Contains(text, "secret-prefix") || !strings.Contains(text, "parcelot.misconfig-evidence.v1") {
 		t.Fatalf("redaction failed: %s", text)
 	}
 }

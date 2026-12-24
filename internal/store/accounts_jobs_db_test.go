@@ -119,7 +119,7 @@ func TestJobsPriorityConcurrentClaimAndRetry(t *testing.T) {
 	orgA, _ := newDBTestOrgAndUser(t, st, ctx)
 	orgB, _ := newDBTestOrgAndUser(t, st, ctx)
 
-	// Negative priorities ensure our test jobs outrank any unrelated rows in hexu_dbtest.
+	// Negative priorities ensure our test jobs outrank any unrelated rows in parcelot_dbtest.
 	lowJob, err := st.EnqueueJob(ctx, orgA, nil, "dbtest.low", json.RawMessage(`{"step":"low"}`), -400)
 	if err != nil {
 		t.Fatalf("enqueue low job: %v", err)

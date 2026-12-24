@@ -53,9 +53,9 @@ func lockfileRegenEnv(workDir, tmpDir string) []string {
 	return env
 }
 
-// wrapSandboxArgv optionally wraps a regen argv via the hexu-sandbox
+// wrapSandboxArgv optionally wraps a regen argv via the parcelot-sandbox
 // supervisor when cfg.SandboxPath is configured.
-// shortcut: hexu-sandbox speaks the scanner readiness protocol and mounts
+// shortcut: parcelot-sandbox speaks the scanner readiness protocol and mounts
 // workspace/input read-only, so wrapped regen cannot write lockfiles into
 // the input tree today; upgrade when the supervisor gains a writable-work
 // mode for update workers.
@@ -328,14 +328,14 @@ func branchNameForPatches(patches []updatecontract.TargetPatch) string {
 	}
 	if len(patches) == 1 {
 		p := patches[0]
-		name := fmt.Sprintf("hexu/lockfile-regen/%s-%s-%s", sanitize(p.Ecosystem), sanitize(p.PackageName), sanitize(p.TargetVersion))
+		name := fmt.Sprintf("parcelot/lockfile-regen/%s-%s-%s", sanitize(p.Ecosystem), sanitize(p.PackageName), sanitize(p.TargetVersion))
 		if len(name) > 240 {
 			name = name[:240]
 		}
 		return name
 	}
 	h := sha256.Sum256([]byte(fmt.Sprintf("%v", patches)))
-	return "hexu/lockfile-regen/" + hex.EncodeToString(h[:])[:12]
+	return "parcelot/lockfile-regen/" + hex.EncodeToString(h[:])[:12]
 }
 
 func candidatesFromOutcomes(outcomes []patchOutcome) []updatecontract.PlanCandidate {

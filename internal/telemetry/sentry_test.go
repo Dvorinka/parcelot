@@ -50,7 +50,7 @@ func TestSentryScrubAndFlush(t *testing.T) {
 		TraceID: "trace-1",
 		URLPath: "/api/v1/things",
 		Query:   "token=supersecret&x=1",
-		Headers: map[string]string{"Authorization": "Bearer supersecretvalue", "Cookie": "hexu_session=supersecret", "X-Custom": "ok"},
+		Headers: map[string]string{"Authorization": "Bearer supersecretvalue", "Cookie": "parcelot_session=supersecret", "X-Custom": "ok"},
 	})
 	c.Flush(3 * time.Second)
 	mu.Lock()

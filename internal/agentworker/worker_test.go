@@ -45,30 +45,30 @@ func TestAgentWorkerProposeApplyIsolationAndRedaction(t *testing.T) {
 	applyRunID := uuid.New()
 	orgID := uuid.New()
 	projectID := uuid.New()
-	workerTok := "hexu_agentworker_testsecret123"
+	workerTok := "parcelot_agentworker_testsecret123"
 	applyGH := "ghs_broker_apply_secret_456"
 
 	scriptPath := filepath.Join(t.TempDir(), "mock-agent.sh")
 	scriptBody := `#!/bin/sh
 set -eu
-if [ "${HEXU_AGENT_WORKER_TOKEN:-}" != "" ]; then
-  echo "HEXU_AGENT_WORKER_TOKEN leaked into child" >&2
+if [ "${PARCELOT_AGENT_WORKER_TOKEN:-}" != "" ]; then
+  echo "PARCELOT_AGENT_WORKER_TOKEN leaked into child" >&2
   exit 1
 fi
-if [ "$HEXU_AGENT_PHASE" = "propose" ]; then
+if [ "$PARCELOT_AGENT_PHASE" = "propose" ]; then
   if [ "${GITHUB_TOKEN:-}" != "" ]; then
     echo "GITHUB_TOKEN leaked into propose" >&2
     exit 1
   fi
   test -f package.json
   cat <<'EOF'
-{"schema":"hexu.agent.proposal.v1","summary":"Upgrade express","rationale":"Fixes express CVE","provider":"command","changes":[{"path":"package.json","change_type":"modify","summary":"Bump express","diff":"--- a/package.json\n+++ b/package.json\n"}],"validation_commands":["npm test"]}
+{"schema":"parcelot.agent.proposal.v1","summary":"Upgrade express","rationale":"Fixes express CVE","provider":"command","changes":[{"path":"package.json","change_type":"modify","summary":"Bump express","diff":"--- a/package.json\n+++ b/package.json\n"}],"validation_commands":["npm test"]}
 EOF
 else
   test "$GITHUB_TOKEN" = "ghs_broker_apply_secret_456"
-  printf '%s\n' "debug with token ghs_broker_apply_secret_456 and worker hexu_agentworker_testsecret123" >&2
+  printf '%s\n' "debug with token ghs_broker_apply_secret_456 and worker parcelot_agentworker_testsecret123" >&2
   cat <<'EOF'
-{"number":99,"url":"https://github.com/octo/repo/pull/99","branch":"hexu/agent-express","head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+{"number":99,"url":"https://github.com/octo/repo/pull/99","branch":"parcelot/agent-express","head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
 EOF
 fi
 `
@@ -145,7 +145,7 @@ fi
 	defer apiSrv.Close()
 
 	workDir := filepath.Join(t.TempDir(), "work")
-	t.Setenv("HEXU_AGENT_WORKER_TOKEN", workerTok)
+	t.Setenv("PARCELOT_AGENT_WORKER_TOKEN", workerTok)
 
 	// 1. Propose succeeds cleanly with zero credential calls and cleans up workDir.
 	cfg := Config{

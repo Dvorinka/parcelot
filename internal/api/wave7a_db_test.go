@@ -22,7 +22,7 @@ import (
 
 func TestWave7AReachabilityFilterAndSupplyChainEndpoints(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	user := seedAuthOrgUser(t, st, ctx, "hexu-w7a-pass-1234")
+	user := seedAuthOrgUser(t, st, ctx, "parcelot-w7a-pass-1234")
 	orgID := user.OrgID
 	repoName := "dvorinka/w7a-" + uuid.NewString()[:6]
 	proj, _, err := st.EnsureCIProject(ctx, orgID, "github", repoName, "https://github.com/"+repoName, "main")
@@ -53,7 +53,7 @@ func TestWave7AReachabilityFilterAndSupplyChainEndpoints(t *testing.T) {
 		OrgID: orgID, ProjectID: proj.ID, RequestedBy: user.ID,
 		ScanRequestID: uuid.New(), ScanRunID: runID, ScanType: string(scancontract.ScanDependencyVulnerabilities),
 		Target: scancontract.ScanTarget{Kind: scancontract.TargetFilesystemArchive, Reference: digest},
-		Engine: scancontract.EngineSpec{Name: "hexu-ci", Version: "0.1.0", ConfigSHA256: strings.Repeat("a", 64)},
+		Engine: scancontract.EngineSpec{Name: "parcelot-ci", Version: "0.1.0", ConfigSHA256: strings.Repeat("a", 64)},
 		Isolation: scancontract.IsolationPolicy{
 			NetworkPolicy: "none", CredentialMode: "none", ReadOnlyRootFilesystem: true, NoNewPrivileges: true,
 			MaxOutputBytes: 1 << 20, MaxArtifactBytes: 2 << 20, MaxMemoryMiB: 256, MaxPIDs: 16, MaxCPUMillicores: 1000, MaxDiskMiB: 128,
@@ -79,7 +79,7 @@ func TestWave7AReachabilityFilterAndSupplyChainEndpoints(t *testing.T) {
 	}
 
 	srv := New(&config.Config{Env: "development", SessionTTL: time.Hour}, st, nil, zap.NewNop(), nil)
-	cookie := sessionCookieFromLogin(t, srv, user.Email, "hexu-w7a-pass-1234")
+	cookie := sessionCookieFromLogin(t, srv, user.Email, "parcelot-w7a-pass-1234")
 
 	// Reachability filter: only the reachable finding returns.
 	rec := doJSONRequest(srv, http.MethodGet, "/api/v1/findings?reachability=reachable&limit=100", nil, nil, cookie)

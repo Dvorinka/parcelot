@@ -81,7 +81,7 @@ func mEmailForNonce(m *apiMockIdP) string { return "ssouser-" + m.nonce[:6] + "@
 
 func TestSSOPoliciesFleetAPIDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 	cipher, err := secrets.New([]byte("01234567890123456789012345678901"))
 	if err != nil {

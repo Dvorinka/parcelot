@@ -265,7 +265,7 @@ func (s *Server) queueFilesystemArchiveScanRequest(ctx context.Context, user sto
 	}
 	// Stream the canonical tar to artifact storage from a disk spool
 	// instead of handing Put a second in-memory copy of the archive.
-	spool, spoolErr := os.CreateTemp("", "hexu-canonical-archive-*.tar")
+	spool, spoolErr := os.CreateTemp("", "parcelot-canonical-archive-*.tar")
 	if spoolErr != nil {
 		return store.ScanRequest{}, nil, spoolErr
 	}
@@ -400,7 +400,7 @@ func (s *Server) startProjectFullRepoGitHubScan(c *gin.Context, user store.User,
 		fail(c, http.StatusBadGateway, "provider_tarball_failed", "failed to download immutable repository archive")
 		return
 	}
-	spool, spoolErr := os.CreateTemp("", "hexu-github-archive-*.tar")
+	spool, spoolErr := os.CreateTemp("", "parcelot-github-archive-*.tar")
 	if spoolErr != nil {
 		s.internalError(c, spoolErr)
 		return
@@ -491,7 +491,7 @@ func (s *Server) startProjectArchiveScan(c *gin.Context) {
 	limits := inventory.DefaultArchiveLimits()
 	// Spool the upload to disk (bounded) instead of buffering it in memory;
 	// the sanitizer then streams from the spool file.
-	spool, err := os.CreateTemp("", "hexu-upload-archive-*")
+	spool, err := os.CreateTemp("", "parcelot-upload-archive-*")
 	if err != nil {
 		s.internalError(c, err)
 		return

@@ -42,7 +42,7 @@ type recordedGitHubRequest struct {
 // issue opened before the policy existed is rewritten and closed.
 func TestConfidentialDisclosurePublicRepositoryDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 
 	priv, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -205,7 +205,7 @@ func TestConfidentialDisclosurePublicRepositoryDB(t *testing.T) {
 	pemCT, pemN, _ := cipher.Encrypt(pemText)
 	secCT, secN, _ := cipher.Encrypt("webhook-secret")
 	ghApp, err := st.PutGitHubApp(ctx, store.GitHubApp{
-		OrgID: owner.OrgID, AppID: 6099211, Slug: "hexu-disclosure-test", Name: "Parcelot Disclosure Test",
+		OrgID: owner.OrgID, AppID: 6099211, Slug: "parcelot-disclosure-test", Name: "Parcelot Disclosure Test",
 		PEMCiphertext: pemCT, PEMNonce: pemN, SecretCiphertext: secCT, SecretNonce: secN, CreatedBy: owner.ID,
 	})
 	if err != nil {
@@ -252,7 +252,7 @@ func TestConfidentialDisclosurePublicRepositoryDB(t *testing.T) {
 	if err := st.ReplaceDependencyOccurrences(ctx, ing, []store.DependencyOccurrenceInput{{
 		Ecosystem: "golang", Namespace: "github.com/jackc", Name: "pgx/v5", Version: "v5.7.6",
 		PURL: "pkg:golang/github.com/jackc/pgx/v5@v5.7.6", Relationship: "direct", Scope: "unknown",
-		ResolvedVersion: "v5.7.6", Locator: "require:github.com/jackc/pgx/v5", Parser: "hexu-dependency-parser/1",
+		ResolvedVersion: "v5.7.6", Locator: "require:github.com/jackc/pgx/v5", Parser: "parcelot-dependency-parser/1",
 	}}); err != nil {
 		t.Fatalf("ReplaceDependencyOccurrences: %v", err)
 	}
@@ -262,7 +262,7 @@ func TestConfidentialDisclosurePublicRepositoryDB(t *testing.T) {
 		t.Fatalf("artifacts.Open: %v", err)
 	}
 	srv := New(&config.Config{
-		Env: "development", SecretKey: secretKey, SessionTTL: time.Hour, PublicBaseURL: "https://hexu.example",
+		Env: "development", SecretKey: secretKey, SessionTTL: time.Hour, PublicBaseURL: "https://parcelot.example",
 		GitHubAPIURL: ghMock.URL, OSVBaseURL: osvMock.URL,
 	}, st, cipher, zap.NewNop(), artStore)
 	if err := srv.performProjectQuickScan(ctx, owner.OrgID, project.ID, owner.ID, uuid.Nil); err != nil {
@@ -307,13 +307,13 @@ func TestConfidentialDisclosurePublicRepositoryDB(t *testing.T) {
 		{
 			Kind: "pull_request", DedupKey: "pr:golang:github.com/old/pkg:go.mod", Status: "open",
 			Title: "[Parcelot][CRITICAL] fix(security): bump github.com/old/pkg to 1.2.0 (GHSA-aaaa-bbbb-cccc)", ExternalNumber: 30,
-			BranchName: "hexu/security/github.com-old-pkg", PackageName: "github.com/old/pkg", Ecosystem: "golang",
+			BranchName: "parcelot/security/github.com-old-pkg", PackageName: "github.com/old/pkg", Ecosystem: "golang",
 			SourcePath: "go.mod", TargetVersion: "1.2.0", MaxSeverity: "CRITICAL", VulnerabilityIDs: []string{"GHSA-aaaa-bbbb-cccc"},
 		},
 		{
 			Kind: "pull_request", DedupKey: "pr:golang:github.com/older/pkg:go.mod", Status: "merged", ClosedAt: &closedAt,
 			Title: "[Parcelot][HIGH] fix(security): bump github.com/older/pkg to 2.0.1 (CVE-2025-0001)", ExternalNumber: 29,
-			BranchName: "hexu/security/github.com-older-pkg", PackageName: "github.com/older/pkg", Ecosystem: "golang",
+			BranchName: "parcelot/security/github.com-older-pkg", PackageName: "github.com/older/pkg", Ecosystem: "golang",
 			SourcePath: "go.mod", TargetVersion: "2.0.1", MaxSeverity: "HIGH", VulnerabilityIDs: []string{"CVE-2025-0001"},
 		},
 	} {
@@ -334,8 +334,8 @@ func TestConfidentialDisclosurePublicRepositoryDB(t *testing.T) {
 		Item store.GitHubAutomationItem `json:"item"`
 	}
 	_ = json.Unmarshal(prRec.Body.Bytes(), &prResp)
-	if prResp.Item.BranchName != "hexu/deps/github.com-jackc-pgx-v5" {
-		t.Fatalf("branch = %q, want hexu/deps/github.com-jackc-pgx-v5", prResp.Item.BranchName)
+	if prResp.Item.BranchName != "parcelot/deps/github.com-jackc-pgx-v5" {
+		t.Fatalf("branch = %q, want parcelot/deps/github.com-jackc-pgx-v5", prResp.Item.BranchName)
 	}
 	if prTitle != "chore(deps): bump github.com/jackc/pgx/v5 from v5.7.6 to v5.9.0" {
 		t.Fatalf("PR title = %q", prTitle)
@@ -366,7 +366,7 @@ func TestConfidentialDisclosurePublicRepositoryDB(t *testing.T) {
 	}
 
 	// The open PR on a security-named branch gets a neutral title, is
-	// closed, and loses its branch, so the update can reopen on hexu/deps/.
+	// closed, and loses its branch, so the update can reopen on parcelot/deps/.
 	mu.Lock()
 	pr30, pr29, iss6 := legacy["pulls/30"], legacy["pulls/29"], legacy["issues/6"]
 	refs := append([]string(nil), deletedRefs...)
@@ -374,7 +374,7 @@ func TestConfidentialDisclosurePublicRepositoryDB(t *testing.T) {
 	if pr30["state"] != "closed" || !strings.HasPrefix(fmt.Sprint(pr30["title"]), confidentialTitlePrefix) {
 		t.Fatalf("legacy open PR on GitHub = %v, want a neutral title and closed", pr30)
 	}
-	if len(refs) != 1 || refs[0] != "hexu/security/github.com-old-pkg" {
+	if len(refs) != 1 || refs[0] != "parcelot/security/github.com-old-pkg" {
 		t.Fatalf("deleted refs = %v, want the legacy security branch", refs)
 	}
 	superseded, err := st.GitHubAutomationItemByDedupKey(ctx, owner.OrgID, project.ID, "pull_request", "pr:golang:github.com/old/pkg:go.mod")

@@ -21,7 +21,7 @@ import (
 
 func TestSeverityPolicyAPIAndMatchRescoringDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	user := seedAuthOrgUser(t, st, ctx, password)
 	t.Cleanup(func() {
 		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM scan_runs WHERE org_id=$1`, user.OrgID)

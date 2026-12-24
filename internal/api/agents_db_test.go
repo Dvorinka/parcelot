@@ -28,7 +28,7 @@ import (
 
 func TestAgentScopeACLCredentialBrokerAndLifecycleDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 	_, memberEmail := seedMemberUserInOrg(t, st, ctx, owner.OrgID, password)
 
@@ -85,7 +85,7 @@ func TestAgentScopeACLCredentialBrokerAndLifecycleDB(t *testing.T) {
 	memberCookie := sessionCookieFromLogin(t, srv, memberEmail, password)
 
 	appRow, err := st.PutGitHubApp(ctx, store.GitHubApp{
-		OrgID: owner.OrgID, AppID: 88801, Slug: "hexu-agent-" + uuid.NewString()[:6],
+		OrgID: owner.OrgID, AppID: 88801, Slug: "parcelot-agent-" + uuid.NewString()[:6],
 		Name: "Parcelot Agent Test", PEMCiphertext: pemCT, PEMNonce: pemNonce,
 		SecretCiphertext: secCT, SecretNonce: secNonce, HTMLURL: mockGH.URL, CreatedBy: owner.ID,
 	})
@@ -296,7 +296,7 @@ func TestAgentScopeACLCredentialBrokerAndLifecycleDB(t *testing.T) {
 		Status: agentcontract.ResultSucceeded, Provider: agentcontract.ProviderCommand,
 		StartedAt: now, FinishedAt: now.Add(time.Second), ProposalDigest: propDigest,
 		PullRequest: &agentcontract.PullRequestEvidence{
-			Number: 12, URL: "https://github.com/octo/" + slug + "/pull/12", Branch: "hexu/agent-express", HeadSHA: strings.Repeat("e", 40),
+			Number: 12, URL: "https://github.com/octo/" + slug + "/pull/12", Branch: "parcelot/agent-express", HeadSHA: strings.Repeat("e", 40),
 		},
 	}, workerHeaders)
 	if res2.Code != http.StatusOK {

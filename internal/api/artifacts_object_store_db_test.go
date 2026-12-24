@@ -95,20 +95,20 @@ func newDBTestS3Server(t *testing.T, bucket string) *dbTestS3Server {
 
 func TestObjectStoreArtifactBackendEndToEndAndMigrationDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	user := seedAuthOrgUser(t, st, ctx, password)
 	t.Cleanup(func() {
 		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM scan_runs WHERE org_id=$1`, user.OrgID)
 	})
 
-	s3Mock := newDBTestS3Server(t, "hexu-dbtest-bucket")
+	s3Mock := newDBTestS3Server(t, "parcelot-dbtest-bucket")
 	s3Cfg := &artifacts.S3Config{
 		Endpoint:          s3Mock.server.URL,
-		Bucket:            "hexu-dbtest-bucket",
+		Bucket:            "parcelot-dbtest-bucket",
 		Region:            "us-east-1",
 		AccessKeyID:       "DBTESTKEY",
 		SecretAccessKey:   "dbtest-secret-key-0123456789",
-		KeyPrefix:         "hexu/dbtest",
+		KeyPrefix:         "parcelot/dbtest",
 		PathStyle:         true,
 		AllowInsecureHTTP: true,
 	}
@@ -121,7 +121,7 @@ func TestObjectStoreArtifactBackendEndToEndAndMigrationDB(t *testing.T) {
 	}
 	defer func() { _ = s3Only.Close() }()
 
-	srv := New(&config.Config{Env: "development", SessionTTL: time.Hour, OTELServiceName: "hexu-api"}, st, nil, zap.NewNop(), s3Only)
+	srv := New(&config.Config{Env: "development", SessionTTL: time.Hour, OTELServiceName: "parcelot-api"}, st, nil, zap.NewNop(), s3Only)
 	cookie := sessionCookieFromLogin(t, srv, user.Email, password)
 	proj := seedUpdateProjectWithSnapshot(t, st, user, "s3-art", false)
 
@@ -206,20 +206,20 @@ func TestObjectStoreArtifactBackendEndToEndAndMigrationDB(t *testing.T) {
 		t.Fatalf("download leased S3 input = %d body=%q", inDL.Code, inDL.Body.String())
 	}
 
-	// Explicit unconfigured X-Hexu-Artifact-Storage: control-plane fails 501.
+	// Explicit unconfigured X-Parcelot-Artifact-Storage: control-plane fails 501.
 	badUploadReq := httptest.NewRequest(http.MethodPost, "/api/v1/scan-worker/runs/"+work.ScanRunID.String()+"/artifacts", bytes.NewReader([]byte(`{}`)))
 	badUploadReq.Header.Set("Authorization", "Bearer "+regResp.Token)
 	badUploadReq.Header.Set("Content-Type", "application/json")
-	badUploadReq.Header.Set("X-Hexu-Artifact-Kind", "raw-output")
-	badUploadReq.Header.Set("X-Hexu-Artifact-Storage", "control-plane")
-	badUploadReq.Header.Set("X-Hexu-Artifact-Key", artifacts.RunKeyPrefix(user.OrgID, work.ScanRunID)+"raw.json")
+	badUploadReq.Header.Set("X-Parcelot-Artifact-Kind", "raw-output")
+	badUploadReq.Header.Set("X-Parcelot-Artifact-Storage", "control-plane")
+	badUploadReq.Header.Set("X-Parcelot-Artifact-Key", artifacts.RunKeyPrefix(user.OrgID, work.ScanRunID)+"raw.json")
 	emptySum := sha256.Sum256([]byte(`{}`))
-	badUploadReq.Header.Set("X-Hexu-Artifact-SHA256", hex.EncodeToString(emptySum[:]))
-	badUploadReq.Header.Set("X-Hexu-Artifact-Size-Bytes", "2")
+	badUploadReq.Header.Set("X-Parcelot-Artifact-SHA256", hex.EncodeToString(emptySum[:]))
+	badUploadReq.Header.Set("X-Parcelot-Artifact-Size-Bytes", "2")
 	badUploadRec := httptest.NewRecorder()
 	srv.Engine.ServeHTTP(badUploadRec, badUploadReq)
 	if badUploadRec.Code != http.StatusNotImplemented {
-		t.Fatalf("expected 501 for unconfigured X-Hexu-Artifact-Storage, got %d: %s", badUploadRec.Code, badUploadRec.Body.String())
+		t.Fatalf("expected 501 for unconfigured X-Parcelot-Artifact-Storage, got %d: %s", badUploadRec.Code, badUploadRec.Body.String())
 	}
 
 	// Upload raw and normalized artifacts (defaulting to server's object-store) and complete run.
@@ -299,13 +299,13 @@ func TestObjectStoreArtifactBackendEndToEndAndMigrationDB(t *testing.T) {
 	}
 	dlPath := "/api/v1/scan-requests/" + work.ScanRequestID.String() + "/artifacts/" + rawArtID.String() + "/content"
 	dlRec := doJSONRequest(srv, http.MethodGet, dlPath, nil, nil, cookie)
-	if dlRec.Code != http.StatusOK || !bytes.Equal(dlRec.Body.Bytes(), rawData) || dlRec.Header().Get("X-HEXU-Artifact-SHA256") != rawRef.SHA256 {
-		t.Fatalf("download object-store artifact = %d sha=%q body=%q", dlRec.Code, dlRec.Header().Get("X-HEXU-Artifact-SHA256"), dlRec.Body.String())
+	if dlRec.Code != http.StatusOK || !bytes.Equal(dlRec.Body.Bytes(), rawData) || dlRec.Header().Get("X-PARCELOT-Artifact-SHA256") != rawRef.SHA256 {
+		t.Fatalf("download object-store artifact = %d sha=%q body=%q", dlRec.Code, dlRec.Header().Get("X-PARCELOT-Artifact-SHA256"), dlRec.Body.String())
 	}
 
 	// Tamper underlying S3 bytes -> download fails closed 400 artifact_integrity.
 	s3Mock.mu.Lock()
-	s3Mock.objs["hexu/dbtest/"+rawRef.Key] = bytes.Repeat([]byte("X"), len(rawData))
+	s3Mock.objs["parcelot/dbtest/"+rawRef.Key] = bytes.Repeat([]byte("X"), len(rawData))
 	s3Mock.mu.Unlock()
 	tamperRec := doJSONRequest(srv, http.MethodGet, dlPath, nil, nil, cookie)
 	if tamperRec.Code != http.StatusBadRequest || apiErrorCode(t, tamperRec) != "artifact_integrity" {
@@ -314,7 +314,7 @@ func TestObjectStoreArtifactBackendEndToEndAndMigrationDB(t *testing.T) {
 
 	// Restore S3 bytes and prove dual-backend migration store reads BOTH control-plane and object-store.
 	s3Mock.mu.Lock()
-	s3Mock.objs["hexu/dbtest/"+rawRef.Key] = rawData
+	s3Mock.objs["parcelot/dbtest/"+rawRef.Key] = rawData
 	s3Mock.mu.Unlock()
 	dualStore, err := artifacts.OpenWithConfig(artifacts.Config{
 		DefaultStorage: artifacts.StorageObjectStore,
@@ -335,7 +335,7 @@ func TestObjectStoreArtifactBackendEndToEndAndMigrationDB(t *testing.T) {
 	if _, _, err := dualStore.Put(ctx, cpRef, bytes.NewReader(cpInput)); err != nil {
 		t.Fatalf("Put legacy control-plane ref: %v", err)
 	}
-	dualSrv := New(&config.Config{Env: "development", SessionTTL: time.Hour, OTELServiceName: "hexu-api"}, st, nil, zap.NewNop(), dualStore)
+	dualSrv := New(&config.Config{Env: "development", SessionTTL: time.Hour, OTELServiceName: "parcelot-api"}, st, nil, zap.NewNop(), dualStore)
 	if err := dualStore.Verify(ctx, cpRef); err != nil {
 		t.Fatalf("dualStore Verify control-plane: %v", err)
 	}
@@ -362,7 +362,7 @@ func TestObjectStoreArtifactBackendEndToEndAndMigrationDB(t *testing.T) {
 		} `json:"observability"`
 	}
 	_ = json.Unmarshal(obsRec.Body.Bytes(), &obsBody)
-	if obsBody.Observability.Backend != "object-store" || obsBody.Observability.CPEnabled || !obsBody.Observability.S3Enabled || obsBody.Observability.S3Bucket != "hexu-dbtest-bucket" {
+	if obsBody.Observability.Backend != "object-store" || obsBody.Observability.CPEnabled || !obsBody.Observability.S3Enabled || obsBody.Observability.S3Bucket != "parcelot-dbtest-bucket" {
 		t.Fatalf("unexpected observability artifact state: %+v", obsBody.Observability)
 	}
 
@@ -375,8 +375,8 @@ func TestObjectStoreArtifactBackendEndToEndAndMigrationDB(t *testing.T) {
 		t.Fatal("/metrics leaked S3 credentials")
 	}
 	for _, want := range []string{
-		`hexu_artifact_storage_info{backend="object-store",control_plane_enabled="true",object_store_enabled="true"} 1`,
-		`hexu_scan_artifacts_by_storage{storage="object-store"}`,
+		`parcelot_artifact_storage_info{backend="object-store",control_plane_enabled="true",object_store_enabled="true"} 1`,
+		`parcelot_scan_artifacts_by_storage{storage="object-store"}`,
 	} {
 		if !strings.Contains(mText, want) {
 			t.Fatalf("/metrics missing %q:\n%s", want, mText)

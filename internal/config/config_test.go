@@ -6,11 +6,11 @@ import (
 )
 
 func TestLoadArtifactDefaults(t *testing.T) {
-	t.Setenv("HEXU_ENV", "development")
-	t.Setenv("HEXU_ARTIFACT_STORAGE", "")
-	t.Setenv("HEXU_ARTIFACT_DIR", "")
-	t.Setenv("HEXU_ARTIFACT_S3_ENDPOINT", "")
-	t.Setenv("HEXU_ARTIFACT_S3_BUCKET", "")
+	t.Setenv("PARCELOT_ENV", "development")
+	t.Setenv("PARCELOT_ARTIFACT_STORAGE", "")
+	t.Setenv("PARCELOT_ARTIFACT_DIR", "")
+	t.Setenv("PARCELOT_ARTIFACT_S3_ENDPOINT", "")
+	t.Setenv("PARCELOT_ARTIFACT_S3_BUCKET", "")
 
 	cfg, err := Load()
 	if err != nil {
@@ -30,19 +30,19 @@ func TestLoadArtifactDefaults(t *testing.T) {
 func TestLoadObjectStoreConfigAndValidation(t *testing.T) {
 	setBaseObjectStore := func(t *testing.T) {
 		t.Helper()
-		t.Setenv("HEXU_ENV", "production")
-		t.Setenv("HEXU_SECRET_KEY", "prod-only-secret-key-32-bytes!!!")
-		t.Setenv("HEXU_BOOTSTRAP_PASSWORD", "super-strong-pass-123")
-		t.Setenv("HEXU_ARTIFACT_STORAGE", "object-store")
-		t.Setenv("HEXU_ARTIFACT_DIR", "")
-		t.Setenv("HEXU_ARTIFACT_S3_ENDPOINT", "https://s3.example.com")
-		t.Setenv("HEXU_ARTIFACT_S3_BUCKET", "hexu-prod-artifacts")
-		t.Setenv("HEXU_ARTIFACT_S3_REGION", "eu-central-1")
-		t.Setenv("HEXU_ARTIFACT_S3_ACCESS_KEY_ID", "AKIATEST")
-		t.Setenv("HEXU_ARTIFACT_S3_SECRET_ACCESS_KEY", "secret-test-key")
-		t.Setenv("HEXU_ARTIFACT_S3_PATH_STYLE", "false")
-		t.Setenv("HEXU_ARTIFACT_S3_ALLOW_INSECURE_HTTP", "false")
-		t.Setenv("HEXU_ARTIFACT_S3_REQUEST_TIMEOUT", "45s")
+		t.Setenv("PARCELOT_ENV", "production")
+		t.Setenv("PARCELOT_SECRET_KEY", "prod-only-secret-key-32-bytes!!!")
+		t.Setenv("PARCELOT_BOOTSTRAP_PASSWORD", "super-strong-pass-123")
+		t.Setenv("PARCELOT_ARTIFACT_STORAGE", "object-store")
+		t.Setenv("PARCELOT_ARTIFACT_DIR", "")
+		t.Setenv("PARCELOT_ARTIFACT_S3_ENDPOINT", "https://s3.example.com")
+		t.Setenv("PARCELOT_ARTIFACT_S3_BUCKET", "parcelot-prod-artifacts")
+		t.Setenv("PARCELOT_ARTIFACT_S3_REGION", "eu-central-1")
+		t.Setenv("PARCELOT_ARTIFACT_S3_ACCESS_KEY_ID", "AKIATEST")
+		t.Setenv("PARCELOT_ARTIFACT_S3_SECRET_ACCESS_KEY", "secret-test-key")
+		t.Setenv("PARCELOT_ARTIFACT_S3_PATH_STYLE", "false")
+		t.Setenv("PARCELOT_ARTIFACT_S3_ALLOW_INSECURE_HTTP", "false")
+		t.Setenv("PARCELOT_ARTIFACT_S3_REQUEST_TIMEOUT", "45s")
 	}
 
 	t.Run("stateless object-store production succeeds with empty ArtifactDir", func(t *testing.T) {
@@ -61,11 +61,11 @@ func TestLoadObjectStoreConfigAndValidation(t *testing.T) {
 
 	t.Run("production rejects http endpoint unless explicitly allowed", func(t *testing.T) {
 		setBaseObjectStore(t)
-		t.Setenv("HEXU_ARTIFACT_S3_ENDPOINT", "http://minio.internal:9000")
+		t.Setenv("PARCELOT_ARTIFACT_S3_ENDPOINT", "http://minio.internal:9000")
 		if _, err := Load(); err == nil {
 			t.Fatal("expected http endpoint in production to fail closed")
 		}
-		t.Setenv("HEXU_ARTIFACT_S3_ALLOW_INSECURE_HTTP", "true")
+		t.Setenv("PARCELOT_ARTIFACT_S3_ALLOW_INSECURE_HTTP", "true")
 		if _, err := Load(); err != nil {
 			t.Fatalf("expected explicit allow insecure http to succeed: %v", err)
 		}
@@ -77,14 +77,14 @@ func TestLoadObjectStoreConfigAndValidation(t *testing.T) {
 			key  string
 			val  string
 		}{
-			{"invalid storage", "HEXU_ARTIFACT_STORAGE", "nfs"},
-			{"missing endpoint", "HEXU_ARTIFACT_S3_ENDPOINT", ""},
-			{"invalid bucket", "HEXU_ARTIFACT_S3_BUCKET", "BAD_BUCKET"},
-			{"invalid region", "HEXU_ARTIFACT_S3_REGION", "US_EAST"},
-			{"missing access key", "HEXU_ARTIFACT_S3_ACCESS_KEY_ID", ""},
-			{"missing secret key", "HEXU_ARTIFACT_S3_SECRET_ACCESS_KEY", ""},
-			{"invalid bool", "HEXU_ARTIFACT_S3_PATH_STYLE", "notabool"},
-			{"out of range timeout", "HEXU_ARTIFACT_S3_REQUEST_TIMEOUT", "500ms"},
+			{"invalid storage", "PARCELOT_ARTIFACT_STORAGE", "nfs"},
+			{"missing endpoint", "PARCELOT_ARTIFACT_S3_ENDPOINT", ""},
+			{"invalid bucket", "PARCELOT_ARTIFACT_S3_BUCKET", "BAD_BUCKET"},
+			{"invalid region", "PARCELOT_ARTIFACT_S3_REGION", "US_EAST"},
+			{"missing access key", "PARCELOT_ARTIFACT_S3_ACCESS_KEY_ID", ""},
+			{"missing secret key", "PARCELOT_ARTIFACT_S3_SECRET_ACCESS_KEY", ""},
+			{"invalid bool", "PARCELOT_ARTIFACT_S3_PATH_STYLE", "notabool"},
+			{"out of range timeout", "PARCELOT_ARTIFACT_S3_REQUEST_TIMEOUT", "500ms"},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				setBaseObjectStore(t)
@@ -98,7 +98,7 @@ func TestLoadObjectStoreConfigAndValidation(t *testing.T) {
 }
 
 func TestLoadHASchedulingConfigAndValidation(t *testing.T) {
-	t.Setenv("HEXU_ENV", "development")
+	t.Setenv("PARCELOT_ENV", "development")
 	cfg, err := Load()
 	if err != nil {
 		t.Fatalf("Load HA defaults: %v", err)
@@ -107,12 +107,12 @@ func TestLoadHASchedulingConfigAndValidation(t *testing.T) {
 		t.Fatalf("unexpected HA defaults: %+v", cfg)
 	}
 
-	t.Setenv("HEXU_INSTANCE_ID", "api-eu-1")
-	t.Setenv("HEXU_REGION", "eu-west-1")
-	t.Setenv("HEXU_JOB_CONCURRENCY", "4")
-	t.Setenv("HEXU_JOB_LEASE_TTL", "90s")
-	t.Setenv("HEXU_SCHEDULER_LEASE_TTL", "5s")
-	t.Setenv("HEXU_WORKER_STALE_AFTER", "45s")
+	t.Setenv("PARCELOT_INSTANCE_ID", "api-eu-1")
+	t.Setenv("PARCELOT_REGION", "eu-west-1")
+	t.Setenv("PARCELOT_JOB_CONCURRENCY", "4")
+	t.Setenv("PARCELOT_JOB_LEASE_TTL", "90s")
+	t.Setenv("PARCELOT_SCHEDULER_LEASE_TTL", "5s")
+	t.Setenv("PARCELOT_WORKER_STALE_AFTER", "45s")
 	cfg, err = Load()
 	if err != nil {
 		t.Fatalf("Load custom HA settings: %v", err)
@@ -126,16 +126,16 @@ func TestLoadHASchedulingConfigAndValidation(t *testing.T) {
 		key  string
 		val  string
 	}{
-		{"invalid instance id", "HEXU_INSTANCE_ID", "bad id with spaces"},
-		{"invalid region", "HEXU_REGION", "US_EAST_1"},
-		{"zero job concurrency", "HEXU_JOB_CONCURRENCY", "0"},
-		{"excessive job concurrency", "HEXU_JOB_CONCURRENCY", "99"},
-		{"short job lease ttl", "HEXU_JOB_LEASE_TTL", "2s"},
-		{"short scheduler lease ttl", "HEXU_SCHEDULER_LEASE_TTL", "1s"},
-		{"short worker stale after", "HEXU_WORKER_STALE_AFTER", "5s"},
+		{"invalid instance id", "PARCELOT_INSTANCE_ID", "bad id with spaces"},
+		{"invalid region", "PARCELOT_REGION", "US_EAST_1"},
+		{"zero job concurrency", "PARCELOT_JOB_CONCURRENCY", "0"},
+		{"excessive job concurrency", "PARCELOT_JOB_CONCURRENCY", "99"},
+		{"short job lease ttl", "PARCELOT_JOB_LEASE_TTL", "2s"},
+		{"short scheduler lease ttl", "PARCELOT_SCHEDULER_LEASE_TTL", "1s"},
+		{"short worker stale after", "PARCELOT_WORKER_STALE_AFTER", "5s"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("HEXU_ENV", "development")
+			t.Setenv("PARCELOT_ENV", "development")
 			t.Setenv(tc.key, tc.val)
 			if _, err := Load(); err == nil {
 				t.Fatalf("%s: expected Load() error", tc.name)
@@ -146,52 +146,52 @@ func TestLoadHASchedulingConfigAndValidation(t *testing.T) {
 
 func TestProductionRejectsDevDefaultsAndShortBootstrapPassword(t *testing.T) {
 	t.Run("rejects dev secret key in production", func(t *testing.T) {
-		t.Setenv("HEXU_ENV", "production")
-		t.Setenv("HEXU_SECRET_KEY", devDefaultSecretKey)
-		t.Setenv("HEXU_BOOTSTRAP_PASSWORD", "super-strong-pass-123")
+		t.Setenv("PARCELOT_ENV", "production")
+		t.Setenv("PARCELOT_SECRET_KEY", devDefaultSecretKey)
+		t.Setenv("PARCELOT_BOOTSTRAP_PASSWORD", "super-strong-pass-123")
 		if _, err := Load(); err == nil {
 			t.Fatal("expected production to reject dev default secret key")
 		}
 	})
 	t.Run("rejects dev bootstrap password in production", func(t *testing.T) {
-		t.Setenv("HEXU_ENV", "production")
-		t.Setenv("HEXU_SECRET_KEY", "prod-only-secret-key-32-bytes!!!")
-		t.Setenv("HEXU_BOOTSTRAP_PASSWORD", devDefaultBootstrapPassword)
+		t.Setenv("PARCELOT_ENV", "production")
+		t.Setenv("PARCELOT_SECRET_KEY", "prod-only-secret-key-32-bytes!!!")
+		t.Setenv("PARCELOT_BOOTSTRAP_PASSWORD", devDefaultBootstrapPassword)
 		if _, err := Load(); err == nil {
 			t.Fatal("expected production to reject dev default bootstrap password")
 		}
 	})
 	t.Run("rejects short bootstrap password in production", func(t *testing.T) {
-		t.Setenv("HEXU_ENV", "production")
-		t.Setenv("HEXU_SECRET_KEY", "prod-only-secret-key-32-bytes!!!")
-		t.Setenv("HEXU_BOOTSTRAP_PASSWORD", "shortpw1")
+		t.Setenv("PARCELOT_ENV", "production")
+		t.Setenv("PARCELOT_SECRET_KEY", "prod-only-secret-key-32-bytes!!!")
+		t.Setenv("PARCELOT_BOOTSTRAP_PASSWORD", "shortpw1")
 		if _, err := Load(); err == nil {
 			t.Fatal("expected production to reject 8-char bootstrap password")
 		}
 	})
 	t.Run("accepts valid non-default secret and 12+ char bootstrap password in production", func(t *testing.T) {
-		t.Setenv("HEXU_ENV", "production")
-		t.Setenv("HEXU_SECRET_KEY", "prod-only-secret-key-32-bytes!!!")
-		t.Setenv("HEXU_BOOTSTRAP_PASSWORD", "strong-prod-pass!")
-		t.Setenv("HEXU_PUBLIC_URL", "https://hexu.tdvorak.dev/")
+		t.Setenv("PARCELOT_ENV", "production")
+		t.Setenv("PARCELOT_SECRET_KEY", "prod-only-secret-key-32-bytes!!!")
+		t.Setenv("PARCELOT_BOOTSTRAP_PASSWORD", "strong-prod-pass!")
+		t.Setenv("PARCELOT_PUBLIC_URL", "https://parcelot.tdvorak.dev/")
 		cfg, err := Load()
 		if err != nil {
 			t.Fatalf("expected valid production config to load: %v", err)
 		}
-		if len(cfg.AllowedOrigins) != 1 || cfg.AllowedOrigins[0] != "https://hexu.tdvorak.dev" {
-			t.Fatalf("expected derived AllowedOrigins=[https://hexu.tdvorak.dev], got %v", cfg.AllowedOrigins)
+		if len(cfg.AllowedOrigins) != 1 || cfg.AllowedOrigins[0] != "https://parcelot.tdvorak.dev" {
+			t.Fatalf("expected derived AllowedOrigins=[https://parcelot.tdvorak.dev], got %v", cfg.AllowedOrigins)
 		}
-		t.Setenv("HEXU_ALLOWED_ORIGINS", "https://alt.hexu.example,https://hexu.tdvorak.dev")
+		t.Setenv("PARCELOT_ALLOWED_ORIGINS", "https://alt.parcelot.example,https://parcelot.tdvorak.dev")
 		cfg, err = Load()
 		if err != nil || len(cfg.AllowedOrigins) != 2 {
-			t.Fatalf("expected explicit HEXU_ALLOWED_ORIGINS override, got err=%v origins=%v", err, cfg.AllowedOrigins)
+			t.Fatalf("expected explicit PARCELOT_ALLOWED_ORIGINS override, got err=%v origins=%v", err, cfg.AllowedOrigins)
 		}
 	})
 }
 
 func TestLoadDBMaxConnsClamped(t *testing.T) {
-	t.Setenv("HEXU_ENV", "development")
-	t.Setenv("HEXU_DB_MAX_CONNS", "")
+	t.Setenv("PARCELOT_ENV", "development")
+	t.Setenv("PARCELOT_DB_MAX_CONNS", "")
 	cfg, err := Load()
 	if err != nil {
 		t.Fatal(err)
@@ -200,84 +200,18 @@ func TestLoadDBMaxConnsClamped(t *testing.T) {
 		t.Fatalf("default DBMaxConns=%d, want 16", cfg.DBMaxConns)
 	}
 	for value, want := range map[string]int{"1": 4, "4": 4, "32": 32, "64": 64, "500": 64} {
-		t.Setenv("HEXU_DB_MAX_CONNS", value)
+		t.Setenv("PARCELOT_DB_MAX_CONNS", value)
 		cfg, err := Load()
 		if err != nil {
 			t.Fatal(err)
 		}
 		if cfg.DBMaxConns != want {
-			t.Fatalf("HEXU_DB_MAX_CONNS=%s -> %d, want %d (clamped 4..64)", value, cfg.DBMaxConns, want)
+			t.Fatalf("PARCELOT_DB_MAX_CONNS=%s -> %d, want %d (clamped 4..64)", value, cfg.DBMaxConns, want)
 		}
 	}
 }
 
-func TestParcelotEnvVarPrecedenceAndFallback(t *testing.T) {
-	t.Run("PARCELOT_ takes precedence over HEXU_", func(t *testing.T) {
-		t.Setenv("HEXU_ENV", "development")
-		t.Setenv("HEXU_HTTP_ADDR", ":11111")
-		t.Setenv("PARCELOT_HTTP_ADDR", ":22222")
-		cfg, err := Load()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if cfg.HTTPAddr != ":22222" {
-			t.Fatalf("HTTPAddr = %q, want :22222 (PARCELOT_ wins)", cfg.HTTPAddr)
-		}
-	})
-
-	t.Run("HEXU_ fallback works when PARCELOT_ is unset", func(t *testing.T) {
-		t.Setenv("HEXU_ENV", "development")
-		t.Setenv("HEXU_HTTP_ADDR", ":33333")
-		cfg, err := Load()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if cfg.HTTPAddr != ":33333" {
-			t.Fatalf("HTTPAddr = %q, want :33333 (HEXU_ fallback)", cfg.HTTPAddr)
-		}
-	})
-
-	t.Run("PARCELOT_ alone works without HEXU_", func(t *testing.T) {
-		t.Setenv("PARCELOT_ENV", "development")
-		t.Setenv("PARCELOT_HTTP_ADDR", ":44444")
-		cfg, err := Load()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if cfg.HTTPAddr != ":44444" {
-			t.Fatalf("HTTPAddr = %q, want :44444 (PARCELOT_ only)", cfg.HTTPAddr)
-		}
-		if cfg.Env != "development" {
-			t.Fatalf("Env = %q, want development (PARCELOT_ENV)", cfg.Env)
-		}
-	})
-
-	t.Run("PARCELOT_ secret key accepted in production", func(t *testing.T) {
-		t.Setenv("PARCELOT_ENV", "production")
-		t.Setenv("PARCELOT_SECRET_KEY", "prod-only-secret-key-32-bytes!!!")
-		t.Setenv("PARCELOT_BOOTSTRAP_PASSWORD", "super-strong-pass-123")
-		cfg, err := Load()
-		if err != nil {
-			t.Fatalf("Load with PARCELOT_ vars: %v", err)
-		}
-		if string(cfg.SecretKey) != "prod-only-secret-key-32-bytes!!!" {
-			t.Fatalf("SecretKey mismatch")
-		}
-	})
-
-	t.Run("HEXU_ secret key still accepted in production (fallback)", func(t *testing.T) {
-		t.Setenv("HEXU_ENV", "production")
-		t.Setenv("HEXU_SECRET_KEY", "prod-only-secret-key-32-bytes!!!")
-		t.Setenv("HEXU_BOOTSTRAP_PASSWORD", "super-strong-pass-123")
-		cfg, err := Load()
-		if err != nil {
-			t.Fatalf("Load with HEXU_ vars: %v", err)
-		}
-		if string(cfg.SecretKey) != "prod-only-secret-key-32-bytes!!!" {
-			t.Fatalf("SecretKey mismatch")
-		}
-	})
-
+func TestParcelotEnvVars(t *testing.T) {
 	t.Run("PARCELOT_ duration and integer vars work", func(t *testing.T) {
 		t.Setenv("PARCELOT_ENV", "development")
 		t.Setenv("PARCELOT_SESSION_TTL", "48h")
@@ -310,8 +244,8 @@ func TestParcelotEnvVarPrecedenceAndFallback(t *testing.T) {
 		}
 	})
 
-	t.Run("non-HEXU vars (OTEL_*, SENTRY_*) are unaffected", func(t *testing.T) {
-		t.Setenv("HEXU_ENV", "development")
+	t.Run("non-PARCELOT vars (OTEL_*, SENTRY_*) are unaffected", func(t *testing.T) {
+		t.Setenv("PARCELOT_ENV", "development")
 		t.Setenv("OTEL_SERVICE_NAME", "my-service")
 		t.Setenv("SENTRY_DSN", "https://sentry.example/123")
 		cfg, err := Load()
@@ -323,6 +257,19 @@ func TestParcelotEnvVarPrecedenceAndFallback(t *testing.T) {
 		}
 		if cfg.SentryDSN != "https://sentry.example/123" {
 			t.Fatalf("SentryDSN = %q, want https://sentry.example/123", cfg.SentryDSN)
+		}
+	})
+
+	t.Run("PARCELOT_ secret key accepted in production", func(t *testing.T) {
+		t.Setenv("PARCELOT_ENV", "production")
+		t.Setenv("PARCELOT_SECRET_KEY", "prod-only-secret-key-32-bytes!!!")
+		t.Setenv("PARCELOT_BOOTSTRAP_PASSWORD", "super-strong-pass-123")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("Load with PARCELOT_ vars: %v", err)
+		}
+		if string(cfg.SecretKey) != "prod-only-secret-key-32-bytes!!!" {
+			t.Fatalf("SecretKey mismatch")
 		}
 	})
 }

@@ -5,7 +5,7 @@
 -- dependency-parse jobs for repositories using those manifests fail with
 -- SQLSTATE 23514 and retry uselessly. Widen both constraints to the full
 -- emitted vocabulary (packageurl types plus the githubactions/terraform/
--- docker Hexu-native types) and requeue the affected work.
+-- docker Parcelot-native types) and requeue the affected work.
 
 ALTER TABLE dependency_packages DROP CONSTRAINT IF EXISTS dependency_packages_ecosystem_check;
 ALTER TABLE dependency_packages ADD CONSTRAINT dependency_packages_ecosystem_check

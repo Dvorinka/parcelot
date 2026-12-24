@@ -20,16 +20,15 @@ import (
 )
 
 const (
-	updateWorkerTokenPrefix       = "parcelot_updateworker_"
-	legacyUpdateWorkerTokenPrefix = "hexu_updateworker_"
+	updateWorkerTokenPrefix = "parcelot_updateworker_"
 )
 
 func hasUpdateWorkerTokenPrefix(token string) bool {
-	return strings.HasPrefix(token, updateWorkerTokenPrefix) || strings.HasPrefix(token, legacyUpdateWorkerTokenPrefix)
+	return strings.HasPrefix(token, updateWorkerTokenPrefix)
 }
 
 func currentUpdateWorker(c *gin.Context) (store.UpdateWorker, bool) {
-	v, ok := c.Get("hexu.update_worker")
+	v, ok := c.Get("parcelot.update_worker")
 	if !ok {
 		return store.UpdateWorker{}, false
 	}
@@ -57,7 +56,7 @@ func (s *Server) requireUpdateWorker() gin.HandlerFunc {
 			fail(c, http.StatusForbidden, "worker_disabled", "update worker is disabled")
 			return
 		}
-		c.Set("hexu.update_worker", worker)
+		c.Set("parcelot.update_worker", worker)
 		c.Next()
 	}
 }

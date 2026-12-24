@@ -183,21 +183,21 @@ func s3RefFor(key string, data []byte) scancontract.ArtifactRef {
 
 func TestS3PutVerifyOpenRoundTripEmptyAndPrefix(t *testing.T) {
 	creds := s3Credentials{
-		AccessKeyID:     "HEXUTESTKEY",
-		SecretAccessKey: "hexu-test-secret-key-0123456789",
-		SessionToken:    "hexu-session-tok",
+		AccessKeyID:     "PARCELOTTESTKEY",
+		SecretAccessKey: "parcelot-test-secret-key-0123456789",
+		SessionToken:    "parcelot-session-tok",
 	}
-	mock := newMockS3Server(t, "hexu-artifacts", "eu-central-1", creds, true)
+	mock := newMockS3Server(t, "parcelot-artifacts", "eu-central-1", creds, true)
 	store, err := OpenWithConfig(Config{
 		DefaultStorage: StorageObjectStore,
 		S3: &S3Config{
 			Endpoint:          mock.server.URL,
-			Bucket:            "hexu-artifacts",
+			Bucket:            "parcelot-artifacts",
 			Region:            "eu-central-1",
 			AccessKeyID:       creds.AccessKeyID,
 			SecretAccessKey:   creds.SecretAccessKey,
 			SessionToken:      creds.SessionToken,
-			KeyPrefix:         "prod/hexu",
+			KeyPrefix:         "prod/parcelot",
 			PathStyle:         true,
 			AllowInsecureHTTP: true,
 		},
@@ -249,17 +249,17 @@ func TestS3PutVerifyOpenRoundTripEmptyAndPrefix(t *testing.T) {
 			t.Fatalf("Open read mismatch for %s: err=%v len=%d", tc.key, err, len(got))
 		}
 		mock.mu.Lock()
-		_, storedAtPrefixedKey := mock.objects["prod/hexu/"+tc.key]
+		_, storedAtPrefixedKey := mock.objects["prod/parcelot/"+tc.key]
 		mock.mu.Unlock()
 		if !storedAtPrefixedKey {
-			t.Fatalf("object missing at prefixed key prod/hexu/%s", tc.key)
+			t.Fatalf("object missing at prefixed key prod/parcelot/%s", tc.key)
 		}
 	}
 }
 
 func TestS3LargeSpoolCleanupAndIntegrityChecks(t *testing.T) {
-	creds := s3Credentials{AccessKeyID: "HEXULARGEKEY", SecretAccessKey: "hexu-large-secret"}
-	mock := newMockS3Server(t, "hexu-artifacts", "us-east-1", creds, true)
+	creds := s3Credentials{AccessKeyID: "PARCELOTLARGEKEY", SecretAccessKey: "parcelot-large-secret"}
+	mock := newMockS3Server(t, "parcelot-artifacts", "us-east-1", creds, true)
 	spoolDir := t.TempDir()
 	t.Setenv("TMPDIR", spoolDir)
 
@@ -267,7 +267,7 @@ func TestS3LargeSpoolCleanupAndIntegrityChecks(t *testing.T) {
 		DefaultStorage: StorageObjectStore,
 		S3: &S3Config{
 			Endpoint:          mock.server.URL,
-			Bucket:            "hexu-artifacts",
+			Bucket:            "parcelot-artifacts",
 			AccessKeyID:       creds.AccessKeyID,
 			SecretAccessKey:   creds.SecretAccessKey,
 			PathStyle:         true,
@@ -313,13 +313,13 @@ func TestS3LargeSpoolCleanupAndIntegrityChecks(t *testing.T) {
 }
 
 func TestS3ImmutabilityRaceTamperAndSecurityGuards(t *testing.T) {
-	creds := s3Credentials{AccessKeyID: "HEXUIMMUTKEY", SecretAccessKey: "hexu-immut-secret"}
-	mock := newMockS3Server(t, "hexu-artifacts", "us-east-1", creds, true)
+	creds := s3Credentials{AccessKeyID: "PARCELOTIMMUTKEY", SecretAccessKey: "parcelot-immut-secret"}
+	mock := newMockS3Server(t, "parcelot-artifacts", "us-east-1", creds, true)
 	store, err := OpenWithConfig(Config{
 		DefaultStorage: StorageObjectStore,
 		S3: &S3Config{
 			Endpoint:          mock.server.URL,
-			Bucket:            "hexu-artifacts",
+			Bucket:            "parcelot-artifacts",
 			AccessKeyID:       creds.AccessKeyID,
 			SecretAccessKey:   creds.SecretAccessKey,
 			PathStyle:         true,
@@ -400,7 +400,7 @@ func TestS3ImmutabilityRaceTamperAndSecurityGuards(t *testing.T) {
 		DefaultStorage: StorageObjectStore,
 		S3: &S3Config{
 			Endpoint:        "http://127.0.0.1:9000",
-			Bucket:          "hexu-artifacts",
+			Bucket:          "parcelot-artifacts",
 			AccessKeyID:     "k",
 			SecretAccessKey: "s",
 			PathStyle:       true,
@@ -411,9 +411,9 @@ func TestS3ImmutabilityRaceTamperAndSecurityGuards(t *testing.T) {
 }
 
 func TestVirtualHostedAndDualBackendMigrationStore(t *testing.T) {
-	creds := s3Credentials{AccessKeyID: "HEXUVHOSTKEY", SecretAccessKey: "hexu-vhost-secret"}
+	creds := s3Credentials{AccessKeyID: "PARCELOTVHOSTKEY", SecretAccessKey: "parcelot-vhost-secret"}
 	var seenHost string
-	mock := newMockS3Server(t, "hexu-vhost", "us-west-2", creds, false)
+	mock := newMockS3Server(t, "parcelot-vhost", "us-west-2", creds, false)
 	origClient := mock.server.Client()
 	// Route example-bucket-host.example to the httptest listener cleanly while keeping Host header virtual-hosted.
 	transport := &hostRewriteRoundTripper{
@@ -427,7 +427,7 @@ func TestVirtualHostedAndDualBackendMigrationStore(t *testing.T) {
 		LocalDir:       localDir,
 		S3: &S3Config{
 			Endpoint:          "http://s3.local:9000",
-			Bucket:            "hexu-vhost",
+			Bucket:            "parcelot-vhost",
 			Region:            "us-west-2",
 			AccessKeyID:       creds.AccessKeyID,
 			SecretAccessKey:   creds.SecretAccessKey,
@@ -459,8 +459,8 @@ func TestVirtualHostedAndDualBackendMigrationStore(t *testing.T) {
 	if _, _, err := store.Put(context.Background(), s3Ref, bytes.NewReader(s3Data)); err != nil {
 		t.Fatalf("Put object-store in dual store: %v", err)
 	}
-	if seenHost != "hexu-vhost.s3.local:9000" {
-		t.Fatalf("virtual-hosted Host = %q, want hexu-vhost.s3.local:9000", seenHost)
+	if seenHost != "parcelot-vhost.s3.local:9000" {
+		t.Fatalf("virtual-hosted Host = %q, want parcelot-vhost.s3.local:9000", seenHost)
 	}
 	if err := store.Verify(context.Background(), cpRef); err != nil {
 		t.Fatalf("Verify legacy control-plane ref: %v", err)

@@ -68,7 +68,7 @@ func drainOrgJobs(t *testing.T, ctx context.Context, st *store.Store, srv *Serve
 
 func TestMultiProviderAdaptersWebhooksAndOAuthDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 
 	goModV1 := []byte("module example.com/sub\n\ngo 1.24.0\n\nrequire github.com/google/uuid v1.6.0\n")

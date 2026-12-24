@@ -32,7 +32,7 @@ func TestCorruptLockfileRecordsCoverageAndFailsGate(t *testing.T) {
 	}
 
 	// allow_incomplete: true keeps the structured coverage but lets the gate pass.
-	if err := os.WriteFile(filepath.Join(dir, ".hexu.yml"), []byte("allow_incomplete: true\nfail_on: high\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, ".parcelot.yml"), []byte("allow_incomplete: true\nfail_on: high\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	allowed, err := ScanDirectory(context.Background(), Options{Root: dir, Offline: true, ScanVulns: true})
@@ -47,7 +47,7 @@ func TestCorruptLockfileRecordsCoverageAndFailsGate(t *testing.T) {
 func TestRenderMarkdownSummaryIncludesPostureNotice(t *testing.T) {
 	notice := "Latest scan is from branch v1.2.3; posture follows main."
 	md := RenderMarkdownSummary(Report{
-		Schema:        "hexu.ciscan.v1",
+		Schema:        "parcelot.ciscan.v1",
 		Gate:          GateResult{Passed: true},
 		PostureNotice: notice,
 		Coverage:      Coverage{Failed: []CoverageFile{}, Skipped: []CoverageFile{}},
@@ -55,7 +55,7 @@ func TestRenderMarkdownSummaryIncludesPostureNotice(t *testing.T) {
 	if !strings.Contains(md, "- **Posture**: "+notice) {
 		t.Fatalf("markdown missing posture notice:\n%s", md)
 	}
-	raw, err := RenderJSON(Report{Schema: "hexu.ciscan.v1", PostureNotice: notice, Coverage: Coverage{Failed: []CoverageFile{}, Skipped: []CoverageFile{}}})
+	raw, err := RenderJSON(Report{Schema: "parcelot.ciscan.v1", PostureNotice: notice, Coverage: Coverage{Failed: []CoverageFile{}, Skipped: []CoverageFile{}}})
 	if err != nil || !strings.Contains(string(raw), `"posture_notice": "Latest scan is from branch v1.2.3; posture follows main."`) {
 		t.Fatalf("json missing posture notice: err=%v body=%s", err, raw)
 	}

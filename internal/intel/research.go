@@ -126,7 +126,7 @@ type researchFeedItem struct {
 }
 
 // ParseResearchFeed strictly validates a customer-configured research/community
-// feed (`hexu.intel.research.v1`) and requires valid HTTP(S) evidence links.
+// feed (`parcelot.intel.research.v1`) and requires valid HTTP(S) evidence links.
 func ParseResearchFeed(data []byte, maxRows int) ([]Item, string, error) {
 	if maxRows <= 0 {
 		maxRows = 500000
@@ -137,7 +137,7 @@ func ParseResearchFeed(data []byte, maxRows int) ([]Item, string, error) {
 	if err := dec.Decode(&doc); err != nil {
 		return nil, "", fmt.Errorf("decode research feed: %w", err)
 	}
-	if doc.Schema != "hexu.intel.research.v1" {
+	if doc.Schema != "parcelot.intel.research.v1" {
 		return nil, "", fmt.Errorf("unexpected research feed schema %q", doc.Schema)
 	}
 	if len(doc.Items) == 0 {

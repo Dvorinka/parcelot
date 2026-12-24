@@ -368,7 +368,7 @@ func TestLockfileRegenEngineAndTargetPatches(t *testing.T) {
 func TestPlanDiffBoundAndDigest(t *testing.T) {
 	plan := PlanArtifact{
 		Schema:     PlanArtifactSchema,
-		Candidates: []PlanCandidate{{PackageName: "express", Ecosystem: "npm", FromVersion: "4.18.0", ToVersion: "4.21.2", UpdateType: "pin", Branch: "hexu/lockfile-regen/npm-express-4-21-2", SourcePath: "package.json"}},
+		Candidates: []PlanCandidate{{PackageName: "express", Ecosystem: "npm", FromVersion: "4.18.0", ToVersion: "4.21.2", UpdateType: "pin", Branch: "parcelot/lockfile-regen/npm-express-4-21-2", SourcePath: "package.json"}},
 		PlanDiff:   "--- a/package.json\n+++ b/package.json\n@@ -1 +1 @@\n-4.18.0\n+4.21.2\n",
 	}
 	d1, err := plan.ComputePlanDigest()

@@ -20,9 +20,9 @@ import (
 )
 
 const (
-	ctxUser      = "hexu.user"
-	ctxAuthKind  = "hexu.auth_kind"
-	ctxAPIScopes = "hexu.api_scopes"
+	ctxUser      = "parcelot.user"
+	ctxAuthKind  = "parcelot.auth_kind"
+	ctxAPIScopes = "parcelot.api_scopes"
 )
 
 func fail(c *gin.Context, status int, code, message string) {

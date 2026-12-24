@@ -74,7 +74,7 @@ func SentryOrigin(raw string) string {
 	if v == "" {
 		return ""
 	}
-	// HEXU_SENTRY_CONNECT_ORIGIN may be a bare origin.
+	// PARCELOT_SENTRY_CONNECT_ORIGIN may be a bare origin.
 	if u, err := url.Parse(v); err == nil && u.Host != "" && (u.Scheme == "https" || u.Scheme == "http") && u.User == nil {
 		// Reject paths that look like credentials? Bare origin has no path beyond /
 		if u.Path == "" || u.Path == "/" {
@@ -112,7 +112,7 @@ var (
 	secretPatterns = []*regexp.Regexp{
 		regexp.MustCompile(`(?i)(authorization|cookie|x-api-key|api[-_ ]?key|secret|password|token|bearer)\s*[:=]\s*[^\s,;]+`),
 		regexp.MustCompile(`(?i)bearer\s+[A-Za-z0-9._\-+/=]+`),
-		regexp.MustCompile(`(?:hexu|parcelot)_[A-Za-z0-9._\-]+`),
+		regexp.MustCompile(`(?:parcelot|parcelot)_[A-Za-z0-9._\-]+`),
 	}
 )
 

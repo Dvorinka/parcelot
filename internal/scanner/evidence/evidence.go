@@ -3,7 +3,7 @@
 // output remains the immutable authoritative evidence artifact.
 package evidence
 
-const NormalizedSchema = "hexu.scan.normalized.v1"
+const NormalizedSchema = "parcelot.scan.normalized.v1"
 
 type NormalizedOutput struct {
 	Schema    string              `json:"schema"`

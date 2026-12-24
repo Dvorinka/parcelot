@@ -21,11 +21,11 @@ func TestCLIDeviceCodeLifecycleAndSingleUseConsumeDB(t *testing.T) {
 	st, ctx := openDBTestStore(t)
 	orgID, userID := newDBTestOrgAndUser(t, st, ctx)
 
-	rawCode := "hexu_dev_" + uuid.NewString()
+	rawCode := "parcelot_dev_" + uuid.NewString()
 	hash := auth.HashToken(rawCode)
 	userCode := "ABCD-" + strings.ToUpper(uuid.NewString()[:4])
 
-	created, err := st.CreateCLIDeviceCode(ctx, hash, userCode, "hexu-cli", []string{"read", "write"}, time.Now().UTC().Add(10*time.Minute))
+	created, err := st.CreateCLIDeviceCode(ctx, hash, userCode, "parcelot-cli", []string{"read", "write"}, time.Now().UTC().Add(10*time.Minute))
 	if err != nil {
 		t.Fatalf("CreateCLIDeviceCode: %v", err)
 	}
@@ -38,7 +38,7 @@ func TestCLIDeviceCodeLifecycleAndSingleUseConsumeDB(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewToken: %v", err)
 	}
-	rec, err := st.CreateAPIToken(ctx, userID, "cli-device", "hexu_tok_aa", tokHash, []string{"read", "write"}, nil)
+	rec, err := st.CreateAPIToken(ctx, userID, "cli-device", "parcelot_tok_aa", tokHash, []string{"read", "write"}, nil)
 	if err != nil {
 		t.Fatalf("CreateAPIToken: %v", err)
 	}
@@ -71,8 +71,8 @@ func TestCLIDeviceCodeLifecycleAndSingleUseConsumeDB(t *testing.T) {
 
 	// Denial flow
 	denyCode := "DENY-" + strings.ToUpper(uuid.NewString()[:4])
-	denyHash := auth.HashToken("hexu_dev_" + uuid.NewString())
-	if _, err := st.CreateCLIDeviceCode(ctx, denyHash, denyCode, "hexu-cli", []string{"read"}, time.Now().UTC().Add(5*time.Minute)); err != nil {
+	denyHash := auth.HashToken("parcelot_dev_" + uuid.NewString())
+	if _, err := st.CreateCLIDeviceCode(ctx, denyHash, denyCode, "parcelot-cli", []string{"read"}, time.Now().UTC().Add(5*time.Minute)); err != nil {
 		t.Fatalf("CreateCLIDeviceCode deny: %v", err)
 	}
 	denied, err := st.DenyCLIDeviceCode(ctx, denyCode, orgID, userID)
@@ -85,8 +85,8 @@ func TestCLIDeviceCodeLifecycleAndSingleUseConsumeDB(t *testing.T) {
 
 	// Expiry flow
 	expCode := "EXPX-" + strings.ToUpper(uuid.NewString()[:4])
-	expHash := auth.HashToken("hexu_dev_" + uuid.NewString())
-	if _, err := st.CreateCLIDeviceCode(ctx, expHash, expCode, "hexu-cli", []string{"read"}, time.Now().UTC().Add(-time.Minute)); err != nil {
+	expHash := auth.HashToken("parcelot_dev_" + uuid.NewString())
+	if _, err := st.CreateCLIDeviceCode(ctx, expHash, expCode, "parcelot-cli", []string{"read"}, time.Now().UTC().Add(-time.Minute)); err != nil {
 		t.Fatalf("CreateCLIDeviceCode expired: %v", err)
 	}
 	loadedExp, err := st.CLIDeviceCodeByUserCode(ctx, expCode)
@@ -119,7 +119,7 @@ func TestEnsureCIProjectAndPersistCIIngestScanDB(t *testing.T) {
 		OrgID: orgID, ProjectID: proj.ID, RequestedBy: userID,
 		ScanRequestID: reqID, ScanRunID: runID, ScanType: string(scancontract.ScanSecretDetection),
 		Target: scancontract.ScanTarget{Kind: scancontract.TargetFilesystemArchive, Reference: hexDigest},
-		Engine: scancontract.EngineSpec{Name: "hexu-ci", Version: "0.1.0", ConfigSHA256: strings.Repeat("a", 64)},
+		Engine: scancontract.EngineSpec{Name: "parcelot-ci", Version: "0.1.0", ConfigSHA256: strings.Repeat("a", 64)},
 		Isolation: scancontract.IsolationPolicy{
 			NetworkPolicy: "none", CredentialMode: "none", ReadOnlyRootFilesystem: true, NoNewPrivileges: true,
 			MaxOutputBytes: 1 << 20, MaxArtifactBytes: 2 << 20, MaxMemoryMiB: 256, MaxPIDs: 16, MaxCPUMillicores: 1000, MaxDiskMiB: 128,
@@ -149,7 +149,7 @@ func TestEnsureCIProjectAndPersistCIIngestScanDB(t *testing.T) {
 		OrgID: orgID, ProjectID: proj.ID, RequestedBy: userID,
 		ScanRequestID: reqID, ScanRunID: runID, ScanType: string(scancontract.ScanDependencyVulnerabilities),
 		Target: scancontract.ScanTarget{Kind: scancontract.TargetFilesystemArchive, Reference: hexDigest},
-		Engine: scancontract.EngineSpec{Name: "hexu-ci", Version: "0.1.0", ConfigSHA256: strings.Repeat("a", 64)},
+		Engine: scancontract.EngineSpec{Name: "parcelot-ci", Version: "0.1.0", ConfigSHA256: strings.Repeat("a", 64)},
 		Isolation: scancontract.IsolationPolicy{
 			NetworkPolicy: "none", CredentialMode: "none", ReadOnlyRootFilesystem: true, NoNewPrivileges: true,
 			MaxOutputBytes: 1 << 20, MaxArtifactBytes: 2 << 20, MaxMemoryMiB: 256, MaxPIDs: 16, MaxCPUMillicores: 1000, MaxDiskMiB: 128,

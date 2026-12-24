@@ -58,7 +58,7 @@ test.describe("axe accessibility: authenticated routes", () => {
 		test(`zero serious/critical violations at ${width}px`, async ({ page }) => {
 			await login(page);
 			await page.setViewportSize({ width, height: width > 800 ? 900 : 844 });
-			await page.addInitScript(() => localStorage.setItem("hexu-theme", "ink"));
+			await page.addInitScript(() => localStorage.setItem("parcelot-theme", "ink"));
 
 			for (const route of AUTHENTICATED_ROUTES) {
 				await page.goto(route, { waitUntil: "networkidle" });
@@ -93,7 +93,7 @@ test.describe("axe accessibility: public routes", () => {
 	for (const width of [1440, 390] as const) {
 		test(`zero serious/critical violations at ${width}px`, async ({ page }) => {
 			await page.setViewportSize({ width, height: width > 800 ? 900 : 844 });
-			await page.addInitScript(() => localStorage.setItem("hexu-theme", "ink"));
+			await page.addInitScript(() => localStorage.setItem("parcelot-theme", "ink"));
 
 			for (const route of PUBLIC_ROUTES) {
 				await page.goto(route, { waitUntil: "networkidle" });

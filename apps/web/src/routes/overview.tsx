@@ -66,7 +66,7 @@ export function OverviewPage() {
 	});
 	const [onboardingDismissed, setOnboardingDismissed] = useState<boolean>(() => {
 		try {
-			return localStorage.getItem("hexu-onboarding-dismissed") === "1";
+			return localStorage.getItem("parcelot-onboarding-dismissed") === "1";
 		} catch {
 			return false;
 		}
@@ -74,7 +74,7 @@ export function OverviewPage() {
 	const dismissOnboarding = () => {
 		setOnboardingDismissed(true);
 		try {
-			localStorage.setItem("hexu-onboarding-dismissed", "1");
+			localStorage.setItem("parcelot-onboarding-dismissed", "1");
 		} catch {
 			// storage unavailable — dismissal still applies this session
 		}
@@ -217,7 +217,7 @@ export function OverviewPage() {
 			) : packages.isLoading || portfolio.isLoading ? null : incomplete.projects > 0 ? (
 				<BoardEmpty
 					title={incompleteScanLabel(incomplete.files)}
-					hint={`${incomplete.projects === 1 ? "One repository has" : `${incomplete.projects} repositories have`} dependency files Parcelot could not read. They are incomplete, not clean. Fix the lockfiles or set allow_incomplete: true in .parcelot.yml (or legacy .hexu.yml).`}
+					hint={`${incomplete.projects === 1 ? "One repository has" : `${incomplete.projects} repositories have`} dependency files Parcelot could not read. They are incomplete, not clean. Fix the lockfiles or set allow_incomplete: true in .parcelot.yml.`}
 					incomplete={incomplete}
 					action={<ButtonLink to="/scans">Go to scans</ButtonLink>}
 				/>

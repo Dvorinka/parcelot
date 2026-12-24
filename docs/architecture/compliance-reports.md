@@ -6,12 +6,12 @@ Parcelot exports machine-readable and spreadsheet-safe compliance bundles direct
 
 | Endpoint | Format | Header | Scope |
 | --- | --- | --- | --- |
-| `GET /api/v1/projects/:id/vex` | `application/vnd.openvex+json` | `X-Hexu-VEX-Schema: https://openvex.dev/ns/v0.2.0` | Governed `finding_assessments` for one project (`?include_expired=true` optional; default `false`) |
-| `GET /api/v1/projects/:id/report?format=json` | `application/json` | `X-Hexu-Report-Schema: hexu.report.project.v1` | Project repository + snapshot + latest vuln/SBOM evidence + severity/intelligence/VEX findings (`?download=true` optional) |
-| `GET /api/v1/projects/:id/report?format=csv` | `text/csv; charset=utf-8` | `X-Hexu-Report-Schema: hexu.report.project.v1` | UTF-8 CSV attachment of enriched project findings |
-| `GET /api/v1/reports/portfolio` | `application/json` | `X-Hexu-Report-Schema: hexu.report.portfolio.v1` | Active-project portfolio rollup across latest vuln scans, SBOM coverage, CISA KEV flags, and active VEX assessments (`?download=true` optional) |
+| `GET /api/v1/projects/:id/vex` | `application/vnd.openvex+json` | `X-Parcelot-VEX-Schema: https://openvex.dev/ns/v0.2.0` | Governed `finding_assessments` for one project (`?include_expired=true` optional; default `false`) |
+| `GET /api/v1/projects/:id/report?format=json` | `application/json` | `X-Parcelot-Report-Schema: parcelot.report.project.v1` | Project repository + snapshot + latest vuln/SBOM evidence + severity/intelligence/VEX findings (`?download=true` optional) |
+| `GET /api/v1/projects/:id/report?format=csv` | `text/csv; charset=utf-8` | `X-Parcelot-Report-Schema: parcelot.report.project.v1` | UTF-8 CSV attachment of enriched project findings |
+| `GET /api/v1/reports/portfolio` | `application/json` | `X-Parcelot-Report-Schema: parcelot.report.portfolio.v1` | Active-project portfolio rollup across latest vuln scans, SBOM coverage, CISA KEV flags, and active VEX assessments (`?download=true` optional) |
 
-All endpoints require authentication (`read` scope or session cookie) and enforce organization isolation. Read-only MCP tools `hexu_list_sboms`, `hexu_get_portfolio_report`, and `hexu_get_project_report` expose the JSON views without direct database access or write capabilities.
+All endpoints require authentication (`read` scope or session cookie) and enforce organization isolation. Read-only MCP tools `parcelot_list_sboms`, `parcelot_get_portfolio_report`, and `parcelot_get_project_report` expose the JSON views without direct database access or write capabilities.
 
 ## Evidence truthfulness & safety guarantees
 

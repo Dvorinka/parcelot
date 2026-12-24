@@ -191,12 +191,12 @@ func TestVerifyRejectsModifiedManifestAndWrongKey(t *testing.T) {
 }
 
 func TestHelmChartSanity(t *testing.T) {
-	root := filepath.Join("..", "..", "deployments", "helm", "hexu")
+	root := filepath.Join("..", "..", "deployments", "helm", "parcelot")
 	chart, err := os.ReadFile(filepath.Join(root, "Chart.yaml"))
 	if err != nil {
 		t.Skipf("helm chart not present: %v", err)
 	}
-	for _, want := range []string{"name: hexu", "version: 2.0.0", "appVersion:", `appVersion: "2.0.0"`} {
+	for _, want := range []string{"name: parcelot", "version: 2.0.0", "appVersion:", `appVersion: "2.0.0"`} {
 		if !strings.Contains(string(chart), want) {
 			t.Errorf("Chart.yaml missing %q", want)
 		}

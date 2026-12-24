@@ -312,7 +312,7 @@ func secretObservationsForFile(rel string, raw []byte, cfg Config) []Observation
 		lineNo := i + 1
 		currentOffset := lineOffset
 		lineOffset += int64(len(rawLine)) + 1
-		if strings.Contains(line, "hexu:ignore") {
+		if strings.Contains(line, "parcelot:ignore") {
 			continue
 		}
 		for _, rule := range secretRules {
@@ -419,7 +419,7 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 	}
 
 	report := Report{
-		Schema:       "hexu.ciscan.v1",
+		Schema:       "parcelot.ciscan.v1",
 		GeneratedAt:  time.Now().UTC().Format(time.RFC3339),
 		Offline:      cfg.Offline,
 		Repo:         cfg.Repo,
@@ -471,8 +471,8 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 	if opts.PriorReport != nil {
 		prior := opts.PriorReport
 		switch {
-		case prior.Schema != "hexu.ciscan.v1":
-			incrementalInfo = &IncrementalInfo{FallbackReason: "prior report schema is not hexu.ciscan.v1"}
+		case prior.Schema != "parcelot.ciscan.v1":
+			incrementalInfo = &IncrementalInfo{FallbackReason: "prior report schema is not parcelot.ciscan.v1"}
 		case len(prior.FileDigests) == 0:
 			incrementalInfo = &IncrementalInfo{FallbackReason: "prior report has no file digests"}
 		case opts.OnlyNew:
@@ -1139,7 +1139,7 @@ func RenderSARIF(report Report) ([]byte, error) {
 			{
 				"tool": map[string]any{
 					"driver": map[string]any{
-						"name":           "hexu",
+						"name":           "parcelot",
 						"informationUri": "https://github.com/dvorinka/parcelot",
 						"version":        "0.1.0",
 						"rules":          rules,
@@ -1182,8 +1182,8 @@ func RenderSBOM(report Report, format string) ([]byte, error) {
 				"version": p.Version,
 				"purl":    p.PURL,
 				"properties": []map[string]string{
-					{"name": "hexu:source_path", "value": p.SourcePath},
-					{"name": "hexu:ecosystem", "value": p.Ecosystem},
+					{"name": "parcelot:source_path", "value": p.SourcePath},
+					{"name": "parcelot:ecosystem", "value": p.Ecosystem},
 				},
 			})
 		}
@@ -1194,7 +1194,7 @@ func RenderSBOM(report Report, format string) ([]byte, error) {
 			"metadata": map[string]any{
 				"timestamp": report.GeneratedAt,
 				"tools": []map[string]string{
-					{"vendor": "Parcelot", "name": "hexu-ci", "version": "0.1.0"},
+					{"vendor": "Parcelot", "name": "parcelot-ci", "version": "0.1.0"},
 				},
 			},
 			"components": components,
@@ -1225,11 +1225,11 @@ func RenderSBOM(report Report, format string) ([]byte, error) {
 			"spdxVersion":       "SPDX-2.3",
 			"dataLicense":       "CC0-1.0",
 			"SPDXID":            "SPDXRef-DOCUMENT",
-			"name":              "hexu-ci-sbom",
-			"documentNamespace": "https://hexu.invalid/spdx/ci",
+			"name":              "parcelot-ci-sbom",
+			"documentNamespace": "https://parcelot.invalid/spdx/ci",
 			"creationInfo": map[string]any{
 				"created":  report.GeneratedAt,
-				"creators": []string{"Tool: hexu-ci-0.1.0"},
+				"creators": []string{"Tool: parcelot-ci-0.1.0"},
 			},
 			"packages": spdxPkgs,
 		}

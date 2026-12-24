@@ -28,14 +28,14 @@ func TestParsePushEventSignal(t *testing.T) {
 	body := []byte(`{
 		"ref":"refs/heads/main",
 		"after":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-		"repository":{"full_name":"octo/hexu","default_branch":"main"},
+		"repository":{"full_name":"octo/parcelot","default_branch":"main"},
 		"installation":{"id":189316487}
 	}`)
 	signal, err := parsePushEventSignal(body)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if signal.InstallationID != 189316487 || signal.RepoFullName != "octo/hexu" || signal.Branch != "main" {
+	if signal.InstallationID != 189316487 || signal.RepoFullName != "octo/parcelot" || signal.Branch != "main" {
 		t.Fatalf("push signal mismatch: %+v", signal)
 	}
 	if signal.After != "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" {

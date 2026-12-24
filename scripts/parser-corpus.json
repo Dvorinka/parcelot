@@ -1,5 +1,5 @@
 {
-  "schema": "hexu.parser-corpus.v1",
+  "schema": "parcelot.parser-corpus.v1",
   "description": "Commit-pinned, SHA-256-checked real-world lockfiles for every Parcelot package ecosystem. expected_packages are checked-in expected counts; minimum findings are verified against live OSV in the weekly workflow.",
   "ecosystems": [
     "npm",

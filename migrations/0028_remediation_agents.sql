@@ -1,5 +1,5 @@
 -- +goose Up
--- Approval-gated isolated remediation agents (`hexu.agent.v1`) and task-specific
+-- Approval-gated isolated remediation agents (`parcelot.agent.v1`) and task-specific
 -- credential grant auditing. Propose phases execute without credentials; apply
 -- phases require an exact operator-approved proposal_digest before claiming or
 -- minting short-lived single-repository PR credentials.

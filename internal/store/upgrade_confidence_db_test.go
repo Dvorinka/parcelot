@@ -236,7 +236,7 @@ func TestFindOtherRepositoriesFromRenovatePlanCandidate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateUpdatePlanRequest: %v", err)
 	}
-	planPayload := `{"schema":"hexu.update.plan.v1","candidates":[{"package_name":"` + pkg + `","ecosystem":"npm","from_version":"1.0.0","to_version":"2.0.0","update_type":"major","branch":"renovate/` + pkg + `","source_path":"package.json"}]}`
+	planPayload := `{"schema":"parcelot.update.plan.v1","candidates":[{"package_name":"` + pkg + `","ecosystem":"npm","from_version":"1.0.0","to_version":"2.0.0","update_type":"major","branch":"renovate/` + pkg + `","source_path":"package.json"}]}`
 	if _, err := st.pool.Exec(ctx, `UPDATE update_requests SET status='pr_opened', pr_url='https://github.com/octo/renovate-a/pull/9', plan_payload=$2::jsonb WHERE id=$1`, req.ID, planPayload); err != nil {
 		t.Fatalf("set pr_opened with plan payload: %v", err)
 	}

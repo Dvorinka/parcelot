@@ -27,12 +27,12 @@ import (
 
 // TestQuickScanUsesLocalOSVMirror proves a mirror-covered ecosystem is
 // matched locally: the same affected id the OSV API would return, zero
-// outbound OSV calls, and the hexu-osv-mirror engine recorded. The fixture
+// outbound OSV calls, and the parcelot-osv-mirror engine recorded. The fixture
 // record lists exact versions without ranges, exercising the declared-
 // version confirmation in evidence.EvaluateAffected.
 func TestQuickScanUsesLocalOSVMirror(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 	secretKey := []byte("01234567890123456789012345678901")
 	cipher, err := secrets.New(secretKey)
@@ -93,7 +93,7 @@ func TestQuickScanUsesLocalOSVMirror(t *testing.T) {
 	if err := st.ReplaceDependencyOccurrences(ctx, ing, []store.DependencyOccurrenceInput{{
 		Ecosystem: "npm", Name: "lodash", Version: "4.17.20",
 		PURL: "pkg:npm/lodash@4.17.20", Relationship: "direct", Scope: "unknown",
-		Locator: "node_modules/lodash", Parser: "hexu-dependency-parser/1",
+		Locator: "node_modules/lodash", Parser: "parcelot-dependency-parser/1",
 	}}); err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestQuickScanUsesLocalOSVMirror(t *testing.T) {
 	}
 	srv := New(&config.Config{
 		Env: "development", SecretKey: secretKey, SessionTTL: time.Hour,
-		PublicBaseURL: "https://hexu.example", OSVBaseURL: osvMock.URL,
+		PublicBaseURL: "https://parcelot.example", OSVBaseURL: osvMock.URL,
 	}, st, cipher, zap.NewNop(), artStore)
 
 	if err := srv.performProjectQuickScan(ctx, owner.OrgID, project.ID, owner.ID, uuid.Nil); err != nil {
@@ -149,8 +149,8 @@ func TestQuickScanUsesLocalOSVMirror(t *testing.T) {
 	if err := st.Pool().QueryRow(ctx, `SELECT engine->>'name' FROM scan_requests WHERE org_id=$1 ORDER BY created_at DESC LIMIT 1`, owner.OrgID).Scan(&engine); err != nil {
 		t.Fatalf("read scan engine: %v", err)
 	}
-	if engine != "hexu-osv-mirror" {
-		t.Fatalf("recorded engine = %q, want hexu-osv-mirror", engine)
+	if engine != "parcelot-osv-mirror" {
+		t.Fatalf("recorded engine = %q, want parcelot-osv-mirror", engine)
 	}
 
 	sess := sessionCookieFromLogin(t, srv, owner.Email, password)

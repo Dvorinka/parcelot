@@ -1,6 +1,6 @@
 -- +goose Up
--- Approval-gated isolated Renovate update orchestration tables (hexu.update.v1, ADR 0002).
--- Workers run outside hexu-api with zero database credentials; apply phases strictly
+-- Approval-gated isolated Renovate update orchestration tables (parcelot.update.v1, ADR 0002).
+-- Workers run outside parcelot-api with zero database credentials; apply phases strictly
 -- require an operator-approved plan_digest before any brokered PR write attempt claims work.
 CREATE TABLE update_workers (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

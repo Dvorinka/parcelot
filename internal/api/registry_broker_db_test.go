@@ -28,7 +28,7 @@ const registryBrokerSecret = "ghcr-token-value-for-broker-test"
 // runs are refused.
 func TestRegistryCredentialBrokerDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	user := seedAuthOrgUser(t, st, ctx, password)
 	cipher, err := secrets.New([]byte("01234567890123456789012345678901"))
 	if err != nil {

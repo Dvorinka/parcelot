@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live scan artifact byte-plane verification against a running hexu-api."""
+"""Live scan artifact byte-plane verification against a running parcelot-api."""
 
 import atexit
 import hashlib
@@ -17,12 +17,12 @@ import uuid
 from datetime import datetime, timezone
 from urllib import error, parse, request
 
-BASE = os.environ.get("HEXU_VERIFY_API_URL", "").rstrip("/")
-# The database the API under test uses (HEXU_DATABASE_URL); direct SQL must hit the same one.
-PSQL_DB = parse.urlparse(os.environ.get("HEXU_DATABASE_URL", "")).path.lstrip("/") or "hexu"
-ARTIFACT_ROOT = os.environ.get("HEXU_VERIFY_ARTIFACT_DIR", "")
+BASE = os.environ.get("PARCELOT_VERIFY_API_URL", "").rstrip("/")
+# The database the API under test uses (PARCELOT_DATABASE_URL); direct SQL must hit the same one.
+PSQL_DB = parse.urlparse(os.environ.get("PARCELOT_DATABASE_URL", "")).path.lstrip("/") or "parcelot"
+ARTIFACT_ROOT = os.environ.get("PARCELOT_VERIFY_ARTIFACT_DIR", "")
 if not BASE or not ARTIFACT_ROOT:
-    raise SystemExit("HEXU_VERIFY_API_URL and HEXU_VERIFY_ARTIFACT_DIR are required")
+    raise SystemExit("PARCELOT_VERIFY_API_URL and PARCELOT_VERIFY_ARTIFACT_DIR are required")
 ROOT = Path(ARTIFACT_ROOT)
 
 
@@ -73,23 +73,23 @@ def artifact_ref(kind, key, data, media="application/json", schema=""):
 
 def upload(run_id, token, ref, data, content_length_delta=0):
     headers = {
-        "X-Hexu-Artifact-Kind": ref["kind"],
-        "X-Hexu-Artifact-Key": ref["key"],
-        "X-Hexu-Artifact-SHA256": ref["sha256"],
-        "X-Hexu-Artifact-Size-Bytes": str(ref["size_bytes"] + content_length_delta),
+        "X-Parcelot-Artifact-Kind": ref["kind"],
+        "X-Parcelot-Artifact-Key": ref["key"],
+        "X-Parcelot-Artifact-SHA256": ref["sha256"],
+        "X-Parcelot-Artifact-Size-Bytes": str(ref["size_bytes"] + content_length_delta),
         "Content-Type": ref["media_type"],
     }
     if ref.get("schema"):
-        headers["X-Hexu-Artifact-Schema"] = ref["schema"]
+        headers["X-Parcelot-Artifact-Schema"] = ref["schema"]
     return call("POST", f"/api/v1/scan-worker/runs/{run_id}/artifacts", token, data=data, headers=headers, expected=(200,))
 
 
 def expect_upload_rejected(run_id, token, ref, data, statuses):
     headers = {
-        "X-Hexu-Artifact-Kind": ref["kind"],
-        "X-Hexu-Artifact-Key": ref["key"],
-        "X-Hexu-Artifact-SHA256": ref["sha256"],
-        "X-Hexu-Artifact-Size-Bytes": str(ref["size_bytes"]),
+        "X-Parcelot-Artifact-Kind": ref["kind"],
+        "X-Parcelot-Artifact-Key": ref["key"],
+        "X-Parcelot-Artifact-SHA256": ref["sha256"],
+        "X-Parcelot-Artifact-Size-Bytes": str(ref["size_bytes"]),
         "Content-Type": ref["media_type"],
     }
     call("POST", f"/api/v1/scan-worker/runs/{run_id}/artifacts", token, data=data, headers=headers, expected=statuses)
@@ -98,8 +98,8 @@ def expect_upload_rejected(run_id, token, ref, data, statuses):
 # Operator identity and a unique project fixture. Scan targets are shape-valid;
 # repository snapshot materialization is deliberately a later slice.
 status, token_body = call("POST", "/api/v1/auth/token", json_body={
-    "email": os.environ.get("HEXU_BOOTSTRAP_EMAIL", "admin@hexu.local"),
-    "password": os.environ.get("HEXU_BOOTSTRAP_PASSWORD", "hexu-admin-password"),
+    "email": os.environ.get("PARCELOT_BOOTSTRAP_EMAIL", "admin@parcelot.local"),
+    "password": os.environ.get("PARCELOT_BOOTSTRAP_PASSWORD", "parcelot-admin-password"),
     "name": "scan-artifact-verify",
 }, expected=(201,))
 operator = token_body["token"]
@@ -107,7 +107,7 @@ cleanup_ids = {"project": None, "workers": [], "tokens": [token_body["record"]["
 
 
 def cleanup_fixture():
-    if os.environ.get("HEXU_VERIFY_KEEP_FIXTURE"):
+    if os.environ.get("PARCELOT_VERIFY_KEEP_FIXTURE"):
         return  # UI inspection: leave the fixture project, workers, and evidence in place
     statements = []
     if cleanup_ids["project"]:
@@ -125,7 +125,7 @@ def cleanup_fixture():
         tokens = ",".join(f"'{token}'" for token in cleanup_ids["tokens"])
         statements.append(f"DELETE FROM api_tokens WHERE id IN ({tokens});")
     if statements:
-        subprocess.run(["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-q"],
+        subprocess.run(["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-q"],
                        input="\n".join(statements) + "\n", text=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -151,8 +151,8 @@ project_id = str(uuid.uuid4())
 cleanup_ids["project"] = project_id
 slug = "artifact-verify-" + uuid.uuid4().hex[:12]
 sql = f"""INSERT INTO projects (id, org_id, slug, name, provider, repo_full_name, repo_url, default_branch)
-VALUES ('{project_id}', '{org_id}', '{slug}', 'Artifact verification fixture', 'github', 'hexu/{slug}', '', 'main');\n"""
-subprocess.run(["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
+VALUES ('{project_id}', '{org_id}', '{slug}', 'Artifact verification fixture', 'github', 'parcelot/{slug}', '', 'main');\n"""
+subprocess.run(["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
                input=sql, text=True, check=True, stdout=subprocess.DEVNULL)
 
 caps = {"scan_types": ["dependency-vulnerabilities", "sbom-analysis", "secret-detection", "misconfiguration-detection"]}
@@ -220,7 +220,7 @@ VALUES ('{ingestion_id}', '{org_id}', '{snapshot_id}', '{entry_id}', '{blob_id}'
 VALUES ('{package_id}', '{org_id}', '{ecosystem}', '{namespace}', '{dep_name}', '{dep_version}', '{purl}');""")
     statements.append(f"""INSERT INTO dependency_occurrences (id, org_id, project_id, snapshot_id, file_entry_id, manifest_ingestion_id, dependency_package_id, relationship, scope, requirement, resolved_version, locator, parser)
 VALUES ('{occurrence_id}', '{org_id}', '{project_id}', '{snapshot_id}', '{entry_id}', '{ingestion_id}', '{package_id}', 'direct', 'runtime', '{dep_version}', '{dep_version}', '{dep_name}', 'fixture');""")
-subprocess.run(["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
+subprocess.run(["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
                input="\n".join(statements) + "\n", text=True, check=True, stdout=subprocess.DEVNULL)
 
 # Cross-repository dependency index proof. Fixture rows are tied to immutable
@@ -232,7 +232,7 @@ _, search_index = call("GET", "/api/v1/dependency-index?q=fixture-lodash-" + run
 if search_index["page"]["total"] != 1 or search_index["entries"][0]["package"]["name"] != "fixture-lodash-" + run_nonce:
     raise AssertionError("dependency index text search wrong: " + json.dumps(search_index))
 for entry in dep_index["entries"]:
-    if entry["project_count"] != 1 or entry["occurrences"] != 1 or entry["project_names"] != [f"hexu/{slug}"]:
+    if entry["project_count"] != 1 or entry["occurrences"] != 1 or entry["project_names"] != [f"parcelot/{slug}"]:
         raise AssertionError("dependency index blast radius wrong: " + json.dumps(entry))
 _, golang_index = call("GET", "/api/v1/dependency-index?ecosystem=golang&q=protobuf-fixture-" + run_nonce, operator)
 if golang_index["page"]["total"] != 1 or golang_index["entries"][0]["package"]["name"] != "protobuf-fixture-" + run_nonce:
@@ -274,7 +274,7 @@ VALUES ('{occurrence_id}', '{org_id}', '{project_id}', '{snapshot2_id}', '{head_
 
 insert_diff_package("golang", "github.com/gogo", "protobuf-fixture-" + run_nonce, "v1.3.2", "services/api/go.mod")
 insert_diff_package("npm", "", "fixture-add-" + run_nonce, "2.0.0", "package-lock.json")
-subprocess.run(["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
+subprocess.run(["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
                input="\n".join(diff_statements) + "\n", text=True, check=True, stdout=subprocess.DEVNULL)
 
 _, snapshots_payload = call("GET", f"/api/v1/projects/{project_id}/inventory/snapshots?limit=10", operator)
@@ -362,10 +362,10 @@ call("GET", f"/api/v1/scan-worker/runs/{run_id}/artifacts/input?key={input_key}&
 
 raw_bytes = b'{"results":[],"experimental_analysis":{}}\n'
 FIXTURE_WARNING = "artifact-plane verification fixture; no scanner execution performed"
-normalized_bytes = json.dumps({"schema": "hexu.scan.normalized.v1", "scan_type": "dependency-vulnerabilities", "packages": [], "findings": [],
+normalized_bytes = json.dumps({"schema": "parcelot.scan.normalized.v1", "scan_type": "dependency-vulnerabilities", "packages": [], "findings": [],
                                "warnings": [FIXTURE_WARNING], "truncated": False}).encode() + b"\n"
 raw_ref = artifact_ref("raw-output", f"orgs/{org_id}/scan-runs/{run_id}/raw/osv.json", raw_bytes, schema="osv-scanner-json/v2")
-normalized_ref = artifact_ref("normalized-output", f"orgs/{org_id}/scan-runs/{run_id}/normalized/osv-normalized.json", normalized_bytes, schema="hexu.scan.normalized.v1")
+normalized_ref = artifact_ref("normalized-output", f"orgs/{org_id}/scan-runs/{run_id}/normalized/osv-normalized.json", normalized_bytes, schema="parcelot.scan.normalized.v1")
 
 # Integrity and namespace rejections.
 bad_integrity = dict(raw_ref)
@@ -387,7 +387,7 @@ upload(run_id, worker_token, raw_ref, raw_bytes)
 
 now = datetime.now(timezone.utc)
 result = {
-    "contract": "hexu.scan.v1",
+    "contract": "parcelot.scan.v1",
     "scan_request_id": scan_request_id,
     "scan_run_id": run_id,
     "org_id": org_id,
@@ -410,7 +410,7 @@ call("POST", f"/api/v1/scan-worker/runs/{run_id}/heartbeat", worker_token)
 # package that does not exist, or has another shape must be rejected with 422
 # and must leave the run active and no findings persisted.
 def expect_normalized_rejected(name, doc_bytes, summary=None):
-    ref = artifact_ref("normalized-output", f"orgs/{org_id}/scan-runs/{run_id}/normalized/bad-{name}.json", doc_bytes, schema="hexu.scan.normalized.v1")
+    ref = artifact_ref("normalized-output", f"orgs/{org_id}/scan-runs/{run_id}/normalized/bad-{name}.json", doc_bytes, schema="parcelot.scan.normalized.v1")
     upload(run_id, worker_token, ref, doc_bytes)
     bad = dict(result)
     bad["normalized_output"] = ref
@@ -419,7 +419,7 @@ def expect_normalized_rejected(name, doc_bytes, summary=None):
     call("POST", f"/api/v1/scan-worker/runs/{run_id}/result", worker_token, json_body=bad, expected=(422,))
 
 
-orphan = {"schema": "hexu.scan.normalized.v1", "scan_type": "dependency-vulnerabilities", "packages": [], "warnings": [FIXTURE_WARNING], "truncated": False,
+orphan = {"schema": "parcelot.scan.normalized.v1", "scan_type": "dependency-vulnerabilities", "packages": [], "warnings": [FIXTURE_WARNING], "truncated": False,
           "findings": [{"id": "GHSA-orphan", "summary": "", "package_purl": "pkg:npm/x@1", "package_name": "x", "package_version": "1", "ecosystem": "npm", "source_path": "package-lock.json"}]}
 expect_normalized_rejected("orphan", json.dumps(orphan).encode(), {**result["summary"], "finding_count": 1})
 expect_normalized_rejected("count-mismatch", normalized_bytes, {**result["summary"], "package_count": 3})
@@ -463,7 +463,7 @@ if retry_work["scan_request_id"] != retry_request_id or retry_work["attempt"] !=
     raise AssertionError("retry verification scan was not claimed as attempt 1")
 now = datetime.now(timezone.utc)
 retry_result = {
-    "contract": "hexu.scan.v1",
+    "contract": "parcelot.scan.v1",
     "scan_request_id": retry_request_id,
     "scan_run_id": retry_work["scan_run_id"],
     "org_id": org_id,
@@ -483,7 +483,7 @@ next_attempt = datetime.fromisoformat(retry_state["scan_request"]["next_attempt_
 updated_at = datetime.fromisoformat(retry_state["scan_request"]["updated_at"].replace("Z", "+00:00"))
 if next_attempt <= updated_at:
     raise AssertionError("retry requeue does not carry future backoff metadata")
-subprocess.run(["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
+subprocess.run(["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
                input=f"UPDATE scan_requests SET next_attempt_at=now() WHERE id='{retry_request_id}';\n", text=True, check=True, stdout=subprocess.DEVNULL)
 _, second_claim = call("POST", "/api/v1/scan-worker/claim", worker_token)
 second_work = second_claim["work"]
@@ -509,7 +509,7 @@ _, schedule_created = call("PUT", f"/api/v1/projects/{project_id}/scan-schedules
 schedule_id = schedule_created["scan_schedule"]["id"]
 if not schedule_created["scan_schedule"]["enabled"] or not schedule_created["scan_schedule"]["scan_on_push"] or schedule_created["scan_schedule"]["interval_seconds"] != 300:
     raise AssertionError("scan automation policy was not persisted as requested")
-subprocess.run(["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
+subprocess.run(["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
                input=f"UPDATE scan_schedules SET next_run_at=now() - interval '1 second' WHERE id='{schedule_id}';\n", text=True, check=True, stdout=subprocess.DEVNULL)
 scheduled_scan_id = None
 for _ in range(12):
@@ -560,12 +560,12 @@ WHERE old_i.snapshot_id='{snapshot2_id}';
 INSERT INTO jobs (org_id, project_id, type, payload, priority)
 VALUES ('{org_id}', '{project_id}', 'project.scan.push', '{{"project_id":"{project_id}","snapshot_id":"{snapshot3_id}"}}'::jsonb, 80);
 """
-subprocess.run(["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
+subprocess.run(["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
                input=copy_snapshot_sql, text=True, check=True, stdout=subprocess.DEVNULL)
 push_key = f"push-{project_id}-{snapshot3_id}"
 push_scan_id = None
 for _ in range(16):
-    rows = subprocess.run(["docker", "exec", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-Atc",
+    rows = subprocess.run(["docker", "exec", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-Atc",
                            f"SELECT id FROM scan_requests WHERE org_id='{org_id}' AND idempotency_key='{push_key}'"],
                           text=True, check=True, capture_output=True).stdout.strip().splitlines()
     if rows:
@@ -578,7 +578,7 @@ _, push_scan = call("GET", f"/api/v1/scan-requests/{push_scan_id}", operator)
 push_request = push_scan["scan_request"]
 if push_request["target"]["snapshot_id"] != snapshot3_id or push_request["priority"] != 120 or push_request["max_attempts"] != 3:
     raise AssertionError("push scan does not target the exact completed snapshot with server policy: " + json.dumps(push_request))
-count_rows = subprocess.run(["docker", "exec", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-Atc",
+count_rows = subprocess.run(["docker", "exec", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-Atc",
                              f"SELECT count(*) FROM scan_requests WHERE org_id='{org_id}' AND project_id='{project_id}' AND target->>'snapshot_id'='{snapshot3_id}'"],
                             text=True, check=True, capture_output=True).stdout.strip()
 if count_rows != "1":
@@ -594,22 +594,22 @@ worker_scan_body["input_artifacts"] = []
 worker_scan_body["idempotency_key"] = "worker-verify-" + uuid.uuid4().hex
 _, worker_scan = call("POST", "/api/v1/scan-requests", operator, json_body=worker_scan_body, expected=(201,))
 worker_scan_request_id = worker_scan["scan_request"]["id"]
-engine_path = os.environ.get("HEXU_VERIFY_OSV_SCANNER", str(Path.cwd() / ".cache" / "tools" / "osv-scanner"))
+engine_path = os.environ.get("PARCELOT_VERIFY_OSV_SCANNER", str(Path.cwd() / ".cache" / "tools" / "osv-scanner"))
 if not Path(engine_path).exists():
     raise AssertionError(f"pinned osv-scanner binary is missing at {engine_path}")
-with tempfile.TemporaryDirectory(prefix="hexu-worker-verify-", dir=Path.cwd() / ".cache") as worker_home:
+with tempfile.TemporaryDirectory(prefix="parcelot-worker-verify-", dir=Path.cwd() / ".cache") as worker_home:
     env = dict(os.environ)
     env.update({
-        "HEXU_SCAN_WORKER_SERVER": BASE,
-        "HEXU_SCAN_WORKER_TOKEN": worker_token,
-        "HEXU_SCAN_WORKER_OSV_SCANNER": engine_path,
-        "HEXU_SCAN_WORKER_WORK_DIR": worker_home,
-        "HEXU_SCAN_WORKER_ONCE": "1",
+        "PARCELOT_SCAN_WORKER_SERVER": BASE,
+        "PARCELOT_SCAN_WORKER_TOKEN": worker_token,
+        "PARCELOT_SCAN_WORKER_OSV_SCANNER": engine_path,
+        "PARCELOT_SCAN_WORKER_WORK_DIR": worker_home,
+        "PARCELOT_SCAN_WORKER_ONCE": "1",
     })
-    completed = subprocess.run([str(Path.cwd() / "bin" / "hexu-scan-worker")], env=env, text=True,
+    completed = subprocess.run([str(Path.cwd() / "bin" / "parcelot-scan-worker")], env=env, text=True,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=180)
     if completed.returncode != 0:
-        raise AssertionError("hexu-scan-worker failed:\nstdout:\n" + completed.stdout + "\nstderr:\n" + completed.stderr)
+        raise AssertionError("parcelot-scan-worker failed:\nstdout:\n" + completed.stdout + "\nstderr:\n" + completed.stderr)
 _, worker_final = call("GET", f"/api/v1/scan-requests/{worker_scan_request_id}", operator)
 if worker_final["scan_request"]["status"] != "succeeded":
     raise AssertionError("real osv worker scan did not succeed: " + json.dumps(worker_final["scan_request"]))
@@ -617,7 +617,7 @@ normalized_keys = [artifact["key"] for artifact in worker_final["artifacts"] if 
 if len(normalized_keys) != 1:
     raise AssertionError("real osv worker scan did not persist exactly one normalized artifact")
 normalized = json.loads((ROOT / normalized_keys[0]).read_bytes())
-if normalized.get("schema") != "hexu.scan.normalized.v1":
+if normalized.get("schema") != "parcelot.scan.normalized.v1":
     raise AssertionError("normalized scanner evidence has wrong schema")
 if not any(finding.get("package_name") == "github.com/gogo/protobuf" for finding in normalized.get("findings", [])):
     raise AssertionError("real osv scan did not report the fixture vulnerability evidence")
@@ -727,41 +727,41 @@ ON CONFLICT (org_id, provider, blob_sha) DO NOTHING;""")
 VALUES ('{entry_id}', '{snapshot_id}', '{path}', 'blob', '100644', {len(content)}, '{blob_sha}', '{case['ecosystem']}', '{kind}', '{config_type}');""")
         statements.append(f"""INSERT INTO manifest_file_ingestions (org_id, snapshot_id, file_entry_id, repository_blob_id, status, error, max_bytes)
 SELECT '{org_id}', '{snapshot_id}', '{entry_id}', id, 'fetched', '', 8388608 FROM repository_blobs WHERE org_id='{org_id}' AND provider='github' AND blob_sha='{blob_sha}';""")
-    subprocess.run(["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
+    subprocess.run(["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
                    input="\n".join(statements) + "\n", text=True, check=True, stdout=subprocess.DEVNULL)
     return snapshot_id
 
 
 def run_worker_once(worker_home, backend="development"):
-    engine_path = os.environ.get("HEXU_VERIFY_OSV_SCANNER", str(Path.cwd() / ".cache" / "tools" / "osv-scanner"))
-    syft_path = os.environ.get("HEXU_VERIFY_SYFT", str(Path.cwd() / ".cache" / "tools" / "syft"))
-    grype_path = os.environ.get("HEXU_VERIFY_GRYPE", str(Path.cwd() / ".cache" / "tools" / "grype"))
-    grype_db = os.environ.get("HEXU_VERIFY_GRYPE_DB_DIR", str(Path.cwd() / ".cache" / "tools" / "grype-db"))
-    trivy_path = os.environ.get("HEXU_VERIFY_TRIVY", str(Path.cwd() / ".cache" / "tools" / "trivy"))
-    trivy_db = os.environ.get("HEXU_VERIFY_TRIVY_DB_DIR", str(Path.cwd() / ".cache" / "tools" / "trivy-db"))
+    engine_path = os.environ.get("PARCELOT_VERIFY_OSV_SCANNER", str(Path.cwd() / ".cache" / "tools" / "osv-scanner"))
+    syft_path = os.environ.get("PARCELOT_VERIFY_SYFT", str(Path.cwd() / ".cache" / "tools" / "syft"))
+    grype_path = os.environ.get("PARCELOT_VERIFY_GRYPE", str(Path.cwd() / ".cache" / "tools" / "grype"))
+    grype_db = os.environ.get("PARCELOT_VERIFY_GRYPE_DB_DIR", str(Path.cwd() / ".cache" / "tools" / "grype-db"))
+    trivy_path = os.environ.get("PARCELOT_VERIFY_TRIVY", str(Path.cwd() / ".cache" / "tools" / "trivy"))
+    trivy_db = os.environ.get("PARCELOT_VERIFY_TRIVY_DB_DIR", str(Path.cwd() / ".cache" / "tools" / "trivy-db"))
     env = dict(os.environ)
     env.update({
-        "HEXU_SCAN_WORKER_SERVER": BASE,
-        "HEXU_SCAN_WORKER_TOKEN": worker_token,
-        "HEXU_SCAN_WORKER_OSV_SCANNER": engine_path,
-        "HEXU_SCAN_WORKER_SYFT": syft_path,
-        "HEXU_SCAN_WORKER_GRYPE": grype_path,
-        "HEXU_SCAN_WORKER_GRYPE_DB_DIR": grype_db,
-        "HEXU_SCAN_WORKER_TRIVY": trivy_path,
-        "HEXU_SCAN_WORKER_TRIVY_DB_DIR": trivy_db,
-        "HEXU_SCAN_WORKER_ONCE": "1",
-        "HEXU_SCAN_WORKER_WORK_DIR": worker_home,
-        "HEXU_SCAN_WORKER_ISOLATION_BACKEND": backend,
+        "PARCELOT_SCAN_WORKER_SERVER": BASE,
+        "PARCELOT_SCAN_WORKER_TOKEN": worker_token,
+        "PARCELOT_SCAN_WORKER_OSV_SCANNER": engine_path,
+        "PARCELOT_SCAN_WORKER_SYFT": syft_path,
+        "PARCELOT_SCAN_WORKER_GRYPE": grype_path,
+        "PARCELOT_SCAN_WORKER_GRYPE_DB_DIR": grype_db,
+        "PARCELOT_SCAN_WORKER_TRIVY": trivy_path,
+        "PARCELOT_SCAN_WORKER_TRIVY_DB_DIR": trivy_db,
+        "PARCELOT_SCAN_WORKER_ONCE": "1",
+        "PARCELOT_SCAN_WORKER_WORK_DIR": worker_home,
+        "PARCELOT_SCAN_WORKER_ISOLATION_BACKEND": backend,
     })
     if backend == "bubblewrap":
-        env["HEXU_SCAN_WORKER_SANDBOX"] = str(Path.cwd() / "bin" / "hexu-sandbox")
-    return subprocess.run([str(Path.cwd() / "bin" / "hexu-scan-worker")], env=env, text=True,
+        env["PARCELOT_SCAN_WORKER_SANDBOX"] = str(Path.cwd() / "bin" / "parcelot-sandbox")
+    return subprocess.run([str(Path.cwd() / "bin" / "parcelot-scan-worker")], env=env, text=True,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=240)
 
 
 def run_worker_for_scan(scan_request_id, worker_home, backend="development"):
     """Run one-shot workers until the target leaves queued state. Production
-    workers are daemons; HEXU_SCAN_WORKER_ONCE is only a verification harness,
+    workers are daemons; PARCELOT_SCAN_WORKER_ONCE is only a verification harness,
     and it may legitimately exit before a just-committed request becomes
     claimable. Bounded retries test the same real claim/execute path without
     hiding persistent claim failures."""
@@ -783,10 +783,10 @@ matrix_snapshot_ids = {}
 def run_real_manifest_matrix(backend="development"):
     matrix_path = Path.cwd() / "scripts" / "real-manifest-matrix.json"
     matrix = json.loads(matrix_path.read_text())
-    if matrix.get("schema") != "hexu.real-manifest-matrix.v1":
+    if matrix.get("schema") != "parcelot.real-manifest-matrix.v1":
         raise AssertionError("real manifest matrix schema mismatch")
-    report = {"schema": "hexu.real-manifest-matrix-report.v1", "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"), "isolation_backend": backend, "cases": []}
-    with tempfile.TemporaryDirectory(prefix="hexu-matrix-worker-", dir=Path.cwd() / ".cache") as worker_home:
+    report = {"schema": "parcelot.real-manifest-matrix-report.v1", "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"), "isolation_backend": backend, "cases": []}
+    with tempfile.TemporaryDirectory(prefix="parcelot-matrix-worker-", dir=Path.cwd() / ".cache") as worker_home:
         for case in matrix["cases"]:
             files = fetch_matrix_case_files(case)
             # Both backends scan the identical immutable snapshot rows.
@@ -826,7 +826,7 @@ def run_real_manifest_matrix(backend="development"):
             log_bytes = (ROOT / log_ref["key"]).read_bytes()
             raw = json.loads(raw_bytes)
             normalized = json.loads(normalized_bytes)
-            if "results" not in raw or normalized.get("schema") != "hexu.scan.normalized.v1":
+            if "results" not in raw or normalized.get("schema") != "parcelot.scan.normalized.v1":
                 raise AssertionError(f"matrix scan {case['id']} produced invalid scanner evidence")
             package_count = len(normalized.get("packages", []))
             finding_count = len(normalized.get("findings", []))
@@ -935,7 +935,7 @@ def run_syft_manifest_proof(backend="development"):
     }
     _, created = call("POST", "/api/v1/scan-requests", operator, json_body=body, expected=(201,))
     scan_request_id = created["scan_request"]["id"]
-    with tempfile.TemporaryDirectory(prefix="hexu-syft-worker-", dir=Path.cwd() / ".cache") as worker_home:
+    with tempfile.TemporaryDirectory(prefix="parcelot-syft-worker-", dir=Path.cwd() / ".cache") as worker_home:
         completed = run_worker_for_scan(scan_request_id, worker_home, backend)
     if completed.returncode != 0:
         raise AssertionError(f"syft worker failed for {backend}:\nstdout:\n{completed.stdout}\nstderr:\n{completed.stderr}")
@@ -958,7 +958,7 @@ def run_syft_manifest_proof(backend="development"):
     log_text = (ROOT / log_ref["key"]).read_text(errors="replace")
     if raw.get("bomFormat") != "CycloneDX" or raw.get("specVersion") != "1.7":
         raise AssertionError("syft raw output is not the verified CycloneDX 1.7 document")
-    if normalized.get("schema") != "hexu.scan.normalized.v1" or normalized.get("scan_type") != "sbom-analysis":
+    if normalized.get("schema") != "parcelot.scan.normalized.v1" or normalized.get("scan_type") != "sbom-analysis":
         raise AssertionError("syft normalized evidence identity is wrong")
     if normalized.get("findings") != []:
         raise AssertionError("sbom generation invented vulnerability findings")
@@ -1020,7 +1020,7 @@ def insert_grype_fixture_snapshot():
             },
         }).encode(),
         "package.json": b"""{
-  "name": "hexu-secret-fixture",
+  "name": "parcelot-secret-fixture",
   "private": true,
   "scripts": {
     "release": "NODE_AUTH_TOKEN=ghp_1234567890abcdefghijklmnopqrstuvwxyz node publish.js"
@@ -1082,7 +1082,7 @@ spec:
   }
 }
 resource "aws_s3_bucket" "bad" {
-  bucket = "hexu-fixture-bucket"
+  bucket = "parcelot-fixture-bucket"
 }
 """,
         "cloudformation/template.yaml": b"""AWSTemplateFormatVersion: '2010-09-09'
@@ -1135,7 +1135,7 @@ def run_grype_fixture_proof(backend="development"):
     }
     _, created = call("POST", "/api/v1/scan-requests", operator, json_body=body, expected=(201,))
     scan_request_id = created["scan_request"]["id"]
-    with tempfile.TemporaryDirectory(prefix="hexu-grype-worker-", dir=Path.cwd() / ".cache") as worker_home:
+    with tempfile.TemporaryDirectory(prefix="parcelot-grype-worker-", dir=Path.cwd() / ".cache") as worker_home:
         completed = run_worker_for_scan(scan_request_id, worker_home, backend)
     if completed.returncode != 0:
         raise AssertionError(f"grype worker failed for {backend}:\nstdout:\n{completed.stdout}\nstderr:\n{completed.stderr}")
@@ -1160,7 +1160,7 @@ def run_grype_fixture_proof(backend="development"):
         raise AssertionError("grype raw output is not the scanner's JSON document")
     if raw.get("descriptor", {}).get("version") != "0.122.1":
         raise AssertionError("grype raw output does not carry the pinned engine version: " + str(raw.get("descriptor", {}).get("version")))
-    if normalized.get("schema") != "hexu.scan.normalized.v1" or normalized.get("scan_type") != "dependency-vulnerabilities":
+    if normalized.get("schema") != "parcelot.scan.normalized.v1" or normalized.get("scan_type") != "dependency-vulnerabilities":
         raise AssertionError("grype normalized evidence identity is wrong")
     packages = normalized.get("packages", [])
     findings = normalized.get("findings", [])
@@ -1234,7 +1234,7 @@ def run_trivy_fixture_proof(backend="development"):
     }
     _, created = call("POST", "/api/v1/scan-requests", operator, json_body=body, expected=(201,))
     scan_request_id = created["scan_request"]["id"]
-    with tempfile.TemporaryDirectory(prefix="hexu-trivy-worker-", dir=Path.cwd() / ".cache") as worker_home:
+    with tempfile.TemporaryDirectory(prefix="parcelot-trivy-worker-", dir=Path.cwd() / ".cache") as worker_home:
         completed = run_worker_for_scan(scan_request_id, worker_home, backend)
     if completed.returncode != 0:
         raise AssertionError(f"trivy worker failed for {backend}:\nstdout:\n{completed.stdout}\nstderr:\n{completed.stderr}")
@@ -1259,7 +1259,7 @@ def run_trivy_fixture_proof(backend="development"):
         raise AssertionError("trivy raw output is not the scanner's JSON document")
     if raw.get("Trivy", {}).get("Version") != "0.76.2":
         raise AssertionError("trivy raw output does not carry the pinned engine version: " + str(raw.get("Trivy", {}).get("Version")))
-    if normalized.get("schema") != "hexu.scan.normalized.v1" or normalized.get("scan_type") != "dependency-vulnerabilities":
+    if normalized.get("schema") != "parcelot.scan.normalized.v1" or normalized.get("scan_type") != "dependency-vulnerabilities":
         raise AssertionError("trivy normalized evidence identity is wrong")
     packages = normalized.get("packages", [])
     findings = normalized.get("findings", [])
@@ -1337,7 +1337,7 @@ def run_trivy_secret_fixture_proof(backend="development"):
     }
     _, created = call("POST", "/api/v1/scan-requests", operator, json_body=body, expected=(201,))
     scan_request_id = created["scan_request"]["id"]
-    with tempfile.TemporaryDirectory(prefix="hexu-trivy-secret-worker-", dir=Path.cwd() / ".cache") as worker_home:
+    with tempfile.TemporaryDirectory(prefix="parcelot-trivy-secret-worker-", dir=Path.cwd() / ".cache") as worker_home:
         completed = run_worker_for_scan(scan_request_id, worker_home, backend)
     if completed.returncode != 0:
         raise AssertionError(f"trivy secret worker failed for {backend}:\nstdout:\n{completed.stdout}\nstderr:\n{completed.stderr}")
@@ -1370,7 +1370,7 @@ def run_trivy_secret_fixture_proof(backend="development"):
     secret_rows = [secret for result in raw.get("Results", []) for secret in result.get("Secrets", [])]
     if not secret_rows or any(secret.get("Code", {}).get("redacted") is not True for secret in secret_rows):
         raise AssertionError("trivy secret raw output did not redact every line-context object")
-    if normalized.get("schema") != "hexu.scan.observations.v1" or normalized.get("scan_type") != "secret-detection":
+    if normalized.get("schema") != "parcelot.scan.observations.v1" or normalized.get("scan_type") != "secret-detection":
         raise AssertionError("trivy secret normalized evidence identity is wrong")
     if normalized.get("input_scope") != "dependency-manifest-lockfiles-dockerfiles-terraform-kubernetes-cloudformation" or not any("not a whole-repository" in warning for warning in normalized.get("warnings", [])):
         raise AssertionError("trivy secret evidence does not state its limited input scope")
@@ -1432,7 +1432,7 @@ def run_trivy_misconfig_fixture_proof(backend="development"):
     }
     _, created = call("POST", "/api/v1/scan-requests", operator, json_body=body, expected=(201,))
     scan_request_id = created["scan_request"]["id"]
-    with tempfile.TemporaryDirectory(prefix="hexu-trivy-misconfig-worker-", dir=Path.cwd() / ".cache") as worker_home:
+    with tempfile.TemporaryDirectory(prefix="parcelot-trivy-misconfig-worker-", dir=Path.cwd() / ".cache") as worker_home:
         completed = run_worker_for_scan(scan_request_id, worker_home, backend)
     if completed.returncode != 0:
         raise AssertionError(f"trivy misconfig worker failed for {backend}:\nstdout:\n{completed.stdout}\nstderr:\n{completed.stderr}")
@@ -1467,7 +1467,7 @@ def run_trivy_misconfig_fixture_proof(backend="development"):
         raise AssertionError("trivy misconfig raw output did not redact message evidence")
     if any(row.get("CauseMetadata", {}).get("Code", {}).get("redacted") is not True for row in rows if "Code" in row.get("CauseMetadata", {})):
         raise AssertionError("trivy misconfig raw output did not redact cause lines")
-    if normalized.get("schema") != "hexu.scan.observations.v1" or normalized.get("scan_type") != "misconfiguration-detection" or normalized.get("input_scope") != "dockerfiles-terraform-kubernetes-cloudformation":
+    if normalized.get("schema") != "parcelot.scan.observations.v1" or normalized.get("scan_type") != "misconfiguration-detection" or normalized.get("input_scope") != "dockerfiles-terraform-kubernetes-cloudformation":
         raise AssertionError("trivy misconfig normalized evidence identity is wrong: " + normalized_text[:800])
     observations = normalized.get("observations", [])
     by_id = {row.get("id"): row for row in observations if row.get("source_path") == "Dockerfile"}
@@ -1513,7 +1513,7 @@ if started["scan_request"]["engine"].get("version") != "2.3.1" or started["scan_
 _, dup_body = call("POST", f"/api/v1/projects/{project_id}/scans", operator, expected=(409,))
 if dup_body.get("scan_request_id") != started_id:
     raise AssertionError("duplicate operator scan did not point at the active scan")
-with tempfile.TemporaryDirectory(prefix="hexu-start-worker-", dir=Path.cwd() / ".cache") as worker_home:
+with tempfile.TemporaryDirectory(prefix="parcelot-start-worker-", dir=Path.cwd() / ".cache") as worker_home:
     completed = run_worker_for_scan(started_id, worker_home, "bubblewrap")
     if completed.returncode != 0:
         raise AssertionError("operator-started scan worker failed:\nstdout:\n" + completed.stdout + "\nstderr:\n" + completed.stderr)
@@ -1536,7 +1536,7 @@ if secret_started["scan_request"]["scan_type"] != "secret-detection" or secret_s
 _, secret_dup_body = call("POST", f"/api/v1/projects/{project_id}/scans?scan_type=secret-detection", operator, expected=(409,))
 if secret_dup_body.get("scan_request_id") != secret_started_id:
     raise AssertionError("duplicate operator secret scan did not point at the active scan")
-with tempfile.TemporaryDirectory(prefix="hexu-secret-start-worker-", dir=Path.cwd() / ".cache") as worker_home:
+with tempfile.TemporaryDirectory(prefix="parcelot-secret-start-worker-", dir=Path.cwd() / ".cache") as worker_home:
     completed = run_worker_for_scan(secret_started_id, worker_home, "bubblewrap")
     if completed.returncode != 0:
         raise AssertionError("operator-started secret scan worker failed:\nstdout:\n" + completed.stdout + "\nstderr:\n" + completed.stderr)
@@ -1563,13 +1563,13 @@ FROM manifest_file_ingestions old_i
 JOIN repository_file_entries old_e ON old_e.id=old_i.file_entry_id AND old_e.snapshot_id='{grype_snapshot_id}' AND old_e.path='Dockerfile'
 JOIN repository_file_entries new_e ON new_e.snapshot_id='{snapshot3_id}'::uuid AND new_e.path='Dockerfile';
 """
-subprocess.run(["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
+subprocess.run(["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
                input=config_copy_sql, text=True, check=True, stdout=subprocess.DEVNULL)
 _, misconfig_started = call("POST", f"/api/v1/projects/{project_id}/scans?scan_type=misconfiguration-detection", operator, expected=(201,))
 misconfig_started_id = misconfig_started["scan_request"]["id"]
 if misconfig_started["scan_request"]["engine"].get("name") != "trivy" or misconfig_started["scan_request"]["engine"].get("version") != "0.76.2":
     raise AssertionError("operator-started misconfig scan did not use server-owned Trivy provenance")
-with tempfile.TemporaryDirectory(prefix="hexu-misconfig-start-worker-", dir=Path.cwd() / ".cache") as worker_home:
+with tempfile.TemporaryDirectory(prefix="parcelot-misconfig-start-worker-", dir=Path.cwd() / ".cache") as worker_home:
     completed = run_worker_for_scan(misconfig_started_id, worker_home, "bubblewrap")
     if completed.returncode != 0:
         raise AssertionError("operator-started misconfig scan worker failed:\nstdout:\n" + completed.stdout + "\nstderr:\n" + completed.stderr)
@@ -1593,7 +1593,7 @@ if sbom_started["scan_request"]["isolation"].get("network_policy") != "artifact-
     raise AssertionError("operator-started SBOM scan is not offline artifact-only: " + json.dumps(sbom_started["scan_request"]))
 call("POST", f"/api/v1/projects/{project_id}/scans?scan_type=sbom-analysis", operator, expected=(409,))
 call("POST", f"/api/v1/projects/{project_id}/scans?scan_type=license-risks", operator, expected=(400,))
-with tempfile.TemporaryDirectory(prefix="hexu-sbom-start-worker-", dir=Path.cwd() / ".cache") as worker_home:
+with tempfile.TemporaryDirectory(prefix="parcelot-sbom-start-worker-", dir=Path.cwd() / ".cache") as worker_home:
     completed = run_worker_for_scan(sbom_started_id, worker_home, "bubblewrap")
     if completed.returncode != 0:
         raise AssertionError("operator-started SBOM worker failed:\nstdout:\n" + completed.stdout + "\nstderr:\n" + completed.stderr)
@@ -1612,7 +1612,7 @@ if grype_started["scan_request"]["engine"].get("name") != "grype" or grype_start
     raise AssertionError("operator-started grype scan did not use server-owned pinned provenance: " + json.dumps(grype_started["scan_request"]))
 if grype_started["scan_request"]["isolation"].get("network_policy") != "artifact-only":
     raise AssertionError("operator-started grype scan is not offline artifact-only: " + json.dumps(grype_started["scan_request"]))
-with tempfile.TemporaryDirectory(prefix="hexu-grype-start-worker-", dir=Path.cwd() / ".cache") as worker_home:
+with tempfile.TemporaryDirectory(prefix="parcelot-grype-start-worker-", dir=Path.cwd() / ".cache") as worker_home:
     completed = run_worker_for_scan(grype_started_id, worker_home, "bubblewrap")
     if completed.returncode != 0:
         raise AssertionError("operator-started grype worker failed:\nstdout:\n" + completed.stdout + "\nstderr:\n" + completed.stderr)
@@ -1652,20 +1652,20 @@ if not persisted_purls or export_purls != persisted_purls:
 if any("licenses" in row for row in sbom_doc.get("components", [])):
     raise AssertionError("CycloneDX export fabricated license evidence")
 metadata_properties = {row.get("name"): row.get("value") for row in sbom_doc.get("metadata", {}).get("properties", [])}
-if metadata_properties.get("hexu:scan_request_id") != started_id or len(metadata_properties.get("hexu:normalized_sha256", "")) != 64:
+if metadata_properties.get("parcelot:scan_request_id") != started_id or len(metadata_properties.get("parcelot:normalized_sha256", "")) != 64:
     raise AssertionError("CycloneDX scan provenance is missing")
 call("GET", f"/api/v1/scan-requests/{started_id}/sbom", None, expected=(401,))
 print("CycloneDX SBOM export verified")
 
 # SPDX 2.3 export is equally deterministic, exposes NOASSERTION rather than fabricated
-# license/copyright claims, and serves X-Hexu-SBOM-Schema: SPDX-2.3.
+# license/copyright claims, and serves X-Parcelot-SBOM-Schema: SPDX-2.3.
 spdx_req = request.Request(
     BASE + f"/api/v1/scan-requests/{started_id}/sbom?format=spdx",
     headers={"Authorization": "Bearer " + operator},
     method="GET",
 )
 with request.urlopen(spdx_req, timeout=10) as spdx_resp:
-    if spdx_resp.headers.get("X-Hexu-SBOM-Schema") != "SPDX-2.3":
+    if spdx_resp.headers.get("X-Parcelot-SBOM-Schema") != "SPDX-2.3":
         raise AssertionError("missing SPDX-2.3 schema header")
     spdx_first = spdx_resp.read()
 _, spdx_second = call("GET", f"/api/v1/scan-requests/{started_id}/sbom?format=spdx", operator, headers={"X-Raw": "1"})

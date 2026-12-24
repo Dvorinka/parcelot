@@ -91,7 +91,7 @@ func apiErrorCode(t *testing.T, rec *httptest.ResponseRecorder) string {
 
 func TestAPIAuthSessionTokenScopesIsolationAndCSRF(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	userA := seedAuthOrgUser(t, st, ctx, password)
 	userB := seedAuthOrgUser(t, st, ctx, password)
 
@@ -189,7 +189,7 @@ func TestAPIAuthSessionTokenScopesIsolationAndCSRF(t *testing.T) {
 	prodSrv := New(&config.Config{
 		Env:            "production",
 		SessionTTL:     time.Hour,
-		AllowedOrigins: []string{"https://hexu.example"},
+		AllowedOrigins: []string{"https://parcelot.example"},
 	}, st, nil, zap.NewNop(), nil)
 	if rec := doJSONRequest(prodSrv, http.MethodPost, "/api/v1/auth/logout", nil, map[string]string{
 		"Origin": "https://evil.example",
@@ -200,7 +200,7 @@ func TestAPIAuthSessionTokenScopesIsolationAndCSRF(t *testing.T) {
 		t.Fatalf("production missing Origin status=%d body=%s, want 403 csrf", rec.Code, rec.Body.String())
 	}
 	if rec := doJSONRequest(prodSrv, http.MethodPost, "/api/v1/auth/logout", nil, map[string]string{
-		"Origin": "https://hexu.example",
+		"Origin": "https://parcelot.example",
 	}, sessCookie); rec.Code != http.StatusNoContent {
 		t.Fatalf("production allowed Origin logout status = %d, want 204; body=%s", rec.Code, rec.Body.String())
 	}

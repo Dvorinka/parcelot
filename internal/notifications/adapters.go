@@ -222,13 +222,13 @@ func BuildPagerDutyPayload(eventType, severity string, scan *ScanContext, destin
 
 func adapterCustomDetails(eventType, severity string, scan *ScanContext, destinationName string, occurredAt time.Time, detail string) map[string]any {
 	out := map[string]any{
-		"hexu_event":    eventType,
-		"severity":      severity,
-		"detail":        detail,
-		"destination":   destinationName,
-		"occurred_at":   occurredAt.UTC().Format(time.RFC3339),
-		"delivery_mode": "at-least-once",
-		"specversion":   "hexu.notification.v1",
+		"parcelot_event": eventType,
+		"severity":       severity,
+		"detail":         detail,
+		"destination":    destinationName,
+		"occurred_at":    occurredAt.UTC().Format(time.RFC3339),
+		"delivery_mode":  "at-least-once",
+		"specversion":    "parcelot.notification.v1",
 	}
 	if scan != nil {
 		out["project_id"] = scan.ProjectID.String()
@@ -325,14 +325,14 @@ func buildAdapterPayload(mode, eventType, severity string, scan *ScanContext, de
 		}
 		labels := []string{"parcelot", eventType}
 		return json.Marshal(map[string]any{
-			"title":       title,
-			"description": detail,
-			"summary":     detail,
-			"priority":    linearPriority(severity),
-			"labels":      labels,
-			"hexu_event":  eventType,
-			"severity":    severity,
-			"project":     project,
+			"title":          title,
+			"description":    detail,
+			"summary":        detail,
+			"priority":       linearPriority(severity),
+			"labels":         labels,
+			"parcelot_event": eventType,
+			"severity":       severity,
+			"project":        project,
 		})
 	case ModeJira:
 		project := ""
@@ -353,9 +353,9 @@ func buildAdapterPayload(mode, eventType, severity string, scan *ScanContext, de
 				},
 				"labels": labels,
 			},
-			"hexu_event": eventType,
-			"severity":   severity,
-			"project":    project,
+			"parcelot_event": eventType,
+			"severity":       severity,
+			"project":        project,
 		})
 	default:
 		return nil, fmt.Errorf("unsupported payload mode %q", mode)

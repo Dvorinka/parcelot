@@ -72,7 +72,7 @@ test.describe("upgrade confidence facts", () => {
 			test(`${theme} at ${width}px renders facts on board and updates inbox`, async ({ page }) => {
 				await login(page);
 				await page.setViewportSize({ width, height: width > 800 ? 900 : 844 });
-				await page.addInitScript((t) => localStorage.setItem("hexu-theme", t), theme);
+				await page.addInitScript((t) => localStorage.setItem("parcelot-theme", t), theme);
 				const errors: string[] = [];
 				page.on("pageerror", (err) => errors.push(err.message));
 
@@ -119,7 +119,7 @@ test.describe("upgrade confidence facts", () => {
 									idempotency_key: "e2e-confidence-facts",
 									plan_digest: "d".repeat(64),
 									plan_payload: {
-										schema: "hexu.update.plan.v1",
+										schema: "parcelot.update.plan.v1",
 										candidates: [
 											{
 												package_name: "express",

@@ -47,13 +47,13 @@ func seedSucceededScanEvidence(t *testing.T, st *Store, ctx context.Context, org
 		},
 		NormalizedOutput: &scancontract.ArtifactRef{
 			Kind: scancontract.ArtifactNormalizedOutput, Storage: "control-plane",
-			Key: artifacts.RunKeyPrefix(orgID, run.ID) + "normalized.json", SHA256: normSHA, SizeBytes: 64, MediaType: "application/json", Schema: "hexu.scan.normalized.v1",
+			Key: artifacts.RunKeyPrefix(orgID, run.ID) + "normalized.json", SHA256: normSHA, SizeBytes: 64, MediaType: "application/json", Schema: "parcelot.scan.normalized.v1",
 		},
 		Summary: scancontract.ScanSummary{PackageCount: 1, FindingCount: len(findings)},
 	}
 	ev := &ScanEvidenceInput{
 		ScanType:         string(scancontract.ScanDependencyVulnerabilities),
-		Schema:           "hexu.scan.normalized.v1",
+		Schema:           "parcelot.scan.normalized.v1",
 		NormalizedSHA256: normSHA,
 		Packages: []ScanPackage{
 			{Ecosystem: "golang", Name: "example.com/mod", Version: "v1.0.0", PURL: "pkg:golang/example.com/mod@v1.0.0", SourcePath: "go.mod", SourceType: "lockfile", DependencyGroups: []string{}},
@@ -324,7 +324,7 @@ func TestIntelligenceMirrorReplaceAndDeterministicMatching(t *testing.T) {
 		OrgID: orgID, Key: "osv", Name: "OSV Vulnerability Database",
 		UpstreamURL: "https://example.invalid/osv.zip", License: "CC-BY-4.0",
 		Attribution: "OSV.dev", RedistributionClass: "attribution",
-		Transformer: "hexu-intel-osv", NormalizationVersion: 1,
+		Transformer: "parcelot-intel-osv", NormalizationVersion: 1,
 	})
 	if err != nil {
 		t.Fatalf("EnsureIntelligenceSource osv: %v", err)
@@ -551,7 +551,7 @@ func TestPortfolioReportAndFindingIntelligence(t *testing.T) {
 		AssessedFindings:     1,
 		ActiveAssessments:    1,
 	}
-	if portfolio.Schema != "hexu.report.portfolio.v1" || portfolio.Summary != wantSummary {
+	if portfolio.Schema != "parcelot.report.portfolio.v1" || portfolio.Summary != wantSummary {
 		t.Fatalf("PortfolioReport summary = %+v (schema=%s), want %+v", portfolio.Summary, portfolio.Schema, wantSummary)
 	}
 	if len(portfolio.Projects) != 2 || portfolio.Projects[0].ProjectID != projScanned.ID || !portfolio.Projects[0].Scanned || portfolio.Projects[1].ProjectID != projUnscanned.ID || portfolio.Projects[1].Scanned {

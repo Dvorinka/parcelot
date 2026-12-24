@@ -260,7 +260,7 @@ func ScanSecrets(root string, cfg Config) ([]Observation, []string, error) {
 			currentOffset := lineOffset
 			lineOffset += int64(len(rawLine)) + 1
 
-			if strings.Contains(line, "hexu:ignore") {
+			if strings.Contains(line, "parcelot:ignore") {
 				continue
 			}
 			for _, rule := range secretRules {

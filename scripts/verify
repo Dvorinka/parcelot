@@ -72,13 +72,13 @@ echo '== backend build =='
 if command -v just >/dev/null 2>&1; then
   just backend-build
 else
-  GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" go build -o bin/hexu-api ./cmd/hexu-api
-  GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" go build -o bin/hexu ./cmd/hexu
-  GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" go build -o bin/hexu-scan-worker ./cmd/hexu-scan-worker
-  GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" go build -o bin/hexu-update-worker ./cmd/hexu-update-worker
-  GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" go build -o bin/hexu-agent-worker ./cmd/hexu-agent-worker
-  GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" go build -o bin/hexu-sandbox ./cmd/hexu-sandbox
-  GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" go build -o bin/hexu-mcp ./cmd/hexu-mcp
+  GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" go build -o bin/parcelot-api ./cmd/parcelot-api
+  GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" go build -o bin/parcelot ./cmd/parcelot
+  GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" go build -o bin/parcelot-scan-worker ./cmd/parcelot-scan-worker
+  GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" go build -o bin/parcelot-update-worker ./cmd/parcelot-update-worker
+  GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" go build -o bin/parcelot-agent-worker ./cmd/parcelot-agent-worker
+  GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" go build -o bin/parcelot-sandbox ./cmd/parcelot-sandbox
+  GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" go build -o bin/parcelot-mcp ./cmd/parcelot-mcp
 fi
 
 echo '== frontend typecheck, lint, build =='
@@ -101,7 +101,7 @@ fi
 echo '== sandbox isolation probes =='
 osv_scanner="$(scripts/ensure-osv-scanner)"
 probe_log=".cache/sandbox-probes.log"
-HEXU_TEST_SANDBOX=1 HEXU_TEST_SANDBOX_NETWORK=1 GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" \
+PARCELOT_TEST_SANDBOX=1 PARCELOT_TEST_SANDBOX_NETWORK=1 GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" \
   go test -v -count=1 -run 'TestSandbox' ./internal/scanworker 2>&1 | tee "$probe_log"
 if grep -q -- '--- SKIP' "$probe_log"; then
   echo 'runtime verification failed: a sandbox probe was skipped' >&2
@@ -130,9 +130,9 @@ trivy_db="$(scripts/ensure-trivy-db 2>.cache/ensure-trivy-db.log)" || {
 docker compose -f deployments/docker-compose.yml up -d --wait --wait-timeout 90 postgres >/dev/null
 postgres_ready=''
 for _ in $(seq 1 60); do
-  if docker exec hexu-postgres psql -U hexu -d hexu -Atc 'select 1' >/dev/null 2>&1; then
+  if docker exec parcelot-postgres psql -U parcelot -d parcelot -Atc 'select 1' >/dev/null 2>&1; then
     sleep 2
-    if docker exec hexu-postgres psql -U hexu -d hexu -Atc 'select 1' >/dev/null 2>&1; then
+    if docker exec parcelot-postgres psql -U parcelot -d parcelot -Atc 'select 1' >/dev/null 2>&1; then
       postgres_ready=1
       break
     fi
@@ -140,27 +140,27 @@ for _ in $(seq 1 60); do
   sleep 1
 done
 if [ -z "$postgres_ready" ]; then
-  echo 'PostgreSQL did not become ready in hexu-postgres; last log lines:' >&2
-  docker logs hexu-postgres >&2 || true
+  echo 'PostgreSQL did not become ready in parcelot-postgres; last log lines:' >&2
+  docker logs parcelot-postgres >&2 || true
   exit 1
 fi
 
 echo '== PostgreSQL-backed store tests =='
-# `just backend-dbtest` always uses hexu_dbtest, so a DATABASE_URL_TEST set
+# `just backend-dbtest` always uses parcelot_dbtest, so a DATABASE_URL_TEST set
 # by the caller skips it.
 if [ -z "${DATABASE_URL_TEST:-}" ] && command -v just >/dev/null 2>&1; then
   just backend-dbtest
 else
   if [ -z "${DATABASE_URL_TEST:-}" ]; then
-    docker exec hexu-postgres sh -lc "psql -U hexu -d postgres -Atc \"select 1 from pg_database where datname='hexu_dbtest'\" | grep -q 1 || createdb -U hexu hexu_dbtest"
-    DATABASE_URL_TEST="postgres://hexu:hexu@localhost:15432/hexu_dbtest?sslmode=disable"
+    docker exec parcelot-postgres sh -lc "psql -U parcelot -d postgres -Atc \"select 1 from pg_database where datname='parcelot_dbtest'\" | grep -q 1 || createdb -U parcelot parcelot_dbtest"
+    DATABASE_URL_TEST="postgres://parcelot:parcelot@localhost:15432/parcelot_dbtest?sslmode=disable"
   fi
   # Both packages share one database; -p 1 keeps them from racing.
   GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" DATABASE_URL_TEST="$DATABASE_URL_TEST" \
     go test -race -tags=dbtest -p 1 ./internal/store ./internal/api -count=1
 fi
 
-port="${HEXU_SMOKE_PORT:-}"
+port="${PARCELOT_SMOKE_PORT:-}"
 if [ -z "$port" ]; then
   port="$(python3 - <<'PY'
 import socket
@@ -171,7 +171,7 @@ s.close()
 PY
 )"
 fi
-log=".cache/hexu-api-smoke.log"
+log=".cache/parcelot-api-smoke.log"
 intel_port_file="$PWD/.cache/intel-fixture-port"
 rm -f "$intel_port_file"
 python3 scripts/intel_fixture_server.py --port-file "$intel_port_file" >.cache/intel-fixture.log 2>&1 &
@@ -180,26 +180,26 @@ for _ in $(seq 1 40); do [ -s "$intel_port_file" ] && break; sleep 0.1; done
 if [ ! -s "$intel_port_file" ]; then echo 'intelligence fixture server did not start' >&2; exit 1; fi
 intel_port="$(cat "$intel_port_file")"
 artifact_dir="$(mktemp -d "$PWD/.cache/scan-artifact-verify.XXXXXX")"
-HEXU_ENV=development \
-HEXU_HTTP_ADDR="127.0.0.1:$port" \
-HEXU_DATABASE_URL="${HEXU_DATABASE_URL:-postgres://hexu:hexu@localhost:15432/hexu?sslmode=disable}" \
-HEXU_ARTIFACT_DIR="$artifact_dir" \
-HEXU_INTEL_KEV_URL="http://127.0.0.1:$intel_port/kev.json" \
-HEXU_INTEL_EPSS_URL="http://127.0.0.1:$intel_port/epss.csv.gz" \
-HEXU_INTEL_OSV_URL="http://127.0.0.1:$intel_port/osv.zip" \
-HEXU_INTEL_GHSA_URL="http://127.0.0.1:$intel_port/ghsa.json" \
-HEXU_INTEL_NVD_URL="http://127.0.0.1:$intel_port/nvd.json" \
-HEXU_INTEL_RUSTSEC_URL="http://127.0.0.1:$intel_port/rustsec.zip" \
-HEXU_INTEL_GOVULNDB_URL="http://127.0.0.1:$intel_port/govulndb.zip" \
-HEXU_INTEL_OPENSSF_MALICIOUS_URL="http://127.0.0.1:$intel_port/openssf-malicious.zip" \
-HEXU_INTEL_PYPA_URL="http://127.0.0.1:$intel_port/pypa.zip" \
-HEXU_INTEL_RESEARCH_URL="http://127.0.0.1:$intel_port/research.json" \
-OTEL_SERVICE_NAME=hexu-api \
+PARCELOT_ENV=development \
+PARCELOT_HTTP_ADDR="127.0.0.1:$port" \
+PARCELOT_DATABASE_URL="${PARCELOT_DATABASE_URL:-postgres://parcelot:parcelot@localhost:15432/parcelot?sslmode=disable}" \
+PARCELOT_ARTIFACT_DIR="$artifact_dir" \
+PARCELOT_INTEL_KEV_URL="http://127.0.0.1:$intel_port/kev.json" \
+PARCELOT_INTEL_EPSS_URL="http://127.0.0.1:$intel_port/epss.csv.gz" \
+PARCELOT_INTEL_OSV_URL="http://127.0.0.1:$intel_port/osv.zip" \
+PARCELOT_INTEL_GHSA_URL="http://127.0.0.1:$intel_port/ghsa.json" \
+PARCELOT_INTEL_NVD_URL="http://127.0.0.1:$intel_port/nvd.json" \
+PARCELOT_INTEL_RUSTSEC_URL="http://127.0.0.1:$intel_port/rustsec.zip" \
+PARCELOT_INTEL_GOVULNDB_URL="http://127.0.0.1:$intel_port/govulndb.zip" \
+PARCELOT_INTEL_OPENSSF_MALICIOUS_URL="http://127.0.0.1:$intel_port/openssf-malicious.zip" \
+PARCELOT_INTEL_PYPA_URL="http://127.0.0.1:$intel_port/pypa.zip" \
+PARCELOT_INTEL_RESEARCH_URL="http://127.0.0.1:$intel_port/research.json" \
+OTEL_SERVICE_NAME=parcelot-api \
 OTEL_EXPORTER_OTLP_ENDPOINT="http://127.0.0.1:$intel_port" \
 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
 OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer%20verify-otel-key" \
-HEXU_OTEL_FLUSH_INTERVAL=1s \
-./bin/hexu-api >"$log" 2>&1 &
+PARCELOT_OTEL_FLUSH_INTERVAL=1s \
+./bin/parcelot-api >"$log" 2>&1 &
 pid=$!
 cleanup() {
   kill "$pid" 2>/dev/null || true
@@ -219,24 +219,24 @@ for _ in $(seq 1 60); do
   sleep 0.5
 done
 if [ -z "$ready" ]; then
-  echo 'hexu-api did not become ready; last log lines:' >&2
+  echo 'parcelot-api did not become ready; last log lines:' >&2
   tail -80 "$log" >&2 || true
   exit 1
 fi
 curl -fsS "http://127.0.0.1:$port/healthz" | grep -q '"ok":true'
 curl -fsS "http://127.0.0.1:$port/api/v1/meta" | grep -q '"name":"Parcelot"'
-HEXU_VERIFY_API_URL="http://127.0.0.1:$port" HEXU_VERIFY_ARTIFACT_DIR="$artifact_dir" HEXU_VERIFY_OSV_SCANNER="$osv_scanner" HEXU_VERIFY_SYFT="$syft" HEXU_VERIFY_GRYPE="$grype" HEXU_VERIFY_GRYPE_DB_DIR="$grype_db" HEXU_VERIFY_TRIVY="$trivy" HEXU_VERIFY_TRIVY_DB_DIR="$trivy_db" python3 scripts/verify_scan_artifacts.py
-HEXU_VERIFY_API_URL="http://127.0.0.1:$port" python3 scripts/verify_finding_assessments.py
-HEXU_VERIFY_API_URL="http://127.0.0.1:$port" python3 scripts/verify_intelligence.py
-HEXU_VERIFY_API_URL="http://127.0.0.1:$port" python3 scripts/verify_notifications.py
-HEXU_VERIFY_API_URL="http://127.0.0.1:$port" python3 scripts/verify_providers.py
-HEXU_VERIFY_API_URL="http://127.0.0.1:$port" HEXU_VERIFY_UPDATE_WORKER="$PWD/bin/hexu-update-worker" python3 scripts/verify_updates.py
-HEXU_VERIFY_API_URL="http://127.0.0.1:$port" python3 scripts/verify_remediation.py
-HEXU_VERIFY_API_URL="http://127.0.0.1:$port" python3 scripts/verify_teams.py
-HEXU_VERIFY_API_URL="http://127.0.0.1:$port" HEXU_VERIFY_OTEL_PORT="$intel_port" python3 scripts/verify_observability.py
-HEXU_VERIFY_API_URL="http://127.0.0.1:$port" HEXU_VERIFY_AGENT_WORKER="$PWD/bin/hexu-agent-worker" HEXU_VERIFY_MCP="$PWD/bin/hexu-mcp" python3 scripts/verify_agents.py
-HEXU_VERIFY_API_BIN="$PWD/bin/hexu-api" python3 scripts/verify_object_store.py
-HEXU_VERIFY_API_URL="http://127.0.0.1:$port" HEXU_VERIFY_TRIVY="$trivy" HEXU_VERIFY_TRIVY_DB_DIR="$trivy_db" python3 scripts/verify_full_repo_scan.py
-HEXU_VERIFY_API_URL="http://127.0.0.1:$port" HEXU_VERIFY_MCP="$PWD/bin/hexu-mcp" python3 scripts/verify_ha_scheduling.py
-HEXU_VERIFY_API_URL="http://127.0.0.1:$port" HEXU_VERIFY_CLI="$PWD/bin/hexu" python3 scripts/verify_ci_cli.py
+PARCELOT_VERIFY_API_URL="http://127.0.0.1:$port" PARCELOT_VERIFY_ARTIFACT_DIR="$artifact_dir" PARCELOT_VERIFY_OSV_SCANNER="$osv_scanner" PARCELOT_VERIFY_SYFT="$syft" PARCELOT_VERIFY_GRYPE="$grype" PARCELOT_VERIFY_GRYPE_DB_DIR="$grype_db" PARCELOT_VERIFY_TRIVY="$trivy" PARCELOT_VERIFY_TRIVY_DB_DIR="$trivy_db" python3 scripts/verify_scan_artifacts.py
+PARCELOT_VERIFY_API_URL="http://127.0.0.1:$port" python3 scripts/verify_finding_assessments.py
+PARCELOT_VERIFY_API_URL="http://127.0.0.1:$port" python3 scripts/verify_intelligence.py
+PARCELOT_VERIFY_API_URL="http://127.0.0.1:$port" python3 scripts/verify_notifications.py
+PARCELOT_VERIFY_API_URL="http://127.0.0.1:$port" python3 scripts/verify_providers.py
+PARCELOT_VERIFY_API_URL="http://127.0.0.1:$port" PARCELOT_VERIFY_UPDATE_WORKER="$PWD/bin/parcelot-update-worker" python3 scripts/verify_updates.py
+PARCELOT_VERIFY_API_URL="http://127.0.0.1:$port" python3 scripts/verify_remediation.py
+PARCELOT_VERIFY_API_URL="http://127.0.0.1:$port" python3 scripts/verify_teams.py
+PARCELOT_VERIFY_API_URL="http://127.0.0.1:$port" PARCELOT_VERIFY_OTEL_PORT="$intel_port" python3 scripts/verify_observability.py
+PARCELOT_VERIFY_API_URL="http://127.0.0.1:$port" PARCELOT_VERIFY_AGENT_WORKER="$PWD/bin/parcelot-agent-worker" PARCELOT_VERIFY_MCP="$PWD/bin/parcelot-mcp" python3 scripts/verify_agents.py
+PARCELOT_VERIFY_API_BIN="$PWD/bin/parcelot-api" python3 scripts/verify_object_store.py
+PARCELOT_VERIFY_API_URL="http://127.0.0.1:$port" PARCELOT_VERIFY_TRIVY="$trivy" PARCELOT_VERIFY_TRIVY_DB_DIR="$trivy_db" python3 scripts/verify_full_repo_scan.py
+PARCELOT_VERIFY_API_URL="http://127.0.0.1:$port" PARCELOT_VERIFY_MCP="$PWD/bin/parcelot-mcp" python3 scripts/verify_ha_scheduling.py
+PARCELOT_VERIFY_API_URL="http://127.0.0.1:$port" PARCELOT_VERIFY_CLI="$PWD/bin/parcelot" python3 scripts/verify_ci_cli.py
 echo "runtime smoke passed on port $port"

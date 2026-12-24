@@ -23,12 +23,11 @@ import (
 )
 
 const (
-	scanWorkerTokenPrefix       = "parcelot_scanworker_"
-	legacyScanWorkerTokenPrefix = "hexu_scanworker_"
+	scanWorkerTokenPrefix = "parcelot_scanworker_"
 )
 
 func hasScanWorkerTokenPrefix(token string) bool {
-	return strings.HasPrefix(token, scanWorkerTokenPrefix) || strings.HasPrefix(token, legacyScanWorkerTokenPrefix)
+	return strings.HasPrefix(token, scanWorkerTokenPrefix)
 }
 
 type createScanWorkerRequest struct {
@@ -394,12 +393,12 @@ func (s *Server) downloadScanSBOM(c *gin.Context) {
 	)
 	if format == "spdx" {
 		document, err = sbom.SPDX(evidence, request, packages)
-		filename = "hexu-scan-" + id.String() + ".spdx.json"
+		filename = "parcelot-scan-" + id.String() + ".spdx.json"
 		contentType = "application/spdx+json"
 		schema = "SPDX-2.3"
 	} else {
 		document, err = sbom.CycloneDX(evidence, request, packages)
-		filename = "hexu-scan-" + id.String() + ".cdx.json"
+		filename = "parcelot-scan-" + id.String() + ".cdx.json"
 		contentType = "application/vnd.cyclonedx+json"
 		schema = "CycloneDX-1.6"
 	}
@@ -409,7 +408,7 @@ func (s *Server) downloadScanSBOM(c *gin.Context) {
 	}
 	c.Header("Content-Type", contentType)
 	c.Header("Content-Disposition", "attachment; filename="+strconv.Quote(filename))
-	c.Header("X-Hexu-SBOM-Schema", schema)
+	c.Header("X-Parcelot-SBOM-Schema", schema)
 	c.Data(http.StatusOK, contentType, document)
 }
 
@@ -447,7 +446,7 @@ func (s *Server) cancelScanRequest(c *gin.Context) {
 }
 
 func currentScanWorker(c *gin.Context) (store.ScanWorker, bool) {
-	v, ok := c.Get("hexu.scan_worker")
+	v, ok := c.Get("parcelot.scan_worker")
 	if !ok {
 		return store.ScanWorker{}, false
 	}
@@ -475,7 +474,7 @@ func (s *Server) requireScanWorker() gin.HandlerFunc {
 			fail(c, http.StatusForbidden, "worker_disabled", "scan worker is disabled")
 			return
 		}
-		c.Set("hexu.scan_worker", worker)
+		c.Set("parcelot.scan_worker", worker)
 		c.Next()
 	}
 }
@@ -676,8 +675,8 @@ func (s *Server) materializeScanSnapshot(c *gin.Context) {
 	digest := sha256.Sum256(archive)
 	c.Header("Content-Type", "application/x-tar")
 	c.Header("Content-Length", strconv.Itoa(len(archive)))
-	c.Header("X-Hexu-Materialization-Files", strconv.Itoa(len(files)))
-	c.Header("X-Hexu-Materialization-SHA256", hex.EncodeToString(digest[:]))
+	c.Header("X-Parcelot-Materialization-Files", strconv.Itoa(len(files)))
+	c.Header("X-Parcelot-Materialization-SHA256", hex.EncodeToString(digest[:]))
 	c.Data(http.StatusOK, "application/x-tar", archive)
 }
 
@@ -733,19 +732,19 @@ func (s *Server) uploadScanArtifact(c *gin.Context) {
 		fail(c, http.StatusServiceUnavailable, "artifact_storage_unavailable", "control-plane artifact storage is not configured")
 		return
 	}
-	size, err := strconv.ParseInt(c.GetHeader("X-Hexu-Artifact-Size-Bytes"), 10, 64)
+	size, err := strconv.ParseInt(c.GetHeader("X-Parcelot-Artifact-Size-Bytes"), 10, 64)
 	if err != nil {
-		fail(c, http.StatusBadRequest, "invalid_artifact", "X-Hexu-Artifact-Size-Bytes must be an integer")
+		fail(c, http.StatusBadRequest, "invalid_artifact", "X-Parcelot-Artifact-Size-Bytes must be an integer")
 		return
 	}
-	storage := strings.TrimSpace(c.GetHeader("X-Hexu-Artifact-Storage"))
+	storage := strings.TrimSpace(c.GetHeader("X-Parcelot-Artifact-Storage"))
 	if storage == "" {
 		storage = s.Artifacts.DefaultStorage()
 	}
 	ref := scancontract.ArtifactRef{
-		Kind: scancontract.ArtifactKind(c.GetHeader("X-Hexu-Artifact-Kind")), Storage: storage,
-		Key: c.GetHeader("X-Hexu-Artifact-Key"), SHA256: c.GetHeader("X-Hexu-Artifact-SHA256"),
-		SizeBytes: size, MediaType: c.GetHeader("Content-Type"), Schema: c.GetHeader("X-Hexu-Artifact-Schema"),
+		Kind: scancontract.ArtifactKind(c.GetHeader("X-Parcelot-Artifact-Kind")), Storage: storage,
+		Key: c.GetHeader("X-Parcelot-Artifact-Key"), SHA256: c.GetHeader("X-Parcelot-Artifact-SHA256"),
+		SizeBytes: size, MediaType: c.GetHeader("Content-Type"), Schema: c.GetHeader("X-Parcelot-Artifact-Schema"),
 	}
 	if err := scancontract.ValidateArtifactRef(ref, "artifact"); err != nil {
 		fail(c, http.StatusBadRequest, "invalid_artifact", err.Error())

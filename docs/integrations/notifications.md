@@ -4,7 +4,7 @@ Parcelot sends terminal scan events (`scan.succeeded`, `scan.failed`), test
 events (`notification.test`), and event-alert events (`intel.kev_matched`,
 `intel.malicious_detected`, `risk_acceptance.expiring`, `policy.sla_breached`,
 `digest.summary`; migration `0047`) to notification destinations. Delivery is
-**at-least-once**: receivers should deduplicate on the `X-Hexu-Delivery`
+**at-least-once**: receivers should deduplicate on the `X-Parcelot-Delivery`
 header. Implementation: `internal/notifications` +
 `internal/api/handlers_notifications.go`; destinations/rules API under
 `/api/v1/notifications/*` (writes require an admin-scoped credential).
@@ -70,8 +70,8 @@ before and after DNS resolution:
 
 ## Signed JSON (`generic`)
 
-Headers: `X-Hexu-Event`, `X-Hexu-Delivery`, `X-Hexu-Timestamp`,
-`X-Hexu-Body-SHA256`, `X-Hexu-Signature: v1=<hex>`.
+Headers: `X-Parcelot-Event`, `X-Parcelot-Delivery`, `X-Parcelot-Timestamp`,
+`X-Parcelot-Body-SHA256`, `X-Parcelot-Signature: v1=<hex>`.
 
     message   = "v1\n" + unix_timestamp + "\n" + sha256_hex(body) + "\n" + body
     signature = hex(HMAC_SHA256(signing_secret, message))

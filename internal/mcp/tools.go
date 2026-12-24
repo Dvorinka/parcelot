@@ -204,67 +204,67 @@ func artifactMetadata(object map[string]any) (map[string]any, error) {
 func tools() []toolDefinition {
 	return []toolDefinition{
 		{
-			name: "hexu_overview", title: "Parcelot overview",
+			name: "parcelot_overview", title: "Parcelot overview",
 			description: "Read organization overview counts from Parcelot.",
 			endpoint:    endpointOnly("/api/v1/overview"), transform: noTransform,
 			summarize: fixedSummary("Parcelot overview returned."),
 		},
 		{
-			name: "hexu_list_projects", title: "List Parcelot projects",
+			name: "parcelot_list_projects", title: "List Parcelot projects",
 			description: "List projects visible to the configured Parcelot API token.",
 			endpoint:    endpointOnly("/api/v1/projects"), transform: noTransform,
 			summarize: listSummary("projects", "project"),
 		},
 		{
-			name: "hexu_get_project_inventory", title: "Get project inventory",
+			name: "parcelot_get_project_inventory", title: "Get project inventory",
 			description: "Read a project's latest repository inventory, manifest ingestion evidence, and one bounded page of normalized dependencies.",
 			arguments:   idAndPageArguments("project_id", "Project UUID."), endpoint: pagedEndpoint("/api/v1/projects/%s/inventory", "project_id"), transform: noTransform,
 			summarize: inventorySummary,
 		},
 		{
-			name: "hexu_list_jobs", title: "List Parcelot jobs",
+			name: "parcelot_list_jobs", title: "List Parcelot jobs",
 			description: "List recent control-plane jobs with a bounded limit.",
 			arguments:   []argumentSpec{limitArgument(maxListLimit, defaultListLimit)}, endpoint: limitEndpoint("/api/v1/jobs"), transform: noTransform,
 			summarize: listSummary("jobs", "job"),
 		},
 		{
-			name: "hexu_get_job", title: "Get Parcelot job",
+			name: "parcelot_get_job", title: "Get Parcelot job",
 			description: "Read one control-plane job by UUID.",
 			arguments:   []argumentSpec{uuidArgument("job_id", "Job UUID.")}, endpoint: uuidEndpoint("/api/v1/jobs/%s", "job_id"), transform: noTransform,
 			summarize: fixedSummary("Parcelot job returned."),
 		},
 		{
-			name: "hexu_list_scan_requests", title: "List scan requests",
+			name: "parcelot_list_scan_requests", title: "List scan requests",
 			description: "List recent scan requests with a bounded limit.",
 			arguments:   []argumentSpec{limitArgument(maxListLimit, defaultListLimit)}, endpoint: limitEndpoint("/api/v1/scan-requests"), transform: noTransform,
 			summarize: listSummary("scan_requests", "scan request"),
 		},
 		{
-			name: "hexu_get_scan_request", title: "Get scan request",
+			name: "parcelot_get_scan_request", title: "Get scan request",
 			description: "Read one scan request with artifact metadata and run attempts.",
 			arguments:   []argumentSpec{uuidArgument("scan_request_id", "Scan request UUID.")}, endpoint: uuidEndpoint("/api/v1/scan-requests/%s", "scan_request_id"), transform: noTransform,
 			summarize: fixedSummary("Parcelot scan request returned."),
 		},
 		{
-			name: "hexu_list_scan_findings", title: "List scan findings",
+			name: "parcelot_list_scan_findings", title: "List scan findings",
 			description: "Read one bounded page of persisted vulnerability findings for a scan request.",
 			arguments:   idAndPageArguments("scan_request_id", "Scan request UUID."), endpoint: pagedEndpoint("/api/v1/scan-requests/%s/findings", "scan_request_id"), transform: noTransform,
 			summarize: pageSummary("findings", "finding"),
 		},
 		{
-			name: "hexu_list_scan_packages", title: "List scan packages",
+			name: "parcelot_list_scan_packages", title: "List scan packages",
 			description: "Read one bounded page of persisted package evidence for a scan request.",
 			arguments:   idAndPageArguments("scan_request_id", "Scan request UUID."), endpoint: pagedEndpoint("/api/v1/scan-requests/%s/packages", "scan_request_id"), transform: noTransform,
 			summarize: pageSummary("packages", "package"),
 		},
 		{
-			name: "hexu_list_project_findings", title: "List project findings",
+			name: "parcelot_list_project_findings", title: "List project findings",
 			description: "Read one bounded page of findings from the project's latest successful dependency-vulnerability scan.",
 			arguments:   idAndPageArguments("project_id", "Project UUID."), endpoint: pagedEndpoint("/api/v1/projects/%s/findings", "project_id"), transform: noTransform,
 			summarize: pageSummary("findings", "finding"),
 		},
 		{
-			name: "hexu_list_portfolio_findings", title: "List portfolio findings",
+			name: "parcelot_list_portfolio_findings", title: "List portfolio findings",
 			description: "Read organization-wide latest-scan dependency findings across repositories with optional project, severity, ecosystem, source, exposure, PR, and search filters. Each finding reports its exposure: runtime, development, or unknown.",
 			arguments: append([]argumentSpec{
 				optionalUUIDArgument("project_id", "Optional project UUID filter."),
@@ -280,7 +280,7 @@ func tools() []toolDefinition {
 			summarize: pageSummary("findings", "finding"),
 		},
 		{
-			name: "hexu_list_portfolio_advisories", title: "List portfolio advisories",
+			name: "parcelot_list_portfolio_advisories", title: "List portfolio advisories",
 			description: "Read organization-wide dependency findings grouped by advisory across repositories with blast radius and open PR/issue counts.",
 			arguments: []argumentSpec{
 				optionalUUIDArgument("project_id", "Optional project UUID filter."),
@@ -299,7 +299,7 @@ func tools() []toolDefinition {
 			summarize: pageSummary("advisories", "advisory"),
 		},
 		{
-			name: "hexu_list_automation_items", title: "List GitHub automation PRs and issues",
+			name: "parcelot_list_automation_items", title: "List GitHub automation PRs and issues",
 			description: "Read Parcelot-managed GitHub security pull requests and advisory tracking issues.",
 			arguments: []argumentSpec{
 				optionalUUIDArgument("project_id", "Optional project UUID filter."),
@@ -312,25 +312,25 @@ func tools() []toolDefinition {
 			summarize: listSummary("items", "automation item"),
 		},
 		{
-			name: "hexu_get_scan_diff", title: "Get scan diff",
+			name: "parcelot_get_scan_diff", title: "Get scan diff",
 			description: "Read the persisted finding diff between a scan and the previous successful scan of the same project.",
 			arguments:   []argumentSpec{uuidArgument("scan_request_id", "Scan request UUID.")}, endpoint: uuidEndpoint("/api/v1/scan-requests/%s/diff", "scan_request_id"), transform: noTransform,
 			summarize: diffSummary,
 		},
 		{
-			name: "hexu_list_scan_artifacts", title: "List scan artifacts",
+			name: "parcelot_list_scan_artifacts", title: "List scan artifacts",
 			description: "Read metadata for artifacts belonging to a scan request. Artifact bytes are not exposed through MCP.",
 			arguments:   []argumentSpec{uuidArgument("scan_request_id", "Scan request UUID.")}, endpoint: uuidEndpoint("/api/v1/scan-requests/%s", "scan_request_id"), transform: artifactMetadata,
 			summarize: listSummary("artifacts", "artifact"),
 		},
 		{
-			name: "hexu_list_intelligence_sources", title: "List intelligence sources",
+			name: "parcelot_list_intelligence_sources", title: "List intelligence sources",
 			description: "Read license, provenance, synchronization state, and redistribution posture for customer-local intelligence mirrors.",
 			endpoint:    endpointOnly("/api/v1/intelligence/sources"), transform: noTransform,
 			summarize: listSummary("sources", "intelligence source"),
 		},
 		{
-			name: "hexu_list_intelligence_items", title: "List intelligence feed items",
+			name: "parcelot_list_intelligence_items", title: "List intelligence feed items",
 			description: "Browse mirrored upstream vulnerability advisories, KEV entries, malware alerts, and EPSS records with source provenance and repository impact.",
 			arguments: []argumentSpec{
 				{name: "source", description: "Optional intelligence mirror key (cisa-kev, ghsa, nvd, rustsec, govulndb, openssf-malicious, pypa, first-epss, osv, community-research).", kind: stringArgument},
@@ -346,7 +346,7 @@ func tools() []toolDefinition {
 			summarize: pageSummary("items", "intelligence item"),
 		},
 		{
-			name: "hexu_list_intelligence_matches", title: "List intelligence matches",
+			name: "parcelot_list_intelligence_matches", title: "List intelligence matches",
 			description: "Read one bounded page of deterministic latest-scan KEV/EPSS matches with optional project, signal, mirror source, ecosystem, and sort filters.",
 			arguments: append([]argumentSpec{
 				optionalUUIDArgument("project_id", "Optional project UUID filter."),
@@ -361,67 +361,67 @@ func tools() []toolDefinition {
 			summarize: pageSummary("matches", "intelligence match"),
 		},
 		{
-			name: "hexu_list_finding_assessments", title: "List finding assessments",
+			name: "parcelot_list_finding_assessments", title: "List finding assessments",
 			description: "Read governed VEX finding assessments for a project.",
 			arguments:   []argumentSpec{uuidArgument("project_id", "Project UUID.")}, endpoint: uuidEndpoint("/api/v1/projects/%s/finding-assessments", "project_id"), transform: noTransform,
 			summarize: listSummary("assessments", "assessment"),
 		},
 		{
-			name: "hexu_list_sboms", title: "List SBOM exports",
+			name: "parcelot_list_sboms", title: "List SBOM exports",
 			description: "Read one bounded page of persisted SBOM-exportable scan evidence records, optionally filtered by project.",
 			arguments:   []argumentSpec{optionalUUIDArgument("project_id", "Optional project UUID filter."), limitArgument(maxListLimit, defaultSBOMLimit), offsetArgument()}, endpoint: sbomsEndpoint, transform: noTransform,
 			summarize: pageSummary("sboms", "SBOM"),
 		},
 		{
-			name: "hexu_get_portfolio_report", title: "Get portfolio compliance report",
+			name: "parcelot_get_portfolio_report", title: "Get portfolio compliance report",
 			description: "Read organization-wide scan, SBOM, severity, CISA KEV, and active OpenVEX coverage across active projects.",
 			endpoint:    endpointOnly("/api/v1/reports/portfolio"), transform: noTransform,
 			summarize: portfolioSummary,
 		},
 		{
-			name: "hexu_get_project_report", title: "Get project compliance report",
+			name: "parcelot_get_project_report", title: "Get project compliance report",
 			description: "Read the compliance and evidence bundle for one project, including active OpenVEX assessments and matched intelligence.",
 			arguments:   []argumentSpec{uuidArgument("project_id", "Project UUID.")}, endpoint: projectReportEndpoint, transform: noTransform,
 			summarize: projectReportSummary,
 		},
 		{
-			name: "hexu_list_project_workspaces", title: "List project monorepo workspaces",
+			name: "parcelot_list_project_workspaces", title: "List project monorepo workspaces",
 			description: "Read normalized monorepo workspace directories from a project's latest repository snapshot along with manifest change status since the last completed update plan.",
 			arguments:   []argumentSpec{uuidArgument("project_id", "Project UUID.")}, endpoint: uuidEndpoint("/api/v1/projects/%s/workspaces", "project_id"), transform: noTransform,
 			summarize: listSummary("workspaces", "workspace"),
 		},
 		{
-			name: "hexu_list_portfolio_campaigns", title: "List portfolio update campaigns",
+			name: "parcelot_list_portfolio_campaigns", title: "List portfolio update campaigns",
 			description: "Read recent portfolio-scale incremental update planning campaigns and rolled-up request status counts.",
 			arguments:   []argumentSpec{limitArgument(100, 25)}, endpoint: limitEndpoint("/api/v1/updates/portfolio/campaigns"), transform: noTransform,
 			summarize: listSummary("campaigns", "portfolio campaign"),
 		},
 		{
-			name: "hexu_list_update_requests", title: "List update requests",
+			name: "parcelot_list_update_requests", title: "List update requests",
 			description: "Read recent Renovate update plans, approval states, and opened pull requests with an optional project filter.",
 			arguments:   []argumentSpec{optionalUUIDArgument("project_id", "Optional project UUID filter."), limitArgument(maxListLimit, defaultListLimit)}, endpoint: projectFilteredListEndpoint("/api/v1/update-requests"), transform: noTransform,
 			summarize: listSummary("update_requests", "update request"),
 		},
 		{
-			name: "hexu_get_update_schedule", title: "Get update schedule",
+			name: "parcelot_get_update_schedule", title: "Get update schedule",
 			description: "Read a project's recurring Renovate update schedule, grouping policy, and sanitized policy defaults.",
 			arguments:   []argumentSpec{uuidArgument("project_id", "Project UUID.")}, endpoint: uuidEndpoint("/api/v1/projects/%s/update-schedule", "project_id"), transform: noTransform,
 			summarize: updateScheduleSummary,
 		},
 		{
-			name: "hexu_list_credential_grants", title: "List brokered credential grants",
+			name: "parcelot_list_credential_grants", title: "List brokered credential grants",
 			description: "Read secret-free audit records of short-lived brokered repository credential grants issued to isolated workers.",
 			arguments:   []argumentSpec{optionalUUIDArgument("project_id", "Optional project UUID filter."), limitArgument(maxListLimit, defaultListLimit)}, endpoint: projectFilteredListEndpoint("/api/v1/credential-grants"), transform: noTransform,
 			summarize: listSummary("credential_grants", "credential grant"),
 		},
 		{
-			name: "hexu_get_dependency_graph", title: "Get project dependency graph",
+			name: "parcelot_get_dependency_graph", title: "Get project dependency graph",
 			description: "Read verified direct and transitive dependency graph nodes, edges, and declared SPDX license totals for a repository snapshot.",
 			arguments:   []argumentSpec{uuidArgument("project_id", "Project UUID."), optionalUUIDArgument("snapshot_id", "Optional snapshot UUID; defaults to latest snapshot.")}, endpoint: dependencyGraphEndpoint, transform: noTransform,
 			summarize: dependencyGraphSummary,
 		},
 		{
-			name: "hexu_list_remediation_plans", title: "List remediation plans",
+			name: "parcelot_list_remediation_plans", title: "List remediation plans",
 			description: "Read organization remediation plans and verification status, optionally filtered by project or lifecycle status.",
 			arguments: []argumentSpec{
 				optionalUUIDArgument("project_id", "Optional project UUID filter."),
@@ -433,19 +433,19 @@ func tools() []toolDefinition {
 			summarize: listSummary("remediation_plans", "remediation plan"),
 		},
 		{
-			name: "hexu_get_remediation_plan", title: "Get remediation plan",
+			name: "parcelot_get_remediation_plan", title: "Get remediation plan",
 			description: "Read one remediation plan together with all targeted baseline findings and verification outcomes.",
 			arguments:   []argumentSpec{uuidArgument("remediation_plan_id", "Remediation plan UUID.")}, endpoint: uuidEndpoint("/api/v1/remediation-plans/%s", "remediation_plan_id"), transform: noTransform,
 			summarize: remediationPlanSummary,
 		},
 		{
-			name: "hexu_get_severity_policy", title: "Get severity scoring policy",
+			name: "parcelot_get_severity_policy", title: "Get severity scoring policy",
 			description: "Read the organization's active EPSS thresholds, severity escalation floors, and additive scoring weights.",
 			endpoint:    endpointOnly("/api/v1/intelligence/policy"), transform: noTransform,
 			summarize: severityPolicySummary,
 		},
 		{
-			name: "hexu_list_risk_acceptances", title: "List risk acceptances",
+			name: "parcelot_list_risk_acceptances", title: "List risk acceptances",
 			description: "Read organization bulk risk-acceptance, false-positive suppression, and triage workflow requests, optionally filtered by project or status.",
 			arguments: []argumentSpec{
 				optionalUUIDArgument("project_id", "Optional project UUID filter."),
@@ -457,7 +457,7 @@ func tools() []toolDefinition {
 			summarize: listSummary("risk_acceptances", "risk acceptance request"),
 		},
 		{
-			name: "hexu_get_risk_acceptance", title: "Get risk acceptance request",
+			name: "parcelot_get_risk_acceptance", title: "Get risk acceptance request",
 			description: "Read one risk-acceptance workflow request together with its targeted baseline finding items.",
 			arguments:   []argumentSpec{uuidArgument("risk_acceptance_id", "Risk acceptance request UUID.")},
 			endpoint:    uuidEndpoint("/api/v1/risk-acceptances/%s", "risk_acceptance_id"),
@@ -465,21 +465,21 @@ func tools() []toolDefinition {
 			summarize:   riskAcceptanceSummary,
 		},
 		{
-			name: "hexu_list_org_members", title: "List organization members",
+			name: "parcelot_list_org_members", title: "List organization members",
 			description: "Read members belonging to the authenticated organization together with their organization role.",
 			endpoint:    endpointOnly("/api/v1/org/members"),
 			transform:   noTransform,
 			summarize:   listSummary("members", "organization member"),
 		},
 		{
-			name: "hexu_list_teams", title: "List teams",
+			name: "parcelot_list_teams", title: "List teams",
 			description: "Read access-control teams in the organization with live member and repository grant counts.",
 			endpoint:    endpointOnly("/api/v1/teams"),
 			transform:   noTransform,
 			summarize:   listSummary("teams", "team"),
 		},
 		{
-			name: "hexu_get_team", title: "Get team",
+			name: "parcelot_get_team", title: "Get team",
 			description: "Read one access-control team together with its assigned members and repository ACL grants.",
 			arguments:   []argumentSpec{uuidArgument("team_id", "Team UUID.")},
 			endpoint:    uuidEndpoint("/api/v1/teams/%s", "team_id"),
@@ -487,28 +487,28 @@ func tools() []toolDefinition {
 			summarize:   teamDetailSummary,
 		},
 		{
-			name: "hexu_get_observability_status", title: "Get observability status",
+			name: "parcelot_get_observability_status", title: "Get observability status",
 			description: "Read secret-free OpenTelemetry OTLP/HTTP trace export health, Prometheus scrape auth mode, and live queue/worker counts.",
 			endpoint:    endpointOnly("/api/v1/observability/status"),
 			transform:   noTransform,
 			summarize:   observabilityStatusSummary,
 		},
 		{
-			name: "hexu_get_fleet_status", title: "Get HA fleet status",
+			name: "parcelot_get_fleet_status", title: "Get HA fleet status",
 			description: "Read active control-plane scheduler leadership, worker pool slot capacity/demand, and scan worker liveness/drain status.",
 			endpoint:    endpointOnly("/api/v1/fleet/status"),
 			transform:   noTransform,
 			summarize:   fleetStatusSummary,
 		},
 		{
-			name: "hexu_list_agent_workers", title: "List remediation agent workers",
+			name: "parcelot_list_agent_workers", title: "List remediation agent workers",
 			description: "Read registered isolated remediation agent workers with phase and provider capabilities.",
 			endpoint:    endpointOnly("/api/v1/agent-workers"),
 			transform:   noTransform,
 			summarize:   listSummary("workers", "agent worker"),
 		},
 		{
-			name: "hexu_list_agent_tasks", title: "List remediation agent tasks",
+			name: "parcelot_list_agent_tasks", title: "List remediation agent tasks",
 			description: "Read organization remediation agent tasks, optionally filtered by project or lifecycle status.",
 			arguments: []argumentSpec{
 				optionalUUIDArgument("project_id", "Optional project UUID filter."),
@@ -520,7 +520,7 @@ func tools() []toolDefinition {
 			summarize: listSummary("agent_tasks", "agent task"),
 		},
 		{
-			name: "hexu_get_agent_task", title: "Get remediation agent task",
+			name: "parcelot_get_agent_task", title: "Get remediation agent task",
 			description: "Read one remediation agent task together with its proposal, execution runs, and task-scoped credential grants.",
 			arguments:   []argumentSpec{uuidArgument("agent_task_id", "Remediation agent task UUID.")},
 			endpoint:    uuidEndpoint("/api/v1/agent-tasks/%s", "agent_task_id"),
@@ -528,21 +528,21 @@ func tools() []toolDefinition {
 			summarize:   agentTaskSummary,
 		},
 		{
-			name: "hexu_get_github_app_status", title: "Get GitHub App status",
+			name: "parcelot_get_github_app_status", title: "Get GitHub App status",
 			description: "Read registered GitHub Apps, installation/webhook URLs, and GitHub connection status.",
 			endpoint:    endpointOnly("/api/v1/github-app/status"),
 			transform:   noTransform,
 			summarize:   githubAppStatusSummary,
 		},
 		{
-			name: "hexu_list_connections", title: "List provider connections",
+			name: "parcelot_list_connections", title: "List provider connections",
 			description: "Read connected GitHub, GitLab, Gitea, and Forgejo integration connections without exposing secrets.",
 			endpoint:    endpointOnly("/api/v1/connections"),
 			transform:   noTransform,
 			summarize:   listSummary("connections", "connection"),
 		},
 		{
-			name: "hexu_list_audit_events", title: "List audit events",
+			name: "parcelot_list_audit_events", title: "List audit events",
 			description: "Read governed audit events for the organization with optional action and text filters. Requires an admin/owner API token.",
 			arguments: []argumentSpec{
 				{name: "action", description: "Optional exact audit action filter.", kind: stringArgument},
@@ -555,7 +555,7 @@ func tools() []toolDefinition {
 			summarize: pageSummary("events", "audit event"),
 		},
 		{
-			name: "hexu_list_webhook_deliveries", title: "List webhook deliveries",
+			name: "parcelot_list_webhook_deliveries", title: "List webhook deliveries",
 			description: "Read recent verified webhook deliveries across GitHub, GitLab, Gitea, and Forgejo.",
 			arguments:   []argumentSpec{limitArgument(maxListLimit, defaultListLimit)},
 			endpoint:    limitEndpoint("/api/v1/webhook-deliveries"),
@@ -563,9 +563,9 @@ func tools() []toolDefinition {
 			summarize:   listSummary("deliveries", "webhook delivery"),
 		},
 		{
-			name:        "hexu_reconcile_github_app",
+			name:        "parcelot_reconcile_github_app",
 			title:       "Reconcile GitHub App installations",
-			description: "Refresh GitHub App metadata from GitHub API, adopt or update installations, and queue repository sync (requires HEXU_MCP_ENABLE_WRITE=true and admin write access).",
+			description: "Refresh GitHub App metadata from GitHub API, adopt or update installations, and queue repository sync (requires PARCELOT_MCP_ENABLE_WRITE=true and admin write access).",
 			write:       true,
 			arguments:   []argumentSpec{optionalUUIDArgument("app_id", "Optional registered GitHub App UUID filter.")},
 			postBody: func(args map[string]any) (string, map[string]any) {
@@ -579,9 +579,9 @@ func tools() []toolDefinition {
 			summarize: githubAppReconcileSummary,
 		},
 		{
-			name:        "hexu_sync_connection",
+			name:        "parcelot_sync_connection",
 			title:       "Sync provider connection",
-			description: "Enqueue repository synchronization for a GitHub, GitLab, Gitea, or Forgejo connection (requires HEXU_MCP_ENABLE_WRITE=true).",
+			description: "Enqueue repository synchronization for a GitHub, GitLab, Gitea, or Forgejo connection (requires PARCELOT_MCP_ENABLE_WRITE=true).",
 			write:       true,
 			arguments:   []argumentSpec{uuidArgument("connection_id", "Connection UUID.")},
 			postBody: func(args map[string]any) (string, map[string]any) {
@@ -591,9 +591,9 @@ func tools() []toolDefinition {
 			summarize: connectionSyncSummary,
 		},
 		{
-			name:        "hexu_queue_agent_task",
+			name:        "parcelot_queue_agent_task",
 			title:       "Queue propose-only remediation agent task",
-			description: "Enqueue an isolated propose-phase remediation agent task for human review (requires HEXU_MCP_ENABLE_WRITE=true and agent:write API scope).",
+			description: "Enqueue an isolated propose-phase remediation agent task for human review (requires PARCELOT_MCP_ENABLE_WRITE=true and agent:write API scope).",
 			write:       true,
 			arguments: []argumentSpec{
 				uuidArgument("project_id", "Target project UUID."),
@@ -631,9 +631,9 @@ func tools() []toolDefinition {
 			summarize: agentTaskSummary,
 		},
 		{
-			name:        "hexu_cancel_agent_task",
+			name:        "parcelot_cancel_agent_task",
 			title:       "Cancel remediation agent task",
-			description: "Cancel a non-terminal remediation agent task and revoke active run credentials (requires HEXU_MCP_ENABLE_WRITE=true and agent:write API scope).",
+			description: "Cancel a non-terminal remediation agent task and revoke active run credentials (requires PARCELOT_MCP_ENABLE_WRITE=true and agent:write API scope).",
 			write:       true,
 			arguments: []argumentSpec{
 				uuidArgument("agent_task_id", "Remediation agent task UUID."),
@@ -650,9 +650,9 @@ func tools() []toolDefinition {
 			summarize: agentTaskSummary,
 		},
 		{
-			name:        "hexu_quick_scan_project",
+			name:        "parcelot_quick_scan_project",
 			title:       "Quick OSV scan project",
-			description: "Enqueue a built-in server-side OSV quick scan on a project's latest persisted snapshot dependencies (requires HEXU_MCP_ENABLE_WRITE=true).",
+			description: "Enqueue a built-in server-side OSV quick scan on a project's latest persisted snapshot dependencies (requires PARCELOT_MCP_ENABLE_WRITE=true).",
 			write:       true,
 			arguments:   []argumentSpec{uuidArgument("project_id", "Target project UUID.")},
 			postBody: func(args map[string]any) (string, map[string]any) {
@@ -662,9 +662,9 @@ func tools() []toolDefinition {
 			summarize: quickScanSummary,
 		},
 		{
-			name:        "hexu_open_security_pr",
+			name:        "parcelot_open_security_pr",
 			title:       "Open GitHub security fix PR",
-			description: "Create or update an idempotent GitHub security fix PR patching one package or grouping all active packages in an ecosystem (requires HEXU_MCP_ENABLE_WRITE=true).",
+			description: "Create or update an idempotent GitHub security fix PR patching one package or grouping all active packages in an ecosystem (requires PARCELOT_MCP_ENABLE_WRITE=true).",
 			write:       true,
 			arguments: []argumentSpec{
 				uuidArgument("project_id", "Target project UUID."),
@@ -698,9 +698,9 @@ func tools() []toolDefinition {
 			summarize: automationItemActionSummary("pull request"),
 		},
 		{
-			name:        "hexu_open_security_issue",
+			name:        "parcelot_open_security_issue",
 			title:       "Open GitHub security tracking issue",
-			description: "Create or idempotently update a deduplicated GitHub tracking issue for a vulnerable package or severity digest (requires HEXU_MCP_ENABLE_WRITE=true). Refused with disclosure_confidential when the project keeps vulnerability detail out of GitHub, which is the default for public repositories.",
+			description: "Create or idempotently update a deduplicated GitHub tracking issue for a vulnerable package or severity digest (requires PARCELOT_MCP_ENABLE_WRITE=true). Refused with disclosure_confidential when the project keeps vulnerability detail out of GitHub, which is the default for public repositories.",
 			write:       true,
 			arguments: []argumentSpec{
 				uuidArgument("project_id", "Target project UUID."),

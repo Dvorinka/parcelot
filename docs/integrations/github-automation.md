@@ -29,7 +29,7 @@ When a project's policy enables automatic PRs or issues, every finished scan
 runs a reconcile:
 
 1. **Sync.** Parcelot reads each open PR and issue it manages. Merged or closed
-   PRs are recorded and their `hexu/security/` or `hexu/deps/` branch is
+   PRs are recorded and their `parcelot/security/` or `parcelot/deps/` branch is
    deleted. When the latest scan no longer contains any finding a PR or issue
    tracks, Parcelot comments, closes it, and deletes the branch.
 2. **Open PRs.** For findings at or above the policy's minimum effective
@@ -67,7 +67,7 @@ after a resolving scan.
   `POST /api/v1/jobs/cleanup`.
 
 PR comments `@parcelot rebase`, `@parcelot close`, and `@parcelot ignore`
-(legacy `@hexu ...` commands are still accepted) drive the same lifecycle
+drive the same lifecycle
 from GitHub, gated on the commenter's repository role.
 
 ## Disclosure
@@ -89,7 +89,7 @@ advisories, severities, and KEV or EPSS signals, labels include
 **Confidential** keeps that detail in Parcelot:
 
 - Fix PRs read as dependency bumps: `chore(deps): bump pkg from 1.2.3 to
-  1.2.4`, on a `hexu/deps/` branch, with a neutral commit message. The body
+  1.2.4`, on a `parcelot/deps/` branch, with a neutral commit message. The body
   lists only package versions and a sign-in link to the Parcelot project. Labels
   that mark a security fix (`security`, `kev`, `severity:*`) are dropped;
   your other labels stay.
@@ -101,11 +101,11 @@ advisories, severities, and KEV or EPSS signals, labels include
   - Parcelot PRs, open, closed, or merged, get neutral titles and bodies, and the
     security labels Parcelot adds (`security`, `vulnerability`, `kev`,
     `severity:*`) are removed.
-  - When auto PRs are on, an open PR on a `hexu/security/` branch is also
+  - When auto PRs are on, an open PR on a `parcelot/security/` branch is also
     closed and its branch deleted. The same reconcile reopens the update on a
-    `hexu/deps/` branch with a neutral commit message. With auto PRs off, the
+    `parcelot/deps/` branch with a neutral commit message. With auto PRs off, the
     PR stays open under its neutral title, and its branch name keeps the
-    `hexu/security/` prefix.
+    `parcelot/security/` prefix.
 
   If Parcelot cannot reach the repository through its GitHub App, reconcile
   reports `confidential redaction skipped` in its errors.
@@ -139,9 +139,9 @@ the policy resolves to for that repository.
 
 Agents never need a GitHub issue to learn about a finding. The MCP server and
 agent workers read findings, remediation plans, and automation records from
-the authenticated Parcelot API (`hexu_list_portfolio_findings`,
-`hexu_list_project_findings`, `hexu_get_remediation_plan`,
-`hexu_list_automation_items`). Confidential disclosure changes what Parcelot
+the authenticated Parcelot API (`parcelot_list_portfolio_findings`,
+`parcelot_list_project_findings`, `parcelot_get_remediation_plan`,
+`parcelot_list_automation_items`). Confidential disclosure changes what Parcelot
 writes to GitHub, not what an authorized agent can read.
 
 For alerts outside the console, use [notifications](notifications.md):

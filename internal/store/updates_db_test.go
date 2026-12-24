@@ -26,7 +26,7 @@ func TestUpdateOrchestrationLifecycleAndApprovalGates(t *testing.T) {
 		OrgID:        orgID,
 		Name:         "renovate-worker-" + uuid.NewString()[:8],
 		TokenHash:    hex.EncodeToString(hashRaw[:]),
-		TokenPrefix:  "hexu_upd",
+		TokenPrefix:  "parcelot_upd",
 		Capabilities: json.RawMessage(`{"phases":["plan","apply"]}`),
 		RegisteredBy: &userID,
 	})
@@ -188,7 +188,7 @@ func TestUpdateGroupingAndScheduleLifecycle(t *testing.T) {
 		OrgID:        orgID,
 		Name:         "renovate-group-" + uuid.NewString()[:8],
 		TokenHash:    hex.EncodeToString(hashRaw[:]),
-		TokenPrefix:  "hexu_upd",
+		TokenPrefix:  "parcelot_upd",
 		Capabilities: json.RawMessage(`{"phases":["plan","apply"]}`),
 		RegisteredBy: &userID,
 	})

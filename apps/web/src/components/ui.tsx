@@ -23,7 +23,7 @@ export function useTheme(): [ThemeMode, () => void] {
 	const toggle = () => {
 		const next: ThemeMode = theme === "paper" ? "ink" : "paper";
 		document.documentElement.dataset.theme = next;
-		localStorage.setItem("hexu-theme", next);
+		localStorage.setItem("parcelot-theme", next);
 		const meta = document.querySelector('meta[name="theme-color"]');
 		if (meta) meta.setAttribute("content", next === "ink" ? "#1c1e22" : "#d8dadf");
 		setTheme(next);

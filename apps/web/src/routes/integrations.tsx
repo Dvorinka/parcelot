@@ -125,7 +125,7 @@ const PROVIDER_DEFAULTS: Record<
 		tokenHint:
 			"Personal Access Token with Code (read); pairs with the Azure DevOps username below.",
 		envHint: "",
-		webhookHeader: "X-Hexu-Webhook-Secret (or Authorization: Basic)",
+		webhookHeader: "X-Parcelot-Webhook-Secret (or Authorization: Basic)",
 		oauth: false,
 		needsUsername: true,
 		usernamePlaceholder: "Azure DevOps username",

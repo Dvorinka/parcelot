@@ -648,8 +648,8 @@ func (s *Server) performNotificationDelivery(ctx context.Context, job store.Job)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "Parcelot-Notifications/1")
-	req.Header.Set("X-Hexu-Event", delivery.EventType)
-	req.Header.Set("X-Hexu-Delivery", delivery.ID.String())
+	req.Header.Set("X-Parcelot-Event", delivery.EventType)
+	req.Header.Set("X-Parcelot-Delivery", delivery.ID.String())
 	if dest.PayloadMode == notifications.ModePagerDuty {
 		if rk := target.Query().Get("routing_key"); rk != "" {
 			req.Header.Set("X-PagerDuty-Routing-Key", rk)
@@ -663,9 +663,9 @@ func (s *Server) performNotificationDelivery(ctx context.Context, job store.Job)
 			return record("permanent_failure", nil, "signing secret unreadable", "failed", nil)
 		}
 		ts := time.Now().UTC()
-		req.Header.Set("X-Hexu-Timestamp", strconv.FormatInt(ts.Unix(), 10))
-		req.Header.Set("X-Hexu-Body-SHA256", notifications.BodyDigest(body))
-		req.Header.Set("X-Hexu-Signature", "v1="+notifications.Sign(secret, ts, body))
+		req.Header.Set("X-Parcelot-Timestamp", strconv.FormatInt(ts.Unix(), 10))
+		req.Header.Set("X-Parcelot-Body-SHA256", notifications.BodyDigest(body))
+		req.Header.Set("X-Parcelot-Signature", "v1="+notifications.Sign(secret, ts, body))
 	}
 	resp, err := notifications.HTTPClient(10*time.Second, allowPrivate).Do(req)
 	if err != nil {

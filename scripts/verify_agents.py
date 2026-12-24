@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live end-to-end verification for hexu.agent.v1 isolated remediation agents and scoped MCP writes."""
+"""Live end-to-end verification for parcelot.agent.v1 isolated remediation agents and scoped MCP writes."""
 import atexit
 import hashlib
 import json
@@ -10,13 +10,13 @@ import uuid
 from http import cookiejar
 from urllib import error, parse, request
 
-BASE = os.environ.get("HEXU_VERIFY_API_URL", "").rstrip("/")
-# The database the API under test uses (HEXU_DATABASE_URL); direct SQL must hit the same one.
-PSQL_DB = parse.urlparse(os.environ.get("HEXU_DATABASE_URL", "")).path.lstrip("/") or "hexu"
-WORKER_BIN = os.environ.get("HEXU_VERIFY_AGENT_WORKER", "").strip()
-MCP_BIN = os.environ.get("HEXU_VERIFY_MCP", "").strip()
+BASE = os.environ.get("PARCELOT_VERIFY_API_URL", "").rstrip("/")
+# The database the API under test uses (PARCELOT_DATABASE_URL); direct SQL must hit the same one.
+PSQL_DB = parse.urlparse(os.environ.get("PARCELOT_DATABASE_URL", "")).path.lstrip("/") or "parcelot"
+WORKER_BIN = os.environ.get("PARCELOT_VERIFY_AGENT_WORKER", "").strip()
+MCP_BIN = os.environ.get("PARCELOT_VERIFY_MCP", "").strip()
 if not BASE:
-    raise SystemExit("HEXU_VERIFY_API_URL is required")
+    raise SystemExit("PARCELOT_VERIFY_API_URL is required")
 
 
 def call(method, path, token=None, json_body=None, expected=(200,), opener=None):
@@ -42,20 +42,20 @@ def call(method, path, token=None, json_body=None, expected=(200,), opener=None)
 def run_mcp(bin_path, token, enable_write, frames):
     env = {
         "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
-        "HEXU_SERVER": BASE,
-        "HEXU_API_TOKEN": token,
-        "HEXU_MCP_ENABLE_WRITE": "true" if enable_write else "false",
+        "PARCELOT_SERVER": BASE,
+        "PARCELOT_API_TOKEN": token,
+        "PARCELOT_MCP_ENABLE_WRITE": "true" if enable_write else "false",
     }
     payload = "\n".join(json.dumps(f) for f in frames) + "\n"
     proc = subprocess.run([bin_path], input=payload, env=env, text=True, capture_output=True, timeout=20)
     if proc.returncode != 0:
-        raise AssertionError(f"hexu-mcp exited {proc.returncode}: {proc.stderr}")
+        raise AssertionError(f"parcelot-mcp exited {proc.returncode}: {proc.stderr}")
     out = [json.loads(line) for line in proc.stdout.strip().splitlines() if line.strip()]
     return out
 
 
-admin_email = os.environ.get("HEXU_BOOTSTRAP_EMAIL", "admin@hexu.local")
-admin_password = os.environ.get("HEXU_BOOTSTRAP_PASSWORD", "hexu-admin-password")
+admin_email = os.environ.get("PARCELOT_BOOTSTRAP_EMAIL", "admin@parcelot.local")
+admin_password = os.environ.get("PARCELOT_BOOTSTRAP_PASSWORD", "parcelot-admin-password")
 status, tok_admin_body = call(
     "POST",
     "/api/v1/auth/token",
@@ -71,7 +71,7 @@ cleanup = {"project": None, "worker": None, "blob": None, "tokens": [tok_admin_b
 
 
 def cleanup_fixture():
-    if os.environ.get("HEXU_VERIFY_KEEP_FIXTURE"):
+    if os.environ.get("PARCELOT_VERIFY_KEEP_FIXTURE"):
         return
     statements = []
     if cleanup["project"]:
@@ -86,7 +86,7 @@ def cleanup_fixture():
     for tid in cleanup["tokens"]:
         statements.append(f"DELETE FROM api_tokens WHERE id='{tid}';")
     subprocess.run(
-        ["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-q"],
+        ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-q"],
         input="\n".join(statements) + "\n",
         text=True,
         stdout=subprocess.DEVNULL,
@@ -155,7 +155,7 @@ content_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
 
 sql = f"""
 INSERT INTO projects (id, org_id, slug, name, provider, repo_full_name, repo_url, default_branch)
-VALUES ('{project_id}', '{org_id}', '{slug}', 'Agents verification fixture', 'github', 'hexu/{slug}', '', 'main');
+VALUES ('{project_id}', '{org_id}', '{slug}', 'Agents verification fixture', 'github', 'parcelot/{slug}', '', 'main');
 INSERT INTO repository_snapshots (id, org_id, project_id, provider, default_branch, commit_sha, tree_sha, entry_count, manifest_count, lockfile_count)
 VALUES ('{snapshot_id}', '{org_id}', '{project_id}', 'github', 'main', '{commit_sha}', '{tree_sha}', 1, 1, 0);
 INSERT INTO repository_file_entries (id, snapshot_id, path, entry_type, mode, size_bytes, blob_sha, ecosystem, file_kind, config_type)
@@ -166,7 +166,7 @@ INSERT INTO manifest_file_ingestions (org_id, snapshot_id, file_entry_id, reposi
 VALUES ('{org_id}', '{snapshot_id}', '{file_entry_id}', '{blob_id}', 'fetched', 1048576);
 """
 subprocess.run(
-    ["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
+    ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
     input=sql,
     text=True,
     check=True,
@@ -195,8 +195,8 @@ ready_frame = {"jsonrpc": "2.0", "method": "notifications/initialized"}
 
 task_id = None
 if MCP_BIN:
-    assert os.path.isfile(MCP_BIN), f"HEXU_VERIFY_MCP not found: {MCP_BIN}"
-    # 2a. Default read-only MCP lists 45 tools and rejects hexu_queue_agent_task
+    assert os.path.isfile(MCP_BIN), f"PARCELOT_VERIFY_MCP not found: {MCP_BIN}"
+    # 2a. Default read-only MCP lists 45 tools and rejects parcelot_queue_agent_task
     ro_resps = run_mcp(
         MCP_BIN,
         ro_token,
@@ -209,7 +209,7 @@ if MCP_BIN:
                 "jsonrpc": "2.0",
                 "id": 3,
                 "method": "tools/call",
-                "params": {"name": "hexu_queue_agent_task", "arguments": {"project_id": project_id, "title": "Blocked", "objective": "Blocked in default read-only mode"}},
+                "params": {"name": "parcelot_queue_agent_task", "arguments": {"project_id": project_id, "title": "Blocked", "objective": "Blocked in default read-only mode"}},
             },
         ],
     )
@@ -229,7 +229,7 @@ if MCP_BIN:
                 "jsonrpc": "2.0",
                 "id": 3,
                 "method": "tools/call",
-                "params": {"name": "hexu_queue_agent_task", "arguments": {"project_id": project_id, "title": "Need agent:write", "objective": "Server must enforce agent:write scope cleanly."}},
+                "params": {"name": "parcelot_queue_agent_task", "arguments": {"project_id": project_id, "title": "Need agent:write", "objective": "Server must enforce agent:write scope cleanly."}},
             },
         ],
     )
@@ -249,7 +249,7 @@ if MCP_BIN:
                 "id": 4,
                 "method": "tools/call",
                 "params": {
-                    "name": "hexu_queue_agent_task",
+                    "name": "parcelot_queue_agent_task",
                     "arguments": {
                         "project_id": project_id,
                         "title": "Upgrade express via MCP",
@@ -264,11 +264,11 @@ if MCP_BIN:
                 "id": 5,
                 "method": "tools/call",
                 "params": {
-                    "name": "hexu_queue_agent_task",
+                    "name": "parcelot_queue_agent_task",
                     "arguments": {
                         "project_id": project_id,
                         "title": "Throwaway cancel task",
-                        "objective": "Queue then immediately cancel via hexu_cancel_agent_task.",
+                        "objective": "Queue then immediately cancel via parcelot_cancel_agent_task.",
                         "provider": "command",
                     },
                 },
@@ -284,8 +284,8 @@ if MCP_BIN:
         [
             init_frame,
             ready_frame,
-            {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "hexu_cancel_agent_task", "arguments": {"agent_task_id": throwaway_id, "reason": "mcp verify cancel"}}},
-            {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "hexu_get_agent_task", "arguments": {"agent_task_id": throwaway_id}}},
+            {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "parcelot_cancel_agent_task", "arguments": {"agent_task_id": throwaway_id, "reason": "mcp verify cancel"}}},
+            {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "parcelot_get_agent_task", "arguments": {"agent_task_id": throwaway_id}}},
         ],
     )
     assert cancel_mcp[1]["result"]["structuredContent"]["agent_task"]["status"] == "cancelled"
@@ -300,8 +300,8 @@ else:
     )
     task_id = created["agent_task"]["id"]
 
-# 3. Execute isolated hexu-agent-worker in propose phase and verify zero secrets + exact proposal
-assert WORKER_BIN and os.path.isfile(WORKER_BIN), f"HEXU_VERIFY_AGENT_WORKER missing: {WORKER_BIN}"
+# 3. Execute isolated parcelot-agent-worker in propose phase and verify zero secrets + exact proposal
+assert WORKER_BIN and os.path.isfile(WORKER_BIN), f"PARCELOT_VERIFY_AGENT_WORKER missing: {WORKER_BIN}"
 manifest_sha = hashlib.sha256(manifest_bytes).hexdigest()
 with tempfile.TemporaryDirectory() as tmpdir:
     work_dir = os.path.join(tmpdir, "work")
@@ -311,12 +311,12 @@ with tempfile.TemporaryDirectory() as tmpdir:
         fh.write(
             "#!/usr/bin/env python3\n"
             "import hashlib, json, os\n"
-            "assert not os.environ.get('HEXU_AGENT_WORKER_TOKEN'), 'worker token leaked'\n"
+            "assert not os.environ.get('PARCELOT_AGENT_WORKER_TOKEN'), 'worker token leaked'\n"
             "assert not os.environ.get('GITHUB_TOKEN'), 'GITHUB_TOKEN leaked into propose'\n"
-            "assert os.environ.get('HEXU_AGENT_PHASE') == 'propose'\n"
+            "assert os.environ.get('PARCELOT_AGENT_PHASE') == 'propose'\n"
             f"assert hashlib.sha256(open('package.json', 'rb').read()).hexdigest() == '{manifest_sha}'\n"
             "print(json.dumps({\n"
-            "  'schema': 'hexu.agent.proposal.v1',\n"
+            "  'schema': 'parcelot.agent.proposal.v1',\n"
             "  'summary': 'Upgrade express 4.18.0 -> 4.21.0',\n"
             "  'rationale': 'Remediate advisory in package.json',\n"
             "  'provider': 'command',\n"
@@ -332,13 +332,13 @@ with tempfile.TemporaryDirectory() as tmpdir:
     os.chmod(mock_cmd, 0o755)
     worker_env = {
         "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
-        "HEXU_AGENT_WORKER_SERVER": BASE,
-        "HEXU_AGENT_WORKER_TOKEN": worker_token,
-        "HEXU_AGENT_PROVIDER": "command",
-        "HEXU_AGENT_PROVIDER_COMMAND": mock_cmd,
-        "HEXU_AGENT_WORKER_WORK_DIR": work_dir,
-        "HEXU_AGENT_WORKER_ONCE": "1",
-        "HEXU_AGENT_WORKER_ALLOW_APPLY": "false",
+        "PARCELOT_AGENT_WORKER_SERVER": BASE,
+        "PARCELOT_AGENT_WORKER_TOKEN": worker_token,
+        "PARCELOT_AGENT_PROVIDER": "command",
+        "PARCELOT_AGENT_PROVIDER_COMMAND": mock_cmd,
+        "PARCELOT_AGENT_WORKER_WORK_DIR": work_dir,
+        "PARCELOT_AGENT_WORKER_ONCE": "1",
+        "PARCELOT_AGENT_WORKER_ALLOW_APPLY": "false",
     }
     res = subprocess.run([WORKER_BIN], env=worker_env, text=True, capture_output=True, timeout=30)
     assert res.returncode == 0, f"worker propose failed: {res.stdout}\n{res.stderr}"
@@ -356,7 +356,7 @@ with tempfile.TemporaryDirectory() as tmpdir:
     _, approved = call("POST", f"/api/v1/agent-tasks/{task_id}/approve", operator, {"proposal_digest": task["proposal_digest"], "note": "verified ok"})
     assert approved["agent_task"]["phase"] == "apply" and approved["agent_task"]["status"] == "approved"
 
-    # 5. Apply fails closed cleanly when HEXU_AGENT_WORKER_ALLOW_APPLY=false
+    # 5. Apply fails closed cleanly when PARCELOT_AGENT_WORKER_ALLOW_APPLY=false
     res_apply = subprocess.run([WORKER_BIN], env=worker_env, text=True, capture_output=True, timeout=30)
     assert res_apply.returncode == 0, f"worker allow_apply=false exited non-zero: {res_apply.stderr}"
     _, after_denied = call("GET", f"/api/v1/agent-tasks/{task_id}", operator)

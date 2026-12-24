@@ -133,7 +133,7 @@ func OpenVEX(project store.Project, assessments []store.FindingAssessment, inclu
 	_, _ = fmt.Fprintf(hasher, "project:%s\n", project.ID.String())
 
 	statements := make([]OpenVEXStatement, 0, len(included))
-	projectIRI := "https://hexu.local/projects/" + project.ID.String()
+	projectIRI := "https://parcelot.local/projects/" + project.ID.String()
 	for _, a := range included {
 		created := a.CreatedAt.UTC()
 		if created.IsZero() {
@@ -177,7 +177,7 @@ func OpenVEX(project store.Project, assessments []store.FindingAssessment, inclu
 	digest := hex.EncodeToString(hasher.Sum(nil))
 	doc := OpenVEXDocument{
 		Context:    OpenVEXContext,
-		ID:         "https://hexu.local/openvex/" + project.ID.String() + "/" + digest[:16],
+		ID:         "https://parcelot.local/openvex/" + project.ID.String() + "/" + digest[:16],
 		Author:     "Parcelot 0.1.0",
 		Role:       "control-plane",
 		Timestamp:  docTimestamp.Format(time.RFC3339),

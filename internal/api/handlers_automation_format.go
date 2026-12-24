@@ -130,7 +130,6 @@ func buildAutomationLabels(base []string, maxSev string, hasKEV bool) []string {
 func ensureRepositoryLabels(ctx context.Context, client *github.Client, owner, repo string, labels []string) {
 	colors := map[string]string{
 		"parcelot":          "0c0c0d",
-		"hexu":              "0c0c0d", // legacy label for existing PRs/issues
 		"security":          "b60205",
 		"dependencies":      "0366d6",
 		"kev":               "d93f0b",
@@ -177,7 +176,7 @@ func appendFindingsMarkdownTable(b *strings.Builder, findings []store.PortfolioF
 
 func buildSecurityPRBody(publicURL string, project store.Project, pkg, currentVer, targetVer, patchPath, note, dedupKey string, findings []store.PortfolioFinding) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "<!-- hexu:pr-key:%s -->\n", dedupKey)
+	fmt.Fprintf(&b, "<!-- parcelot:pr-key:%s -->\n", dedupKey)
 	fmt.Fprintf(&b, "## Parcelot Security Update: `%s` -> `%s`\n\n", pkg, targetVer)
 	fmt.Fprintf(&b, "- **Repository:** `%s`\n", project.RepoFullName)
 	fmt.Fprintf(&b, "- **Manifest modified:** `%s`\n", patchPath)
@@ -213,7 +212,7 @@ You can trigger Parcelot actions by commenting on this PR (repository write acce
 }
 
 func bestEffortDeleteSecurityBranch(ctx context.Context, client *github.Client, owner, repo, branchName string) {
-	if hexuManagedBranch(branchName) {
+	if parcelotManagedBranch(branchName) {
 		_ = client.DeleteRef(ctx, owner, repo, "heads/"+branchName)
 	}
 }
@@ -227,7 +226,7 @@ func buildGroupedSecurityPRBody(
 	findings []store.PortfolioFinding,
 ) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "<!-- hexu:pr-key:%s -->\n", dedupKey)
+	fmt.Fprintf(&b, "<!-- parcelot:pr-key:%s -->\n", dedupKey)
 	fmt.Fprintf(&b, "## Parcelot Grouped Security Update: `%s` (%d packages)\n\n", label, len(patched))
 	fmt.Fprintf(&b, "- **Repository:** `%s`\n", project.RepoFullName)
 	if publicURL != "" {
@@ -259,7 +258,7 @@ func buildGroupedSecurityPRBody(
 
 func buildSecurityIssueBody(publicURL string, project store.Project, dedupKey string, findings []store.PortfolioFinding) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "<!-- hexu:issue-key:%s -->\n", dedupKey)
+	fmt.Fprintf(&b, "<!-- parcelot:issue-key:%s -->\n", dedupKey)
 	fmt.Fprintf(&b, "## Parcelot Security Advisories for `%s`\n\n", project.RepoFullName)
 	if publicURL != "" {
 		fmt.Fprintf(&b, "View full provenance, VEX triage, and remediation orchestration in [Parcelot](%s/vulnerabilities?project=%s).\n\n",

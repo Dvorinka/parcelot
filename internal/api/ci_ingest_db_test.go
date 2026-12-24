@@ -36,14 +36,14 @@ func newCIDBTestServer(t *testing.T, st *store.Store) *Server {
 	cfg := &config.Config{
 		Env:           "development",
 		SessionTTL:    time.Hour,
-		PublicBaseURL: "https://hexu.example.invalid",
+		PublicBaseURL: "https://parcelot.example.invalid",
 	}
 	return New(cfg, st, cipher, zap.NewNop(), artStore)
 }
 
 func TestCLIDeviceAuthLifecycleAndSecurityBoundsDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-device-test-1234"
+	password := "parcelot-device-test-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 	srv := newCIDBTestServer(t, st)
 	ownerCookie := sessionCookieFromLogin(t, srv, owner.Email, password)
@@ -85,7 +85,7 @@ func TestCLIDeviceAuthLifecycleAndSecurityBoundsDB(t *testing.T) {
 
 	// 1. Start device auth flow requesting admin scope.
 	startRec := doJSONRequest(srv, http.MethodPost, "/api/v1/auth/device", map[string]any{
-		"client_name": "hexu-ci-workstation",
+		"client_name": "parcelot-ci-workstation",
 		"scopes":      []string{"read", "write", "admin"},
 	}, nil)
 	if startRec.Code != http.StatusCreated {
@@ -195,7 +195,7 @@ func TestCLIDeviceAuthLifecycleAndSecurityBoundsDB(t *testing.T) {
 
 func TestCIIngestRBACRedactionVEXGateAndPersistenceDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-ingest-test-1234"
+	password := "parcelot-ingest-test-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 	srv := newCIDBTestServer(t, st)
 	ownerCookie := sessionCookieFromLogin(t, srv, owner.Email, password)
@@ -361,7 +361,7 @@ func TestCIIngestRBACRedactionVEXGateAndPersistenceDB(t *testing.T) {
 
 func TestCIIngestDeduplicatesPackagesFindingsAndObservationsDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 	srv := newCIDBTestServer(t, st)
 	ownerCookie := sessionCookieFromLogin(t, srv, owner.Email, password)
@@ -404,7 +404,7 @@ func TestCIIngestDeduplicatesPackagesFindingsAndObservationsDB(t *testing.T) {
 
 func TestCIIngestPostureFollowsDefaultBranchDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 	srv := newCIDBTestServer(t, st)
 	ownerCookie := sessionCookieFromLogin(t, srv, owner.Email, password)
@@ -487,7 +487,7 @@ func TestCIIngestPostureFollowsDefaultBranchDB(t *testing.T) {
 
 func TestCIIngestIncompleteCoverageFailsGateAndMarksProjectIncompleteDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 	srv := newCIDBTestServer(t, st)
 	ownerCookie := sessionCookieFromLogin(t, srv, owner.Email, password)
@@ -589,7 +589,7 @@ func TestCIIngestIncompleteCoverageFailsGateAndMarksProjectIncompleteDB(t *testi
 
 func TestCIIngestOffDefaultBranchPostureNoticeDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 	srv := newCIDBTestServer(t, st)
 	ownerCookie := sessionCookieFromLogin(t, srv, owner.Email, password)

@@ -84,7 +84,7 @@ func TestPagerDutyPayloadShape(t *testing.T) {
 		t.Fatalf("pagerduty payload: %s", body)
 	}
 	details, _ := payload["custom_details"].(map[string]any)
-	if details["hexu_event"] != EventIntelKEVMatched || details["vulnerability_id"] != "CVE-2026-0001" || details["kev_exploited"] != true {
+	if details["parcelot_event"] != EventIntelKEVMatched || details["vulnerability_id"] != "CVE-2026-0001" || details["kev_exploited"] != true {
 		t.Fatalf("pagerduty custom_details: %s", body)
 	}
 	// Deterministic dedup: same alert identity, same key.
@@ -119,7 +119,7 @@ func TestDiscordTeamsPayloadShapes(t *testing.T) {
 
 func TestLinearJiraPayloadShapes(t *testing.T) {
 	lin := decodePayload(t, ModeLinear, alertScan())
-	if lin["priority"] != float64(1) || lin["hexu_event"] != EventIntelKEVMatched ||
+	if lin["priority"] != float64(1) || lin["parcelot_event"] != EventIntelKEVMatched ||
 		lin["project"] != "o/app" || lin["title"] == nil || lin["description"] == nil {
 		t.Fatalf("linear payload: %+v", lin)
 	}
@@ -129,7 +129,7 @@ func TestLinearJiraPayloadShapes(t *testing.T) {
 	}
 	jira := decodePayload(t, ModeJira, alertScan())
 	fields, _ := jira["fields"].(map[string]any)
-	if fields == nil || jira["hexu_event"] != EventIntelKEVMatched || jira["severity"] != "critical" {
+	if fields == nil || jira["parcelot_event"] != EventIntelKEVMatched || jira["severity"] != "critical" {
 		t.Fatalf("jira payload: %+v", jira)
 	}
 	if !strings.Contains(fields["summary"].(string), "CVE-2026-0001") || fields["description"] == nil || len(fields["labels"].([]any)) == 0 {

@@ -6,7 +6,7 @@ fix PRs, issues, comments, and commit statuses where supported) and to OCI
 registries through the dedicated OCI v2 client. All provider secrets are
 AES-256-GCM sealed at rest (`PARCELOT_SECRET_KEY`). Webhook receivers verify
 signatures before processing and record durable deliveries
-(`hexu_list_webhook_deliveries`); replay is admin-only and atomic
+(`parcelot_list_webhook_deliveries`); replay is admin-only and atomic
 (`handlers_webhook_admin.go`).
 
 General flow for every forge: **Integrations -> New connection** (or
@@ -27,7 +27,7 @@ every webhook/redirect URL below derives from it.
 3. Webhook URL: `https://<your-parcelot>/api/v1/webhooks/github` with the
    generated webhook secret (stored sealed).
 4. Install on the account/org; Parcelot reconciles installations
-   (`POST /api/v1/github-app/reconcile`, MCP `hexu_reconcile_github_app`)
+   (`POST /api/v1/github-app/reconcile`, MCP `parcelot_reconcile_github_app`)
    and syncs repositories. Multiple installations per instance are
    supported; a single shared public app is also supported for
    multi-tenant hosting if you operate the key custody yourself.
@@ -146,7 +146,7 @@ write attempts).
   (self-hosted forges need their public base, not an internal hostname
   the worker cannot resolve - workers never resolve forge hosts; the
   control plane fetches and brokers short-lived credentials).
-- **Webhooks not arriving**: check `hexu_list_webhook_deliveries` /
+- **Webhooks not arriving**: check `parcelot_list_webhook_deliveries` /
   `/integrations` delivery log; verify signature secret matches, and
   that `PARCELOT_PUBLIC_URL` is publicly reachable.
 - **Write `409 provider_write_unsupported`**: expected for generic git and for

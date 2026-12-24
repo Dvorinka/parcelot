@@ -15,7 +15,7 @@ import (
 	"github.com/dvorinka/parcelot/internal/store"
 )
 
-const samlStateCookie = "hexu_saml_state"
+const samlStateCookie = "parcelot_saml_state"
 
 func setSAMLStateCookie(c *gin.Context, s *Server, value string, maxAge int) {
 	sameSite := http.SameSiteLaxMode

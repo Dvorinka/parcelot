@@ -25,19 +25,19 @@ func TestNeedsDependencyParse(t *testing.T) {
 		},
 		{
 			name:      "legacy parser/1 parsed manifest re-parses",
-			ingestion: store.ManifestFileIngestion{Status: "fetched", ParserStatus: "parsed", ParserDetail: "hexu-dependency-parser/1 normalized 5 dependencies"},
+			ingestion: store.ManifestFileIngestion{Status: "fetched", ParserStatus: "parsed", ParserDetail: "parcelot-dependency-parser/1 normalized 5 dependencies"},
 			entry:     store.RepositoryFileEntry{FileKind: "lockfile"},
 			want:      true,
 		},
 		{
 			name:      "legacy parser/1 unsupported file re-parses",
-			ingestion: store.ManifestFileIngestion{Status: "fetched", ParserStatus: "unsupported", ParserDetail: "hexu-dependency-parser/1 normalized 0 dependencies"},
+			ingestion: store.ManifestFileIngestion{Status: "fetched", ParserStatus: "unsupported", ParserDetail: "parcelot-dependency-parser/1 normalized 0 dependencies"},
 			entry:     store.RepositoryFileEntry{FileKind: "manifest"},
 			want:      true,
 		},
 		{
 			name:      "legacy parser/1 error re-parses",
-			ingestion: store.ManifestFileIngestion{Status: "fetched", ParserStatus: "error", ParserDetail: "hexu-dependency-parser/1 normalized 0 dependencies"},
+			ingestion: store.ManifestFileIngestion{Status: "fetched", ParserStatus: "error", ParserDetail: "parcelot-dependency-parser/1 normalized 0 dependencies"},
 			entry:     store.RepositoryFileEntry{FileKind: "both"},
 			want:      true,
 		},
@@ -55,7 +55,7 @@ func TestNeedsDependencyParse(t *testing.T) {
 		},
 		{
 			name:      "queued manifest skips duplicate enqueue",
-			ingestion: store.ManifestFileIngestion{Status: "fetched", ParserStatus: "queued", ParserDetail: "hexu-dependency-parser/1 normalized 0 dependencies"},
+			ingestion: store.ManifestFileIngestion{Status: "fetched", ParserStatus: "queued", ParserDetail: "parcelot-dependency-parser/1 normalized 0 dependencies"},
 			entry:     store.RepositoryFileEntry{FileKind: "manifest"},
 			want:      false,
 		},

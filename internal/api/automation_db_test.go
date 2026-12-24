@@ -32,7 +32,7 @@ import (
 
 func TestPortfolioFindingsQuickScanAndGitHubAutomationDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 
 	priv, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -127,7 +127,7 @@ func TestPortfolioFindingsQuickScanAndGitHubAutomationDB(t *testing.T) {
 				"ref":    "refs/heads/main",
 				"object": map[string]string{"type": "commit", "sha": strings.Repeat("a", 40)},
 			})
-		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/repos/acme/demo/git/ref/heads/hexu/"):
+		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/repos/acme/demo/git/ref/heads/parcelot/"):
 			if !branchCreated.Load() {
 				http.NotFound(w, r)
 				return
@@ -136,7 +136,7 @@ func TestPortfolioFindingsQuickScanAndGitHubAutomationDB(t *testing.T) {
 				"ref":    "refs/" + strings.TrimPrefix(r.URL.Path, "/repos/acme/demo/git/ref/"),
 				"object": map[string]string{"type": "commit", "sha": strings.Repeat("b", 40)},
 			})
-		case r.Method == http.MethodPatch && strings.HasPrefix(r.URL.Path, "/repos/acme/demo/git/refs/heads/hexu/"):
+		case r.Method == http.MethodPatch && strings.HasPrefix(r.URL.Path, "/repos/acme/demo/git/refs/heads/parcelot/"):
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"ref":    "refs/" + strings.TrimPrefix(r.URL.Path, "/repos/acme/demo/git/refs/"),
 				"object": map[string]string{"type": "commit", "sha": strings.Repeat("e", 40)},
@@ -155,7 +155,7 @@ func TestPortfolioFindingsQuickScanAndGitHubAutomationDB(t *testing.T) {
 		case r.Method == http.MethodPost && r.URL.Path == "/repos/acme/demo/git/refs":
 			branchCreated.Store(true)
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"ref":    "refs/heads/hexu/security/branch",
+				"ref":    "refs/heads/parcelot/security/branch",
 				"object": map[string]string{"type": "commit", "sha": strings.Repeat("b", 40)},
 			})
 		case r.Method == http.MethodPost && r.URL.Path == "/repos/acme/demo/labels":
@@ -194,7 +194,7 @@ func TestPortfolioFindingsQuickScanAndGitHubAutomationDB(t *testing.T) {
 				"title":    pReq.Title,
 				"html_url": "https://github.com/acme/demo/pull/11",
 			})
-		case r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/repos/acme/demo/git/refs/heads/hexu/"):
+		case r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/repos/acme/demo/git/refs/heads/parcelot/"):
 			branchDeleted.Store(true)
 			w.WriteHeader(http.StatusNoContent)
 		case r.Method == http.MethodGet && r.URL.Path == "/repos/acme/demo/pulls/11":
@@ -251,7 +251,7 @@ func TestPortfolioFindingsQuickScanAndGitHubAutomationDB(t *testing.T) {
 	pemCT, pemN, _ := cipher.Encrypt(pemText)
 	secCT, secN, _ := cipher.Encrypt("webhook-secret")
 	ghApp, err := st.PutGitHubApp(ctx, store.GitHubApp{
-		OrgID: owner.OrgID, AppID: 6099111, Slug: "hexu-auto-test", Name: "Parcelot Auto Test",
+		OrgID: owner.OrgID, AppID: 6099111, Slug: "parcelot-auto-test", Name: "Parcelot Auto Test",
 		PEMCiphertext: pemCT, PEMNonce: pemN, SecretCiphertext: secCT, SecretNonce: secN, CreatedBy: owner.ID,
 	})
 	if err != nil {
@@ -308,7 +308,7 @@ func TestPortfolioFindingsQuickScanAndGitHubAutomationDB(t *testing.T) {
 	if err := st.ReplaceDependencyOccurrences(ctx, ing, []store.DependencyOccurrenceInput{{
 		Ecosystem: "golang", Namespace: "github.com/jackc", Name: "pgx/v5", Version: "v5.7.6",
 		PURL: "pkg:golang/github.com/jackc/pgx/v5@v5.7.6", Relationship: "direct", Scope: "unknown",
-		ResolvedVersion: "v5.7.6", Locator: "require:github.com/jackc/pgx/v5", Parser: "hexu-dependency-parser/1",
+		ResolvedVersion: "v5.7.6", Locator: "require:github.com/jackc/pgx/v5", Parser: "parcelot-dependency-parser/1",
 	}}); err != nil {
 		t.Fatalf("ReplaceDependencyOccurrences: %v", err)
 	}
@@ -321,7 +321,7 @@ func TestPortfolioFindingsQuickScanAndGitHubAutomationDB(t *testing.T) {
 		Env:           "development",
 		SecretKey:     secretKey,
 		SessionTTL:    time.Hour,
-		PublicBaseURL: "https://hexu.example",
+		PublicBaseURL: "https://parcelot.example",
 		GitHubAPIURL:  ghMock.URL,
 		OSVBaseURL:    osvMock.URL,
 	}, st, cipher, zap.NewNop(), artStore)
@@ -390,7 +390,7 @@ func TestPortfolioFindingsQuickScanAndGitHubAutomationDB(t *testing.T) {
 		Updated bool                       `json:"updated"`
 	}
 	_ = json.Unmarshal(prRec.Body.Bytes(), &prResp)
-	if prResp.Item.BranchName != "hexu/security/github.com-jackc-pgx-v5" || prResp.Item.DedupKey != "pr:golang:github.com/jackc/pgx/v5:go.mod" {
+	if prResp.Item.BranchName != "parcelot/security/github.com-jackc-pgx-v5" || prResp.Item.DedupKey != "pr:golang:github.com/jackc/pgx/v5:go.mod" {
 		t.Fatalf("expected versionless superseding branch/dedupKey, got branch=%q dedup=%q", prResp.Item.BranchName, prResp.Item.DedupKey)
 	}
 	if createdPRCount.Load() != 1 {
@@ -469,7 +469,7 @@ func TestGroupedPRSupersedeReconcileQuickAllAndMavenDB(t *testing.T) {
 	defer func(n int) { automationFindingsPage = n }(automationFindingsPage)
 	automationFindingsPage = 1
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 
 	priv, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -575,13 +575,13 @@ func TestGroupedPRSupersedeReconcileQuickAllAndMavenDB(t *testing.T) {
 			})
 		case r.Method == http.MethodGet && r.URL.Path == "/repos/acme/grouped/git/ref/heads/main":
 			_ = json.NewEncoder(w).Encode(map[string]any{"ref": "refs/heads/main", "object": map[string]string{"type": "commit", "sha": strings.Repeat("a", 40)}})
-		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/repos/acme/grouped/git/ref/heads/hexu/"):
+		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/repos/acme/grouped/git/ref/heads/parcelot/"):
 			if !branchCreated.Load() {
 				http.NotFound(w, r)
 				return
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"ref": "refs/" + strings.TrimPrefix(r.URL.Path, "/repos/acme/grouped/git/ref/"), "object": map[string]string{"type": "commit", "sha": strings.Repeat("b", 40)}})
-		case r.Method == http.MethodPatch && strings.HasPrefix(r.URL.Path, "/repos/acme/grouped/git/refs/heads/hexu/"):
+		case r.Method == http.MethodPatch && strings.HasPrefix(r.URL.Path, "/repos/acme/grouped/git/refs/heads/parcelot/"):
 			_ = json.NewEncoder(w).Encode(map[string]any{"ref": "refs/" + strings.TrimPrefix(r.URL.Path, "/repos/acme/grouped/git/refs/"), "object": map[string]string{"type": "commit", "sha": strings.Repeat("e", 40)}})
 		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/repos/acme/grouped/git/commits/"):
 			_ = json.NewEncoder(w).Encode(map[string]any{"sha": strings.Repeat("a", 40), "tree": map[string]string{"sha": strings.Repeat("c", 40)}})
@@ -635,7 +635,7 @@ func TestGroupedPRSupersedeReconcileQuickAllAndMavenDB(t *testing.T) {
 	pemCT, pemN, _ := cipher.Encrypt(pemText)
 	secCT, secN, _ := cipher.Encrypt("webhook-secret-2")
 	ghApp, _ := st.PutGitHubApp(ctx, store.GitHubApp{
-		OrgID: owner.OrgID, AppID: 6099112, Slug: "hexu-grp-test", Name: "Parcelot Group Test",
+		OrgID: owner.OrgID, AppID: 6099112, Slug: "parcelot-grp-test", Name: "Parcelot Group Test",
 		PEMCiphertext: pemCT, PEMNonce: pemN, SecretCiphertext: secCT, SecretNonce: secN, CreatedBy: owner.ID,
 	})
 	conn, _ := st.UpsertInstallationConnection(ctx, owner.OrgID, ghApp.ID, 888002, "acme", "Organization", "selected", []byte(`{"permissions":{"contents":"write","pull_requests":"write","issues":"write"}}`))
@@ -697,15 +697,15 @@ func TestGroupedPRSupersedeReconcileQuickAllAndMavenDB(t *testing.T) {
 	}
 
 	if err := st.ReplaceDependencyOccurrences(ctx, ingGo, []store.DependencyOccurrenceInput{
-		{Ecosystem: "golang", Namespace: "github.com/jackc", Name: "pgx/v5", Version: "v5.7.6", PURL: "pkg:golang/github.com/jackc/pgx/v5@v5.7.6", Relationship: "direct", Scope: "runtime", ResolvedVersion: "v5.7.6", Locator: "require:1", Parser: "hexu-dependency-parser/3"},
-		{Ecosystem: "golang", Namespace: "golang.org/x", Name: "crypto", Version: "v0.48.0", PURL: "pkg:golang/golang.org/x/crypto@v0.48.0", Relationship: "direct", Scope: "runtime", ResolvedVersion: "v0.48.0", Locator: "require:2", Parser: "hexu-dependency-parser/3"},
-		{Ecosystem: "golang", Namespace: "github.com/acme", Name: "transitive-only", Version: "v1.0.0", PURL: "pkg:golang/github.com/acme/transitive-only@v1.0.0", Relationship: "transitive", Scope: "runtime", ResolvedVersion: "v1.0.0", Locator: "require:3", Parser: "hexu-dependency-parser/3"},
+		{Ecosystem: "golang", Namespace: "github.com/jackc", Name: "pgx/v5", Version: "v5.7.6", PURL: "pkg:golang/github.com/jackc/pgx/v5@v5.7.6", Relationship: "direct", Scope: "runtime", ResolvedVersion: "v5.7.6", Locator: "require:1", Parser: "parcelot-dependency-parser/3"},
+		{Ecosystem: "golang", Namespace: "golang.org/x", Name: "crypto", Version: "v0.48.0", PURL: "pkg:golang/golang.org/x/crypto@v0.48.0", Relationship: "direct", Scope: "runtime", ResolvedVersion: "v0.48.0", Locator: "require:2", Parser: "parcelot-dependency-parser/3"},
+		{Ecosystem: "golang", Namespace: "github.com/acme", Name: "transitive-only", Version: "v1.0.0", PURL: "pkg:golang/github.com/acme/transitive-only@v1.0.0", Relationship: "transitive", Scope: "runtime", ResolvedVersion: "v1.0.0", Locator: "require:3", Parser: "parcelot-dependency-parser/3"},
 	}); err != nil {
 		t.Fatalf("ReplaceDependencyOccurrences go: %v", err)
 	}
 	// Verify migration 0037 allows maven ecosystem persistence.
 	if err := st.ReplaceDependencyOccurrences(ctx, ingPom, []store.DependencyOccurrenceInput{
-		{Ecosystem: "maven", Namespace: "com.google.guava", Name: "guava", Version: "33.3.1-jre", PURL: "pkg:maven/com.google.guava/guava@33.3.1-jre", Relationship: "direct", Scope: "runtime", ResolvedVersion: "33.3.1-jre", Locator: "dep:1", Parser: "hexu-dependency-parser/3"},
+		{Ecosystem: "maven", Namespace: "com.google.guava", Name: "guava", Version: "33.3.1-jre", PURL: "pkg:maven/com.google.guava/guava@33.3.1-jre", Relationship: "direct", Scope: "runtime", ResolvedVersion: "33.3.1-jre", Locator: "dep:1", Parser: "parcelot-dependency-parser/3"},
 	}); err != nil {
 		t.Fatalf("ReplaceDependencyOccurrences maven (migration 0037): %v", err)
 	}
@@ -713,7 +713,7 @@ func TestGroupedPRSupersedeReconcileQuickAllAndMavenDB(t *testing.T) {
 	artStore, _ := artifacts.Open(t.TempDir())
 	srv := New(&config.Config{
 		Env: "development", SecretKey: secretKey, SessionTTL: time.Hour,
-		PublicBaseURL: "https://hexu.example", GitHubAPIURL: ghMock.URL, OSVBaseURL: osvMock.URL,
+		PublicBaseURL: "https://parcelot.example", GitHubAPIURL: ghMock.URL, OSVBaseURL: osvMock.URL,
 	}, st, cipher, zap.NewNop(), artStore)
 
 	if err := srv.performProjectQuickScan(ctx, owner.OrgID, project.ID, owner.ID, uuid.Nil); err != nil {
@@ -749,7 +749,7 @@ func TestGroupedPRSupersedeReconcileQuickAllAndMavenDB(t *testing.T) {
 
 	// Verify skipped transitive-only package did NOT falsely inherit the grouped PR badge.
 	items, _ := st.OpenGitHubAutomationItems(ctx, owner.OrgID, &project.ID, "pull_request")
-	if len(items) != 1 || items[0].BranchName != "hexu/security/group-golang" || items[0].FindingCount != 2 {
+	if len(items) != 1 || items[0].BranchName != "parcelot/security/group-golang" || items[0].FindingCount != 2 {
 		t.Fatalf("unexpected grouped automation item: %+v", items)
 	}
 
@@ -800,7 +800,7 @@ func TestGroupedPRSupersedeReconcileQuickAllAndMavenDB(t *testing.T) {
 
 func TestDependabotParityWebhooksCommandsAutoCloseAndPortfolioPolicyDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 
 	priv, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -896,15 +896,15 @@ func TestDependabotParityWebhooksCommandsAutoCloseAndPortfolioPolicyDB(t *testin
 			})
 		case r.Method == http.MethodGet && r.URL.Path == "/repos/acme/parity/git/ref/heads/main":
 			_ = json.NewEncoder(w).Encode(map[string]any{"ref": "refs/heads/main", "object": map[string]string{"type": "commit", "sha": strings.Repeat("a", 40)}})
-		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/repos/acme/parity/git/ref/heads/hexu/"):
+		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/repos/acme/parity/git/ref/heads/parcelot/"):
 			if !branchCreated {
 				http.NotFound(w, r)
 				return
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"ref": "refs/" + strings.TrimPrefix(r.URL.Path, "/repos/acme/parity/git/ref/"), "object": map[string]string{"type": "commit", "sha": strings.Repeat("b", 40)}})
-		case r.Method == http.MethodPatch && strings.HasPrefix(r.URL.Path, "/repos/acme/parity/git/refs/heads/hexu/"):
+		case r.Method == http.MethodPatch && strings.HasPrefix(r.URL.Path, "/repos/acme/parity/git/refs/heads/parcelot/"):
 			_ = json.NewEncoder(w).Encode(map[string]any{"ref": "refs/" + strings.TrimPrefix(r.URL.Path, "/repos/acme/parity/git/refs/"), "object": map[string]string{"type": "commit", "sha": strings.Repeat("e", 40)}})
-		case r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/repos/acme/parity/git/refs/heads/hexu/"):
+		case r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/repos/acme/parity/git/refs/heads/parcelot/"):
 			branchCreated = false
 			branchDeletedCount++
 			w.WriteHeader(http.StatusNoContent)
@@ -1088,7 +1088,7 @@ func TestDependabotParityWebhooksCommandsAutoCloseAndPortfolioPolicyDB(t *testin
 	pemCT, pemN, _ := cipher.Encrypt(pemText)
 	secCT, secN, _ := cipher.Encrypt(webhookSecret)
 	ghApp, err := st.PutGitHubApp(ctx, store.GitHubApp{
-		OrgID: owner.OrgID, AppID: 6099113, Slug: "hexu-parity-test", Name: "Parcelot Parity Test",
+		OrgID: owner.OrgID, AppID: 6099113, Slug: "parcelot-parity-test", Name: "Parcelot Parity Test",
 		PEMCiphertext: pemCT, PEMNonce: pemN, SecretCiphertext: secCT, SecretNonce: secN, CreatedBy: owner.ID,
 	})
 	if err != nil {
@@ -1130,7 +1130,7 @@ func TestDependabotParityWebhooksCommandsAutoCloseAndPortfolioPolicyDB(t *testin
 	if err := st.ReplaceDependencyOccurrences(ctx, ing, []store.DependencyOccurrenceInput{{
 		Ecosystem: "golang", Namespace: "github.com/jackc", Name: "pgx/v5", Version: "v5.7.6",
 		PURL: "pkg:golang/github.com/jackc/pgx/v5@v5.7.6", Relationship: "direct", Scope: "unknown",
-		ResolvedVersion: "v5.7.6", Locator: "require:github.com/jackc/pgx/v5", Parser: "hexu-dependency-parser/1",
+		ResolvedVersion: "v5.7.6", Locator: "require:github.com/jackc/pgx/v5", Parser: "parcelot-dependency-parser/1",
 	}}); err != nil {
 		t.Fatalf("ReplaceDependencyOccurrences: %v", err)
 	}
@@ -1143,7 +1143,7 @@ func TestDependabotParityWebhooksCommandsAutoCloseAndPortfolioPolicyDB(t *testin
 		Env:           "development",
 		SecretKey:     secretKey,
 		SessionTTL:    time.Hour,
-		PublicBaseURL: "https://hexu.example",
+		PublicBaseURL: "https://parcelot.example",
 		GitHubAPIURL:  ghMock.URL,
 		OSVBaseURL:    osvMock.URL,
 	}, st, cipher, zap.NewNop(), artStore)
@@ -1170,7 +1170,7 @@ func TestDependabotParityWebhooksCommandsAutoCloseAndPortfolioPolicyDB(t *testin
 		"min_severity":       "critical",
 		"grouping":           "package",
 		"max_open_prs":       5,
-		"labels":             []string{"security", "hexu"},
+		"labels":             []string{"security", "parcelot"},
 	}, nil, sess)
 	if applyRec.Code != http.StatusOK {
 		t.Fatalf("PUT /automation/policies/apply-all status=%d body=%s", applyRec.Code, applyRec.Body.String())
@@ -1236,16 +1236,16 @@ func TestDependabotParityWebhooksCommandsAutoCloseAndPortfolioPolicyDB(t *testin
 		return status, detail
 	}
 
-	// 3. Guarded issue_comment webhooks: reject bot user, non-maintainer, and substring mismatch (@hexu-other).
+	// 3. Guarded issue_comment webhooks: reject bot user, non-maintainer, and substring mismatch (@parcelot-other).
 	if status, _ := sendWebhook("issue_comment", map[string]any{
 		"action":       "created",
 		"installation": map[string]any{"id": 888003},
 		"repository":   map[string]any{"full_name": "acme/parity"},
 		"issue":        map[string]any{"number": 31, "state": "open", "pull_request": map[string]any{"url": "https://api.github.com/repos/acme/parity/pulls/31"}},
 		"comment": map[string]any{
-			"body":               "@hexu close",
+			"body":               "@parcelot close",
 			"author_association": "OWNER",
-			"user":               map[string]any{"login": "hexu-parity-test[bot]", "type": "Bot"},
+			"user":               map[string]any{"login": "parcelot-parity-test[bot]", "type": "Bot"},
 		},
 	}); status != "ignored" {
 		t.Fatalf("expected bot comment ignored, got status=%q", status)
@@ -1256,7 +1256,7 @@ func TestDependabotParityWebhooksCommandsAutoCloseAndPortfolioPolicyDB(t *testin
 		"repository":   map[string]any{"full_name": "acme/parity"},
 		"issue":        map[string]any{"number": 31, "state": "open", "pull_request": map[string]any{"url": "https://api.github.com/repos/acme/parity/pulls/31"}},
 		"comment": map[string]any{
-			"body":               "@hexu close",
+			"body":               "@parcelot close",
 			"author_association": "NONE",
 			"user":               map[string]any{"login": "stranger", "type": "User"},
 		},
@@ -1269,15 +1269,15 @@ func TestDependabotParityWebhooksCommandsAutoCloseAndPortfolioPolicyDB(t *testin
 		"repository":   map[string]any{"full_name": "acme/parity"},
 		"issue":        map[string]any{"number": 31, "state": "open", "pull_request": map[string]any{"url": "https://api.github.com/repos/acme/parity/pulls/31"}},
 		"comment": map[string]any{
-			"body":               "@hexu-other close",
+			"body":               "@parcelot-other close",
 			"author_association": "OWNER",
 			"user":               map[string]any{"login": "octocat", "type": "User"},
 		},
 	}); status != "ignored" {
-		t.Fatalf("expected @hexu-other prefix mismatch ignored, got status=%q", status)
+		t.Fatalf("expected @parcelot-other prefix mismatch ignored, got status=%q", status)
 	}
 
-	// 4. @hexu: rebase updates PR #31 in place and posts a reply comment.
+	// 4. @parcelot: rebase updates PR #31 in place and posts a reply comment.
 	mu.Lock()
 	beforePatches := prPatchCount
 	mu.Unlock()
@@ -1287,12 +1287,12 @@ func TestDependabotParityWebhooksCommandsAutoCloseAndPortfolioPolicyDB(t *testin
 		"repository":   map[string]any{"full_name": "acme/parity"},
 		"issue":        map[string]any{"number": 31, "state": "open", "pull_request": map[string]any{"url": "https://api.github.com/repos/acme/parity/pulls/31"}},
 		"comment": map[string]any{
-			"body":               "@hexu: rebase",
+			"body":               "@parcelot: rebase",
 			"author_association": "OWNER",
 			"user":               map[string]any{"login": "octocat", "type": "User"},
 		},
 	}); status != "processed" {
-		t.Fatalf("expected @hexu: rebase processed, got status=%q detail=%q", status, detail)
+		t.Fatalf("expected @parcelot: rebase processed, got status=%q detail=%q", status, detail)
 	}
 	mu.Lock()
 	if prPatchCount <= beforePatches || len(commentsByNumber[31]) == 0 || !strings.Contains(commentsByNumber[31][len(commentsByNumber[31])-1], "Rebased against") {
@@ -1372,7 +1372,7 @@ func TestDependabotParityWebhooksCommandsAutoCloseAndPortfolioPolicyDB(t *testin
 		return maxNum
 	}
 
-	// 7. Re-introduce unpatched OSV scan -> opens new PR, test @hexu close -> then re-open new PR and test @hexu ignore -> OpenVEX not_affected.
+	// 7. Re-introduce unpatched OSV scan -> opens new PR, test @parcelot close -> then re-open new PR and test @parcelot ignore -> OpenVEX not_affected.
 	osvPatched.Store(false)
 	if err := srv.performProjectQuickScan(ctx, owner.OrgID, project.ID, owner.ID, uuid.Nil); err != nil {
 		t.Fatalf("re-unpatched performProjectQuickScan: %v", err)
@@ -1388,17 +1388,17 @@ func TestDependabotParityWebhooksCommandsAutoCloseAndPortfolioPolicyDB(t *testin
 		"repository":   map[string]any{"full_name": "acme/parity"},
 		"issue":        map[string]any{"number": closePRNum, "state": "open", "pull_request": map[string]any{"url": fmt.Sprintf("https://api.github.com/repos/acme/parity/pulls/%d", closePRNum)}},
 		"comment": map[string]any{
-			"body":               "@hexu close",
+			"body":               "@parcelot close",
 			"author_association": "MEMBER",
 			"user":               map[string]any{"login": "maintainer", "type": "User"},
 		},
 	}); status != "processed" {
-		t.Fatalf("@hexu close status=%q detail=%q", status, detail)
+		t.Fatalf("@parcelot close status=%q detail=%q", status, detail)
 	}
 	mu.Lock()
 	if items[closePRNum].state != "closed" || branchDeletedCount != 3 {
 		mu.Unlock()
-		t.Fatalf("expected PR #%d closed and branch deleted via @hexu close, got state=%q deleted=%d", closePRNum, items[closePRNum].state, branchDeletedCount)
+		t.Fatalf("expected PR #%d closed and branch deleted via @parcelot close, got state=%q deleted=%d", closePRNum, items[closePRNum].state, branchDeletedCount)
 	}
 	mu.Unlock()
 
@@ -1417,7 +1417,7 @@ func TestDependabotParityWebhooksCommandsAutoCloseAndPortfolioPolicyDB(t *testin
 			"repository":   map[string]any{"full_name": "acme/parity"},
 			"issue":        map[string]any{"number": ignorePRNum, "state": "open", "pull_request": map[string]any{"url": fmt.Sprintf("https://api.github.com/repos/acme/parity/pulls/%d", ignorePRNum)}},
 			"comment": map[string]any{
-				"body":               "@hexu-parity-test[bot] ignore",
+				"body":               "@parcelot-parity-test[bot] ignore",
 				"author_association": "COLLABORATOR",
 				"user":               map[string]any{"login": login, "type": "User"},
 			},
@@ -1431,7 +1431,7 @@ func TestDependabotParityWebhooksCommandsAutoCloseAndPortfolioPolicyDB(t *testin
 		"repository":   map[string]any{"full_name": "acme/parity"},
 		"issue":        map[string]any{"number": ignorePRNum, "state": "open", "pull_request": map[string]any{"url": fmt.Sprintf("https://api.github.com/repos/acme/parity/pulls/%d", ignorePRNum)}},
 		"comment": map[string]any{
-			"body":               "@hexu close",
+			"body":               "@parcelot close",
 			"author_association": "COLLABORATOR",
 			"user":               map[string]any{"login": "reader", "type": "User"},
 		},
@@ -1449,7 +1449,7 @@ func TestDependabotParityWebhooksCommandsAutoCloseAndPortfolioPolicyDB(t *testin
 	mu.Unlock()
 
 	if status, detail := ignoreComment("maintainer"); status != "processed" {
-		t.Fatalf("@hexu ignore status=%q detail=%q", status, detail)
+		t.Fatalf("@parcelot ignore status=%q detail=%q", status, detail)
 	}
 	mu.Lock()
 	if items[ignorePRNum].state != "closed" || branchDeletedCount != 4 || len(commentsByNumber[ignorePRNum]) == 0 || !strings.Contains(commentsByNumber[ignorePRNum][len(commentsByNumber[ignorePRNum])-1], "`affected`") {
@@ -1461,7 +1461,7 @@ func TestDependabotParityWebhooksCommandsAutoCloseAndPortfolioPolicyDB(t *testin
 	assessments, err := st.FindingAssessments(ctx, owner.OrgID, project.ID)
 	if err != nil || len(assessments) != 1 || assessments[0].State != "affected" || assessments[0].Justification != "" ||
 		assessments[0].ExpiresAt == nil || assessments[0].ActionStatement == "" {
-		t.Fatalf("expected 1 time-boxed OpenVEX affected deferral recorded by @hexu ignore, got %+v err=%v", assessments, err)
+		t.Fatalf("expected 1 time-boxed OpenVEX affected deferral recorded by @parcelot ignore, got %+v err=%v", assessments, err)
 	}
 
 	// The deferral suppresses automation: a fresh scan must not reopen a PR.

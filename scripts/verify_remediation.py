@@ -9,11 +9,11 @@ import subprocess
 import uuid
 from urllib import error, parse, request
 
-BASE = os.environ.get("HEXU_VERIFY_API_URL", "").rstrip("/")
-# The database the API under test uses (HEXU_DATABASE_URL); direct SQL must hit the same one.
-PSQL_DB = parse.urlparse(os.environ.get("HEXU_DATABASE_URL", "")).path.lstrip("/") or "hexu"
+BASE = os.environ.get("PARCELOT_VERIFY_API_URL", "").rstrip("/")
+# The database the API under test uses (PARCELOT_DATABASE_URL); direct SQL must hit the same one.
+PSQL_DB = parse.urlparse(os.environ.get("PARCELOT_DATABASE_URL", "")).path.lstrip("/") or "parcelot"
 if not BASE:
-    raise SystemExit("HEXU_VERIFY_API_URL is required")
+    raise SystemExit("PARCELOT_VERIFY_API_URL is required")
 
 
 def call(method, path, token=None, json_body=None, expected=(200,)):
@@ -57,8 +57,8 @@ status, token_body = call(
     "POST",
     "/api/v1/auth/token",
     json_body={
-        "email": os.environ.get("HEXU_BOOTSTRAP_EMAIL", "admin@hexu.local"),
-        "password": os.environ.get("HEXU_BOOTSTRAP_PASSWORD", "hexu-admin-password"),
+        "email": os.environ.get("PARCELOT_BOOTSTRAP_EMAIL", "admin@parcelot.local"),
+        "password": os.environ.get("PARCELOT_BOOTSTRAP_PASSWORD", "parcelot-admin-password"),
         "name": "remediation-verify",
     },
     expected=(201,),
@@ -68,7 +68,7 @@ cleanup = {"project": None, "worker": None, "blob": None, "token": token_body["r
 
 
 def cleanup_fixture():
-    if os.environ.get("HEXU_VERIFY_KEEP_FIXTURE"):
+    if os.environ.get("PARCELOT_VERIFY_KEEP_FIXTURE"):
         return
     statements = []
     if cleanup["project"]:
@@ -85,7 +85,7 @@ def cleanup_fixture():
     if cleanup["token"]:
         statements.append(f"DELETE FROM api_tokens WHERE id='{cleanup['token']}';")
     subprocess.run(
-        ["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-q"],
+        ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-q"],
         input="\n".join(statements) + "\n",
         text=True,
         stdout=subprocess.DEVNULL,
@@ -112,7 +112,7 @@ content_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
 
 sql = f"""
 INSERT INTO projects (id, org_id, slug, name, provider, repo_full_name, repo_url, default_branch)
-VALUES ('{project_id}', '{org_id}', '{slug}', 'Remediation verification fixture', 'github', 'hexu/{slug}', '', 'main');
+VALUES ('{project_id}', '{org_id}', '{slug}', 'Remediation verification fixture', 'github', 'parcelot/{slug}', '', 'main');
 INSERT INTO repository_snapshots (id, org_id, project_id, provider, default_branch, commit_sha, tree_sha, entry_count, manifest_count, lockfile_count)
 VALUES ('{snapshot_id}', '{org_id}', '{project_id}', 'github', 'main', '{commit_sha}', '{tree_sha}', 1, 1, 0);
 INSERT INTO repository_file_entries (id, snapshot_id, path, entry_type, mode, size_bytes, blob_sha, ecosystem, file_kind, config_type)
@@ -123,7 +123,7 @@ INSERT INTO manifest_file_ingestions (org_id, snapshot_id, file_entry_id, reposi
 VALUES ('{org_id}', '{snapshot_id}', '{file_entry_id}', '{blob_id}', 'fetched', 1048576);
 """
 subprocess.run(
-    ["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
+    ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
     input=sql,
     text=True,
     check=True,
@@ -150,7 +150,7 @@ def complete_scan(expected_request_id, packages, findings):
     prefix = f"orgs/{org_id}/scan-runs/{run_id}/"
     raw_bytes = json.dumps({"results": []}).encode()
     norm_bytes = json.dumps({
-        "schema": "hexu.scan.normalized.v1",
+        "schema": "parcelot.scan.normalized.v1",
         "scan_type": "dependency-vulnerabilities",
         "packages": packages,
         "findings": findings,
@@ -160,10 +160,10 @@ def complete_scan(expected_request_id, packages, findings):
         f"/api/v1/scan-worker/runs/{run_id}/artifacts",
         worker_token,
         {
-            "X-Hexu-Artifact-Kind": "raw-output",
-            "X-Hexu-Artifact-Key": prefix + "raw.json",
-            "X-Hexu-Artifact-SHA256": hashlib.sha256(raw_bytes).hexdigest(),
-            "X-Hexu-Artifact-Size-Bytes": str(len(raw_bytes)),
+            "X-Parcelot-Artifact-Kind": "raw-output",
+            "X-Parcelot-Artifact-Key": prefix + "raw.json",
+            "X-Parcelot-Artifact-SHA256": hashlib.sha256(raw_bytes).hexdigest(),
+            "X-Parcelot-Artifact-Size-Bytes": str(len(raw_bytes)),
         },
         raw_bytes,
     )
@@ -171,11 +171,11 @@ def complete_scan(expected_request_id, packages, findings):
         f"/api/v1/scan-worker/runs/{run_id}/artifacts",
         worker_token,
         {
-            "X-Hexu-Artifact-Kind": "normalized-output",
-            "X-Hexu-Artifact-Key": prefix + "norm.json",
-            "X-Hexu-Artifact-SHA256": hashlib.sha256(norm_bytes).hexdigest(),
-            "X-Hexu-Artifact-Size-Bytes": str(len(norm_bytes)),
-            "X-Hexu-Artifact-Schema": "hexu.scan.normalized.v1",
+            "X-Parcelot-Artifact-Kind": "normalized-output",
+            "X-Parcelot-Artifact-Key": prefix + "norm.json",
+            "X-Parcelot-Artifact-SHA256": hashlib.sha256(norm_bytes).hexdigest(),
+            "X-Parcelot-Artifact-Size-Bytes": str(len(norm_bytes)),
+            "X-Parcelot-Artifact-Schema": "parcelot.scan.normalized.v1",
         },
         norm_bytes,
     )
@@ -185,7 +185,7 @@ def complete_scan(expected_request_id, packages, findings):
         f"/api/v1/scan-worker/runs/{run_id}/result",
         worker_token,
         {
-            "contract": "hexu.scan.v1",
+            "contract": "parcelot.scan.v1",
             "scan_request_id": expected_request_id,
             "scan_run_id": run_id,
             "org_id": org_id,

@@ -19,8 +19,8 @@ import (
 // not written to GitHub at all.
 
 const (
-	automationBranchSecurity = "hexu/security/"
-	automationBranchDeps     = "hexu/deps/"
+	automationBranchSecurity = "parcelot/security/"
+	automationBranchDeps     = "parcelot/deps/"
 	confidentialTitlePrefix  = "chore(deps): "
 )
 
@@ -98,7 +98,7 @@ func (s *Server) automationBranch(ctx context.Context, orgID, projectID uuid.UUI
 	return automationBranchSecurity + suffix
 }
 
-func hexuManagedBranch(name string) bool {
+func parcelotManagedBranch(name string) bool {
 	return strings.HasPrefix(name, automationBranchSecurity) || strings.HasPrefix(name, automationBranchDeps)
 }
 
@@ -121,7 +121,7 @@ func confidentialGroupedPRTitle(count int, label string) string {
 	return fmt.Sprintf("%supdate %d %s packages", confidentialTitlePrefix, count, label)
 }
 
-func hexuProjectLink(publicURL string, project store.Project) string {
+func parcelotProjectLink(publicURL string, project store.Project) string {
 	if publicURL == "" {
 		return ""
 	}
@@ -129,7 +129,7 @@ func hexuProjectLink(publicURL string, project store.Project) string {
 }
 
 func appendConfidentialFooter(b *strings.Builder, publicURL string, project store.Project) {
-	if link := hexuProjectLink(publicURL, project); link != "" {
+	if link := parcelotProjectLink(publicURL, project); link != "" {
 		fmt.Fprintf(b, "\nParcelot records why this update was opened: %s (sign-in required).\n", link)
 	}
 	b.WriteString(`
@@ -148,7 +148,7 @@ func appendConfidentialFooter(b *strings.Builder, publicURL string, project stor
 
 func buildConfidentialPRBody(publicURL string, project store.Project, pkg, from, to, patchPath, dedupKey string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "<!-- hexu:pr-key:%s -->\n", dedupKey)
+	fmt.Fprintf(&b, "<!-- parcelot:pr-key:%s -->\n", dedupKey)
 	if from != "" && from != to {
 		fmt.Fprintf(&b, "Bumps `%s` from `%s` to `%s` in `%s`.\n", pkg, from, to, patchPath)
 	} else {
@@ -160,7 +160,7 @@ func buildConfidentialPRBody(publicURL string, project store.Project, pkg, from,
 
 func buildConfidentialGroupedPRBody(publicURL string, project store.Project, label, dedupKey string, patched []GroupedPRPatchResult, skipped int) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "<!-- hexu:pr-key:%s -->\n", dedupKey)
+	fmt.Fprintf(&b, "<!-- parcelot:pr-key:%s -->\n", dedupKey)
 	fmt.Fprintf(&b, "Updates %d %s packages.\n\n", len(patched), label)
 	b.WriteString("| Package | Manifest | Update |\n| --- | --- | --- |\n")
 	for _, p := range patched {
@@ -226,8 +226,8 @@ func (s *Server) redactIssue(ctx context.Context, orgID uuid.UUID, project store
 
 // redactPR gives a Parcelot PR a neutral title and body and drops its security
 // labels, whether it is open, closed, or merged. With supersede set, an open
-// PR on a hexu/security/ branch is also closed and its branch deleted, so
-// reconcile reopens the update on a hexu/deps/ branch with neutral commits.
+// PR on a parcelot/security/ branch is also closed and its branch deleted, so
+// reconcile reopens the update on a parcelot/deps/ branch with neutral commits.
 func (s *Server) redactPR(ctx context.Context, orgID uuid.UUID, project store.Project, client *github.Client, owner, repo string, it store.GitHubAutomationItem, supersede bool) (bool, error) {
 	supersede = supersede && it.Status == "open" && strings.HasPrefix(it.BranchName, automationBranchSecurity)
 	rewrite := !strings.HasPrefix(it.Title, confidentialTitlePrefix)
@@ -236,7 +236,7 @@ func (s *Server) redactPR(ctx context.Context, orgID uuid.UUID, project store.Pr
 	}
 	if rewrite {
 		var b strings.Builder
-		fmt.Fprintf(&b, "<!-- hexu:pr-key:%s -->\n", it.DedupKey)
+		fmt.Fprintf(&b, "<!-- parcelot:pr-key:%s -->\n", it.DedupKey)
 		fmt.Fprintf(&b, "Updates `%s` in `%s`.\n", it.PackageName, it.SourcePath)
 		appendConfidentialFooter(&b, s.Cfg.PublicBaseURL, project)
 		pr, err := client.UpdatePullRequest(ctx, owner, repo, it.ExternalNumber, redactedItemTitle(it), b.String())

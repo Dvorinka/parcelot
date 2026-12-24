@@ -19,7 +19,7 @@ import (
 
 func TestWave2BWebhookAdminReplayAuditAndJobGatingDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 	_, memberEmail := seedMemberUserInOrg(t, st, ctx, owner.OrgID, password)
 	srv := New(&config.Config{Env: "development", SessionTTL: time.Hour}, st, nil, zap.NewNop(), nil)

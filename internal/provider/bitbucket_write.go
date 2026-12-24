@@ -547,7 +547,7 @@ func (c *BitbucketClient) CreateCommitStatus(ctx context.Context, in CommitStatu
 	}
 	key := strings.TrimSpace(in.Context)
 	if key == "" {
-		key = "hexu/security-scan"
+		key = "parcelot/security-scan"
 	}
 	payload := map[string]any{
 		"key":   key,

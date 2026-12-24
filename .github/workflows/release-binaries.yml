@@ -51,18 +51,18 @@ jobs:
           mkdir -p "$stage"
           cp LICENSE "$stage/LICENSE"
           for spec in \
-            "parcelot:./cmd/hexu" \
-            "parcelot-api:./cmd/hexu-api" \
-            "parcelot-scan-worker:./cmd/hexu-scan-worker" \
-            "parcelot-update-worker:./cmd/hexu-update-worker" \
-            "parcelot-agent-worker:./cmd/hexu-agent-worker" \
-            "parcelot-mcp:./cmd/hexu-mcp"; do
+            "parcelot:./cmd/parcelot" \
+            "parcelot-api:./cmd/parcelot-api" \
+            "parcelot-scan-worker:./cmd/parcelot-scan-worker" \
+            "parcelot-update-worker:./cmd/parcelot-update-worker" \
+            "parcelot-agent-worker:./cmd/parcelot-agent-worker" \
+            "parcelot-mcp:./cmd/parcelot-mcp"; do
             name="${spec%%:*}"
             pkg="${spec#*:}"
             go build -trimpath -ldflags "$ldflags" -o "$stage/$name" "$pkg"
           done
           if [ "${{ matrix.goos }}" = "linux" ]; then
-            go build -trimpath -ldflags "$ldflags" -o "$stage/parcelot-sandbox" ./cmd/hexu-sandbox
+            go build -trimpath -ldflags "$ldflags" -o "$stage/parcelot-sandbox" ./cmd/parcelot-sandbox
           fi
           files=(LICENSE parcelot parcelot-api parcelot-scan-worker parcelot-update-worker parcelot-agent-worker parcelot-mcp)
           if [ "${{ matrix.goos }}" = "linux" ]; then

@@ -3,8 +3,7 @@
 The measured bottlenecks in Parcelot are intelligence sync/matching, dependency
 ingestion, job wakeup latency, and payload transfer. This guide covers the
 knobs that exist today; every value below is validated at startup in
-`internal/config` unless noted. `PARCELOT_*` variables are preferred; legacy
-`HEXU_*` equivalents remain valid as fallback (roadmap R-01).
+`internal/config` unless noted. All variables use the `PARCELOT_*` namespace.
 
 ## Local OSV mirror (`PARCELOT_OSV_MIRROR_ECOSYSTEMS`)
 
@@ -26,7 +25,7 @@ per-scan OSV API calls for quick scans and keeps matching local:
 
 ## Job queue: `LISTEN`/`NOTIFY` + lease fencing
 
-- Job runners wake immediately on PostgreSQL `NOTIFY hexu_jobs`
+- Job runners wake immediately on PostgreSQL `NOTIFY parcelot_jobs`
   (`internal/store/jobs.go`, `internal/jobs/runner.go`) instead of waiting
   for the poll tick; `PARCELOT_JOB_POLL_INTERVAL` remains as a fallback if the
   `LISTEN` connection drops.
@@ -90,7 +89,7 @@ surfaced via `GET /api/v1/fleet/status` either way.
    workspace shares memory accounting).
 3. Re-provision Grype DB inside its 120-hour freshness window
    (`scripts/ensure-grype-db`); stale DBs fail scans honestly.
-4. Watch `hexu_worker_pool_*` Prometheus gauges: queued demand rising
+4. Watch `parcelot_worker_pool_*` Prometheus gauges: queued demand rising
    while capacity is idle means pool/region mismatch, not slow workers.
 
 

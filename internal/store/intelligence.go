@@ -265,7 +265,7 @@ func (s *Store) ReplaceIntelligenceItemsStream(ctx context.Context, orgID, sourc
 		return 0, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('hexu:intel:' || $1::text)::bigint)`, orgID); err != nil {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('parcelot:intel:' || $1::text)::bigint)`, orgID); err != nil {
 		return 0, fmt.Errorf("lock org intelligence state: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM intelligence_items WHERE source_id=$1`, sourceID); err != nil {
@@ -334,7 +334,7 @@ func (s *Store) rebuildIntelligenceMatchesLocked(ctx context.Context, orgID uuid
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('hexu:intel:' || $1::text)::bigint)`, orgID); err != nil {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('parcelot:intel:' || $1::text)::bigint)`, orgID); err != nil {
 		return fmt.Errorf("lock org intelligence state: %w", err)
 	}
 	if _, err := tx.Exec(ctx, deleteSQL, deleteArgs...); err != nil {

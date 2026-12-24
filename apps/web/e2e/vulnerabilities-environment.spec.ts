@@ -36,7 +36,7 @@ test.describe("T-30 vulnerability environment filter, chip, and sort", () => {
 				await login(page);
 				await page.setViewportSize({ width, height: width > 800 ? 900 : 844 });
 				await page.addInitScript((t) => {
-					localStorage.setItem("hexu-theme", t);
+					localStorage.setItem("parcelot-theme", t);
 				}, theme);
 				const errors = await attachErrorWatch(page);
 

@@ -9,11 +9,11 @@ import time
 import uuid
 from urllib import error, parse, request
 
-BASE = os.environ.get("HEXU_VERIFY_API_URL", "").rstrip("/")
-# The database the API under test uses (HEXU_DATABASE_URL); direct SQL must hit the same one.
-PSQL_DB = parse.urlparse(os.environ.get("HEXU_DATABASE_URL", "")).path.lstrip("/") or "hexu"
+BASE = os.environ.get("PARCELOT_VERIFY_API_URL", "").rstrip("/")
+# The database the API under test uses (PARCELOT_DATABASE_URL); direct SQL must hit the same one.
+PSQL_DB = parse.urlparse(os.environ.get("PARCELOT_DATABASE_URL", "")).path.lstrip("/") or "parcelot"
 if not BASE:
-    raise SystemExit("HEXU_VERIFY_API_URL is required")
+    raise SystemExit("PARCELOT_VERIFY_API_URL is required")
 
 def call(method, path, token=None, json_body=None, expected=(200,)):
     data = None
@@ -34,15 +34,15 @@ def call(method, path, token=None, json_body=None, expected=(200,)):
     return status, json.loads(payload) if payload else {}
 
 status, token_body = call("POST", "/api/v1/auth/token", json_body={
-    "email": os.environ.get("HEXU_BOOTSTRAP_EMAIL", "admin@hexu.local"),
-    "password": os.environ.get("HEXU_BOOTSTRAP_PASSWORD", "hexu-admin-password"),
+    "email": os.environ.get("PARCELOT_BOOTSTRAP_EMAIL", "admin@parcelot.local"),
+    "password": os.environ.get("PARCELOT_BOOTSTRAP_PASSWORD", "parcelot-admin-password"),
     "name": "intelligence-verify",
 }, expected=(201,))
 operator = token_body["token"]
 cleanup = {"project": None, "worker": None, "token": token_body["record"]["id"]}
 
 def cleanup_fixture():
-    if os.environ.get("HEXU_VERIFY_KEEP_FIXTURE"):
+    if os.environ.get("PARCELOT_VERIFY_KEEP_FIXTURE"):
         return
     statements = []
     if cleanup["project"]:
@@ -64,7 +64,7 @@ def cleanup_fixture():
     )
     if cleanup["token"]:
         statements.append(f"DELETE FROM api_tokens WHERE id='{cleanup['token']}';")
-    subprocess.run(["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-q"],
+    subprocess.run(["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-q"],
                    input="\n".join(statements) + "\n", text=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 atexit.register(cleanup_fixture)
 
@@ -84,9 +84,9 @@ digest = hashlib.sha256(b"intelligence verification").hexdigest()
 token_hash = hashlib.sha256(b"intelligence verification worker token").hexdigest()
 sql = f"""
 INSERT INTO projects (id, org_id, slug, name, provider, repo_full_name, repo_url, default_branch)
-VALUES ('{project_id}', '{org_id}', '{slug}', 'Intelligence verification fixture', 'github', 'hexu/{slug}', '', 'main');
+VALUES ('{project_id}', '{org_id}', '{slug}', 'Intelligence verification fixture', 'github', 'parcelot/{slug}', '', 'main');
 INSERT INTO scan_workers (id, org_id, name, token_hash, token_prefix, capabilities)
-VALUES ('{worker_id}', '{org_id}', 'intel-worker-{uuid.uuid4().hex[:8]}', '{token_hash}', 'hexu_test', '{{"scan_types":["dependency-vulnerabilities"]}}'::jsonb);
+VALUES ('{worker_id}', '{org_id}', 'intel-worker-{uuid.uuid4().hex[:8]}', '{token_hash}', 'parcelot_test', '{{"scan_types":["dependency-vulnerabilities"]}}'::jsonb);
 INSERT INTO scan_requests (id, org_id, project_id, scan_type, status, target, engine, isolation, input_digest, idempotency_key, priority, timeout_seconds)
 VALUES ('{request_id}', '{org_id}', '{project_id}', 'dependency-vulnerabilities', 'succeeded',
  '{{"kind":"repository-snapshot","reference":"{commit_sha}"}}'::jsonb,
@@ -96,13 +96,13 @@ VALUES ('{request_id}', '{org_id}', '{project_id}', 'dependency-vulnerabilities'
 INSERT INTO scan_runs (id, org_id, scan_request_id, project_id, worker_id, attempt, status, input_digest, lease_id, lease_expires_at, work_envelope, finished_at)
 VALUES ('{run_id}', '{org_id}', '{request_id}', '{project_id}', '{worker_id}', 1, 'succeeded', '{digest}', '{uuid.uuid4()}', now() + interval '1 minute', '{{}}'::jsonb, now());
 INSERT INTO scan_evidence (scan_run_id, org_id, project_id, scan_request_id, scan_type, schema, normalized_sha256, package_count, finding_count, truncated, warnings, finished_at)
-VALUES ('{run_id}', '{org_id}', '{project_id}', '{request_id}', 'dependency-vulnerabilities', 'hexu.scan.normalized.v1', '{digest}', 2, 2, false, '[]'::jsonb, now());
+VALUES ('{run_id}', '{org_id}', '{project_id}', '{request_id}', 'dependency-vulnerabilities', 'parcelot.scan.normalized.v1', '{digest}', 2, 2, false, '[]'::jsonb, now());
 INSERT INTO scan_findings (scan_run_id, org_id, vulnerability_id, aliases, summary, severity, package_purl, package_name, package_version, ecosystem, source_path)
 VALUES
  ('{run_id}', '{org_id}', '{vulnerability_id}', '{{{cve}}}', 'intelligence verification finding', 'CRITICAL', 'pkg:npm/intel-fixture@1.0.0', 'intel-fixture', '1.0.0', 'npm', 'package-lock.json'),
  ('{run_id}', '{org_id}', '{corroborated_id}', '{{}}', 'advisory corroborated finding', 'HIGH', 'pkg:npm/intel-corroborated@2.0.0', 'intel-corroborated', '2.0.0', 'npm', 'package-lock.json');
 """
-subprocess.run(["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
+subprocess.run(["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
                input=sql, text=True, check=True, stdout=subprocess.DEVNULL)
 cleanup["worker"] = worker_id
 

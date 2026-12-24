@@ -28,7 +28,7 @@ inventory/detail UI, CLI foundation, deployment profile.
 
 ## Phase 2 - dependency inventory and updates
 
-- Implemented: static parser coverage (now `hexu-dependency-parser/5`; was
+- Implemented: static parser coverage (now `parcelot-dependency-parser/5`; was
   `/4` through the 0.3.0 line) across npm (`package.json`,
   `packageManager`-aware JS lockfile preference, multi-document
   `pnpm-lock.yaml` v6/v9/v12, `package-lock.json`, `npm-shrinkwrap.json`,
@@ -48,18 +48,18 @@ inventory/detail UI, CLI foundation, deployment profile.
   same-ingestion parent-child dependency graph API
   (`GET /api/v1/projects/:id/dependency-graph`); cross-repository dependency
   index (`project_id`, `relationship`, `kev_only`, direct/transitive counts)
-  and snapshot comparison; two-phase `hexu.update.v1` approval-gated update
+  and snapshot comparison; two-phase `parcelot.update.v1` approval-gated update
   control plane (`plan`/`apply`, grouping `none`/`ecosystem`/`all`,
   schedules, sanitized policy evidence with `automerge: false`, per-attempt
   credential broker, portfolio monorepo workspaces/campaigns
-  `/updates/portfolio/{plan,campaigns}`) plus MIT `hexu-update-worker`
-  runtime (`cmd/hexu-update-worker`, `internal/updateworker`) and opt-in
+  `/updates/portfolio/{plan,campaigns}`) plus MIT `parcelot-update-worker`
+  runtime (`cmd/parcelot-update-worker`, `internal/updateworker`) and opt-in
   hardened Renovate container packaging per ADR 0002.
 - Remaining: none (Phase 2 complete).
 
 ## Phase 3 - scanning, SBOM and vulnerabilities
 
-- Implemented: `hexu.scan.v1` isolated worker contract, `bubblewrap` default
+- Implemented: `parcelot.scan.v1` isolated worker contract, `bubblewrap` default
   sandbox backend (seccomp BPF, zero capabilities, cgroup limits), per-attempt
   credential broker (`brokered-read-only` / approval-gated `brokered-pr-write`)
   with automatic revocation, local `control-plane` and S3-compatible AWS
@@ -67,7 +67,7 @@ inventory/detail UI, CLI foundation, deployment profile.
   pinned OSV-Scanner 2.3.1, Grype 0.122.1, Trivy 0.76.2 (dependency, redacted
   secret, and confirmed IaC misconfiguration scans over both manifest
   snapshots and sanitized full-repository `filesystem-archive` targets), Syft
-  1.57.2 adapters, standalone/connected CI CLI & OSV quick-scan (`cmd/hexu`),
+  1.57.2 adapters, standalone/connected CI CLI & OSV quick-scan (`cmd/parcelot`),
   external CycloneDX/SPDX upload & import, deterministic CycloneDX 1.6 &
   SPDX 2.3 exports (Phase 7 adds NTIA/CRA enrichment), SBOM catalog, and
   cross-scan diff hub.
@@ -77,7 +77,7 @@ inventory/detail UI, CLI foundation, deployment profile.
 
 - Implemented: customer-local CISA KEV, FIRST EPSS, OSV, GHSA, rolling NVD,
   RustSec, Go Vulnerability DB, OpenSSF Malicious Packages, PyPA Advisory
-  Database, and opt-in `hexu.intel.research.v1` research mirrors with full
+  Database, and opt-in `parcelot.intel.research.v1` research mirrors with full
   license/attribution/upstream provenance metadata, sanitized original
   `evidence_url` / `reference_urls` links (`0026_intelligence_evidence_links.sql`),
   bidirectional exact/alias matching, continuous re-evaluation, independent
@@ -92,8 +92,8 @@ inventory/detail UI, CLI foundation, deployment profile.
 
 ## Phase 5 - remediation, VEX, reports and agents
 
-- Implemented: OpenVEX v0.2.0 lifecycle & export, `hexu.report.project.v1`
-  JSON/CSV, `hexu.report.portfolio.v1` JSON, and filtered portfolio findings
+- Implemented: OpenVEX v0.2.0 lifecycle & export, `parcelot.report.project.v1`
+  JSON/CSV, `parcelot.report.portfolio.v1` JSON, and filtered portfolio findings
   CSV export (`GET /api/v1/findings?format=csv`), security PRs/issues
   (`group_ecosystem`, `packages`, superseding branches). PRs are opened only
   for manifest edits that take effect without regenerating a lockfile
@@ -109,10 +109,10 @@ inventory/detail UI, CLI foundation, deployment profile.
   with automated verification scan reconciliation (`/remediation-plans`,
   `0023_remediation_plans.sql`), governed bulk risk-acceptance/suppression
   workflows (`0025_risk_acceptances.sql`, `/risk-acceptances`), write-capable
-  isolated remediation agents (`hexu.agent.v1`, `0028_remediation_agents.sql`,
-  `command`/`claude-code`/`codex` adapters in `cmd/hexu-agent-worker`,
+  isolated remediation agents (`parcelot.agent.v1`, `0028_remediation_agents.sql`,
+  `command`/`claude-code`/`codex` adapters in `cmd/parcelot-agent-worker`,
   digest-pinned approvals, task-scoped `brokered-pr-write` credentials, live
-  `/agents` console), and the official stdio MCP server (`hexu-mcp`: 45
+  `/agents` console), and the official stdio MCP server (`parcelot-mcp`: 45
   read-only tools + 7 opt-in write tools = 52; was 44 read-only at the
   Phase 5 snapshot).
 - Remaining: none (Phase 5 complete).
@@ -127,7 +127,7 @@ inventory/detail UI, CLI foundation, deployment profile.
   Prometheus `/metrics` with live PostgreSQL gauges, HA control-plane
   leadership, job lease fencing, multi-worker pool scheduling
   (`0030_ha_multi_worker_scheduling.sql`), dual-mode standalone & connected
-  CI/CD CLI (`cmd/hexu`, `0031_cli_device_auth.sql`), Quiet Precision
+  CI/CD CLI (`cmd/parcelot`, `0031_cli_device_auth.sql`), Quiet Precision
   telemetry UI + `Cmd/Ctrl+K` palette + tabbed Settings Studio + server-side
   package/advisory grouping (`/findings/packages`, `/findings/advisories`)
   and paginated large-data filtering across scans/jobs/inventory/intelligence
@@ -149,10 +149,10 @@ Shipped (Waves 1-3):
 - **Local OSV mirror** (`0043_osv_mirror.sql`, `internal/osvmirror`):
   streaming all.zip refresh via HTTP range requests (no scratch disk),
   incremental `modified_id.csv` sync, per-ecosystem enablement via
-  `HEXU_OSV_MIRROR_ECOSYSTEMS`, status API
+  `PARCELOT_OSV_MIRROR_ECOSYSTEMS`, status API
   (`GET /api/v1/intelligence/osv-mirror`), and quick-scan matching against
   the local mirror (`handlers_quick_scan.go`).
-- **Parsers & SBOM**: `hexu-dependency-parser/5` - GitHub Actions, NuGet,
+- **Parsers & SBOM**: `parcelot-dependency-parser/5` - GitHub Actions, NuGet,
   Dart/Pub, Terraform lock, Dockerfile/Compose; NTIA minimum-element and
   CRA enrichment on CycloneDX/SPDX export; `internal/buildinfo` dynamic
   version stamping (ldflags + VCS fallback) recorded in SBOM creators.
@@ -166,7 +166,7 @@ Shipped (Waves 1-3):
   pushed-commit inventory, `0015`), atomic webhook replay
   (`handlers_webhook_admin.go`), brokered-credential retry hardening.
 - **Audit & compliance**: audit events API with JSON/CSV export
-  (`handlers_audit.go`, admin/owner only, `hexu_list_audit_events` MCP
+  (`handlers_audit.go`, admin/owner only, `parcelot_list_audit_events` MCP
   tool), compliance report profiles `cra`, `nis2`, `soc2`, `iso27001`,
   `ntia` (`internal/store/reports.go`, `handlers_reports.go`).
 - **Multi-forge** (`0045_connections_and_forge_writes.sql`): GitHub PAT,
@@ -182,7 +182,7 @@ Shipped (Waves 1-3):
   malicious blocking, unpinned-action/floating-image warnings, per-severity
   SLAs, `fail_on_severity`).
 - **Fleet operations**: production Compose overlay, systemd units
-  (`deployments/systemd/hexu-{api,scan-worker,update-worker,agent-worker}.service`),
+  (`deployments/systemd/parcelot-{api,scan-worker,update-worker,agent-worker}.service`),
   per-worker image Dockerfiles, opt-in Sentry telemetry (`SENTRY_DSN`,
   `internal/telemetry/sentry.go`).
 
@@ -218,7 +218,7 @@ Original plan:
   `npm`/`pnpm`/`yarn`/`bun`/`go`/`cargo`/`uv` inside the isolated agent/
   update worker boundary (no AGPL Renovate dependency for the regen step)
   so lockfile-pinned fixes produce green, installable Fix PRs instead of
-  tracking issues. Reuses `hexu.agent.v1`/`hexu.update.v1` leases, brokered
+  tracking issues. Reuses `parcelot.agent.v1`/`parcelot.update.v1` leases, brokered
   credentials, and digest-pinned approvals; removes the Phase 5 "manifest
   edits only" PR restriction.
 - **Native PR gating**: GitHub Check Runs and GitLab/Gitea PR diff gating
@@ -262,7 +262,7 @@ Original plan:
 Enterprise hardening & scale-out — delivered with SAML 2.0 SP and SCIM 2.0
 provisioning plus SIEM audit streaming (`0051`), posture snapshots with
 `GET /api/v1/reports/{trends,executive}`, Ed25519-signed air-gap bundles
-(`hexu airgap`), and the production Helm chart `deployments/helm/hexu/`
+(`parcelot airgap`), and the production Helm chart `deployments/helm/parcelot/`
 (`0052`).
 
 Original plan:
@@ -285,7 +285,7 @@ Original plan:
 - SAML Exclusive XML C14n live-IdP interop verification; background scheduled
   SIEM flush.
 - Deeper reachability (cross-language call graphs) and richer supply-chain
-  signals as the opt-in lane matures, keeping `hexu.scan.v1` offline/bounded.
+  signals as the opt-in lane matures, keeping `parcelot.scan.v1` offline/bounded.
 - Agent apply on production remains propose-phase until a real agent CLI
   adapter is deployed in the agent-worker container (accepted operational
   limitation; requires prod secrets/access - see TODO.md).

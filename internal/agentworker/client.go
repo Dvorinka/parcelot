@@ -128,7 +128,7 @@ func (c *Client) Materialize(ctx context.Context, runID uuid.UUID, maxBytes int6
 	if int64(len(data)) > maxBytes {
 		return nil, fmt.Errorf("materialization exceeds leased disk byte limit")
 	}
-	if want := strings.TrimSpace(res.Header.Get("X-Hexu-Materialization-SHA256")); want != "" {
+	if want := strings.TrimSpace(res.Header.Get("X-Parcelot-Materialization-SHA256")); want != "" {
 		sum := sha256.Sum256(data)
 		if got := hex.EncodeToString(sum[:]); got != want {
 			return nil, fmt.Errorf("materialization digest mismatch: got %s, want %s", got, want)

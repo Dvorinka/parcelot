@@ -39,7 +39,7 @@ func TestTraceparentRoundTripAndRejection(t *testing.T) {
 		}
 	}
 
-	tr := NewDisabled("hexu-test", "0.1.0", "test")
+	tr := NewDisabled("parcelot-test", "0.1.0", "test")
 	ctx, span := tr.Start(context.Background(), "parent", SpanKindInternal)
 	h := make(http.Header)
 	InjectHTTPHeaders(ctx, h)
@@ -99,7 +99,7 @@ func TestOTLPProtobufAndJSONExportWithShutdownDrain(t *testing.T) {
 	defer srv.Close()
 
 	tr, err := New(Config{
-		ServiceName:    "hexu-api",
+		ServiceName:    "parcelot-api",
 		ServiceVersion: "0.1.0",
 		Environment:    "test",
 		OTLPEndpoint:   srv.URL,
@@ -147,7 +147,7 @@ func TestOTLPProtobufAndJSONExportWithShutdownDrain(t *testing.T) {
 	}
 
 	// Verify OTLP/HTTP JSON serializer preserves hex trace/span IDs.
-	jsonBytes, err := MarshalOTLPJSON("hexu-api", "0.1.0", "test", []FinishedSpan{{
+	jsonBytes, err := MarshalOTLPJSON("parcelot-api", "0.1.0", "test", []FinishedSpan{{
 		TraceID:   parent.TraceID,
 		SpanID:    child.SpanID,
 		Name:      "json-span",
@@ -225,18 +225,18 @@ func TestPrometheusExposition(t *testing.T) {
 
 	out := buf.String()
 	for _, want := range []string{
-		`hexu_http_requests_total{method="GET",route="/api/v1/projects",status_class="2xx"} 1`,
-		`hexu_http_requests_total{method="POST",route="unmatched",status_class="4xx"} 1`,
-		`hexu_http_request_duration_seconds_bucket{method="GET",route="/api/v1/projects",status_class="2xx",le="+Inf"} 1`,
-		`hexu_jobs_executed_total{type="github.sync",outcome="succeeded"} 1`,
-		`hexu_telemetry_spans_recorded_total 4`,
-		`hexu_jobs_by_status{status="queued"} 2`,
-		`hexu_agent_tasks_by_status{status="proposed"} 2`,
-		`hexu_agent_workers_by_status{status="online"} 1`,
-		`hexu_artifact_storage_info{backend="object-store",control_plane_enabled="true",object_store_enabled="true"} 1`,
-		`hexu_scan_artifacts_by_storage{storage="object-store"} 3`,
-		`hexu_active_credential_grants 1`,
-		`hexu_metrics_db_scrape_ok 1`,
+		`parcelot_http_requests_total{method="GET",route="/api/v1/projects",status_class="2xx"} 1`,
+		`parcelot_http_requests_total{method="POST",route="unmatched",status_class="4xx"} 1`,
+		`parcelot_http_request_duration_seconds_bucket{method="GET",route="/api/v1/projects",status_class="2xx",le="+Inf"} 1`,
+		`parcelot_jobs_executed_total{type="github.sync",outcome="succeeded"} 1`,
+		`parcelot_telemetry_spans_recorded_total 4`,
+		`parcelot_jobs_by_status{status="queued"} 2`,
+		`parcelot_agent_tasks_by_status{status="proposed"} 2`,
+		`parcelot_agent_workers_by_status{status="online"} 1`,
+		`parcelot_artifact_storage_info{backend="object-store",control_plane_enabled="true",object_store_enabled="true"} 1`,
+		`parcelot_scan_artifacts_by_storage{storage="object-store"} 3`,
+		`parcelot_active_credential_grants 1`,
+		`parcelot_metrics_db_scrape_ok 1`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("Prometheus output missing %q:\n%s", want, out)

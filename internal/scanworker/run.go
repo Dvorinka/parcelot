@@ -234,7 +234,7 @@ func tail(value string, limit int) string {
 	return value[len(value)-limit:]
 }
 
-// sandboxSetupExitCode is hexu-sandbox's own setup-failure exit status;
+// sandboxSetupExitCode is parcelot-sandbox's own setup-failure exit status;
 // sandboxOutputOversizeExitCode is emitted when copied output exceeds bounds.
 // Supported scanner engines never exit with these codes.
 const (

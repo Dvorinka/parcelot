@@ -60,7 +60,7 @@ func TestSPDXDeterminismAndDedupe(t *testing.T) {
 	if doc.SPDXVersion != "SPDX-2.3" || doc.DataLicense != "CC0-1.0" || doc.SPDXID != "SPDXRef-DOCUMENT" {
 		t.Fatalf("invalid SPDX document header: %+v", doc)
 	}
-	if !strings.HasPrefix(doc.DocumentNamespace, "https://hexu.local/spdx/") {
+	if !strings.HasPrefix(doc.DocumentNamespace, "https://parcelot.local/spdx/") {
 		t.Fatalf("invalid SPDX namespace: %q", doc.DocumentNamespace)
 	}
 	if !slices.Equal(doc.CreationInfo.Creators, []string{"Tool: Parcelot-" + buildinfo.Current().Version, "Tool: osv-scanner-2.3.1"}) {

@@ -1,5 +1,5 @@
 // Package airgap packs, signs, verifies, and imports Ed25519-signed
-// offline bundles (hexu.airgap.v1) for air-gapped Parcelot installations.
+// offline bundles (parcelot.airgap.v1) for air-gapped Parcelot installations.
 //
 // A bundle is a .tar.gz containing manifest.json, signature.json
 // (Ed25519 over the canonical manifest bytes), and files/... payloads.
@@ -31,7 +31,7 @@ import (
 )
 
 // Schema is the bundle manifest schema identifier.
-const Schema = "hexu.airgap.v1"
+const Schema = "parcelot.airgap.v1"
 
 // Bounds that keep export/verify/import from exhausting disk or memory.
 const (

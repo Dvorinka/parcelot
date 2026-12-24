@@ -286,7 +286,7 @@ func (c *Client) ClosePullRequest(ctx context.Context, owner, repo string, numbe
 	return out, err
 }
 
-// DeleteRef deletes a branch or tag reference (e.g., "heads/hexu/security/pkg").
+// DeleteRef deletes a branch or tag reference (e.g., "heads/parcelot/security/pkg").
 // Already-deleted references (HTTP 404 or 422 "Reference does not exist") succeed idempotently.
 func (c *Client) DeleteRef(ctx context.Context, owner, repo, ref string) error {
 	cleanRef := strings.TrimPrefix(strings.TrimSpace(ref), "refs/")

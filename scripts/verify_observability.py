@@ -7,12 +7,12 @@ import subprocess
 import time
 from urllib import error, parse, request
 
-BASE = os.environ.get("HEXU_VERIFY_API_URL", "").rstrip("/")
-# The database the API under test uses (HEXU_DATABASE_URL); direct SQL must hit the same one.
-PSQL_DB = parse.urlparse(os.environ.get("HEXU_DATABASE_URL", "")).path.lstrip("/") or "hexu"
-OTEL_PORT = os.environ.get("HEXU_VERIFY_OTEL_PORT", "").strip()
+BASE = os.environ.get("PARCELOT_VERIFY_API_URL", "").rstrip("/")
+# The database the API under test uses (PARCELOT_DATABASE_URL); direct SQL must hit the same one.
+PSQL_DB = parse.urlparse(os.environ.get("PARCELOT_DATABASE_URL", "")).path.lstrip("/") or "parcelot"
+OTEL_PORT = os.environ.get("PARCELOT_VERIFY_OTEL_PORT", "").strip()
 if not BASE or not OTEL_PORT:
-    raise SystemExit("HEXU_VERIFY_API_URL and HEXU_VERIFY_OTEL_PORT are required")
+    raise SystemExit("PARCELOT_VERIFY_API_URL and PARCELOT_VERIFY_OTEL_PORT are required")
 
 
 def call(method, path, token=None, json_body=None, headers_extra=None, expected=(200,)):
@@ -40,8 +40,8 @@ _, _, tok_raw = call(
     "POST",
     "/api/v1/auth/token",
     json_body={
-        "email": os.environ.get("HEXU_BOOTSTRAP_EMAIL", "admin@hexu.local"),
-        "password": os.environ.get("HEXU_BOOTSTRAP_PASSWORD", "hexu-admin-password"),
+        "email": os.environ.get("PARCELOT_BOOTSTRAP_EMAIL", "admin@parcelot.local"),
+        "password": os.environ.get("PARCELOT_BOOTSTRAP_PASSWORD", "parcelot-admin-password"),
         "name": "observability-verify",
     },
     expected=(201,),
@@ -52,10 +52,10 @@ tok_id = tok_body["record"]["id"]
 
 
 def cleanup_token():
-    if os.environ.get("HEXU_VERIFY_KEEP_FIXTURE"):
+    if os.environ.get("PARCELOT_VERIFY_KEEP_FIXTURE"):
         return
     subprocess.run(
-        ["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-q"],
+        ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-q"],
         input=f"DELETE FROM api_tokens WHERE id='{tok_id}';\n",
         text=True,
         stdout=subprocess.DEVNULL,
@@ -71,12 +71,12 @@ ct = metrics_headers.get("Content-Type", "")
 assert ct.startswith("text/plain; version=0.0.4"), f"unexpected /metrics Content-Type: {ct!r}"
 metrics_text = metrics_raw.decode("utf-8")
 for want in (
-    "hexu_http_requests_total",
-    "hexu_http_request_duration_seconds_bucket",
-    "hexu_jobs_by_status",
-    "hexu_telemetry_spans_recorded_total",
-    "hexu_process_uptime_seconds",
-    "hexu_metrics_db_scrape_ok 1",
+    "parcelot_http_requests_total",
+    "parcelot_http_request_duration_seconds_bucket",
+    "parcelot_jobs_by_status",
+    "parcelot_telemetry_spans_recorded_total",
+    "parcelot_process_uptime_seconds",
+    "parcelot_metrics_db_scrape_ok 1",
 ):
     assert want in metrics_text, f"/metrics missing {want!r}"
 

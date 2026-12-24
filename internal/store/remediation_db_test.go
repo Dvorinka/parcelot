@@ -59,7 +59,7 @@ func seedBaselineScanRequest(t *testing.T, st *Store, ctx context.Context, orgID
 	normRef := scancontract.ArtifactRef{
 		Kind: scancontract.ArtifactNormalizedOutput, Storage: "control-plane",
 		Key: artifacts.RunKeyPrefix(orgID, run.ID) + "norm.json", SHA256: strings.Repeat("2", 64),
-		SizeBytes: 128, MediaType: "application/json", Schema: "hexu.scan.normalized.v1",
+		SizeBytes: 128, MediaType: "application/json", Schema: "parcelot.scan.normalized.v1",
 	}
 	result := scancontract.ResultEnvelope{
 		Contract:         scancontract.Version,
@@ -76,7 +76,7 @@ func seedBaselineScanRequest(t *testing.T, st *Store, ctx context.Context, orgID
 	}
 	ev := &ScanEvidenceInput{
 		ScanType:         string(scancontract.ScanDependencyVulnerabilities),
-		Schema:           "hexu.scan.normalized.v1",
+		Schema:           "parcelot.scan.normalized.v1",
 		NormalizedSHA256: normRef.SHA256,
 		Truncated:        truncated,
 		Findings:         findings,
@@ -168,13 +168,13 @@ func TestRemediationPlanLifecycleAndVerificationDB(t *testing.T) {
 	}
 	fin1 := time.Now().UTC()
 	refRaw := scancontract.ArtifactRef{Kind: scancontract.ArtifactRawOutput, Storage: "control-plane", Key: artifacts.RunKeyPrefix(orgID, run1.ID) + "r.json", SHA256: strings.Repeat("3", 64), SizeBytes: 64, MediaType: "application/json"}
-	refNorm := scancontract.ArtifactRef{Kind: scancontract.ArtifactNormalizedOutput, Storage: "control-plane", Key: artifacts.RunKeyPrefix(orgID, run1.ID) + "n.json", SHA256: strings.Repeat("4", 64), SizeBytes: 64, MediaType: "application/json", Schema: "hexu.scan.normalized.v1"}
+	refNorm := scancontract.ArtifactRef{Kind: scancontract.ArtifactNormalizedOutput, Storage: "control-plane", Key: artifacts.RunKeyPrefix(orgID, run1.ID) + "n.json", SHA256: strings.Repeat("4", 64), SizeBytes: 64, MediaType: "application/json", Schema: "parcelot.scan.normalized.v1"}
 	if err := st.CompleteScanRun(ctx, worker, scancontract.ResultEnvelope{
 		Contract: scancontract.Version, ScanRequestID: verifyReq1.ID, ScanRunID: run1.ID, OrgID: orgID,
 		InputDigest: work1.InputDigest, Status: scancontract.ResultSucceeded, Engine: scancontract.EngineEvidence{Name: work1.Engine.Name, Version: work1.Engine.Version, ConfigSHA256: work1.Engine.ConfigSHA256},
 		StartedAt: fin1.Add(-time.Second), FinishedAt: fin1, RawOutput: &refRaw, NormalizedOutput: &refNorm,
 	}, &ScanEvidenceInput{
-		ScanType: string(scancontract.ScanDependencyVulnerabilities), Schema: "hexu.scan.normalized.v1", NormalizedSHA256: refNorm.SHA256,
+		ScanType: string(scancontract.ScanDependencyVulnerabilities), Schema: "parcelot.scan.normalized.v1", NormalizedSHA256: refNorm.SHA256,
 		Findings: []ScanFinding{{
 			VulnerabilityID: "CVE-2026-9999", Aliases: []string{"GHSA-rem-1"},
 			Severity: "HIGH", PackagePURL: "pkg:npm/lodash@4.17.21-rc1", PackageName: "lodash", PackageVersion: "4.17.21-rc1",

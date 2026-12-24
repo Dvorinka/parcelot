@@ -351,8 +351,7 @@ export function Board({
 						{incomplete.projects === 1 ? "repository" : "repositories"}.
 					</b>{" "}
 					These repositories are incomplete, not clean. Fix the lockfiles or set{" "}
-					<code>allow_incomplete: true</code> in <code>.parcelot.yml</code> (or legacy{" "}
-					<code>.hexu.yml</code>).
+					<code>allow_incomplete: true</code> in <code>.parcelot.yml</code>.
 				</Notice>
 			)}
 			<header className="bd-head">

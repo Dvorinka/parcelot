@@ -114,7 +114,7 @@ func RedactSecretOutput(raw []byte) ([]byte, error) {
 		for _, secretValue := range secrets {
 			secret, _ := secretValue.(map[string]any)
 			secret["Match"] = safeRedactedMatch(stringValue(secret["Match"]))
-			secret["Code"] = map[string]any{"redacted": true, "redaction": "hexu.secret-evidence.v1"}
+			secret["Code"] = map[string]any{"redacted": true, "redaction": "parcelot.secret-evidence.v1"}
 		}
 	}
 	encoded, err := json.Marshal(decoded)

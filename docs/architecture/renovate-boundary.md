@@ -1,6 +1,6 @@
-# Renovate isolated-worker boundary design (`hexu.update.v1`)
+# Renovate isolated-worker boundary design (`parcelot.update.v1`)
 
-Date: 2026-12-06. Status: accepted design (`ADR 0002`) and implemented runtime boundary (`hexu.update.v1` control-plane contract, Postgres store `0017`/`0021`/`0022`, API routes, `cmd/hexu-update-worker` + `internal/updateworker`, opt-in `deployments/update-worker.Dockerfile` + `deployments/docker-compose.update-worker.yml`, 22-tool `parcelot-mcp`, `/updates` UI, and `scripts/verify_updates.py` runtime proof executing `./bin/parcelot-update-worker`). See [update-worker.md](update-worker.md) for the runtime implementation reference.
+Date: 2026-12-06. Status: accepted design (`ADR 0002`) and implemented runtime boundary (`parcelot.update.v1` control-plane contract, Postgres store `0017`/`0021`/`0022`, API routes, `cmd/parcelot-update-worker` + `internal/updateworker`, opt-in `deployments/update-worker.Dockerfile` + `deployments/docker-compose.update-worker.yml`, 22-tool `parcelot-mcp`, `/updates` UI, and `scripts/verify_updates.py` runtime proof executing `./bin/parcelot-update-worker`). See [update-worker.md](update-worker.md) for the runtime implementation reference.
 
 ## Architectural & legal isolation
 
@@ -29,7 +29,7 @@ proposed (plan job succeeded)
 - **Input**: immutable `repository-snapshot` or read-only shallow snapshot, explicit update grouping policy, and canonical `input_digest`.
 - **Network**: `controlled-egress` restricted strictly to declared package registries (e.g., `registry.npmjs.org`, `proxy.golang.org`, `pypi.org`, `index.crates.io`) and explicitly no write git API access.
 - **Credentials**: `credential_mode = "none"` or read-only private registry brokered tokens (`brokered-read-only`).
-- **Output**: immutable `plan-output` artifact (`hexu.update.plan.v1` schema) listing exact `{ package_name, ecosystem, from_version, to_version, update_type, branch, source_path, risk_notes, group_name }` candidates plus canonical `plan_digest`. Worker-reported `group_name` values must satisfy the leased `grouping` policy (`none`, `ecosystem`, or `all`).
+- **Output**: immutable `plan-output` artifact (`parcelot.update.plan.v1` schema) listing exact `{ package_name, ecosystem, from_version, to_version, update_type, branch, source_path, risk_notes, group_name }` candidates plus canonical `plan_digest`. Worker-reported `group_name` values must satisfy the leased `grouping` policy (`none`, `ecosystem`, or `all`).
 
 ### Phase B: `apply` (approval-gated pull request creation)
 
@@ -37,7 +37,7 @@ proposed (plan job succeeded)
 - **Materialization & Credentials**: `GET /api/v1/update-worker/runs/:id/materialize` reconstructs regular-file-only manifest/lockfile tars from immutable repository blobs; `POST /api/v1/update-worker/runs/:id/credentials` mints an ephemeral single-repository brokered token (`brokered-pr-write` with `contents: write` and `pull_requests: write` only; `plan` phase strictly refused `403`), seals it at rest while active, caps TTL to the lease timeout, and revokes it via `DELETE /installation/token` plus ciphertext wipe on `/credentials/revoke`, run completion, operator cancellation, or TTL expiry. Tokens explicitly omit workflow (`actions`/`workflows`) and repository-admin permissions.
 - **Safety defaults**: `automerge: false` enforced unconditionally by the worker wrapper regardless of upstream repository `renovate.json` configuration (`ignored` / stripped with warning). Repository lifecycle hooks and arbitrary post-upgrade shell scripts (`postUpgradeTasks`) are disabled by default and rejected by config preflight.
 
-## Contract envelope (`hexu.update.v1`)
+## Contract envelope (`parcelot.update.v1`)
 
 Analogous to [scan-worker-contract.md](scan-worker-contract.md):
 

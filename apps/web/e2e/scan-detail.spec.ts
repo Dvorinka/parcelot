@@ -47,7 +47,7 @@ test.describe("scan detail story (T-14)", () => {
 				await login(page);
 				await page.setViewportSize({ width, height: width > 800 ? 900 : 844 });
 				await page.addInitScript((t) => {
-					localStorage.setItem("hexu-theme", t);
+					localStorage.setItem("parcelot-theme", t);
 				}, theme);
 				const scanId = await findScan(
 					page,

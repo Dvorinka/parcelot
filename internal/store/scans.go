@@ -119,7 +119,7 @@ func (s *Store) ScanWorkerByID(ctx context.Context, orgID, id uuid.UUID) (ScanWo
 }
 
 // ScanRequest is persisted scan intent. Mutable target, engine, and isolation
-// JSON are validated against hexu.scan.v1 before insertion.
+// JSON are validated against parcelot.scan.v1 before insertion.
 type ScanRequest struct {
 	ID                 uuid.UUID       `json:"id"`
 	OrgID              uuid.UUID       `json:"org_id"`

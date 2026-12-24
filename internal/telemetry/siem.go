@@ -94,11 +94,11 @@ func doPost(ctx context.Context, client *http.Client, cfg SIEMSinkConfig, body [
 		req.Header.Set(k, v)
 	}
 	if cfg.Secret != "" && cfg.Mode == "webhook" {
-		req.Header.Set("X-Hexu-Signature-256", siemHMAC(cfg.Secret, body))
+		req.Header.Set("X-Parcelot-Signature-256", siemHMAC(cfg.Secret, body))
 	}
 	if cfg.Secret != "" && cfg.Mode == "otlp_logs" {
 		req.Header.Set("Authorization", "Bearer "+cfg.Secret)
-		req.Header.Set("X-Hexu-Signature-256", siemHMAC(cfg.Secret, body))
+		req.Header.Set("X-Parcelot-Signature-256", siemHMAC(cfg.Secret, body))
 	}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -116,7 +116,7 @@ func deliverWebhook(ctx context.Context, client *http.Client, cfg SIEMSinkConfig
 	if err != nil {
 		return fmt.Errorf("invalid SIEM webhook endpoint: %w", err)
 	}
-	payload := map[string]any{"source": "hexu", "count": len(events), "events": events}
+	payload := map[string]any{"source": "parcelot", "count": len(events), "events": events}
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return err
@@ -152,11 +152,11 @@ func deliverOTLP(ctx context.Context, client *http.Client, cfg SIEMSinkConfig, e
 		"resourceLogs": []any{
 			map[string]any{
 				"resource": map[string]any{"attributes": []map[string]any{
-					{"key": "service.name", "value": map[string]any{"stringValue": "hexu"}},
+					{"key": "service.name", "value": map[string]any{"stringValue": "parcelot"}},
 				}},
 				"scopeLogs": []any{
 					map[string]any{
-						"scope":      map[string]any{"name": "hexu-audit", "version": "1"},
+						"scope":      map[string]any{"name": "parcelot-audit", "version": "1"},
 						"logRecords": records,
 					},
 				},
@@ -200,7 +200,7 @@ func FormatSyslogFrame(e SIEMEvent) string {
 	if e.UserID != nil {
 		user = *e.UserID
 	}
-	return fmt.Sprintf("<14>1 %s hexu hexu-audit - %s [audit@49000 event_id=\"%s\" org_id=\"%s\" user_id=\"%s\" actor=\"%s\"] %s",
+	return fmt.Sprintf("<14>1 %s parcelot parcelot-audit - %s [audit@49000 event_id=\"%s\" org_id=\"%s\" user_id=\"%s\" actor=\"%s\"] %s",
 		ts, syslogAction(e.Action),
 		syslogEscapeSD(e.ID), syslogEscapeSD(e.OrgID), syslogEscapeSD(user), syslogEscapeSD(e.ActorEmail),
 		e.Subject)

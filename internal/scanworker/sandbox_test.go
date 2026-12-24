@@ -11,12 +11,12 @@ import (
 )
 
 func TestSandboxedProcessExecutesNonRoot(t *testing.T) {
-	if os.Getenv("HEXU_TEST_SANDBOX") != "1" {
-		t.Skip("set HEXU_TEST_SANDBOX=1 after building bin/hexu-sandbox to run namespace integration test")
+	if os.Getenv("PARCELOT_TEST_SANDBOX") != "1" {
+		t.Skip("set PARCELOT_TEST_SANDBOX=1 after building bin/parcelot-sandbox to run namespace integration test")
 	}
 	engine, err := filepath.Abs("../../.cache/tools/osv-scanner")
-	if err != nil || os.Getenv("HEXU_TEST_OSV") != "" {
-		engine = os.Getenv("HEXU_TEST_OSV")
+	if err != nil || os.Getenv("PARCELOT_TEST_OSV") != "" {
+		engine = os.Getenv("PARCELOT_TEST_OSV")
 	}
 	if engine == "" {
 		engine = ".cache/tools/osv-scanner"
@@ -24,12 +24,12 @@ func TestSandboxedProcessExecutesNonRoot(t *testing.T) {
 	if _, statErr := os.Stat(engine); statErr != nil {
 		t.Skip("pinned osv-scanner test binary unavailable")
 	}
-	sandbox, err := filepath.Abs("../../bin/hexu-sandbox")
+	sandbox, err := filepath.Abs("../../bin/parcelot-sandbox")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(sandbox); err != nil {
-		t.Skip("bin/hexu-sandbox is not built")
+		t.Skip("bin/parcelot-sandbox is not built")
 	}
 	workspace := t.TempDir()
 	result := executeSandboxedProcess(context.Background(), Config{EnginePath: engine, SandboxPath: sandbox}, []string{"osv-scanner", "--version"}, workspace, "", 65536, scancontract.IsolationPolicy{NetworkPolicy: "controlled-egress", AllowedEgress: []string{"api.osv.dev"}, MaxMemoryMiB: 512, MaxPIDs: 128, MaxCPUMillicores: 1000, MaxDiskMiB: 256}, "", nil)
@@ -42,8 +42,8 @@ func TestSandboxedProcessExecutesNonRoot(t *testing.T) {
 }
 
 func TestSandboxedProcessRunsOSVThroughAllowlistedProxy(t *testing.T) {
-	if os.Getenv("HEXU_TEST_SANDBOX_NETWORK") != "1" {
-		t.Skip("set HEXU_TEST_SANDBOX_NETWORK=1 after building bin/hexu-sandbox to run live OSV sandbox test")
+	if os.Getenv("PARCELOT_TEST_SANDBOX_NETWORK") != "1" {
+		t.Skip("set PARCELOT_TEST_SANDBOX_NETWORK=1 after building bin/parcelot-sandbox to run live OSV sandbox test")
 	}
 	engine, err := filepath.Abs("../../.cache/tools/osv-scanner")
 	if err != nil {
@@ -52,12 +52,12 @@ func TestSandboxedProcessRunsOSVThroughAllowlistedProxy(t *testing.T) {
 	if _, err := os.Stat(engine); err != nil {
 		t.Skip("pinned osv-scanner test binary unavailable")
 	}
-	sandbox, err := filepath.Abs("../../bin/hexu-sandbox")
+	sandbox, err := filepath.Abs("../../bin/parcelot-sandbox")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(sandbox); err != nil {
-		t.Skip("bin/hexu-sandbox is not built")
+		t.Skip("bin/parcelot-sandbox is not built")
 	}
 	workspace := t.TempDir()
 	input := filepath.Join(workspace, "input")

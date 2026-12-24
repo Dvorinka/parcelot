@@ -37,7 +37,7 @@ func TestSIEMWebhook(t *testing.T) {
 	var gotSig string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotBody, _ = io.ReadAll(r.Body)
-		gotSig = r.Header.Get("X-Hexu-Signature-256")
+		gotSig = r.Header.Get("X-Parcelot-Signature-256")
 		w.WriteHeader(204)
 	}))
 	defer srv.Close()
@@ -58,7 +58,7 @@ func TestSIEMWebhook(t *testing.T) {
 	if err := json.Unmarshal(gotBody, &payload); err != nil {
 		t.Fatal(err)
 	}
-	if payload.Source != "hexu" || payload.Count != 1 {
+	if payload.Source != "parcelot" || payload.Count != 1 {
 		t.Fatalf("payload %+v", payload)
 	}
 }
@@ -135,7 +135,7 @@ func TestSIEMSyslogTLS(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := <-gotCh
-	if !strings.HasPrefix(got, "<14>1 2026-01-02T03:04:05Z hexu hexu-audit - auth.login") {
+	if !strings.HasPrefix(got, "<14>1 2026-01-02T03:04:05Z parcelot parcelot-audit - auth.login") {
 		t.Fatalf("frame: %q", got)
 	}
 	if !strings.Contains(got, `event_id="22222222`) {

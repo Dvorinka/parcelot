@@ -85,16 +85,16 @@ func makeTar(t *testing.T, files map[string]string) []byte {
 }
 
 func TestLoadConfigPermissionsAndDefaults(t *testing.T) {
-	t.Setenv("HEXU_UPDATE_WORKER_TOKEN", "")
-	t.Setenv("HEXU_UPDATE_WORKER_SERVER", "")
-	t.Setenv("HEXU_UPDATE_WORKER_ALLOW_APPLY", "")
+	t.Setenv("PARCELOT_UPDATE_WORKER_TOKEN", "")
+	t.Setenv("PARCELOT_UPDATE_WORKER_SERVER", "")
+	t.Setenv("PARCELOT_UPDATE_WORKER_ALLOW_APPLY", "")
 
 	dir := t.TempDir()
 	cfgFile := filepath.Join(dir, "config.json")
-	if err := os.WriteFile(cfgFile, []byte(`{"server":"https://hexu.internal/","token":"hxw_upd_secret_123"}`), 0o644); err != nil {
+	if err := os.WriteFile(cfgFile, []byte(`{"server":"https://parcelot.internal/","token":"hxw_upd_secret_123"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("HEXU_UPDATE_WORKER_CONFIG", cfgFile)
+	t.Setenv("PARCELOT_UPDATE_WORKER_CONFIG", cfgFile)
 	if _, err := LoadConfig(); err == nil {
 		t.Fatalf("expected error for world/group-readable config file")
 	}
@@ -106,7 +106,7 @@ func TestLoadConfigPermissionsAndDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadConfig failed: %v", err)
 	}
-	if cfg.Server != "https://hexu.internal" {
+	if cfg.Server != "https://parcelot.internal" {
 		t.Fatalf("unexpected server: %q", cfg.Server)
 	}
 	if cfg.Token != "hxw_upd_secret_123" {
@@ -116,8 +116,8 @@ func TestLoadConfigPermissionsAndDefaults(t *testing.T) {
 		t.Fatalf("AllowApply must default to false")
 	}
 
-	t.Setenv("HEXU_UPDATE_WORKER_SERVER", "http://127.0.0.1:18080")
-	t.Setenv("HEXU_UPDATE_WORKER_ALLOW_APPLY", "true")
+	t.Setenv("PARCELOT_UPDATE_WORKER_SERVER", "http://127.0.0.1:18080")
+	t.Setenv("PARCELOT_UPDATE_WORKER_ALLOW_APPLY", "true")
 	cfg, err = LoadConfig()
 	if err != nil {
 		t.Fatalf("LoadConfig env override failed: %v", err)
@@ -360,7 +360,7 @@ func (m *mockControlPlane) handler(t *testing.T) http.Handler {
 		data := m.tarBytes
 		m.mu.Unlock()
 		sum := sha256.Sum256(data)
-		w.Header().Set("X-Hexu-Materialization-SHA256", hex.EncodeToString(sum[:]))
+		w.Header().Set("X-Parcelot-Materialization-SHA256", hex.EncodeToString(sum[:]))
 		_, _ = w.Write(data)
 	})
 	mux.HandleFunc("POST /api/v1/update-worker/runs/{id}/credentials", func(w http.ResponseWriter, r *http.Request) {
@@ -407,9 +407,9 @@ func writeFakeRenovateScript(t *testing.T, body string) string {
 }
 
 func TestRunnerPlanApplyDisableAndCancellation(t *testing.T) {
-	t.Setenv("HEXU_SECRET_SHOULD_NOT_LEAK", "super_secret_parent_env")
+	t.Setenv("PARCELOT_SECRET_SHOULD_NOT_LEAK", "super_secret_parent_env")
 
-	// 1. Plan run: extracts tar, strips HEXU_* env, enforces automerge=false, deletes workspace.
+	// 1. Plan run: extracts tar, strips PARCELOT_* env, enforces automerge=false, deletes workspace.
 	planWork := testWorkEnvelope(updatecontract.PhasePlan, updatecontract.GroupingEcosystem, json.RawMessage(`{"automerge":true}`))
 	tarBytes := makeTar(t, map[string]string{"package.json": `{"name":"demo","dependencies":{"express":"4.18.0"}}`})
 	cp := &mockControlPlane{work: &planWork, tarBytes: tarBytes}
@@ -418,7 +418,7 @@ func TestRunnerPlanApplyDisableAndCancellation(t *testing.T) {
 
 	workRoot := t.TempDir()
 	fakePlanBin := writeFakeRenovateScript(t, `
-test -z "${HEXU_SECRET_SHOULD_NOT_LEAK:-}"
+test -z "${PARCELOT_SECRET_SHOULD_NOT_LEAK:-}"
 test -z "${RENOVATE_TOKEN:-}"
 test -f package.json
 python3 - "$RENOVATE_CONFIG_FILE" <<'PY'

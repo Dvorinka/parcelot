@@ -170,7 +170,7 @@ func FetchToSpool(ctx context.Context, rawURL string, maxBytes int64, headers ma
 	if resp.StatusCode != http.StatusOK {
 		return nil, false, fmt.Errorf("upstream returned %s", resp.Status)
 	}
-	tmp, err := os.CreateTemp(os.TempDir(), "hexu-intel-*")
+	tmp, err := os.CreateTemp(os.TempDir(), "parcelot-intel-*")
 	if err != nil {
 		return nil, false, fmt.Errorf("create intelligence spool: %w", err)
 	}

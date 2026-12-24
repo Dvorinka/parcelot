@@ -32,7 +32,7 @@ func TestGitHubPATClientReadAndWrite(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case r.URL.Path == "/user":
-			_ = json.NewEncoder(w).Encode(map[string]any{"login": "hexu-bot", "type": "User"})
+			_ = json.NewEncoder(w).Encode(map[string]any{"login": "parcelot-bot", "type": "User"})
 		case r.URL.Path == "/user/repos":
 			_ = json.NewEncoder(w).Encode([]map[string]any{{
 				"id": 1, "name": "app", "full_name": "acme/app", "html_url": "https://github.com/acme/app",
@@ -70,7 +70,7 @@ func TestGitHubPATClientReadAndWrite(t *testing.T) {
 		t.Fatalf("NewGitHubPATClient: %v", err)
 	}
 	id, _, err := VerifyCredentials(ctx, ProviderGitHubPAT, srv.URL, "ghp_pat", "", false)
-	if err != nil || id.Login != "hexu-bot" {
+	if err != nil || id.Login != "parcelot-bot" {
 		t.Fatalf("VerifyCredentials = %+v, %v", id, err)
 	}
 	repos, err := client.ListInstallationRepositories(ctx)
@@ -93,10 +93,10 @@ func TestGitHubPATClientReadAndWrite(t *testing.T) {
 	if err != nil || string(archive) != "tarball-bytes" {
 		t.Fatalf("DownloadTarball = %q, %v", archive, err)
 	}
-	if err := client.CreateCommitStatus(ctx, CommitStatusInput{Owner: "acme", Repo: "app", SHA: testCommitSHA, State: "success", TargetURL: "https://hexu.example/scan/1", Description: "clean", Context: "hexu/security-scan"}); err != nil {
+	if err := client.CreateCommitStatus(ctx, CommitStatusInput{Owner: "acme", Repo: "app", SHA: testCommitSHA, State: "success", TargetURL: "https://parcelot.example/scan/1", Description: "clean", Context: "parcelot/security-scan"}); err != nil {
 		t.Fatalf("CreateCommitStatus: %v", err)
 	}
-	if statusBody["state"] != "success" || statusBody["context"] != "hexu/security-scan" {
+	if statusBody["state"] != "success" || statusBody["context"] != "parcelot/security-scan" {
 		t.Fatalf("status body = %+v", statusBody)
 	}
 	iss, err := client.CreateIssue(ctx, IssueInput{Owner: "acme", Repo: "app", Title: "t", Body: "b"})
@@ -116,7 +116,7 @@ func TestBitbucketCloudClient(t *testing.T) {
 		p := r.URL.Path
 		switch {
 		case p == "/2.0/user":
-			_ = json.NewEncoder(w).Encode(map[string]any{"uuid": "{u1}", "nickname": "hexu-bot"})
+			_ = json.NewEncoder(w).Encode(map[string]any{"uuid": "{u1}", "nickname": "parcelot-bot"})
 		case p == "/2.0/workspaces/acme-ws":
 			_ = json.NewEncoder(w).Encode(map[string]any{"uuid": "{ws}"})
 		case p == "/2.0/repositories/acme-ws":
@@ -186,7 +186,7 @@ func TestBitbucketDataCenterClient(t *testing.T) {
 		p := r.URL.Path
 		switch {
 		case p == "/rest/api/1.0/users/me":
-			_ = json.NewEncoder(w).Encode(map[string]any{"slug": "hexu-bot", "name": "bot"})
+			_ = json.NewEncoder(w).Encode(map[string]any{"slug": "parcelot-bot", "name": "bot"})
 		case p == "/rest/api/1.0/projects/PRJ/repos":
 			_ = json.NewEncoder(w).Encode(map[string]any{"values": []map[string]any{{
 				"id": 9, "slug": "app", "name": "App", "public": false, "defaultBranch": "main",
@@ -462,7 +462,7 @@ func TestGitLabWrites(t *testing.T) {
 		case strings.Contains(p, "/repository/branches/") && r.Method == http.MethodGet:
 			http.NotFound(w, r)
 		case strings.HasSuffix(p, "/repository/branches") && r.Method == http.MethodPost:
-			_ = json.NewEncoder(w).Encode(map[string]any{"name": "hexu/security/app"})
+			_ = json.NewEncoder(w).Encode(map[string]any{"name": "parcelot/security/app"})
 		case strings.HasSuffix(p, "/repository/commits") && r.Method == http.MethodPost:
 			body, _ := io.ReadAll(r.Body)
 			commitActions = string(body)
@@ -499,7 +499,7 @@ func TestGitLabWrites(t *testing.T) {
 		t.Fatalf("GetFileContent = %q, %v", text, err)
 	}
 	cr, updated, err := client.CreateOrUpdateChangeRequest(ctx, ChangeRequestInput{
-		Owner: "acme", Repo: "app", BaseBranch: "main", Branch: "hexu/security/app",
+		Owner: "acme", Repo: "app", BaseBranch: "main", Branch: "parcelot/security/app",
 		Title: "fix", Body: "body", CommitMessage: "fix",
 		Files: map[string]string{"go.mod": "module gl2\n"},
 	})
@@ -509,11 +509,11 @@ func TestGitLabWrites(t *testing.T) {
 	if !strings.Contains(commitActions, `"action":"update"`) || !strings.Contains(commitActions, "go.mod") {
 		t.Fatalf("commit body = %s", commitActions)
 	}
-	iss, err := client.CreateIssue(ctx, IssueInput{Owner: "acme", Repo: "app", Title: "sec", Body: "b", Labels: []string{"hexu"}})
+	iss, err := client.CreateIssue(ctx, IssueInput{Owner: "acme", Repo: "app", Title: "sec", Body: "b", Labels: []string{"parcelot"}})
 	if err != nil || !issueCreated || iss.Number != 3 {
 		t.Fatalf("CreateIssue = %+v, %v", iss, err)
 	}
-	if err := client.CreateCommitStatus(ctx, CommitStatusInput{Owner: "acme", Repo: "app", SHA: testCommitSHA, State: "failure", TargetURL: "https://hexu.example/scan/1", Description: "bad"}); err != nil {
+	if err := client.CreateCommitStatus(ctx, CommitStatusInput{Owner: "acme", Repo: "app", SHA: testCommitSHA, State: "failure", TargetURL: "https://parcelot.example/scan/1", Description: "bad"}); err != nil {
 		t.Fatalf("CreateCommitStatus: %v", err)
 	}
 	if statusState != "failed" {
@@ -533,10 +533,10 @@ func TestGiteaWritesAndNamespaceVerification(t *testing.T) {
 		p := r.URL.Path
 		switch {
 		case p == "/api/v1/user":
-			_ = json.NewEncoder(w).Encode(map[string]any{"login": "hexu-bot"})
+			_ = json.NewEncoder(w).Encode(map[string]any{"login": "parcelot-bot"})
 		case p == "/api/v1/orgs/acme":
 			_ = json.NewEncoder(w).Encode(map[string]any{"username": "acme"})
-		case p == "/api/v1/orgs/acme/members/hexu-bot":
+		case p == "/api/v1/orgs/acme/members/parcelot-bot":
 			w.WriteHeader(http.StatusNoContent)
 		case p == "/api/v1/orgs/acme/repos":
 			_ = json.NewEncoder(w).Encode([]map[string]any{{"name": "app", "full_name": "acme/app", "default_branch": "main", "private": true}})
@@ -553,7 +553,7 @@ func TestGiteaWritesAndNamespaceVerification(t *testing.T) {
 		case strings.Contains(p, "/branches/") && r.Method == http.MethodGet:
 			http.NotFound(w, r)
 		case strings.HasSuffix(p, "/branches") && r.Method == http.MethodPost:
-			_ = json.NewEncoder(w).Encode(map[string]any{"name": "hexu/security/app"})
+			_ = json.NewEncoder(w).Encode(map[string]any{"name": "parcelot/security/app"})
 		case strings.HasSuffix(p, "/pulls") && r.Method == http.MethodGet:
 			_ = json.NewEncoder(w).Encode([]any{})
 		case strings.HasSuffix(p, "/pulls") && r.Method == http.MethodPost:
@@ -586,7 +586,7 @@ func TestGiteaWritesAndNamespaceVerification(t *testing.T) {
 		t.Fatalf("GetFileContent = %q, %v", text, err)
 	}
 	cr, updated, err := client.CreateOrUpdateChangeRequest(ctx, ChangeRequestInput{
-		Owner: "acme", Repo: "app", BaseBranch: "main", Branch: "hexu/security/app",
+		Owner: "acme", Repo: "app", BaseBranch: "main", Branch: "parcelot/security/app",
 		Title: "fix", Body: "body", Files: map[string]string{"go.mod": "module gt2\n"},
 	})
 	if err != nil || updated || cr.Number != 5 || !putContents {
@@ -596,7 +596,7 @@ func TestGiteaWritesAndNamespaceVerification(t *testing.T) {
 	if err != nil || iss.Number != 9 {
 		t.Fatalf("CreateIssue = %+v, %v", iss, err)
 	}
-	if err := client.CreateCommitStatus(ctx, CommitStatusInput{Owner: "acme", Repo: "app", SHA: testCommitSHA, State: "pending", TargetURL: "https://hexu.example/scan/1"}); err != nil {
+	if err := client.CreateCommitStatus(ctx, CommitStatusInput{Owner: "acme", Repo: "app", SHA: testCommitSHA, State: "pending", TargetURL: "https://parcelot.example/scan/1"}); err != nil {
 		t.Fatalf("CreateCommitStatus: %v", err)
 	}
 	if statusState != "pending" {
@@ -679,13 +679,13 @@ func TestGitLabCheckRunTranslatesToCommitStatusAndComment(t *testing.T) {
 		t.Fatal(err)
 	}
 	res, err := client.CreateOrUpdateCheckRun(context.Background(), CheckRunInput{
-		Owner: "acme", Repo: "app", Name: "hexu/policy-gate", SHA: testCommitSHA,
+		Owner: "acme", Repo: "app", Name: "parcelot/policy-gate", SHA: testCommitSHA,
 		Conclusion: "failure", Title: "Parcelot policy gate: fail", Summary: "bad", Text: "details",
 	})
 	if err != nil || res.Conclusion != "failure" || res.Status != "completed" {
 		t.Fatalf("CreateOrUpdateCheckRun = %+v, %v", res, err)
 	}
-	if statusBody["state"] != "failed" || statusBody["context"] != "hexu/policy-gate" || statusBody["description"] != "bad" {
+	if statusBody["state"] != "failed" || statusBody["context"] != "parcelot/policy-gate" || statusBody["description"] != "bad" {
 		t.Fatalf("gitlab status body = %+v", statusBody)
 	}
 	if err := client.CreateChangeRequestComment(context.Background(), "acme", "app", 7, "gate: fail"); err != nil {
@@ -721,13 +721,13 @@ func TestGiteaCheckRunTranslatesToCommitStatusAndComment(t *testing.T) {
 		t.Fatal(err)
 	}
 	res, err := client.CreateOrUpdateCheckRun(context.Background(), CheckRunInput{
-		Owner: "acme", Repo: "app", Name: "hexu/policy-gate", SHA: testCommitSHA,
+		Owner: "acme", Repo: "app", Name: "parcelot/policy-gate", SHA: testCommitSHA,
 		Conclusion: "success", Title: "Parcelot policy gate: pass", Summary: "ok",
 	})
 	if err != nil || res.Conclusion != "success" {
 		t.Fatalf("CreateOrUpdateCheckRun = %+v, %v", res, err)
 	}
-	if statusBody["state"] != "success" || statusBody["context"] != "hexu/policy-gate" {
+	if statusBody["state"] != "success" || statusBody["context"] != "parcelot/policy-gate" {
 		t.Fatalf("gitea status body = %+v", statusBody)
 	}
 	if err := client.CreateChangeRequestComment(context.Background(), "acme", "app", 5, "gate: pass"); err != nil {
@@ -760,7 +760,7 @@ func TestGitHubCreateCheckRunViaPATUnderlyingClient(t *testing.T) {
 		t.Fatal(err)
 	}
 	cr, err := client.Client().CreateCheckRun(context.Background(), "acme", "app", github.CheckRunInput{
-		Name: "hexu/policy-gate", HeadSHA: testCommitSHA, Status: "completed", Conclusion: "action_required",
+		Name: "parcelot/policy-gate", HeadSHA: testCommitSHA, Status: "completed", Conclusion: "action_required",
 		Output: github.CheckRunOutput{Title: "Parcelot policy gate: warn", Summary: "warn", Text: "details"},
 	})
 	if err != nil {
@@ -770,7 +770,7 @@ func TestGitHubCreateCheckRunViaPATUnderlyingClient(t *testing.T) {
 		t.Fatalf("check run = %+v", cr)
 	}
 	output, _ := body["output"].(map[string]any)
-	if body["name"] != "hexu/policy-gate" || body["head_sha"] != testCommitSHA ||
+	if body["name"] != "parcelot/policy-gate" || body["head_sha"] != testCommitSHA ||
 		body["status"] != "completed" || output["title"] != "Parcelot policy gate: warn" {
 		t.Fatalf("check-runs body = %+v", body)
 	}

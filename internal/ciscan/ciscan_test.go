@@ -178,7 +178,7 @@ packages:
 		}},
 	}
 	vexBytes, _ := json.Marshal(vexDoc)
-	vexFile := filepath.Join(dir, "hexu.vex.json")
+	vexFile := filepath.Join(dir, "parcelot.vex.json")
 	if err := os.WriteFile(vexFile, vexBytes, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -475,15 +475,15 @@ func TestSecretFilteringAndMisconfigRefinements(t *testing.T) {
 	}
 	var sawOfficial, sawThirdParty bool
 	for _, m := range rep.Misconfigs {
-		if m.ObservationID == "HEXU-GHA-005" && m.Severity == "LOW" && strings.Contains(m.Title, "actions/checkout@v4") {
+		if m.ObservationID == "PARCELOT-GHA-005" && m.Severity == "LOW" && strings.Contains(m.Title, "actions/checkout@v4") {
 			sawOfficial = true
 		}
-		if m.ObservationID == "HEXU-GHA-002" && m.Severity == "MEDIUM" && strings.Contains(m.Title, "thirdparty/action@v1") {
+		if m.ObservationID == "PARCELOT-GHA-002" && m.Severity == "MEDIUM" && strings.Contains(m.Title, "thirdparty/action@v1") {
 			sawThirdParty = true
 		}
 	}
 	if !sawOfficial || !sawThirdParty {
-		t.Fatalf("expected split HEXU-GHA-005/002 observations with action names, got %+v", rep.Misconfigs)
+		t.Fatalf("expected split PARCELOT-GHA-005/002 observations with action names, got %+v", rep.Misconfigs)
 	}
 }
 

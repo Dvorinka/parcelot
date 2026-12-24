@@ -273,11 +273,11 @@ func extractCycloneDXPackages(doc cdxImportDocument) ([]store.ScanPackage, []str
 			var groups []string
 			for _, prop := range comp.Properties {
 				switch prop.Name {
-				case "hexu:source_path", "syft:location:0:path":
+				case "parcelot:source_path", "syft:location:0:path":
 					if p := sanitizeImportSourcePath(prop.Value); p != "" {
 						paths = append(paths, p)
 					}
-				case "hexu:dependency_group":
+				case "parcelot:dependency_group":
 					if g := strings.TrimSpace(prop.Value); g != "" && len(g) <= 256 && !strings.ContainsRune(g, 0) {
 						groups = append(groups, g)
 					}

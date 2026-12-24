@@ -89,8 +89,8 @@ def load_corpus_files(case: dict) -> dict[str, bytes]:
 
 
 def validate_manifest(manifest: dict) -> None:
-    if manifest.get("schema") != "hexu.parser-corpus.v1":
-        fail("corpus schema must be hexu.parser-corpus.v1")
+    if manifest.get("schema") != "parcelot.parser-corpus.v1":
+        fail("corpus schema must be parcelot.parser-corpus.v1")
     ecosystems = manifest.get("ecosystems")
     cases = manifest.get("cases")
     if not isinstance(ecosystems, list) or not ecosystems or not isinstance(cases, list) or not cases:
@@ -175,7 +175,7 @@ def ensure_binary(path: Path) -> None:
     env.setdefault("GOTMPDIR", str(ROOT / ".cache" / "go-tmp"))
     Path(env["GOTMPDIR"]).mkdir(parents=True, exist_ok=True)
     completed = subprocess.run(
-        ["go", "build", "-o", str(path), "./cmd/hexu"],
+        ["go", "build", "-o", str(path), "./cmd/parcelot"],
         cwd=ROOT,
         env=env,
         text=True,
@@ -209,8 +209,8 @@ def run_scan_report(
     ]
     if offline:
         cmd.append("--offline")
-    if os.environ.get("HEXU_OSV_URL"):
-        cmd.extend(["--osv-url", os.environ["HEXU_OSV_URL"]])
+    if os.environ.get("PARCELOT_OSV_URL"):
+        cmd.extend(["--osv-url", os.environ["PARCELOT_OSV_URL"]])
     if extra_args:
         cmd.extend(extra_args)
     env = dict(os.environ)
@@ -458,7 +458,7 @@ def main() -> int:
     out_path = ROOT / ".cache" / "parser-corpus-report.json"
     out_path.write_text(
         json.dumps(
-            {"schema": "hexu.parser-corpus-report.v1", "cases": results, "incremental": incremental},
+            {"schema": "parcelot.parser-corpus-report.v1", "cases": results, "incremental": incremental},
             indent=2,
         )
         + "\n"

@@ -27,7 +27,7 @@ func TestOperationalMetricsDB(t *testing.T) {
 	}
 	if _, err := st.CreateScanWorker(ctx, ScanWorker{
 		OrgID: orgID, Name: "obs-scan-" + orgID.String()[:8],
-		TokenHash: "hash-" + orgID.String(), TokenPrefix: "hexu_scanworker_obs",
+		TokenHash: "hash-" + orgID.String(), TokenPrefix: "parcelot_scanworker_obs",
 		Capabilities: json.RawMessage(`{"scan_types":["dependency-vulnerabilities"]}`),
 		RegisteredBy: &ownerID,
 	}); err != nil {
@@ -36,7 +36,7 @@ func TestOperationalMetricsDB(t *testing.T) {
 
 	if _, err := st.CreateAgentWorker(ctx, AgentWorker{
 		OrgID: orgID, Name: "obs-agent-" + orgID.String()[:8],
-		TokenHash: "hash-agent-" + orgID.String(), TokenPrefix: "hexu_agentworker_obs",
+		TokenHash: "hash-agent-" + orgID.String(), TokenPrefix: "parcelot_agentworker_obs",
 		Capabilities: json.RawMessage(`{"phases":["propose"],"providers":["command"]}`),
 		RegisteredBy: &ownerID,
 	}); err != nil {

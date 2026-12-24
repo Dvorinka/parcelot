@@ -1,4 +1,4 @@
-// Package agentcontract defines Parcelot's fail-closed trust boundary (`hexu.agent.v1`)
+// Package agentcontract defines Parcelot's fail-closed trust boundary (`parcelot.agent.v1`)
 // between the control plane and isolated write-capable remediation agent workers.
 package agentcontract
 
@@ -22,9 +22,9 @@ import (
 
 const (
 	// Version is the current remediation agent worker contract identifier.
-	Version = "hexu.agent.v1"
+	Version = "parcelot.agent.v1"
 	// ProposalSchema identifies structured remediation patch proposals.
-	ProposalSchema = "hexu.agent.proposal.v1"
+	ProposalSchema = "parcelot.agent.proposal.v1"
 
 	DefaultMaxChangedFiles = 10
 	MaxChangedFilesLimit   = 25
@@ -65,7 +65,7 @@ var (
 	sha256Pattern   = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	gitSHAPattern   = regexp.MustCompile(`^[0-9a-f]{40}$`)
 	hostnamePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$`)
-	secretPrefixes  = []string{"ghp_", "ghs_", "github_pat_", "hexu_", "parcelot_", "-----BEGIN "}
+	secretPrefixes  = []string{"ghp_", "ghs_", "github_pat_", "parcelot_", "parcelot_", "-----BEGIN "}
 )
 
 // NormalizeProvider validates and returns a canonical agent provider identifier.

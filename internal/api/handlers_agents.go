@@ -17,16 +17,15 @@ import (
 )
 
 const (
-	agentWorkerTokenPrefix       = "parcelot_agentworker_"
-	legacyAgentWorkerTokenPrefix = "hexu_agentworker_"
+	agentWorkerTokenPrefix = "parcelot_agentworker_"
 )
 
 func hasAgentWorkerTokenPrefix(token string) bool {
-	return strings.HasPrefix(token, agentWorkerTokenPrefix) || strings.HasPrefix(token, legacyAgentWorkerTokenPrefix)
+	return strings.HasPrefix(token, agentWorkerTokenPrefix)
 }
 
 func currentAgentWorker(c *gin.Context) (store.AgentWorker, bool) {
-	v, ok := c.Get("hexu.agent_worker")
+	v, ok := c.Get("parcelot.agent_worker")
 	if !ok {
 		return store.AgentWorker{}, false
 	}
@@ -54,7 +53,7 @@ func (s *Server) requireAgentWorker() gin.HandlerFunc {
 			fail(c, http.StatusForbidden, "worker_disabled", "agent worker is disabled")
 			return
 		}
-		c.Set("hexu.agent_worker", worker)
+		c.Set("parcelot.agent_worker", worker)
 		c.Next()
 	}
 }

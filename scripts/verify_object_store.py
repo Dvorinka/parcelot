@@ -16,13 +16,13 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib import error, parse, request
 
-API_BIN = os.environ.get("HEXU_VERIFY_API_BIN", "./bin/hexu-api").strip()
-DB_URL = os.environ.get("HEXU_DATABASE_URL", "postgres://hexu:hexu@localhost:15432/hexu?sslmode=disable")
-PSQL_DB = parse.urlparse(DB_URL).path.lstrip("/") or "hexu"
-BUCKET = "hexu-verify-bucket"
+API_BIN = os.environ.get("PARCELOT_VERIFY_API_BIN", "./bin/parcelot-api").strip()
+DB_URL = os.environ.get("PARCELOT_DATABASE_URL", "postgres://parcelot:parcelot@localhost:15432/parcelot?sslmode=disable")
+PSQL_DB = parse.urlparse(DB_URL).path.lstrip("/") or "parcelot"
+BUCKET = "parcelot-verify-bucket"
 REGION = "us-east-1"
-ACCESS_KEY = "HEXUVERIFYKEY"
-SECRET_KEY = "hexu-verify-s3-secret-key-1234"
+ACCESS_KEY = "PARCELOTVERIFYKEY"
+SECRET_KEY = "parcelot-verify-s3-secret-key-1234"
 KEY_PREFIX = "verify/objects"
 EMPTY_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
@@ -209,22 +209,22 @@ threading.Thread(target=s3_server.serve_forever, daemon=True).start()
 
 api_port = free_port()
 api_base = f"http://127.0.0.1:{api_port}"
-log_file = tempfile.NamedTemporaryFile(prefix="hexu-s3-verify-", suffix=".log", delete=False)
+log_file = tempfile.NamedTemporaryFile(prefix="parcelot-s3-verify-", suffix=".log", delete=False)
 api_env = dict(os.environ)
-api_env.pop("HEXU_ARTIFACT_DIR", None)
+api_env.pop("PARCELOT_ARTIFACT_DIR", None)
 api_env.update({
-    "HEXU_ENV": "development",
-    "HEXU_HTTP_ADDR": f"127.0.0.1:{api_port}",
-    "HEXU_DATABASE_URL": DB_URL,
-    "HEXU_JOB_POLL_INTERVAL": "30s",
-    "HEXU_ARTIFACT_STORAGE": "object-store",
-    "HEXU_ARTIFACT_S3_ENDPOINT": f"http://127.0.0.1:{s3_port}",
-    "HEXU_ARTIFACT_S3_BUCKET": BUCKET,
-    "HEXU_ARTIFACT_S3_REGION": REGION,
-    "HEXU_ARTIFACT_S3_ACCESS_KEY_ID": ACCESS_KEY,
-    "HEXU_ARTIFACT_S3_SECRET_ACCESS_KEY": SECRET_KEY,
-    "HEXU_ARTIFACT_S3_KEY_PREFIX": KEY_PREFIX,
-    "HEXU_ARTIFACT_S3_PATH_STYLE": "true",
+    "PARCELOT_ENV": "development",
+    "PARCELOT_HTTP_ADDR": f"127.0.0.1:{api_port}",
+    "PARCELOT_DATABASE_URL": DB_URL,
+    "PARCELOT_JOB_POLL_INTERVAL": "30s",
+    "PARCELOT_ARTIFACT_STORAGE": "object-store",
+    "PARCELOT_ARTIFACT_S3_ENDPOINT": f"http://127.0.0.1:{s3_port}",
+    "PARCELOT_ARTIFACT_S3_BUCKET": BUCKET,
+    "PARCELOT_ARTIFACT_S3_REGION": REGION,
+    "PARCELOT_ARTIFACT_S3_ACCESS_KEY_ID": ACCESS_KEY,
+    "PARCELOT_ARTIFACT_S3_SECRET_ACCESS_KEY": SECRET_KEY,
+    "PARCELOT_ARTIFACT_S3_KEY_PREFIX": KEY_PREFIX,
+    "PARCELOT_ARTIFACT_S3_PATH_STYLE": "true",
 })
 api_proc = subprocess.Popen([API_BIN], env=api_env, stdout=log_file, stderr=subprocess.STDOUT)
 
@@ -257,7 +257,7 @@ def shutdown_and_clean():
         stmts.append(f"DELETE FROM api_tokens WHERE id='{cleanup['token_id']}';")
     if stmts:
         subprocess.run(
-            ["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-q"],
+            ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-q"],
             input="\n".join(stmts) + "\n",
             text=True,
             stdout=subprocess.DEVNULL,
@@ -270,7 +270,7 @@ atexit.register(shutdown_and_clean)
 ready = False
 for _ in range(80):
     if api_proc.poll() is not None:
-        raise SystemExit(f"hexu-api exited early ({api_proc.returncode}); check {log_file.name}")
+        raise SystemExit(f"parcelot-api exited early ({api_proc.returncode}); check {log_file.name}")
     try:
         call(api_base, "GET", "/readyz")
         ready = True
@@ -278,15 +278,15 @@ for _ in range(80):
     except Exception:
         time.sleep(0.25)
 if not ready:
-    raise SystemExit("object-store hexu-api did not become ready")
+    raise SystemExit("object-store parcelot-api did not become ready")
 
 _, tok_body = call(
     api_base,
     "POST",
     "/api/v1/auth/token",
     json_body={
-        "email": os.environ.get("HEXU_BOOTSTRAP_EMAIL", "admin@hexu.local"),
-        "password": os.environ.get("HEXU_BOOTSTRAP_PASSWORD", "hexu-admin-password"),
+        "email": os.environ.get("PARCELOT_BOOTSTRAP_EMAIL", "admin@parcelot.local"),
+        "password": os.environ.get("PARCELOT_BOOTSTRAP_PASSWORD", "parcelot-admin-password"),
         "name": "object-store-verify",
     },
     expected=(201,),
@@ -306,7 +306,7 @@ assert ACCESS_KEY not in obs_raw and SECRET_KEY not in obs_raw, "S3 credentials 
 
 _, _, metrics_raw = call(api_base, "GET", "/metrics", raw_response=True)
 metrics_txt = metrics_raw.decode("utf-8")
-assert 'hexu_artifact_storage_info{backend="object-store",control_plane_enabled="false",object_store_enabled="true"} 1' in metrics_txt, metrics_txt
+assert 'parcelot_artifact_storage_info{backend="object-store",control_plane_enabled="false",object_store_enabled="true"} 1' in metrics_txt, metrics_txt
 assert ACCESS_KEY not in metrics_txt and SECRET_KEY not in metrics_txt, "S3 credentials leaked in /metrics"
 
 # 2. Seed fixture project directly in Postgres and register a scan worker.
@@ -316,10 +316,10 @@ project_id = str(uuid.uuid4())
 cleanup["project"] = project_id
 slug = "objstore-verify-" + uuid.uuid4().hex[:10]
 subprocess.run(
-    ["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
+    ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
     input=(
         f"INSERT INTO projects (id, org_id, slug, name, provider, repo_full_name, repo_url, default_branch) "
-        f"VALUES ('{project_id}', '{org_id}', '{slug}', 'Object store verification fixture', 'github', 'hexu/{slug}', '', 'main');\n"
+        f"VALUES ('{project_id}', '{org_id}', '{slug}', 'Object store verification fixture', 'github', 'parcelot/{slug}', '', 'main');\n"
     ),
     text=True,
     check=True,
@@ -408,7 +408,7 @@ assert dl_input == input_bytes, "leased worker input download mismatch"
 run_prefix = f"orgs/{org_id}/scan-runs/{run_id}/"
 raw_bytes = b'{"results":[]}'
 norm_bytes = json.dumps({
-    "schema": "hexu.scan.normalized.v1",
+    "schema": "parcelot.scan.normalized.v1",
     "scan_type": "dependency-vulnerabilities",
     "packages": [{"ecosystem": "npm", "name": "lodash", "version": "4.17.20", "purl": "pkg:npm/lodash@4.17.20", "source_path": "package.json", "source_type": "lockfile"}],
     "findings": [],
@@ -420,13 +420,13 @@ log_bytes = b"object-store scan verification log\n"
 def upload_output(kind: str, rel: str, data: bytes, media: str, schema: str = "", extra_headers=None, expected=(200,)):
     hdrs = {
         "Content-Type": media,
-        "X-Hexu-Artifact-Kind": kind,
-        "X-Hexu-Artifact-Key": run_prefix + rel,
-        "X-Hexu-Artifact-SHA256": sha256_hex(data),
-        "X-Hexu-Artifact-Size-Bytes": str(len(data)),
+        "X-Parcelot-Artifact-Kind": kind,
+        "X-Parcelot-Artifact-Key": run_prefix + rel,
+        "X-Parcelot-Artifact-SHA256": sha256_hex(data),
+        "X-Parcelot-Artifact-Size-Bytes": str(len(data)),
     }
     if schema:
-        hdrs["X-Hexu-Artifact-Schema"] = schema
+        hdrs["X-Parcelot-Artifact-Schema"] = schema
     if extra_headers:
         hdrs.update(extra_headers)
     return call(api_base, "POST", f"/api/v1/scan-worker/runs/{run_id}/artifacts", worker_token, data=data, headers=hdrs, expected=expected)
@@ -439,9 +439,9 @@ assert raw_art["storage"] == "object-store", raw_art
 # Idempotent re-upload succeeds (200); differing bytes at same key conflict (409); unconfigured control-plane fails (501).
 upload_output("raw-output", "raw/osv.json", raw_bytes, "application/json", expected=(200,))
 upload_output("raw-output", "raw/osv.json", b'{"results":[1]}', "application/json", expected=(409,))
-upload_output("execution-log", "log/cp.log", log_bytes, "text/plain", extra_headers={"X-Hexu-Artifact-Storage": "control-plane"}, expected=(501,))
+upload_output("execution-log", "log/cp.log", log_bytes, "text/plain", extra_headers={"X-Parcelot-Artifact-Storage": "control-plane"}, expected=(501,))
 
-_, norm_up = upload_output("normalized-output", "normalized/osv.json", norm_bytes, "application/json", schema="hexu.scan.normalized.v1")
+_, norm_up = upload_output("normalized-output", "normalized/osv.json", norm_bytes, "application/json", schema="parcelot.scan.normalized.v1")
 _, log_up = upload_output("execution-log", "log/execution.log", log_bytes, "text/plain")
 
 with s3_state["lock"]:
@@ -452,7 +452,7 @@ with s3_state["lock"]:
 
 now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 call(api_base, "POST", f"/api/v1/scan-worker/runs/{run_id}/result", worker_token, {
-    "contract": "hexu.scan.v1",
+    "contract": "parcelot.scan.v1",
     "scan_request_id": scan_req_id,
     "scan_run_id": run_id,
     "org_id": org_id,
@@ -486,7 +486,7 @@ dl_path = f"/api/v1/scan-requests/{scan_req_id}/artifacts/{raw_row['id']}/conten
 _, dl_headers, dl_bytes = call(api_base, "GET", dl_path, operator, raw_response=True)
 assert dl_bytes == raw_bytes
 assert "attachment" in dl_headers.get("Content-Disposition", "")
-assert dl_headers.get("X-HEXU-Artifact-SHA256") == raw_art["sha256"]
+assert dl_headers.get("X-PARCELOT-Artifact-SHA256") == raw_art["sha256"]
 
 with s3_state["lock"]:
     s3_state["objects"][f"{KEY_PREFIX}/{raw_art['key']}"] = b"{" + b"!" * (len(raw_bytes) - 1)

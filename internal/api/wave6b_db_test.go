@@ -16,7 +16,7 @@ import (
 
 func TestSecurityFixLockfileRegenQueueDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	user := seedAuthOrgUser(t, st, ctx, password)
 	srv := New(&config.Config{Env: "development", SessionTTL: time.Hour}, st, nil, zap.NewNop(), nil)
 	cookie := sessionCookieFromLogin(t, srv, user.Email, password)

@@ -209,7 +209,7 @@ func (r *Runner) ExecuteWork(ctx context.Context, work agentcontract.WorkEnvelop
 	if work.Phase == agentcontract.PhaseApply && !r.cfg.AllowApply {
 		return completeWith(agentcontract.ResultEnvelope{
 			Status: agentcontract.ResultFailed,
-			Error:  "apply execution is disabled in worker configuration (HEXU_AGENT_WORKER_ALLOW_APPLY=false)",
+			Error:  "apply execution is disabled in worker configuration (PARCELOT_AGENT_WORKER_ALLOW_APPLY=false)",
 		})
 	}
 

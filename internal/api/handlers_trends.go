@@ -189,7 +189,7 @@ func (s *Server) executiveReportHandler(c *gin.Context) {
 		topEco = []store.PortfolioEcosystemRow{}
 	}
 	report := executiveReport{
-		Schema:              "hexu.report.executive.v1",
+		Schema:              "parcelot.report.executive.v1",
 		GeneratedAt:         time.Now().UTC(),
 		Snapshot:            snap,
 		Summary:             summarizeTrends(snapshots),
@@ -212,7 +212,7 @@ func (s *Server) executiveReportHandler(c *gin.Context) {
 			s.internalError(c, err)
 			return
 		}
-		c.Header("X-Hexu-Report-Schema", report.Schema)
+		c.Header("X-Parcelot-Report-Schema", report.Schema)
 		c.Data(http.StatusOK, "text/html; charset=utf-8", buf.Bytes())
 		return
 	}
@@ -220,6 +220,6 @@ func (s *Server) executiveReportHandler(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "invalid_format", "format must be json or html")
 		return
 	}
-	c.Header("X-Hexu-Report-Schema", report.Schema)
+	c.Header("X-Parcelot-Report-Schema", report.Schema)
 	c.JSON(http.StatusOK, report)
 }

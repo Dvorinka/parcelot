@@ -37,7 +37,7 @@ func TestAgentTaskLifecycleCapabilitiesLeaseAndACLDB(t *testing.T) {
 	}
 
 	codexOnlyWorker, err := st.CreateAgentWorker(ctx, AgentWorker{
-		OrgID: orgID, Name: "codex-only", TokenHash: "hash-codex-" + orgID.String(), TokenPrefix: "hexu_agentworker_codex",
+		OrgID: orgID, Name: "codex-only", TokenHash: "hash-codex-" + orgID.String(), TokenPrefix: "parcelot_agentworker_codex",
 		Capabilities: json.RawMessage(`{"phases":["propose"],"providers":["codex"]}`),
 		RegisteredBy: &ownerID,
 	})
@@ -45,7 +45,7 @@ func TestAgentTaskLifecycleCapabilitiesLeaseAndACLDB(t *testing.T) {
 		t.Fatalf("CreateAgentWorker codexOnly: %v", err)
 	}
 	cmdWorker, err := st.CreateAgentWorker(ctx, AgentWorker{
-		OrgID: orgID, Name: "cmd-both", TokenHash: "hash-cmd-" + orgID.String(), TokenPrefix: "hexu_agentworker_cmd",
+		OrgID: orgID, Name: "cmd-both", TokenHash: "hash-cmd-" + orgID.String(), TokenPrefix: "parcelot_agentworker_cmd",
 		Capabilities: json.RawMessage(`{"phases":["propose","apply"],"providers":["command"]}`),
 		RegisteredBy: &ownerID,
 	})
@@ -53,7 +53,7 @@ func TestAgentTaskLifecycleCapabilitiesLeaseAndACLDB(t *testing.T) {
 		t.Fatalf("CreateAgentWorker cmdWorker: %v", err)
 	}
 	if _, err := st.CreateAgentWorker(ctx, AgentWorker{
-		OrgID: orgID, Name: "cmd-both", TokenHash: "dup", TokenPrefix: "hexu_agentworker_dup",
+		OrgID: orgID, Name: "cmd-both", TokenHash: "dup", TokenPrefix: "parcelot_agentworker_dup",
 		Capabilities: json.RawMessage(`{"phases":["propose"],"providers":["command"]}`),
 	}); !errors.Is(err, ErrExists) {
 		t.Fatalf("duplicate worker err = %v, want ErrExists", err)
@@ -199,8 +199,8 @@ func TestAgentTaskLifecycleCapabilitiesLeaseAndACLDB(t *testing.T) {
 		ProposalDigest: propDigest,
 		PullRequest: &agentcontract.PullRequestEvidence{
 			Number:  7,
-			URL:     "https://github.com/hexu/agent-open/pull/7",
-			Branch:  "hexu/agent-upgrade-express",
+			URL:     "https://github.com/parcelot/agent-open/pull/7",
+			Branch:  "parcelot/agent-upgrade-express",
 			HeadSHA: strings.Repeat("b", 40),
 		},
 	}); err != nil {

@@ -327,9 +327,9 @@ func SendEmail(ctx context.Context, cfg EmailConfig, rawPayload []byte, eventTyp
 	fmt.Fprintf(&msg, "Message-ID: <%s@parcelot.local>\r\n", deliveryID.String())
 	fmt.Fprintf(&msg, "MIME-Version: 1.0\r\n")
 	fmt.Fprintf(&msg, "Content-Type: text/plain; charset=utf-8\r\n")
-	fmt.Fprintf(&msg, "X-Hexu-Event: %s\r\n", sanitizeHeaderValue(eventType))
-	fmt.Fprintf(&msg, "X-Hexu-Severity: %s\r\n", sanitizeHeaderValue(severity))
-	fmt.Fprintf(&msg, "X-Hexu-Delivery: %s\r\n\r\n", deliveryID.String())
+	fmt.Fprintf(&msg, "X-Parcelot-Event: %s\r\n", sanitizeHeaderValue(eventType))
+	fmt.Fprintf(&msg, "X-Parcelot-Severity: %s\r\n", sanitizeHeaderValue(severity))
+	fmt.Fprintf(&msg, "X-Parcelot-Delivery: %s\r\n\r\n", deliveryID.String())
 	normalizedBody := strings.ReplaceAll(strings.ReplaceAll(body, "\r\n", "\n"), "\n", "\r\n")
 	msg.WriteString(normalizedBody)
 	if !strings.HasSuffix(normalizedBody, "\r\n") {

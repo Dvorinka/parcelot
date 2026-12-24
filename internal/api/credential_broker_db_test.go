@@ -44,7 +44,7 @@ func gitBlobSHA1(content []byte) string {
 
 func TestCredentialBrokerAndUpdateMaterializationDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	user := seedAuthOrgUser(t, st, ctx, password)
 	cipher, err := secrets.New([]byte("01234567890123456789012345678901"))
 	if err != nil {
@@ -117,7 +117,7 @@ func TestCredentialBrokerAndUpdateMaterializationDB(t *testing.T) {
 	cookie := sessionCookieFromLogin(t, srv, user.Email, password)
 
 	appRow, err := st.PutGitHubApp(ctx, store.GitHubApp{
-		OrgID: user.OrgID, AppID: 77701, Slug: "hexu-broker-" + uuid.NewString()[:6],
+		OrgID: user.OrgID, AppID: 77701, Slug: "parcelot-broker-" + uuid.NewString()[:6],
 		Name: "Parcelot Broker Test", PEMCiphertext: pemCT, PEMNonce: pemNonce,
 		SecretCiphertext: secCT, SecretNonce: secNonce, HTMLURL: mockGH.URL, CreatedBy: user.ID,
 	})
@@ -228,11 +228,11 @@ func TestCredentialBrokerAndUpdateMaterializationDB(t *testing.T) {
 		t.Fatalf("materialize = %d ct=%q body=%s", matRec.Code, matRec.Header().Get("Content-Type"), matRec.Body.String())
 	}
 	tarSum := sha256.Sum256(matRec.Body.Bytes())
-	if got := matRec.Header().Get("X-Hexu-Materialization-SHA256"); got != hex.EncodeToString(tarSum[:]) {
+	if got := matRec.Header().Get("X-Parcelot-Materialization-SHA256"); got != hex.EncodeToString(tarSum[:]) {
 		t.Fatalf("materialize sha256 header=%q, computed=%s", got, hex.EncodeToString(tarSum[:]))
 	}
-	if matRec.Header().Get("X-Hexu-Materialization-Files") != "1" {
-		t.Fatalf("materialize files=%q, want 1", matRec.Header().Get("X-Hexu-Materialization-Files"))
+	if matRec.Header().Get("X-Parcelot-Materialization-Files") != "1" {
+		t.Fatalf("materialize files=%q, want 1", matRec.Header().Get("X-Parcelot-Materialization-Files"))
 	}
 	tr := tar.NewReader(bytes.NewReader(matRec.Body.Bytes()))
 	hdr, err := tr.Next()

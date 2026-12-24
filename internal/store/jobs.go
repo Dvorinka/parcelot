@@ -46,7 +46,7 @@ func scanJob(row interface{ Scan(...any) error }) (Job, error) {
 
 // JobNotifyChannel is the PostgreSQL LISTEN/NOTIFY channel runners wake on
 // when a runnable job is enqueued.
-const JobNotifyChannel = "hexu_jobs"
+const JobNotifyChannel = "parcelot_jobs"
 
 // notifyJobs best-effort wakes idle runners. A failed notify only delays
 // pickup until the listeners' fallback poll, never loses the job.

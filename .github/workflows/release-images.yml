@@ -65,8 +65,6 @@ jobs:
           build-args: |
             PARCELOT_VERSION=${{ steps.prep.outputs.version }}
             PARCELOT_COMMIT=${{ github.sha }}
-            HEXU_VERSION=${{ steps.prep.outputs.version }}
-            HEXU_COMMIT=${{ github.sha }}
           provenance: mode=max
           sbom: true
           cache-from: type=gha,scope=${{ matrix.image }}

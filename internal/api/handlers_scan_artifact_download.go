@@ -90,8 +90,8 @@ func (s *Server) downloadScanArtifact(c *gin.Context) {
 	}
 	c.Header("Content-Type", contentType)
 	c.Header("Content-Length", strconv.FormatInt(found.SizeBytes, 10))
-	c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="hexu-%s-%s.%s"`, found.Kind, found.SHA256[:12], ext))
-	c.Header("X-HEXU-Artifact-SHA256", found.SHA256)
+	c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="parcelot-%s-%s.%s"`, found.Kind, found.SHA256[:12], ext))
+	c.Header("X-PARCELOT-Artifact-SHA256", found.SHA256)
 	c.Header("Cache-Control", "private, no-store")
 	c.Status(http.StatusOK)
 	_, _ = io.Copy(c.Writer, io.LimitReader(reader, found.SizeBytes))

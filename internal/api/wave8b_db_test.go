@@ -17,7 +17,7 @@ import (
 
 func TestPostureTrendsAndExecutiveAPIDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 	cipher, err := secrets.New([]byte("01234567890123456789012345678901"))
 	if err != nil {
@@ -76,7 +76,7 @@ func TestPostureTrendsAndExecutiveAPIDB(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET executive = %d: %s", rec.Code, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), "hexu.report.executive.v1") {
+	if !strings.Contains(rec.Body.String(), "parcelot.report.executive.v1") {
 		t.Fatalf("executive body missing schema: %s", rec.Body.String())
 	}
 

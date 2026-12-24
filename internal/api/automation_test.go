@@ -44,17 +44,17 @@ func TestAutomationHelpersLabelsSanitizationAndMarkdown(t *testing.T) {
 		},
 	}
 	proj := store.Project{ID: uuid.New(), RepoFullName: "acme/app"}
-	prBody := buildSecurityPRBody("https://hexu.example", proj, "github.com/jackc/pgx/v5", "v5.7.6", "5.9.0", "apps/backend/go.mod", "updated", "pr:golang:pgx", findings)
-	if !strings.Contains(prBody, "<!-- hexu:pr-key:pr:golang:pgx -->") || !strings.Contains(prBody, "**CISA KEV**") || !strings.Contains(prBody, "GHSA-9jj7-4m8r-rfcm") {
+	prBody := buildSecurityPRBody("https://parcelot.example", proj, "github.com/jackc/pgx/v5", "v5.7.6", "5.9.0", "apps/backend/go.mod", "updated", "pr:golang:pgx", findings)
+	if !strings.Contains(prBody, "<!-- parcelot:pr-key:pr:golang:pgx -->") || !strings.Contains(prBody, "**CISA KEV**") || !strings.Contains(prBody, "GHSA-9jj7-4m8r-rfcm") {
 		t.Fatalf("unexpected PR body:\n%s", prBody)
 	}
-	issBody := buildSecurityIssueBody("https://hexu.example", proj, "pkg:golang:pgx:apps/backend/go.mod", findings)
-	if !strings.Contains(issBody, "<!-- hexu:issue-key:pkg:golang:pgx:apps/backend/go.mod -->") || !strings.Contains(issBody, "`5.9.0`") || !strings.Contains(issBody, "**CISA KEV**") {
+	issBody := buildSecurityIssueBody("https://parcelot.example", proj, "pkg:golang:pgx:apps/backend/go.mod", findings)
+	if !strings.Contains(issBody, "<!-- parcelot:issue-key:pkg:golang:pgx:apps/backend/go.mod -->") || !strings.Contains(issBody, "`5.9.0`") || !strings.Contains(issBody, "**CISA KEV**") {
 		t.Fatalf("unexpected issue body:\n%s", issBody)
 	}
 
 	groupedBody := buildGroupedSecurityPRBody(
-		"https://hexu.example",
+		"https://parcelot.example",
 		proj,
 		"golang",
 		"pr:group:golang",
@@ -75,7 +75,7 @@ func TestAutomationHelpersLabelsSanitizationAndMarkdown(t *testing.T) {
 		}},
 		findings,
 	)
-	if !strings.Contains(groupedBody, "<!-- hexu:pr-key:pr:group:golang -->") ||
+	if !strings.Contains(groupedBody, "<!-- parcelot:pr-key:pr:group:golang -->") ||
 		!strings.Contains(groupedBody, "Updated Packages") ||
 		!strings.Contains(groupedBody, "Skipped Packages") ||
 		!strings.Contains(groupedBody, "github.com/missing/pkg") {
@@ -91,9 +91,9 @@ func TestParcelotPRCommandPrefixes(t *testing.T) {
 		{"@parcelot close", "close"},
 		{"@parcelot: rebase", "rebase"},
 		{"@Parcelot ignore", "ignore"},
-		{"@hexu close", "close"},
-		{"@hexu: rebase", "rebase"},
-		{"@hexu-other close", ""},
+		{"@parcelot close", "close"},
+		{"@parcelot: rebase", "rebase"},
+		{"@parcelot-other close", ""},
 		{"please @parcelot close", ""},
 	}
 	for _, tc := range cases {

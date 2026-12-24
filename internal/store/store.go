@@ -58,7 +58,7 @@ func Open(ctx context.Context, dsn string) (*Store, error) {
 }
 
 // OpenWithConfig connects and verifies PostgreSQL with an explicit pool bound
-// (clamped to 4..64). The control plane passes HEXU_DB_MAX_CONNS here.
+// (clamped to 4..64). The control plane passes PARCELOT_DB_MAX_CONNS here.
 func OpenWithConfig(ctx context.Context, dsn string, maxConns int) (*Store, error) {
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {

@@ -32,7 +32,7 @@ import (
 
 func TestGitHubAppCachingAndWebhookEfficiencyDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 
 	priv, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -65,7 +65,7 @@ func TestGitHubAppCachingAndWebhookEfficiencyDB(t *testing.T) {
 	pemCT, pemN, _ := cipher.Encrypt(pemText)
 	secCT, secN, _ := cipher.Encrypt(webhookSecret)
 	ghApp, err := st.PutGitHubApp(ctx, store.GitHubApp{
-		OrgID: owner.OrgID, AppID: 7099111, Slug: "hexu-cache-test", Name: "Parcelot Cache Test",
+		OrgID: owner.OrgID, AppID: 7099111, Slug: "parcelot-cache-test", Name: "Parcelot Cache Test",
 		PEMCiphertext: pemCT, PEMNonce: pemN, SecretCiphertext: secCT, SecretNonce: secN, CreatedBy: owner.ID,
 	})
 	if err != nil {
@@ -147,7 +147,7 @@ func TestGitHubAppCachingAndWebhookEfficiencyDB(t *testing.T) {
 		"installation": map[string]any{"id": 888111},
 		"issue":        map[string]any{"number": 5, "pull_request": map[string]any{"url": "https://api.github.com/repos/acme/cache/pulls/5"}},
 		"comment": map[string]any{
-			"body":               "@hexu close",
+			"body":               "@parcelot close",
 			"author_association": "OWNER",
 			"user":               map[string]any{"login": "dependabot[bot]", "type": "Bot"},
 		},
@@ -180,7 +180,7 @@ func TestGitHubAppCachingAndWebhookEfficiencyDB(t *testing.T) {
 		"installation": map[string]any{"id": 888111},
 		"issue":        map[string]any{"number": 5, "pull_request": map[string]any{"url": "https://api.github.com/repos/acme/cache/pulls/5"}},
 		"comment": map[string]any{
-			"body":               "@hexu rebase",
+			"body":               "@parcelot rebase",
 			"author_association": "OWNER",
 			"user":               map[string]any{"login": "octocat", "type": "User"},
 		},
@@ -211,7 +211,7 @@ func TestGitHubAppCachingAndWebhookEfficiencyDB(t *testing.T) {
 
 func TestCompletedQueueCleanupDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 	project, err := st.UpsertProject(ctx, store.Project{
 		OrgID: owner.OrgID, Slug: "acme-cleanup", Name: "cleanup",
@@ -364,7 +364,7 @@ func TestCompletedQueueCleanupDB(t *testing.T) {
 
 func TestAutomationUnchangedPollPreservesUpdatedAtAndAllGroupingDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 
 	priv, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -461,9 +461,9 @@ func TestAutomationUnchangedPollPreservesUpdatedAtAndAllGroupingDB(t *testing.T)
 			_ = json.NewEncoder(w).Encode(map[string]any{"path": "requirements.txt", "encoding": "base64", "content": base64.StdEncoding.EncodeToString(reqTxtBytes)})
 		case r.Method == http.MethodGet && r.URL.Path == "/repos/acme/allgroup/git/ref/heads/main":
 			_ = json.NewEncoder(w).Encode(map[string]any{"ref": "refs/heads/main", "object": map[string]string{"sha": strings.Repeat("a", 40)}})
-		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/repos/acme/allgroup/git/ref/heads/hexu/"):
+		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/repos/acme/allgroup/git/ref/heads/parcelot/"):
 			http.NotFound(w, r)
-		case r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/repos/acme/allgroup/git/refs/heads/hexu/"):
+		case r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/repos/acme/allgroup/git/refs/heads/parcelot/"):
 			branchDeleted = true
 			w.WriteHeader(http.StatusNoContent)
 		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/repos/acme/allgroup/git/commits/"):
@@ -480,7 +480,7 @@ func TestAutomationUnchangedPollPreservesUpdatedAtAndAllGroupingDB(t *testing.T)
 		case r.Method == http.MethodPost && r.URL.Path == "/repos/acme/allgroup/git/commits":
 			_ = json.NewEncoder(w).Encode(map[string]string{"sha": strings.Repeat("e", 40)})
 		case r.Method == http.MethodPost && r.URL.Path == "/repos/acme/allgroup/git/refs":
-			_ = json.NewEncoder(w).Encode(map[string]any{"ref": "refs/heads/hexu/deps/group-all"})
+			_ = json.NewEncoder(w).Encode(map[string]any{"ref": "refs/heads/parcelot/deps/group-all"})
 		case r.Method == http.MethodPost && r.URL.Path == "/repos/acme/allgroup/labels":
 			w.WriteHeader(http.StatusCreated)
 		case r.Method == http.MethodGet && r.URL.Path == "/repos/acme/allgroup/pulls":
@@ -518,7 +518,7 @@ func TestAutomationUnchangedPollPreservesUpdatedAtAndAllGroupingDB(t *testing.T)
 	pemCT, pemN, _ := cipher.Encrypt(pemText)
 	secCT, secN, _ := cipher.Encrypt("sec")
 	ghApp, _ := st.PutGitHubApp(ctx, store.GitHubApp{
-		OrgID: owner.OrgID, AppID: 7099222, Slug: "hexu-all-test", Name: "Parcelot All Test",
+		OrgID: owner.OrgID, AppID: 7099222, Slug: "parcelot-all-test", Name: "Parcelot All Test",
 		PEMCiphertext: pemCT, PEMNonce: pemN, SecretCiphertext: secCT, SecretNonce: secN, CreatedBy: owner.ID,
 	})
 	conn, _ := st.UpsertInstallationConnection(ctx, owner.OrgID, ghApp.ID, 888222, "acme", "Organization", "selected", []byte(`{}`))
@@ -546,14 +546,14 @@ func TestAutomationUnchangedPollPreservesUpdatedAtAndAllGroupingDB(t *testing.T)
 		occ := store.DependencyOccurrenceInput{
 			Ecosystem: "golang", Namespace: "github.com/jackc", Name: "pgx/v5", Version: "v5.7.6",
 			PURL: "pkg:golang/github.com/jackc/pgx/v5@v5.7.6", Relationship: "direct", Scope: "runtime",
-			ResolvedVersion: "v5.7.6", Locator: "require:github.com/jackc/pgx/v5", Parser: "hexu-dependency-parser/4",
+			ResolvedVersion: "v5.7.6", Locator: "require:github.com/jackc/pgx/v5", Parser: "parcelot-dependency-parser/4",
 		}
 		if entry.Path == "requirements.txt" {
 			content = reqTxtBytes
 			occ = store.DependencyOccurrenceInput{
 				Ecosystem: "pypi", Name: "flask", Version: "2.0.0",
 				PURL: "pkg:pypi/flask@2.0.0", Relationship: "direct", Scope: "runtime",
-				ResolvedVersion: "2.0.0", Locator: "flask==2.0.0", Parser: "hexu-dependency-parser/4",
+				ResolvedVersion: "2.0.0", Locator: "flask==2.0.0", Parser: "parcelot-dependency-parser/4",
 			}
 		}
 		blob, _ := st.PutRepositoryBlob(ctx, store.RepositoryBlob{
@@ -573,7 +573,7 @@ func TestAutomationUnchangedPollPreservesUpdatedAtAndAllGroupingDB(t *testing.T)
 		Env:           "development",
 		SecretKey:     secretKey,
 		SessionTTL:    time.Hour,
-		PublicBaseURL: "https://hexu.example",
+		PublicBaseURL: "https://parcelot.example",
 		GitHubAPIURL:  ghMock.URL,
 		OSVBaseURL:    osvMock.URL,
 	}, st, cipher, zap.NewNop(), artStore)

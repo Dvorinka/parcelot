@@ -16,7 +16,7 @@ Ingestion happens inside `CompleteScanRun`'s transaction, only for `succeeded` r
 
 1. Raw and normalized artifacts must already pass the existing digest/size/namespace verification.
 2. The normalized artifact is read once, its SHA-256 is recomputed against the contract reference, and it is decoded strictly (unknown fields, trailing data, `null` arrays rejected).
-3. Schema must be `hexu.scan.normalized.v1`, `scan_type` must equal the leased scan type, and package/finding/warning counts must equal the result summary.
+3. Schema must be `parcelot.scan.normalized.v1`, `scan_type` must equal the leased scan type, and package/finding/warning counts must equal the result summary.
 4. Text fields are bounded and NUL-free; packages and findings must be unique; every finding must reference a package in the same document and source path.
 5. Any violation is `422 invalid_normalized_output`. Nothing is repaired or guessed; the run stays active (the worker's lease eventually expires and the request is retried or fails per existing lease policy) and no rows are written.
 6. Normalized output above 64 MiB or 200,000 rows per table is rejected rather than partially indexed.
@@ -84,7 +84,7 @@ The class then flows down the lockfile graph, strongest first: a package any run
 
 ## Non-package observations (migration `0018_scan_observations.sql`)
 
-Secret- and misconfiguration-detection evidence is intentionally **not** forced into `scan_findings`: it has rule and location identity but no package version, affected range, fixed version, or vulnerability assessment semantics. `hexu.scan.observations.v1` therefore carries `input_scope` plus `observations` rows. Secret scans use input scope `dependency-manifest-lockfiles-dockerfiles-terraform-kubernetes-cloudformation`; this is not whole-repository secret scanning. Misconfiguration scans use input scope `dockerfiles-terraform-kubernetes-cloudformation`; this is not arbitrary/full-IaC scanning; only confirmed config rows are materialized. File-level misconfiguration rows use line zero instead of inventing a line.
+Secret- and misconfiguration-detection evidence is intentionally **not** forced into `scan_findings`: it has rule and location identity but no package version, affected range, fixed version, or vulnerability assessment semantics. `parcelot.scan.observations.v1` therefore carries `input_scope` plus `observations` rows. Secret scans use input scope `dependency-manifest-lockfiles-dockerfiles-terraform-kubernetes-cloudformation`; this is not whole-repository secret scanning. Misconfiguration scans use input scope `dockerfiles-terraform-kubernetes-cloudformation`; this is not arbitrary/full-IaC scanning; only confirmed config rows are materialized. File-level misconfiguration rows use line zero instead of inventing a line.
 
 `scan_observations` stores rule id, kind, category, title, severity, source path, line range, scanner-native offset, and `redacted_match`. `scan_evidence.package_count` is zero and `finding_count` is the observation count because the terminal-result summary has no separate observation field. Rows are inserted atomically with the run's terminal evidence exactly like package findings. Ingestion validates schema, scan type, input scope, counts, uniqueness, bounded NUL-free text, sane lines/offsets, and explicit redaction evidence.
 

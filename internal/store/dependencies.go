@@ -148,7 +148,7 @@ func (s *Store) ReplaceDependencyOccurrences(ctx context.Context, ingestion Mani
 	}
 
 	if _, err := tx.Exec(ctx, `
-		CREATE TEMPORARY TABLE hexu_dep_packages_stage (
+		CREATE TEMPORARY TABLE parcelot_dep_packages_stage (
 			ecosystem text NOT NULL,
 			namespace text NOT NULL,
 			name text NOT NULL,
@@ -157,7 +157,7 @@ func (s *Store) ReplaceDependencyOccurrences(ctx context.Context, ingestion Mani
 		) ON COMMIT DROP`); err != nil {
 		return fmt.Errorf("create dependency package staging table: %w", err)
 	}
-	if _, err := tx.CopyFrom(ctx, pgx.Identifier{"hexu_dep_packages_stage"},
+	if _, err := tx.CopyFrom(ctx, pgx.Identifier{"parcelot_dep_packages_stage"},
 		[]string{"ecosystem", "namespace", "name", "version", "purl"},
 		pgx.CopyFromSlice(len(packageInputs), func(i int) ([]any, error) {
 			in := packageInputs[i]
@@ -168,13 +168,13 @@ func (s *Store) ReplaceDependencyOccurrences(ctx context.Context, ingestion Mani
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO dependency_packages (org_id, ecosystem, namespace, name, version, purl)
 		SELECT $1, ecosystem, namespace, name, version, purl
-		FROM hexu_dep_packages_stage
+		FROM parcelot_dep_packages_stage
 		ON CONFLICT (org_id, purl) DO UPDATE SET updated_at=now()`, ingestion.OrgID); err != nil {
 		return fmt.Errorf("merge dependency packages: %w", err)
 	}
 
 	if _, err := tx.Exec(ctx, `
-		CREATE TEMPORARY TABLE hexu_dep_occurrences_stage (
+		CREATE TEMPORARY TABLE parcelot_dep_occurrences_stage (
 			purl text NOT NULL,
 			relationship text NOT NULL,
 			scope text NOT NULL,
@@ -189,7 +189,7 @@ func (s *Store) ReplaceDependencyOccurrences(ctx context.Context, ingestion Mani
 		) ON COMMIT DROP`); err != nil {
 		return fmt.Errorf("create dependency occurrence staging table: %w", err)
 	}
-	if _, err := tx.CopyFrom(ctx, pgx.Identifier{"hexu_dep_occurrences_stage"},
+	if _, err := tx.CopyFrom(ctx, pgx.Identifier{"parcelot_dep_occurrences_stage"},
 		[]string{"purl", "relationship", "scope", "requirement", "resolved_version", "integrity", "locator", "parent_locator", "depth", "parser", "evidence"},
 		pgx.CopyFromSlice(len(inputs), func(i int) ([]any, error) {
 			in := inputs[i]
@@ -206,7 +206,7 @@ func (s *Store) ReplaceDependencyOccurrences(ctx context.Context, ingestion Mani
 			resolved_version, integrity, locator, parent_locator, depth, parser, evidence)
 		SELECT $1, $2, $3, $4, $5, p.id, s.relationship, s.scope, s.requirement,
 			s.resolved_version, s.integrity, s.locator, s.parent_locator, s.depth, s.parser, s.evidence
-		FROM hexu_dep_occurrences_stage s
+		FROM parcelot_dep_occurrences_stage s
 		JOIN dependency_packages p ON p.org_id=$1 AND p.purl=s.purl
 		ON CONFLICT (manifest_ingestion_id, locator) DO UPDATE SET
 			dependency_package_id=EXCLUDED.dependency_package_id,

@@ -144,20 +144,20 @@ func main() {
 			proxyConnect("proxy_connect_osv", "api.osv.dev:443")
 		}
 
-		write("write_etc", "/etc/hexu-probe")
-		write("write_usr", "/usr/hexu-probe")
-		write("write_root", "/hexu-probe")
-		write("write_scanbin", "/scanbin/hexu-probe")
-		write("write_tmp", "/tmp/hexu-probe")
-		write("write_workspace", "/work/hexu-probe-write")
-		write("write_workspace_tmp", "/work/tmp/hexu-probe-write")
+		write("write_etc", "/etc/parcelot-probe")
+		write("write_usr", "/usr/parcelot-probe")
+		write("write_root", "/parcelot-probe")
+		write("write_scanbin", "/scanbin/parcelot-probe")
+		write("write_tmp", "/tmp/parcelot-probe")
+		write("write_workspace", "/work/parcelot-probe-write")
+		write("write_workspace_tmp", "/work/tmp/parcelot-probe-write")
 		if _, err := os.Stat("/work/input"); err == nil {
-			write("write_work_input", "/work/input/hexu-probe-ro")
+			write("write_work_input", "/work/input/parcelot-probe-ro")
 		}
 		// A scanner must not be able to execute bytes it wrote.
 		self, _ := os.ReadFile(selfPath)
 		for _, dir := range []string{"/work", "/work/tmp"} {
-			path := dir + "/hexu-probe-exec"
+			path := dir + "/parcelot-probe-exec"
 			if err := os.WriteFile(path, self, 0o700); err != nil {
 				emit("exec_written_"+strings.ReplaceAll(dir, "/", "_"), false, "write failed: "+err.Error())
 				continue
@@ -224,7 +224,7 @@ func main() {
 		var leaked []string
 		for _, kv := range os.Environ() {
 			k := strings.ToUpper(strings.SplitN(kv, "=", 2)[0])
-			if strings.Contains(k, "HEXU") || strings.Contains(k, "TOKEN") || strings.Contains(k, "DATABASE") || strings.Contains(k, "SECRET") || strings.Contains(k, "PASSWORD") || strings.Contains(k, "DISPLAY") || strings.Contains(k, "DBUS") || strings.Contains(k, "XDG") {
+			if strings.Contains(k, "PARCELOT") || strings.Contains(k, "TOKEN") || strings.Contains(k, "DATABASE") || strings.Contains(k, "SECRET") || strings.Contains(k, "PASSWORD") || strings.Contains(k, "DISPLAY") || strings.Contains(k, "DBUS") || strings.Contains(k, "XDG") {
 				leaked = append(leaked, k)
 			}
 		}

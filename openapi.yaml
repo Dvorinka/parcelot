@@ -1127,7 +1127,7 @@ paths:
     post:
       operationId: receiveAzureDevOpsWebhook
       parameters:
-        - { name: X-Hexu-Webhook-Secret, in: header, required: true, schema: { type: string } }
+        - { name: X-Parcelot-Webhook-Secret, in: header, required: true, schema: { type: string } }
       requestBody:
         required: true
         content: { application/json: { schema: { type: object, additionalProperties: true } } }
@@ -1383,7 +1383,7 @@ paths:
   /scan-requests/{id}/artifacts/{artifact_id}/content:
     get:
       operationId: downloadScanArtifact
-      description: Streams one persisted artifact as an attachment after re-verifying its size and SHA-256. Content type is allowlisted (application/json, text/plain, else octet-stream); the digest is also returned in X-HEXU-Artifact-SHA256.
+      description: Streams one persisted artifact as an attachment after re-verifying its size and SHA-256. Content type is allowlisted (application/json, text/plain, else octet-stream); the digest is also returned in X-PARCELOT-Artifact-SHA256.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: artifact_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1917,7 +1917,7 @@ paths:
   /projects/{id}/report:
     get:
       operationId: projectReport
-      description: 'Export a project compliance and evidence bundle in JSON (`hexu.report.project.v1`) or spreadsheet-safe UTF-8 CSV. Unscanned projects explicitly report `dependency_scan: null` and `summary.scanned: false`.'
+      description: 'Export a project compliance and evidence bundle in JSON (`parcelot.report.project.v1`) or spreadsheet-safe UTF-8 CSV. Unscanned projects explicitly report `dependency_scan: null` and `summary.scanned: false`.'
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: format, in: query, required: false, schema: { type: string, enum: [json, csv], default: json } }
@@ -2090,7 +2090,7 @@ paths:
   /notifications/deliveries:
     get:
       operationId: listNotificationDeliveries
-      description: Recent deliveries with attempt count, last HTTP status and error. Delivery is at-least-once; receivers should deduplicate on X-Hexu-Delivery.
+      description: Recent deliveries with attempt count, last HTTP status and error. Delivery is at-least-once; receivers should deduplicate on X-Parcelot-Delivery.
       parameters:
         - { name: destination_id, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200 } }
@@ -2261,7 +2261,7 @@ paths:
   /intelligence/osv-mirror:
     get:
       operationId: getOSVMirrorStatus
-      description: Settings and per-ecosystem sync state of the opt-in local OSV mirror (PARCELOT_OSV_MIRROR_ECOSYSTEMS, legacy HEXU_OSV_MIRROR_ECOSYSTEMS). The mirror holds public advisory data shared by every organisation.
+      description: Settings and per-ecosystem sync state of the opt-in local OSV mirror (PARCELOT_OSV_MIRROR_ECOSYSTEMS). The mirror holds public advisory data shared by every organisation.
       responses:
         '200': { description: Local OSV mirror status, content: { application/json: { schema: { $ref: '#/components/schemas/OSVMirrorStatus' } } } }
   /intelligence/sources/{key}/sync:
@@ -2359,7 +2359,7 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         '200':
-          description: Deterministic regular-file-only tar archive. X-Hexu-Materialization-Files and X-Hexu-Materialization-SHA256 describe the archive.
+          description: Deterministic regular-file-only tar archive. X-Parcelot-Materialization-Files and X-Parcelot-Materialization-SHA256 describe the archive.
           content: { application/x-tar: { schema: { type: string, format: binary } } }
         '404': { description: Repository snapshot not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '409': { description: Run is not actively leased, target is unsupported, or manifest inventory is incomplete, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
@@ -2418,33 +2418,33 @@ paths:
   /scan-worker/runs/{id}/artifacts:
     post:
       operationId: uploadScanArtifact
-      description: Upload immutable output artifact bytes for a run actively leased to the authenticated scan worker. Metadata is supplied in X-Hexu-Artifact-* headers; keys must use the organization and run namespace. Bytes are digest- and size-verified before commit. No signed URLs or credentials are used.
+      description: Upload immutable output artifact bytes for a run actively leased to the authenticated scan worker. Metadata is supplied in X-Parcelot-Artifact-* headers; keys must use the organization and run namespace. Bytes are digest- and size-verified before commit. No signed URLs or credentials are used.
       parameters:
         - name: id
           in: path
           required: true
           schema: { type: string, format: uuid }
-        - name: X-Hexu-Artifact-Kind
+        - name: X-Parcelot-Artifact-Kind
           in: header
           required: true
           schema: { type: string, enum: [raw-output, normalized-output, execution-log] }
-        - name: X-Hexu-Artifact-Key
+        - name: X-Parcelot-Artifact-Key
           in: header
           required: true
           schema: { type: string }
-        - name: X-Hexu-Artifact-SHA256
+        - name: X-Parcelot-Artifact-SHA256
           in: header
           required: true
           schema: { type: string, pattern: '^[0-9a-f]{64}$' }
-        - name: X-Hexu-Artifact-Size-Bytes
+        - name: X-Parcelot-Artifact-Size-Bytes
           in: header
           required: true
           schema: { type: integer, format: int64, minimum: 0 }
-        - name: X-Hexu-Artifact-Schema
+        - name: X-Parcelot-Artifact-Schema
           in: header
           required: false
           schema: { type: string }
-        - name: X-Hexu-Artifact-Storage
+        - name: X-Parcelot-Artifact-Storage
           in: header
           required: false
           schema: { type: string, enum: [control-plane, object-store] }
@@ -2530,7 +2530,7 @@ paths:
         '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
     put:
       operationId: upsertUpdateSchedule
-      description: Create or replace the recurring credential-free update-plan policy for one project. Renovate policy is sanitized before storage; grouping is part of the signed hexu.update.v1 work input.
+      description: Create or replace the recurring credential-free update-plan policy for one project. Renovate policy is sanitized before storage; grouping is part of the signed parcelot.update.v1 work input.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -2563,7 +2563,7 @@ paths:
   /projects/{id}/updates/plan:
     post:
       operationId: queueUpdatePlan
-      description: 'Queue a credential-free dry-run update plan request (`hexu.update.v1` phase=plan) against the latest complete snapshot, optionally scoped to monorepo `target_paths` or `incremental` changed workspaces; sanitizes custom Renovate policy and forces `automerge: false`.'
+      description: 'Queue a credential-free dry-run update plan request (`parcelot.update.v1` phase=plan) against the latest complete snapshot, optionally scoped to monorepo `target_paths` or `incremental` changed workspaces; sanitizes custom Renovate policy and forces `automerge: false`.'
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -2586,7 +2586,7 @@ paths:
   /projects/{id}/updates/security-fix:
     post:
       operationId: queueSecurityFix
-      description: 'Queue an MIT lockfile-regen dry-run plan (`hexu.update.v1` phase=plan, engine `lockfile-regen`) for one explicit patch or a `patches[]` set, so lockfile-blocked findings can reach a proposed PR plan in one step.'
+      description: 'Queue an MIT lockfile-regen dry-run plan (`parcelot.update.v1` phase=plan, engine `lockfile-regen`) for one explicit patch or a `patches[]` set, so lockfile-blocked findings can reach a proposed PR plan in one step.'
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -2892,7 +2892,7 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200':
-          description: Deterministic regular-file-only tar archive. X-Hexu-Materialization-Files and X-Hexu-Materialization-SHA256 describe the archive.
+          description: Deterministic regular-file-only tar archive. X-Parcelot-Materialization-Files and X-Parcelot-Materialization-SHA256 describe the archive.
           content: { application/x-tar: { schema: { type: string, format: binary } } }
         '404': { description: Repository snapshot not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '409': { description: Update run is not actively leased, target unsupported, or manifest inventory incomplete, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
@@ -2958,7 +2958,7 @@ paths:
   /projects/{id}/agent-tasks:
     post:
       operationId: queueAgentTask
-      description: 'Queue a credential-free propose-phase remediation agent task (`hexu.agent.v1` phase=propose). Requires agent:write API scope or interactive session and project maintain ACL.'
+      description: 'Queue a credential-free propose-phase remediation agent task (`parcelot.agent.v1` phase=propose). Requires agent:write API scope or interactive session and project maintain ACL.'
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -3062,7 +3062,7 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200':
-          description: Deterministic regular-file-only tar archive. X-Hexu-Materialization-Files and X-Hexu-Materialization-SHA256 describe the archive.
+          description: Deterministic regular-file-only tar archive. X-Parcelot-Materialization-Files and X-Parcelot-Materialization-SHA256 describe the archive.
           content: { application/x-tar: { schema: { type: string, format: binary } } }
         '404': { description: Repository snapshot not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '409': { description: Agent run is not actively leased or snapshot inventory incomplete, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
@@ -4286,7 +4286,7 @@ components:
       type: object
       required: [schema, generated_at, project, latest_snapshot, dependency_scan, sbom_scan, summary, findings]
       properties:
-        schema: { type: string, enum: [hexu.report.project.v1] }
+        schema: { type: string, enum: [parcelot.report.project.v1] }
         generated_at: { type: string, format: date-time }
         project: { $ref: '#/components/schemas/ProjectSummary' }
         latest_snapshot: { allOf: [{ $ref: '#/components/schemas/SnapshotSummary' }], nullable: true }
@@ -4351,7 +4351,7 @@ components:
       type: object
       required: [schema, generated_at, summary, fixable_findings, pr_ready_findings, ecosystems, projects]
       properties:
-        schema: { type: string, enum: [hexu.report.portfolio.v1] }
+        schema: { type: string, enum: [parcelot.report.portfolio.v1] }
         generated_at: { type: string, format: date-time }
         summary: { $ref: '#/components/schemas/PortfolioSummary' }
         fixable_findings: { type: integer }
@@ -4403,7 +4403,7 @@ components:
       type: object
       required: [schema, generated_at, snapshot, summary, days, snapshots_30d, top_projects, top_ecosystems, policy_compliance_pct]
       properties:
-        schema: { type: string, enum: [hexu.report.executive.v1] }
+        schema: { type: string, enum: [parcelot.report.executive.v1] }
         generated_at: { type: string, format: date-time }
         snapshot: { $ref: '#/components/schemas/OrgPostureSnapshot' }
         summary: { $ref: '#/components/schemas/PostureTrendSummary' }
@@ -4502,7 +4502,7 @@ components:
       type: object
       required: [schema, candidates]
       properties:
-        schema: { type: string, enum: [hexu.update.plan.v1] }
+        schema: { type: string, enum: [parcelot.update.plan.v1] }
         candidates: { type: array, items: { $ref: '#/components/schemas/UpdatePlanCandidate' } }
         warnings: { type: array, items: { type: string } }
         plan_diff: { type: string }
@@ -4649,7 +4649,7 @@ components:
       additionalProperties: true
       required: [contract, update_request_id, update_run_id, org_id, project_id, phase, commit_sha, input_digest]
       properties:
-        contract: { type: string, enum: [hexu.update.v1] }
+        contract: { type: string, enum: [parcelot.update.v1] }
         update_request_id: { type: string, format: uuid }
         update_run_id: { type: string, format: uuid }
         org_id: { type: string, format: uuid }
@@ -4675,7 +4675,7 @@ components:
       additionalProperties: true
       required: [contract, update_request_id, update_run_id, org_id, phase, input_digest, status, engine, started_at, finished_at]
       properties:
-        contract: { type: string, enum: [hexu.update.v1] }
+        contract: { type: string, enum: [parcelot.update.v1] }
         update_request_id: { type: string, format: uuid }
         update_run_id: { type: string, format: uuid }
         org_id: { type: string, format: uuid }
@@ -4734,7 +4734,7 @@ components:
       additionalProperties: true
       required: [contract, scan_request_id, scan_run_id, org_id, project_id, scan_type, input_digest]
       properties:
-        contract: { type: string, enum: [hexu.scan.v1] }
+        contract: { type: string, enum: [parcelot.scan.v1] }
         scan_request_id: { type: string, format: uuid }
         scan_run_id: { type: string, format: uuid }
         org_id: { type: string, format: uuid }
@@ -4746,7 +4746,7 @@ components:
       additionalProperties: true
       required: [contract, scan_request_id, scan_run_id, org_id, input_digest, status, engine, started_at, finished_at, summary]
       properties:
-        contract: { type: string, enum: [hexu.scan.v1] }
+        contract: { type: string, enum: [parcelot.scan.v1] }
         scan_request_id: { type: string, format: uuid }
         scan_run_id: { type: string, format: uuid }
         org_id: { type: string, format: uuid }
@@ -5743,7 +5743,7 @@ components:
       type: object
       required: [schema, summary, rationale, provider, changes]
       properties:
-        schema: { type: string, enum: [hexu.agent.proposal.v1] }
+        schema: { type: string, enum: [parcelot.agent.proposal.v1] }
         summary: { type: string }
         rationale: { type: string }
         provider: { type: string, enum: [command, claude-code, codex] }
@@ -5813,7 +5813,7 @@ components:
       additionalProperties: true
       required: [contract, agent_task_id, agent_run_id, org_id, project_id, commit_sha, provider, phase, input_digest]
       properties:
-        contract: { type: string, enum: [hexu.agent.v1] }
+        contract: { type: string, enum: [parcelot.agent.v1] }
         agent_task_id: { type: string, format: uuid }
         agent_run_id: { type: string, format: uuid }
         org_id: { type: string, format: uuid }
@@ -5837,7 +5837,7 @@ components:
       additionalProperties: true
       required: [contract, agent_task_id, agent_run_id, org_id, phase, input_digest, status, provider, started_at, finished_at]
       properties:
-        contract: { type: string, enum: [hexu.agent.v1] }
+        contract: { type: string, enum: [parcelot.agent.v1] }
         agent_task_id: { type: string, format: uuid }
         agent_run_id: { type: string, format: uuid }
         org_id: { type: string, format: uuid }

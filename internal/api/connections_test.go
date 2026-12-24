@@ -22,8 +22,8 @@ func TestSlugify(t *testing.T) {
 
 func TestConnectionInventoryTargetSelection(t *testing.T) {
 	sha := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	project := store.Project{RepoFullName: "Octo/HEXU", DefaultBranch: "main"}
-	target := &connectionInventoryTarget{RepoFullName: "octo/hexu", Branch: "main", TargetCommitSHA: strings.ToUpper(sha)}
+	project := store.Project{RepoFullName: "Octo/PARCELOT", DefaultBranch: "main"}
+	target := &connectionInventoryTarget{RepoFullName: "octo/parcelot", Branch: "main", TargetCommitSHA: strings.ToUpper(sha)}
 	if err := validateConnectionInventoryTarget(target); err != nil {
 		t.Fatalf("valid inventory target rejected: %v", err)
 	}
@@ -33,7 +33,7 @@ func TestConnectionInventoryTargetSelection(t *testing.T) {
 	if got := connectionInventoryTargetCommit(target, project); got != sha {
 		t.Fatalf("matching repository did not preserve target commit: %q", got)
 	}
-	if got := connectionInventoryTargetCommit(target, store.Project{RepoFullName: "octo/hexu", DefaultBranch: "develop"}); got != "" {
+	if got := connectionInventoryTargetCommit(target, store.Project{RepoFullName: "octo/parcelot", DefaultBranch: "develop"}); got != "" {
 		t.Fatalf("non-default branch target was applied: %q", got)
 	}
 	if got := connectionInventoryTargetCommit(target, store.Project{RepoFullName: "octo/other", DefaultBranch: "main"}); got != "" {
@@ -41,8 +41,8 @@ func TestConnectionInventoryTargetSelection(t *testing.T) {
 	}
 	for _, invalid := range []*connectionInventoryTarget{
 		{RepoFullName: "", Branch: "main", TargetCommitSHA: sha},
-		{RepoFullName: "octo/hexu", Branch: "", TargetCommitSHA: sha},
-		{RepoFullName: "octo/hexu", Branch: "main", TargetCommitSHA: "not-a-commit"},
+		{RepoFullName: "octo/parcelot", Branch: "", TargetCommitSHA: sha},
+		{RepoFullName: "octo/parcelot", Branch: "main", TargetCommitSHA: "not-a-commit"},
 	} {
 		if err := validateConnectionInventoryTarget(invalid); err == nil {
 			t.Fatalf("invalid inventory target accepted: %+v", invalid)

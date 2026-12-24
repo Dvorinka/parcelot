@@ -16,7 +16,7 @@ Implemented and verified:
 - conservative npm/Go/Python/Cargo dependency parsers and Package URL-backed rows;
 - project inventory UI;
 - completed control-plane visual redesign;
-- `hexu.scan.v1` contract in `internal/scancontract`;
+- `parcelot.scan.v1` contract in `internal/scancontract`;
 - scan runtime in migration `0005_scan_runtime.sql`, `internal/store/scans.go`, `internal/api/handlers_scans.go`;
 - scan worker registration/authentication, capability-aware claiming, heartbeats, cancellation, lease reaping, terminal envelope persistence;
 - OSV-Scanner worker-side command planning and deterministic normalization in `internal/scanner/osvscanner`.
@@ -38,7 +38,7 @@ Do not claim otherwise in UI, docs, API text, or memory.
 
 ## Non-negotiable invariants
 
-- No scanner, package-manager, repository-hook, updater, or agent code executes inside `hexu-api`.
+- No scanner, package-manager, repository-hook, updater, or agent code executes inside `parcelot-api`.
 - Workers never receive database access or long-lived provider credentials.
 - Artifact references are metadata only until a real artifact-byte backend exists; do not fake object storage by stuffing bytes into JSON.
 - Work envelopes remain immutable after `input_digest` sealing.
@@ -63,7 +63,7 @@ Goal: make existing artifact references resolvable without weakening tenant/isol
 
 1. Add a control-plane artifact store configuration:
    - development root such as `./data/artifacts`;
-   - configurable root through `HEXU_ARTIFACT_DIR`;
+   - configurable root through `PARCELOT_ARTIFACT_DIR`;
    - no database byte storage;
    - path resolution must reject traversal and enforce lowercase relative contract keys.
 2. Implement internal artifact storage package, suggested `internal/artifacts`:
@@ -121,7 +121,7 @@ Decide archive format conservatively. A plain tar stream is appropriate only if 
 
 ## Following vertical slice: isolated worker executable
 
-Only after artifact/materialization exists, create `cmd/hexu-scan-worker`.
+Only after artifact/materialization exists, create `cmd/parcelot-scan-worker`.
 
 Minimum behavior:
 
@@ -152,7 +152,7 @@ Do not implement provider token passthrough. A future broker must issue short-li
 
 ## Known pitfalls from previous implementation
 
-- `HEXU_BOOTSTRAP_PASSWORD` is the correct env var, not `HEXU_BOOTSTRAP_PASS`.
+- `PARCELOT_BOOTSTRAP_PASSWORD` is the correct env var, not `PARCELOT_BOOTSTRAP_PASS`.
 - `docker exec` fixture inserts require `-i`; otherwise heredoc input silently does not reach `psql`.
 - PostgreSQL compose host port is `15432`.
 - `ON CONFLICT` behavior with partial unique indexes should use plain `ON CONFLICT DO NOTHING` unless inference is explicitly correct.
@@ -189,7 +189,7 @@ When the artifact byte plane is complete:
 - do not mark Syft/Grype/Trivy complete;
 - update `docs/architecture/scanner-adapters.md` and `docs/architecture/scan-runtime.md`;
 - append a checkpoint to `HANDOFF.md`;
-- update memory in `~/agent-memory` and push memory only, not HEXU.
+- update memory in `~/agent-memory` and push memory only, not PARCELOT.
 
 ## Stop conditions
 

@@ -253,7 +253,7 @@ func (b *s3Backend) put(ctx context.Context, ref scancontract.ArtifactRef, r io.
 		}
 		size = n
 	} else {
-		f, err := os.CreateTemp("", "hexu-s3-put-*")
+		f, err := os.CreateTemp("", "parcelot-s3-put-*")
 		if err != nil {
 			return "", 0, fmt.Errorf("create artifact spool file: %w", err)
 		}
@@ -333,8 +333,8 @@ func (b *s3Backend) put(ctx context.Context, ref scancontract.ArtifactRef, r io.
 	putReq.GetBody = getBody
 	putReq.Header.Set("Content-Type", ref.MediaType)
 	putReq.Header.Set("If-None-Match", "*")
-	putReq.Header.Set("X-Amz-Meta-Hexu-Sha256", digest)
-	putReq.Header.Set("X-Amz-Meta-Hexu-Kind", string(ref.Kind))
+	putReq.Header.Set("X-Amz-Meta-Parcelot-Sha256", digest)
+	putReq.Header.Set("X-Amz-Meta-Parcelot-Kind", string(ref.Kind))
 	signS3Request(putReq, b.creds, b.region, digest, b.now())
 
 	putResp, err := b.http.Do(putReq)

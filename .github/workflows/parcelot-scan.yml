@@ -1,0 +1,46 @@
+name: parcelot-scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parcelot-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parcelot-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: 1.27.5
+      - name: Run Parcelot CI scan
+        env:
+          PARCELOT_URL: ${{ vars.PARCELOT_URL }}
+          PARCELOT_TOKEN: ${{ secrets.PARCELOT_TOKEN }}
+        run: |
+          mkdir -p .cache bin
+          go build -o bin/parcelot ./cmd/parcelot
+          if [ -n "${PARCELOT_TOKEN}" ]; then
+            ./bin/parcelot ci scan . \
+              --fail-on critical \
+              --upload \
+              --sarif .cache/parcelot.sarif \
+              --sbom .cache/parcelot.cdx.json
+          else
+            ./bin/parcelot ci scan . \
+              --offline \
+              --fail-on critical \
+              --sarif .cache/parcelot.sarif \
+              --sbom .cache/parcelot.cdx.json
+          fi

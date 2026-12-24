@@ -386,7 +386,7 @@ func canonicalMirrorEcosystem(ecosystem string) string {
 // the OSV API. Packages in a ready mirrored ecosystem are matched locally
 // with zero outbound OSV calls; only unmirrored ecosystems fall back to
 // QueryOSVBatch. localOnly reports every package was mirror-covered, which
-// the caller records as the hexu-osv-mirror engine.
+// the caller records as the parcelot-osv-mirror engine.
 func (s *Server) quickScanOSVFindings(ctx context.Context, refs []store.SnapshotPackageRef, warnings *[]string) ([]ciscan.Finding, bool, error) {
 	ready, readyErr := s.Store.ReadyOSVMirrorEcosystems(ctx, 0)
 	if readyErr != nil {
@@ -463,19 +463,19 @@ func (s *Server) quickScanOSVFindings(ctx context.Context, refs []store.Snapshot
 
 // quickScanEngineAndIsolation describes what a quick scan really is: Parcelot's
 // own OSV matcher running inside the control-plane process. A fully
-// mirror-covered scan egresses nowhere and is recorded as hexu-osv-mirror;
+// mirror-covered scan egresses nowhere and is recorded as parcelot-osv-mirror;
 // otherwise it egresses only to the OSV API. It records no sandbox
 // contract, because none applies.
 func quickScanEngineAndIsolation(osvBaseURL string, mirrorLocal bool) (scancontract.EngineSpec, scancontract.IsolationPolicy) {
 	build := buildinfo.Current()
-	name := "hexu-osv"
+	name := "parcelot-osv"
 	osvURL := strings.TrimRight(strings.TrimSpace(osvBaseURL), "/")
 	if osvURL == "" {
 		osvURL = ciscan.DefaultOSVBaseURL
 	}
 	egress := []string{}
 	if mirrorLocal {
-		name = "hexu-osv-mirror"
+		name = "parcelot-osv-mirror"
 	} else if u, err := url.Parse(osvURL); err == nil && u.Hostname() != "" {
 		egress = append(egress, u.Hostname())
 	}

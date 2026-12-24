@@ -49,7 +49,7 @@ func TestSAMLSCIMSIEMLifecycle(t *testing.T) {
 	}
 
 	// SCIM token lifecycle.
-	tok, err := st.CreateSCIMToken(ctx, orgID, "provisioner", "hash-"+uuid.NewString(), "hexu_scim_ab", &userID)
+	tok, err := st.CreateSCIMToken(ctx, orgID, "provisioner", "hash-"+uuid.NewString(), "parcelot_scim_ab", &userID)
 	if err != nil {
 		t.Fatal(err)
 	}
