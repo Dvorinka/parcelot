@@ -4,6 +4,10 @@
 ## Unreleased
 
 ### Added
+- Ownership: Parcelot reads repository CODEOWNERS files during inventory,
+  resolves an owner for every finding (falling back to the repository owner),
+  shows it in the findings and scan tables, and lets notification rules route
+  scan and alert events by owner.
 - Missing UI controls now have confirm, pending, success and honest error
   states: publish a policy gate from the project verdict card, disable a scan
   worker from Jobs fleet, capture a posture snapshot from the overview trends

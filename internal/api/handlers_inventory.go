@@ -371,6 +371,7 @@ func (s *Server) performProjectInventoryForce(ctx context.Context, orgID, projec
 	if commitSHA == "" || treeSHA == "" {
 		return fmt.Errorf("commit resolution returned incomplete commit or tree sha")
 	}
+	s.captureProjectCodeowners(ctx, orgID, project, client, owner, repoName, commitSHA)
 	// Reuse a completed snapshot of this exact commit: re-fetching its tree
 	// and re-creating the snapshot would only repeat finished work. An
 	// explicit force (job payload "force": true) always re-fetches, and a

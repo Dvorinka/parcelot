@@ -124,6 +124,7 @@ type ScanFinding struct {
 	PackageVersion     string                   `json:"package_version"`
 	Ecosystem          string                   `json:"ecosystem"`
 	SourcePath         string                   `json:"source_path"`
+	Owner              string                   `json:"owner"`
 	Assessment         *FindingAssessment       `json:"assessment,omitempty"`
 }
 
@@ -510,6 +511,27 @@ func scanPackage(row pgx.Row) (ScanPackage, error) {
 	return p, err
 }
 
+// ScanFindingSourcePaths returns the distinct source paths represented in one
+// persisted scan run. Notification routing resolves these to CODEOWNERS owners.
+func (s *Store) ScanFindingSourcePaths(ctx context.Context, orgID, runID uuid.UUID) ([]string, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT DISTINCT source_path FROM scan_findings
+		WHERE org_id=$1 AND scan_run_id=$2 ORDER BY source_path`, orgID, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
 func (s *Store) ScanPackages(ctx context.Context, orgID, runID uuid.UUID, limit, offset int) ([]ScanPackage, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT `+scanPackageCols+`
@@ -747,6 +769,7 @@ type PortfolioFinding struct {
 	PackageVersion     string    `json:"package_version"`
 	Ecosystem          string    `json:"ecosystem"`
 	SourcePath         string    `json:"source_path"`
+	Owner              string    `json:"owner"`
 	DependencyGroups   []string  `json:"dependency_groups"`
 	Exposure           string    `json:"exposure"`
 	FinishedAt         time.Time `json:"finished_at"`
@@ -1288,7 +1311,19 @@ func (s *Store) PortfolioFindings(ctx context.Context, orgID uuid.UUID, filter P
 		row.Fingerprint = FindingFingerprint(row.PackagePURL, row.VulnerabilityID, row.SourcePath)
 		out = append(out, row)
 	}
-	return out, summary, summary.Total, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, PortfolioFindingsSummary{}, 0, err
+	}
+	if len(out) > 0 {
+		resolver, err := s.NewOwnerResolver(ctx, orgID)
+		if err != nil {
+			return nil, PortfolioFindingsSummary{}, 0, err
+		}
+		for i := range out {
+			out[i].Owner = resolver.Owner(out[i].ProjectID, out[i].SourcePath)
+		}
+	}
+	return out, summary, summary.Total, nil
 }
 
 // PortfolioPackages aggregates latest-scan findings per vulnerable package manifest

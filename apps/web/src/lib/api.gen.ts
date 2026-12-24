@@ -3939,6 +3939,8 @@ export interface components {
             events: ("scan.succeeded" | "scan.failed" | "intel.kev_matched" | "intel.malicious_detected" | "risk_acceptance.expiring" | "policy.sla_breached" | "digest.summary")[];
             /** @enum {string} */
             min_severity: "info" | "warning" | "error" | "critical";
+            /** @description Optional CODEOWNERS owner filter for routing; empty matches all owners. */
+            owner?: string;
             /** Format: uuid */
             created_by: string | null;
             /** Format: date-time */
@@ -3961,6 +3963,8 @@ export interface components {
              * @enum {string}
              */
             min_severity: "info" | "warning" | "error" | "critical";
+            /** @description Optional CODEOWNERS owner filter for routing; empty matches all owners. */
+            owner?: string;
         };
         NotificationDelivery: {
             /** Format: uuid */
@@ -4476,6 +4480,8 @@ export interface components {
             package_version: string;
             ecosystem: string;
             source_path: string;
+            /** @description CODEOWNERS owner for source_path */
+            owner?: string;
             assessment?: components["schemas"]["FindingAssessment"];
         };
         ScanRangeEvent: {
@@ -4646,6 +4652,8 @@ export interface components {
             package_version: string;
             ecosystem: string;
             source_path: string;
+            /** @description CODEOWNERS owner for source_path */
+            owner?: string;
             assessment?: components["schemas"]["FindingAssessment"];
             intelligence?: components["schemas"]["FindingIntelligenceSummary"];
         };
@@ -6576,6 +6584,8 @@ export interface components {
             package_version: string;
             ecosystem: string;
             source_path: string;
+            /** @description CODEOWNERS owner for source_path */
+            owner?: string;
             dependency_groups: string[];
             exposure: components["schemas"]["Exposure"];
             /** Format: date-time */

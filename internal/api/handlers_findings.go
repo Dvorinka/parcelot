@@ -43,6 +43,9 @@ func (s *Server) evidencePageExtra(c *gin.Context, evidence store.ScanEvidence, 
 			s.internalError(c, err)
 			return
 		}
+		if project, pErr := s.Store.ProjectByID(c.Request.Context(), user.OrgID, evidence.ProjectID); pErr == nil {
+			s.enrichFindingOwners(c.Request.Context(), user.OrgID, project, rows)
+		}
 		assessments, err := s.Store.FindingAssessmentsByFingerprint(c.Request.Context(), user.OrgID, evidence.ProjectID)
 		if err != nil {
 			s.internalError(c, err)
@@ -204,6 +207,10 @@ func (s *Server) scanRequestDiff(c *gin.Context) {
 	if err != nil {
 		s.internalError(c, err)
 		return
+	}
+	if project, pErr := s.Store.ProjectByID(ctx, user.OrgID, head.ProjectID); pErr == nil {
+		s.enrichFindingOwners(ctx, user.OrgID, project, added)
+		s.enrichFindingOwners(ctx, user.OrgID, project, resolved)
 	}
 	c.JSON(http.StatusOK, gin.H{"head": head, "base": base, "added": added, "resolved": resolved,
 		"added_total": addedTotal, "resolved_total": resolvedTotal,

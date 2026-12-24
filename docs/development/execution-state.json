@@ -244,11 +244,11 @@
       "id": "T-24",
       "title": "Ownership",
       "phase": 15,
-      "status": "pending",
+      "status": "completed",
       "needs": [
         "T-20"
       ],
-      "evidence": ""
+      "evidence": "Added internal/ownership CODEOWNERS parser/matcher (last match wins, ** and * globs, @/case-normalized owner comparison, repository namespace fallback) with unit tests. Migration 0057 adds project_codeowners (source path, commit, parsed rules) and notification_rules.owner. Inventory captures .github/CODEOWNERS, CODEOWNERS or docs/CODEOWNERS through provider FileContentReader or GitHub client per commit. Store resolves owners on PortfolioFinding and ScanFinding (findings API, project findings, scan evidence, scan diff and alert findings) and every finding falls back to the repo namespace owner; vulnerabilities findings table and scan findings table show an Owner column. Notifications scan events and alert sweeps include resolved owners and filter rules by optional owner; notifications UI adds a Route by owner input and rule display; OpenAPI regenerated. Tests: ownership unit tests and store dbtest TestProjectCodeownersAndOwnerResolverDB; ./scripts/verify static passed; just web-test clean."
     },
     {
       "id": "T-25",

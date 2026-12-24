@@ -431,6 +431,15 @@ export function FindingsTable({
 					),
 				},
 				{
+					key: "owner",
+					label: "Owner",
+					render: (f) => (
+						<span className="cell-sub mono" title={f.owner || "unowned"}>
+							{f.owner || "unowned"}
+						</span>
+					),
+				},
+				{
 					key: "sev",
 					label: "Severity",
 					render: (f) => (

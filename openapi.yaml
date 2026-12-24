@@ -3601,6 +3601,7 @@ components:
         scan_types: { type: array, items: { type: string } }
         events: { type: array, items: { type: string, enum: [scan.succeeded, scan.failed, intel.kev_matched, intel.malicious_detected, risk_acceptance.expiring, policy.sla_breached, digest.summary] } }
         min_severity: { type: string, enum: [info, warning, error, critical] }
+        owner: { type: string, description: Optional CODEOWNERS owner filter for routing; empty matches all owners. }
         created_by: { type: string, format: uuid, nullable: true }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
@@ -3615,6 +3616,7 @@ components:
         scan_types: { type: array, items: { type: string } }
         events: { type: array, items: { type: string, enum: [scan.succeeded, scan.failed, intel.kev_matched, intel.malicious_detected, risk_acceptance.expiring, policy.sla_breached, digest.summary] } }
         min_severity: { type: string, enum: [info, warning, error, critical], default: info }
+        owner: { type: string, description: Optional CODEOWNERS owner filter for routing; empty matches all owners. }
     NotificationDelivery:
       type: object
       required: [id, org_id, destination_id, rule_id, scan_request_id, event_type, severity, status, payload, attempts, max_attempts, response_status, error, next_retry_at, last_attempt_at, created_at, updated_at, dedup_key]
@@ -4051,6 +4053,7 @@ components:
         package_version: { type: string }
         ecosystem: { type: string }
         source_path: { type: string }
+        owner: { type: string, description: CODEOWNERS owner for source_path, falling back to the repository namespace. }
         assessment: { $ref: '#/components/schemas/FindingAssessment' }
     ScanRangeEvent:
       type: object
@@ -4237,6 +4240,7 @@ components:
         package_version: { type: string }
         ecosystem: { type: string }
         source_path: { type: string }
+        owner: { type: string, description: CODEOWNERS owner for source_path, falling back to the repository namespace. }
         assessment: { $ref: '#/components/schemas/FindingAssessment' }
         intelligence: { $ref: '#/components/schemas/FindingIntelligenceSummary' }
     ReportSummary:
@@ -5937,6 +5941,7 @@ components:
         package_version: { type: string }
         ecosystem: { type: string }
         source_path: { type: string }
+        owner: { type: string, description: CODEOWNERS owner for source_path, falling back to the repository namespace. }
         dependency_groups: { type: array, items: { type: string } }
         exposure: { $ref: '#/components/schemas/Exposure' }
         finished_at: { type: string, format: date-time }

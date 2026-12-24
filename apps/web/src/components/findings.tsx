@@ -355,6 +355,15 @@ export function FindingsTable({
 					label: "Source",
 					render: (f) => <code className="path">{f.source_path}</code>,
 				},
+				{
+					key: "owner",
+					label: "Owner",
+					render: (f) => (
+						<span className="cell-sub mono" title={f.owner || "unowned"}>
+							{f.owner || "unowned"}
+						</span>
+					),
+				},
 				...(action ? [{ key: "vex", label: "VEX / triage", render: action }] : []),
 			]}
 		/>

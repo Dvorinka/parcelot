@@ -33,8 +33,11 @@ migration `0047`); Slack/email forbid one and `generic` requires one.
 1. A database trigger on `scan_requests` enqueues one deduplicated
    `notification.scan_event` job per terminal transition (migration `0011`).
 2. The job matches enabled rules (project, scan type, event, minimum
-   severity; empty lists match everything) and creates one immutable
-   delivery per destination, plus a `notification.deliver` job.
+   severity, and optional CODEOWNERS owner; empty lists match everything)
+   and creates one immutable delivery per destination, plus a
+   `notification.deliver` job. Scan payloads include the distinct owner
+   tokens of the scan's findings, resolved from the project's CODEOWNERS
+   record (falling back to the repository namespace owner).
 3. Each attempt is recorded in `notification_delivery_attempts`
    (append-only). 2xx succeeds; 408/409/425/429/5xx and transport errors
    retry with backoff 5s, 10s, 20s, 40s (cap 5 min, 5 attempts); other 4xx

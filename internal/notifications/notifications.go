@@ -300,6 +300,7 @@ func RetryableHTTPStatus(status int) bool {
 // posture digest). All fields are optional; adapters render what is present.
 type AlertContext struct {
 	VulnerabilityID string         `json:"vulnerability_id,omitempty"`
+	Owner           string         `json:"owner,omitempty"`
 	PackageName     string         `json:"package_name,omitempty"`
 	PackagePURL     string         `json:"package_purl,omitempty"`
 	SourcePath      string         `json:"source_path,omitempty"`
@@ -313,6 +314,7 @@ type AlertContext struct {
 // ScanContext is the secret-free scan metadata embedded in a notification.
 type ScanContext struct {
 	ScanRequestID uuid.UUID     `json:"scan_request_id"`
+	Owners        []string      `json:"owners,omitempty"`
 	ProjectID     uuid.UUID     `json:"project_id"`
 	ProjectName   string        `json:"project_name"`
 	RepoFullName  string        `json:"repo_full_name"`

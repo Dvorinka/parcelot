@@ -179,6 +179,7 @@ export function NotificationsPage() {
 	const [ruleEvent, setRuleEvent] = useState("");
 	const [ruleSeverity, setRuleSeverity] = useState<(typeof SEVERITY_CHOICES)[number]>("info");
 	const [ruleProject, setRuleProject] = useState("");
+	const [ruleOwner, setRuleOwner] = useState("");
 	const createRule = useMutation({
 		mutationFn: () =>
 			api.post("/notifications/rules", {
@@ -187,9 +188,11 @@ export function NotificationsPage() {
 				events: ruleEvent ? [ruleEvent] : [],
 				min_severity: ruleSeverity,
 				...(ruleProject ? { project_id: ruleProject } : {}),
+				...(ruleOwner.trim() ? { owner: ruleOwner.trim() } : {}),
 			}),
 		onSuccess: () => {
 			setRuleName("");
+			setRuleOwner("");
 			refresh();
 		},
 	});
@@ -512,6 +515,7 @@ export function NotificationsPage() {
 													<div className="cell-sub">
 														to {nameOf(r.destination_id)} · {projectNameOf(r.project_id)} ·{" "}
 														{r.events.join(", ") || "all events"} · min {r.min_severity}
+														{r.owner ? ` · owner ${r.owner}` : ""}
 													</div>
 												</>
 											),
@@ -581,6 +585,13 @@ export function NotificationsPage() {
 												</option>
 											))}
 										</select>
+										<Input
+											value={ruleOwner}
+											onChange={(e) => setRuleOwner(e.target.value)}
+											placeholder="@team or owner (optional)"
+											aria-label="Route by owner"
+											maxLength={160}
+										/>
 										<select
 											className="input"
 											value={ruleEvent}
