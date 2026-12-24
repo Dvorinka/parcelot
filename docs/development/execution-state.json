@@ -226,11 +226,11 @@
       "id": "T-22",
       "title": "Missing controls in the UI",
       "phase": 14,
-      "status": "pending",
+      "status": "completed",
       "needs": [
         "T-01"
       ],
-      "evidence": ""
+      "evidence": "Added UI controls for four working endpoints: project detail Org Policy verdict card Publish gate with optional PR number, confirm step, pending-disabled button, honest 400/403/404/409 errors and success notice with check-run link; Jobs fleet Disable action beside Drain/Enable on scan-worker rows with confirm and success/error notices; Overview Findings over time Capture snapshot (POST /reports/trends/snapshot) with confirm, pending, success and trends invalidation; Project Scans schedule save/enable/disable with explicit confirm, success/error notices and inputs disabled while pending. New e2e/controls.spec.ts 8 passed at 1440/390 ink/paper including live interactions; pnpm typecheck, oxlint and vite build clean."
     },
     {
       "id": "T-23",
