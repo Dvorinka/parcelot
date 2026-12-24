@@ -12,8 +12,6 @@ import {
 	PageHeader,
 	PageLoading,
 	Segmented,
-	Stat,
-	Stats,
 	StatusTag,
 	Table,
 } from "../components/ui";
@@ -146,12 +144,27 @@ const PROVIDER_DEFAULTS: Record<
 	},
 };
 
+type IntegrationsTab = "connections" | "providers" | "cicd" | "registries" | "webhooks";
+
+function parseIntegrationsTab(raw: string | null): IntegrationsTab {
+	switch (raw) {
+		case "providers":
+		case "cicd":
+		case "registries":
+		case "webhooks":
+			return raw;
+		default:
+			return "connections";
+	}
+}
+
 export function IntegrationsPage() {
 	const qc = useQueryClient();
-	const [searchParams] = useSearchParams();
+	const [searchParams, setSearchParams] = useSearchParams();
 	const connectedParam = searchParams.get("connected");
 	const connectedAccountParam = searchParams.get("account");
 	const githubInstallParam = searchParams.get("github_install");
+	const activeTab = parseIntegrationsTab(searchParams.get("tab"));
 
 	const [providerKind, setProviderKind] = useState<TokenProvider>("gitlab");
 	const [baseURL, setBaseURL] = useState<string>(PROVIDER_DEFAULTS.gitlab.defaultBaseURL);
@@ -265,6 +278,12 @@ export function IntegrationsPage() {
 	const standaloneCmd =
 		"parcelot ci scan . --fail-on high --sarif parcelot.sarif --sbom parcelot.cdx.json";
 	const ghaSnippet = `- uses: Dvorinka/parcelot@main\n  with:\n    upload: "true"\n    url: \${{ vars.HEXU_URL }}\n    token: \${{ secrets.HEXU_TOKEN }}\n    fail-on: "high"`;
+
+	const headerTitle =
+		rows.length === 0
+			? "Connect what you run."
+			: `${connected} of ${rows.length} connection${rows.length === 1 ? "" : "s"} healthy${errors > 0 ? `, ${errors} in error` : ""}${pending > 0 ? `, ${pending} pending` : ""}.`;
+
 	const cliCard = (
 		<Card title="CI/CD & CLI Quick-Connect" sub="Serverless or connected">
 			<div className="pad stack-sm">
@@ -587,7 +606,7 @@ export function IntegrationsPage() {
 			{sortedConnections.length === 0 ? (
 				<EmptyState
 					title="No provider connection registered"
-					hint="Click Connect GitHub above or connect any supported repository provider instance."
+					hint="Open the Providers topic to connect GitHub or any supported repository provider instance."
 				/>
 			) : (
 				<Table<Connection>
@@ -697,10 +716,18 @@ export function IntegrationsPage() {
 		</Card>
 	);
 
+	const TABS: { id: IntegrationsTab; label: string; count?: number }[] = [
+		{ id: "connections", label: "Connections", count: rows.length },
+		{ id: "providers", label: "Providers" },
+		{ id: "cicd", label: "CI/CD & CLI" },
+		{ id: "registries", label: "Registries" },
+		{ id: "webhooks", label: "Webhooks" },
+	];
+
 	return (
 		<>
 			<PageHeader
-				title="Connect what you run."
+				title={headerTitle}
 				desc="GitHub, GitLab, Gitea, Forgejo, Bitbucket, Azure DevOps, generic Git, OCI registries and CI/CD. Connections stay on your server; keys never reach the browser."
 			/>
 			{connectedParam && (
@@ -752,27 +779,28 @@ export function IntegrationsPage() {
 					</div>
 				</Notice>
 			)}
-			<Stats label="Integration summary">
-				<Stat label="Connections" value={rows.length} />
-				<Stat label="Connected" value={connected} tone={connected > 0 ? "ok" : undefined} />
-				<Stat label="Pending install" value={pending} tone={pending > 0 ? "warn" : undefined} />
-				<Stat label="Errors" value={errors} tone={errors > 0 ? "err" : undefined} />
-			</Stats>
-			{rows.length > 0 ? (
-				<>
-					{connectionsCard}
-					{providersGrid}
-					{cliCard}
-				</>
-			) : (
-				<>
-					{providersGrid}
-					{cliCard}
-					{connectionsCard}
-				</>
-			)}
-			<RegistriesPanel />
-			<WebhookInspector />
+			<div className="pn-set">
+				<nav className="pn-setnav" aria-label="Integrations sections">
+					{TABS.map((x) => (
+						<button
+							key={x.id}
+							type="button"
+							aria-current={activeTab === x.id ? "page" : undefined}
+							onClick={() => setSearchParams(x.id === "connections" ? {} : { tab: x.id })}
+						>
+							{x.label}
+							{x.count !== undefined && <span className="pn-n">{x.count.toLocaleString()}</span>}
+						</button>
+					))}
+				</nav>
+				<div className="pn">
+					{activeTab === "connections" && connectionsCard}
+					{activeTab === "providers" && providersGrid}
+					{activeTab === "cicd" && cliCard}
+					{activeTab === "registries" && <RegistriesPanel />}
+					{activeTab === "webhooks" && <WebhookInspector />}
+				</div>
+			</div>
 		</>
 	);
 }
