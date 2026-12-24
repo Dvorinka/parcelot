@@ -4,7 +4,10 @@
 # kept outside git, or bring your own Secrets (existingSecret*).
 
 image:
-  repository: ""
+  # Published GHCR release images: api is <repository>-api, workers are
+  # <repository>-scan-worker, <repository>-update-worker and
+  # <repository>-agent-worker. Override for mirrors.
+  repository: ghcr.io/dvorinka/parcelot
   tag: ""
   pullPolicy: IfNotPresent
   pullSecrets: []

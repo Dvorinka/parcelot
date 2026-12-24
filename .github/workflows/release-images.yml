@@ -1,0 +1,70 @@
+name: release-images
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
+concurrency:
+  group: release-images-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: parcelot-api
+            dockerfile: deployments/api.Dockerfile
+          - image: parcelot-scan-worker
+            dockerfile: deployments/scan-worker.Dockerfile
+          - image: parcelot-update-worker
+            dockerfile: deployments/update-worker.Dockerfile
+          - image: parcelot-agent-worker
+            dockerfile: deployments/agent-worker.Dockerfile
+    steps:
+      - uses: actions/checkout@v5
+      - name: Resolve image metadata
+        id: prep
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and publish ${{ matrix.image }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/${{ steps.prep.outputs.owner }}/${{ matrix.image }}:${{ steps.prep.outputs.version }}
+            ghcr.io/${{ steps.prep.outputs.owner }}/${{ matrix.image }}:${{ github.ref_name }}
+            ghcr.io/${{ steps.prep.outputs.owner }}/${{ matrix.image }}:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.prep.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          build-args: |
+            HEXU_VERSION=${{ steps.prep.outputs.version }}
+            HEXU_COMMIT=${{ github.sha }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
