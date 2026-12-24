@@ -71,13 +71,13 @@ func SPDX(evidence store.ScanEvidence, request store.ScanRequest, packages []sto
 	if err != nil {
 		return nil, err
 	}
-	serial := uuid.NewHash(sha1.New(), uuid.NameSpaceURL, []byte("hexu-scan-spdx/"+evidence.NormalizedSHA256), 5)
+	serial := uuid.NewHash(sha1.New(), uuid.NameSpaceURL, []byte("parcelot-scan-spdx/"+evidence.NormalizedSHA256), 5)
 	doc := spdxDocument{
 		SPDXVersion:       "SPDX-2.3",
 		DataLicense:       "CC0-1.0",
 		SPDXID:            "SPDXRef-DOCUMENT",
-		Name:              "hexu-scan-" + evidence.ScanRequestID.String(),
-		DocumentNamespace: "https://hexu.local/spdx/" + serial.String(),
+		Name:              "parcelot-scan-" + evidence.ScanRequestID.String(),
+		DocumentNamespace: "https://parcelot.local/spdx/" + serial.String(),
 		CreationInfo: spdxCreationInfo{
 			Created:  evidence.FinishedAt.UTC().Format("2006-01-02T15:04:05Z"),
 			Creators: []string{"Tool: Parcelot-" + buildinfo.Current().Version, "Tool: " + grouped.engineName + "-" + grouped.engineVersion},

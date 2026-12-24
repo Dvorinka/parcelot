@@ -271,11 +271,11 @@ func TestAppGetMetadataAndPaginatedInstallations(t *testing.T) {
 		case r.Method == http.MethodGet && r.URL.Path == "/app":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"id":                  6077904,
-				"slug":                "hexu-control-plane",
+				"slug":                "parcelot-control-plane",
 				"name":                "Parcelot Control Plane",
 				"description":         "Self-hosted dependency intelligence",
-				"html_url":            "https://github.com/apps/hexu-control-plane",
-				"external_url":        "https://hexu.example.invalid",
+				"html_url":            "https://github.com/apps/parcelot-control-plane",
+				"external_url":        "https://parcelot.example.invalid",
 				"permissions":         map[string]string{"contents": "read", "metadata": "read"},
 				"events":              []string{"push", "repository"},
 				"installations_count": 101,
@@ -321,7 +321,7 @@ func TestAppGetMetadataAndPaginatedInstallations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetMetadata: %v", err)
 	}
-	if meta.ID != 6077904 || meta.Slug != "hexu-control-plane" || meta.InstallationsCount != 101 {
+	if meta.ID != 6077904 || meta.Slug != "parcelot-control-plane" || meta.InstallationsCount != 101 {
 		t.Fatalf("unexpected metadata: %+v", meta)
 	}
 
@@ -417,7 +417,7 @@ func TestGetInstallationAndUserOAuthOwnership(t *testing.T) {
 	if _, err := ExchangeUserOAuthCode(context.Background(), server.URL, "Iv123", "sec456", "bad_code", ""); err == nil {
 		t.Fatal("expected error for bad_code")
 	}
-	userTok, err := ExchangeUserOAuthCode(context.Background(), server.URL, "Iv123", "sec456", "good_code", "https://hexu.example/callback")
+	userTok, err := ExchangeUserOAuthCode(context.Background(), server.URL, "Iv123", "sec456", "good_code", "https://parcelot.example/callback")
 	if err != nil {
 		t.Fatalf("ExchangeUserOAuthCode: %v", err)
 	}
@@ -463,12 +463,12 @@ func TestAutomationGitDataPullRequestsAndIssues(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]string{"sha": "newcommitsha"})
 		case r.Method == http.MethodPost && r.URL.Path == "/repos/acme/app/git/refs":
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"ref":    "refs/heads/hexu/security/errors",
+				"ref":    "refs/heads/parcelot/security/errors",
 				"object": map[string]string{"type": "commit", "sha": "newcommitsha"},
 			})
-		case r.Method == http.MethodPatch && r.URL.Path == "/repos/acme/app/git/refs/heads/hexu/security/errors":
+		case r.Method == http.MethodPatch && r.URL.Path == "/repos/acme/app/git/refs/heads/parcelot/security/errors":
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"ref":    "refs/heads/hexu/security/errors",
+				"ref":    "refs/heads/parcelot/security/errors",
 				"object": map[string]string{"type": "commit", "sha": "newcommitsha"},
 			})
 		case r.Method == http.MethodPost && r.URL.Path == "/repos/acme/app/labels":
@@ -494,12 +494,12 @@ func TestAutomationGitDataPullRequestsAndIssues(t *testing.T) {
 				"title":    "chore(security): bump errors",
 				"html_url": "https://github.com/acme/app/pull/42",
 			})
-		case r.Method == http.MethodDelete && r.URL.Path == "/repos/acme/app/git/refs/heads/hexu/security/errors":
+		case r.Method == http.MethodDelete && r.URL.Path == "/repos/acme/app/git/refs/heads/parcelot/security/errors":
 			w.WriteHeader(http.StatusNoContent)
-		case r.Method == http.MethodDelete && r.URL.Path == "/repos/acme/app/git/refs/heads/hexu/security/missing":
+		case r.Method == http.MethodDelete && r.URL.Path == "/repos/acme/app/git/refs/heads/parcelot/security/missing":
 			w.WriteHeader(http.StatusNotFound)
 			_ = json.NewEncoder(w).Encode(map[string]string{"message": "Not Found"})
-		case r.Method == http.MethodDelete && r.URL.Path == "/repos/acme/app/git/refs/heads/hexu/security/gone":
+		case r.Method == http.MethodDelete && r.URL.Path == "/repos/acme/app/git/refs/heads/parcelot/security/gone":
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			_ = json.NewEncoder(w).Encode(map[string]string{"message": "Reference does not exist"})
 		case r.Method == http.MethodPost && r.URL.Path == "/repos/acme/app/issues/42/labels":
@@ -552,45 +552,45 @@ func TestAutomationGitDataPullRequestsAndIssues(t *testing.T) {
 	if err != nil || commitSHA != "newcommitsha" {
 		t.Fatalf("CreateCommit failed: %q %v", commitSHA, err)
 	}
-	if _, err := cl.CreateRef(context.Background(), "acme", "app", "heads/hexu/security/errors", commitSHA); err != nil {
+	if _, err := cl.CreateRef(context.Background(), "acme", "app", "heads/parcelot/security/errors", commitSHA); err != nil {
 		t.Fatalf("CreateRef: %v", err)
 	}
-	if _, err := cl.UpdateRef(context.Background(), "acme", "app", "heads/hexu/security/errors", commitSHA, true); err != nil {
+	if _, err := cl.UpdateRef(context.Background(), "acme", "app", "heads/parcelot/security/errors", commitSHA, true); err != nil {
 		t.Fatalf("UpdateRef: %v", err)
 	}
 	if err := cl.EnsureLabel(context.Background(), "acme", "app", "existing-label", "111111", ""); err != nil {
 		t.Fatalf("EnsureLabel 422 idempotency failed: %v", err)
 	}
-	if err := cl.EnsureLabel(context.Background(), "acme", "app", "hexu", "0052cc", "Parcelot"); err != nil {
+	if err := cl.EnsureLabel(context.Background(), "acme", "app", "parcelot", "0052cc", "Parcelot"); err != nil {
 		t.Fatalf("EnsureLabel failed: %v", err)
 	}
 	pr, err := cl.CreatePullRequest(context.Background(), "acme", "app", CreatePullRequestInput{
-		Title: "chore(security): bump errors", Head: "hexu/security/errors", Base: "main", Body: "body",
+		Title: "chore(security): bump errors", Head: "parcelot/security/errors", Base: "main", Body: "body",
 	})
 	if err != nil || pr.Number != 42 {
 		t.Fatalf("CreatePullRequest: %+v %v", pr, err)
 	}
-	if err := cl.AddLabels(context.Background(), "acme", "app", pr.Number, []string{"hexu"}); err != nil {
+	if err := cl.AddLabels(context.Background(), "acme", "app", pr.Number, []string{"parcelot"}); err != nil {
 		t.Fatalf("AddLabels: %v", err)
 	}
 	closedPR, err := cl.ClosePullRequest(context.Background(), "acme", "app", pr.Number)
 	if err != nil || closedPR.State != "closed" {
 		t.Fatalf("ClosePullRequest: %+v %v", closedPR, err)
 	}
-	if err := cl.DeleteRef(context.Background(), "acme", "app", "heads/hexu/security/errors"); err != nil {
+	if err := cl.DeleteRef(context.Background(), "acme", "app", "heads/parcelot/security/errors"); err != nil {
 		t.Fatalf("DeleteRef existing failed: %v", err)
 	}
-	if err := cl.DeleteRef(context.Background(), "acme", "app", "refs/heads/hexu/security/missing"); err != nil {
+	if err := cl.DeleteRef(context.Background(), "acme", "app", "refs/heads/parcelot/security/missing"); err != nil {
 		t.Fatalf("DeleteRef 404 tolerance failed: %v", err)
 	}
-	if err := cl.DeleteRef(context.Background(), "acme", "app", "heads/hexu/security/gone"); err != nil {
+	if err := cl.DeleteRef(context.Background(), "acme", "app", "heads/parcelot/security/gone"); err != nil {
 		t.Fatalf("DeleteRef 422 tolerance failed: %v", err)
 	}
-	issues, err := cl.ListIssues(context.Background(), "acme", "app", "hexu", "open")
+	issues, err := cl.ListIssues(context.Background(), "acme", "app", "parcelot", "open")
 	if err != nil || len(issues) != 1 || issues[0].Number != 7 {
 		t.Fatalf("ListIssues must filter out pull requests: %+v %v", issues, err)
 	}
-	iss, err := cl.CreateIssue(context.Background(), "acme", "app", "Security advisory", "details", []string{"hexu"})
+	iss, err := cl.CreateIssue(context.Background(), "acme", "app", "Security advisory", "details", []string{"parcelot"})
 	if err != nil || iss.Number != 8 {
 		t.Fatalf("CreateIssue: %+v %v", iss, err)
 	}

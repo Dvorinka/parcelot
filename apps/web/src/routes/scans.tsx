@@ -769,7 +769,7 @@ export function ScanDetailPage() {
 			<Card
 				title="Artifacts"
 				sub="Immutable, digest-verified evidence"
-				foot="Downloads are re-verified against the recorded size and SHA-256 before the first byte is sent; the digest is returned in the X-HEXU-Artifact-SHA256 header."
+				foot="Downloads are re-verified against the recorded size and SHA-256 before the first byte is sent; the digest is returned in the X-PARCELOT-Artifact-SHA256 header."
 			>
 				{artifacts.length === 0 ? (
 					<EmptyState

@@ -4,7 +4,7 @@ Date: 2026-12-06. Status: OSV-Scanner, Grype, and Trivy dependency scanning, Tri
 
 ## Execution truth
 
-`cmd/hexu-scan-worker` is a separate executable. Scanner code does not run inside `parcelot-api`, and the worker has no database access or provider credentials. It authenticates only with its opaque scan-worker token.
+`cmd/parcelot-scan-worker` is a separate executable. Scanner code does not run inside `parcelot-api`, and the worker has no database access or provider credentials. It authenticates only with its opaque scan-worker token.
 
 The implemented slices are exactly:
 
@@ -21,7 +21,7 @@ Anything outside those slices is rejected or fails honestly. Syft SBOM generatio
 ## Worker lifecycle
 
 1. Load configuration from `PARCELOT_SCAN_WORKER_TOKEN` or a JSON config that is not readable by group or others. `PARCELOT_SCAN_WORKER_SERVER`, `PARCELOT_SCAN_WORKER_OSV_SCANNER`, `PARCELOT_SCAN_WORKER_SYFT`, `PARCELOT_SCAN_WORKER_GRYPE`, `PARCELOT_SCAN_WORKER_GRYPE_DB_DIR`, `PARCELOT_SCAN_WORKER_WORK_DIR`, `PARCELOT_SCAN_WORKER_CONFIG`, `PARCELOT_SCAN_WORKER_POLL_INTERVAL`, and `PARCELOT_SCAN_WORKER_ONCE` control local behavior.
-2. Claim work with `POST /api/v1/scan-worker/claim` and independently validate the complete `hexu.scan.v1` envelope.
+2. Claim work with `POST /api/v1/scan-worker/claim` and independently validate the complete `parcelot.scan.v1` envelope.
 3. Refuse any engine configuration digest other than the explicit default-config digest. Arbitrary configuration materialization does not exist yet.
 4. Execute the selected engine version endpoint and require an exact version match. Compatible-version policy is deliberately absent in the initial implementation.
 5. Start lease supervision before input preparation. Heartbeats renew the server-owned lease; cancellation or heartbeat failure cancels execution. A watchdog tracks the latest server-returned expiry, so lease renewal can extend execution without letting the worker choose its own deadline. Clock synchronization is required between control plane and worker.

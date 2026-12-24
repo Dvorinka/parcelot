@@ -6,7 +6,7 @@ Self-contained: assume you have no chat history.
 
 ```sh
 export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-just compose-up && until docker exec hexu-postgres psql -U hexu -d hexu -c 'select 1' >/dev/null 2>&1; do sleep 1; done
+just compose-up && until docker exec parcelot-postgres psql -U parcelot -d parcelot -c 'select 1' >/dev/null 2>&1; do sleep 1; done
 just web-install && just test
 ```
 
@@ -51,7 +51,7 @@ read its output.
 - Fake data, results, connections or buttons that do nothing.
 - Run repository, package-manager, scanner or agent code inside `parcelot-api`.
 - Edit an applied migration. Next number is one above the highest in `migrations/`.
-- Rename `hexu`/`HEXU_*` identifiers outside roadmap task R-01.
+- Never reintroduce the retired earlier brand in code or docs; historical migration SQL is immutable.
 - Skip, delete or loosen a test to get green. A skipped test is not a passed test.
 - Commit secrets, force-push, reset shared databases, or delete others' work.
 - Start more than one implementation agent at a time.

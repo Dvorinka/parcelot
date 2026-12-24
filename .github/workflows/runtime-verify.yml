@@ -12,9 +12,9 @@ on:
       - "scripts/verify"
       - "scripts/verify_*.py"
       - "internal/scanworker/**"
-      - "cmd/hexu/**"
-      - "cmd/hexu-sandbox/**"
-      - "cmd/hexu-scan-worker/**"
+      - "cmd/parcelot/**"
+      - "cmd/parcelot-sandbox/**"
+      - "cmd/parcelot-scan-worker/**"
   workflow_dispatch:
 
 permissions:

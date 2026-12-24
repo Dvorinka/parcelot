@@ -17,7 +17,7 @@ import (
 
 const (
 	devDefaultSecretKey         = "01234567890123456789012345678901"
-	devDefaultBootstrapPassword = "hexu-admin-password"
+	devDefaultBootstrapPassword = "parcelot-admin-password"
 )
 
 var (
@@ -106,59 +106,59 @@ type Config struct {
 // non-production defaults; production must supply real secrets.
 func Load() (*Config, error) {
 	cfg := &Config{
-		Env:                       env("HEXU_ENV", "development"),
-		HTTPAddr:                  env("HEXU_HTTP_ADDR", ":18080"),
-		DatabaseURL:               env("HEXU_DATABASE_URL", "postgres://hexu:hexu@localhost:15432/hexu?sslmode=disable"),
-		DBMaxConns:                clampDBMaxConns(integer("HEXU_DB_MAX_CONNS", 16)),
-		SecretKey:                 []byte(env("HEXU_SECRET_KEY", "")),
-		BootstrapEmail:            env("HEXU_BOOTSTRAP_EMAIL", "admin@hexu.local"),
-		BootstrapPass:             env("HEXU_BOOTSTRAP_PASSWORD", devDefaultBootstrapPassword),
-		BootstrapOrg:              env("HEXU_BOOTSTRAP_ORG", "hexu"),
-		PublicBaseURL:             strings.TrimRight(env("HEXU_PUBLIC_URL", "http://localhost:18080"), "/"),
-		AllowedOrigins:            splitList(env("HEXU_ALLOWED_ORIGINS", "http://localhost:5173,http://localhost:18080")),
-		GitHubAPIURL:              env("HEXU_GITHUB_API_URL", "https://api.github.com"),
-		GitLabBaseURL:             strings.TrimRight(strings.TrimSpace(env("HEXU_GITLAB_URL", "https://gitlab.com")), "/"),
-		GitLabClientID:            strings.TrimSpace(env("HEXU_GITLAB_CLIENT_ID", "")),
-		GitLabClientSecret:        strings.TrimSpace(env("HEXU_GITLAB_CLIENT_SECRET", "")),
-		GiteaBaseURL:              strings.TrimRight(strings.TrimSpace(env("HEXU_GITEA_URL", "")), "/"),
-		GiteaClientID:             strings.TrimSpace(env("HEXU_GITEA_CLIENT_ID", "")),
-		GiteaClientSecret:         strings.TrimSpace(env("HEXU_GITEA_CLIENT_SECRET", "")),
-		ForgejoBaseURL:            strings.TrimRight(strings.TrimSpace(env("HEXU_FORGEJO_URL", "")), "/"),
-		ForgejoClientID:           strings.TrimSpace(env("HEXU_FORGEJO_CLIENT_ID", "")),
-		ForgejoClientSecret:       strings.TrimSpace(env("HEXU_FORGEJO_CLIENT_SECRET", "")),
-		SessionTTL:                duration("HEXU_SESSION_TTL", 14*24*time.Hour),
-		JobPollInterval:           duration("HEXU_JOB_POLL_INTERVAL", 2*time.Second),
-		SIEMFlushInterval:         duration("HEXU_SIEM_FLUSH_INTERVAL", 5*time.Minute),
-		WebDir:                    env("HEXU_WEB_DIR", ""),
-		ManifestMaxBytes:          int64(integer("HEXU_MANIFEST_MAX_BYTES", 4*1024*1024)),
-		ArtifactStorage:           strings.ToLower(strings.TrimSpace(env("HEXU_ARTIFACT_STORAGE", "control-plane"))),
-		ArtifactS3Endpoint:        strings.TrimSpace(env("HEXU_ARTIFACT_S3_ENDPOINT", "")),
-		ArtifactS3Bucket:          strings.TrimSpace(env("HEXU_ARTIFACT_S3_BUCKET", "")),
-		ArtifactS3Region:          strings.TrimSpace(env("HEXU_ARTIFACT_S3_REGION", "us-east-1")),
-		ArtifactS3AccessKeyID:     strings.TrimSpace(env("HEXU_ARTIFACT_S3_ACCESS_KEY_ID", "")),
-		ArtifactS3SecretAccessKey: strings.TrimSpace(env("HEXU_ARTIFACT_S3_SECRET_ACCESS_KEY", "")),
-		ArtifactS3SessionToken:    strings.TrimSpace(env("HEXU_ARTIFACT_S3_SESSION_TOKEN", "")),
-		ArtifactS3KeyPrefix:       strings.TrimSpace(env("HEXU_ARTIFACT_S3_KEY_PREFIX", "")),
+		Env:                       env("PARCELOT_ENV", "development"),
+		HTTPAddr:                  env("PARCELOT_HTTP_ADDR", ":18080"),
+		DatabaseURL:               env("PARCELOT_DATABASE_URL", "postgres://parcelot:parcelot@localhost:15432/parcelot?sslmode=disable"),
+		DBMaxConns:                clampDBMaxConns(integer("PARCELOT_DB_MAX_CONNS", 16)),
+		SecretKey:                 []byte(env("PARCELOT_SECRET_KEY", "")),
+		BootstrapEmail:            env("PARCELOT_BOOTSTRAP_EMAIL", "admin@parcelot.local"),
+		BootstrapPass:             env("PARCELOT_BOOTSTRAP_PASSWORD", devDefaultBootstrapPassword),
+		BootstrapOrg:              env("PARCELOT_BOOTSTRAP_ORG", "parcelot"),
+		PublicBaseURL:             strings.TrimRight(env("PARCELOT_PUBLIC_URL", "http://localhost:18080"), "/"),
+		AllowedOrigins:            splitList(env("PARCELOT_ALLOWED_ORIGINS", "http://localhost:5173,http://localhost:18080")),
+		GitHubAPIURL:              env("PARCELOT_GITHUB_API_URL", "https://api.github.com"),
+		GitLabBaseURL:             strings.TrimRight(strings.TrimSpace(env("PARCELOT_GITLAB_URL", "https://gitlab.com")), "/"),
+		GitLabClientID:            strings.TrimSpace(env("PARCELOT_GITLAB_CLIENT_ID", "")),
+		GitLabClientSecret:        strings.TrimSpace(env("PARCELOT_GITLAB_CLIENT_SECRET", "")),
+		GiteaBaseURL:              strings.TrimRight(strings.TrimSpace(env("PARCELOT_GITEA_URL", "")), "/"),
+		GiteaClientID:             strings.TrimSpace(env("PARCELOT_GITEA_CLIENT_ID", "")),
+		GiteaClientSecret:         strings.TrimSpace(env("PARCELOT_GITEA_CLIENT_SECRET", "")),
+		ForgejoBaseURL:            strings.TrimRight(strings.TrimSpace(env("PARCELOT_FORGEJO_URL", "")), "/"),
+		ForgejoClientID:           strings.TrimSpace(env("PARCELOT_FORGEJO_CLIENT_ID", "")),
+		ForgejoClientSecret:       strings.TrimSpace(env("PARCELOT_FORGEJO_CLIENT_SECRET", "")),
+		SessionTTL:                duration("PARCELOT_SESSION_TTL", 14*24*time.Hour),
+		JobPollInterval:           duration("PARCELOT_JOB_POLL_INTERVAL", 2*time.Second),
+		SIEMFlushInterval:         duration("PARCELOT_SIEM_FLUSH_INTERVAL", 5*time.Minute),
+		WebDir:                    env("PARCELOT_WEB_DIR", ""),
+		ManifestMaxBytes:          int64(integer("PARCELOT_MANIFEST_MAX_BYTES", 4*1024*1024)),
+		ArtifactStorage:           strings.ToLower(strings.TrimSpace(env("PARCELOT_ARTIFACT_STORAGE", "control-plane"))),
+		ArtifactS3Endpoint:        strings.TrimSpace(env("PARCELOT_ARTIFACT_S3_ENDPOINT", "")),
+		ArtifactS3Bucket:          strings.TrimSpace(env("PARCELOT_ARTIFACT_S3_BUCKET", "")),
+		ArtifactS3Region:          strings.TrimSpace(env("PARCELOT_ARTIFACT_S3_REGION", "us-east-1")),
+		ArtifactS3AccessKeyID:     strings.TrimSpace(env("PARCELOT_ARTIFACT_S3_ACCESS_KEY_ID", "")),
+		ArtifactS3SecretAccessKey: strings.TrimSpace(env("PARCELOT_ARTIFACT_S3_SECRET_ACCESS_KEY", "")),
+		ArtifactS3SessionToken:    strings.TrimSpace(env("PARCELOT_ARTIFACT_S3_SESSION_TOKEN", "")),
+		ArtifactS3KeyPrefix:       strings.TrimSpace(env("PARCELOT_ARTIFACT_S3_KEY_PREFIX", "")),
 		ArtifactS3PathStyle:       true,
 		ArtifactS3Timeout:         30 * time.Second,
-		IntelKEVURL:               env("HEXU_INTEL_KEV_URL", ""),
-		IntelEPSSURL:              env("HEXU_INTEL_EPSS_URL", ""),
-		IntelOSVURL:               env("HEXU_INTEL_OSV_URL", ""),
-		IntelGHSAURL:              env("HEXU_INTEL_GHSA_URL", ""),
-		IntelGHSAToken:            env("HEXU_INTEL_GHSA_TOKEN", ""),
-		IntelNVDURL:               env("HEXU_INTEL_NVD_URL", ""),
-		IntelNVDAPIKey:            env("HEXU_INTEL_NVD_API_KEY", ""),
-		IntelRustSecURL:           env("HEXU_INTEL_RUSTSEC_URL", ""),
-		IntelGoVulnDBURL:          env("HEXU_INTEL_GOVULNDB_URL", ""),
-		IntelOpenSSFMaliciousURL:  env("HEXU_INTEL_OPENSSF_MALICIOUS_URL", ""),
-		IntelPyPAURL:              env("HEXU_INTEL_PYPA_URL", ""),
-		IntelResearchURL:          env("HEXU_INTEL_RESEARCH_URL", ""),
-		IntelResearchToken:        env("HEXU_INTEL_RESEARCH_TOKEN", ""),
-		OSVBaseURL:                strings.TrimRight(strings.TrimSpace(env("HEXU_OSV_URL", "https://api.osv.dev")), "/"),
-		AutoSyncIntelligence:      strings.EqualFold(strings.TrimSpace(env("HEXU_ENV", "development")), "production"),
-		MetricsToken:              env("HEXU_METRICS_TOKEN", ""),
-		InstanceID:                strings.TrimSpace(env("HEXU_INSTANCE_ID", defaultInstanceID())),
-		Region:                    strings.ToLower(strings.TrimSpace(env("HEXU_REGION", ""))),
+		IntelKEVURL:               env("PARCELOT_INTEL_KEV_URL", ""),
+		IntelEPSSURL:              env("PARCELOT_INTEL_EPSS_URL", ""),
+		IntelOSVURL:               env("PARCELOT_INTEL_OSV_URL", ""),
+		IntelGHSAURL:              env("PARCELOT_INTEL_GHSA_URL", ""),
+		IntelGHSAToken:            env("PARCELOT_INTEL_GHSA_TOKEN", ""),
+		IntelNVDURL:               env("PARCELOT_INTEL_NVD_URL", ""),
+		IntelNVDAPIKey:            env("PARCELOT_INTEL_NVD_API_KEY", ""),
+		IntelRustSecURL:           env("PARCELOT_INTEL_RUSTSEC_URL", ""),
+		IntelGoVulnDBURL:          env("PARCELOT_INTEL_GOVULNDB_URL", ""),
+		IntelOpenSSFMaliciousURL:  env("PARCELOT_INTEL_OPENSSF_MALICIOUS_URL", ""),
+		IntelPyPAURL:              env("PARCELOT_INTEL_PYPA_URL", ""),
+		IntelResearchURL:          env("PARCELOT_INTEL_RESEARCH_URL", ""),
+		IntelResearchToken:        env("PARCELOT_INTEL_RESEARCH_TOKEN", ""),
+		OSVBaseURL:                strings.TrimRight(strings.TrimSpace(env("PARCELOT_OSV_URL", "https://api.osv.dev")), "/"),
+		AutoSyncIntelligence:      strings.EqualFold(strings.TrimSpace(env("PARCELOT_ENV", "development")), "production"),
+		MetricsToken:              env("PARCELOT_METRICS_TOKEN", ""),
+		InstanceID:                strings.TrimSpace(env("PARCELOT_INSTANCE_ID", defaultInstanceID())),
+		Region:                    strings.ToLower(strings.TrimSpace(env("PARCELOT_REGION", ""))),
 		JobConcurrency:            2,
 		JobLeaseTTL:               2 * time.Minute,
 		SchedulerLeaseTTL:         15 * time.Second,
@@ -169,11 +169,11 @@ func Load() (*Config, error) {
 		OTELProtocol:              strings.ToLower(strings.TrimSpace(env("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf"))),
 		OTELHeaders:               env("OTEL_EXPORTER_OTLP_HEADERS", ""),
 		OTELSampleRatio:           1.0,
-		OTELFlushInterval:         duration("HEXU_OTEL_FLUSH_INTERVAL", 5*time.Second),
+		OTELFlushInterval:         duration("PARCELOT_OTEL_FLUSH_INTERVAL", 5*time.Second),
 		SentryDSN:                 strings.TrimSpace(env("SENTRY_DSN", "")),
-		SentryConnectOrigin:       strings.TrimSpace(env("HEXU_SENTRY_CONNECT_ORIGIN", "")),
+		SentryConnectOrigin:       strings.TrimSpace(env("PARCELOT_SENTRY_CONNECT_ORIGIN", "")),
 	}
-	if rawRatio := strings.TrimSpace(env("HEXU_OTEL_SAMPLE_RATIO", env("OTEL_TRACES_SAMPLER_ARG", ""))); rawRatio != "" {
+	if rawRatio := strings.TrimSpace(env("PARCELOT_OTEL_SAMPLE_RATIO", env("OTEL_TRACES_SAMPLER_ARG", ""))); rawRatio != "" {
 		parsed, err := strconv.ParseFloat(rawRatio, 64)
 		if err != nil || parsed < 0 || parsed > 1 {
 			return nil, fmt.Errorf("OTEL sample ratio %q must be a float between 0.0 and 1.0", rawRatio)
@@ -202,7 +202,7 @@ func Load() (*Config, error) {
 	if cfg.Env != "development" && (cfg.BootstrapPass == devDefaultBootstrapPassword || len(cfg.BootstrapPass) < 12) {
 		return nil, fmt.Errorf("PARCELOT_BOOTSTRAP_PASSWORD must be at least 12 characters and not the development default outside development")
 	}
-	if _, explicit := lookupEnv("HEXU_ALLOWED_ORIGINS"); !explicit && cfg.Env != "development" {
+	if _, explicit := lookupEnv("PARCELOT_ALLOWED_ORIGINS"); !explicit && cfg.Env != "development" {
 		if u, err := url.Parse(cfg.PublicBaseURL); err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" {
 			cfg.AllowedOrigins = []string{strings.ToLower(u.Scheme) + "://" + u.Host}
 		} else {
@@ -215,7 +215,7 @@ func Load() (*Config, error) {
 	if cfg.ArtifactStorage != "control-plane" && cfg.ArtifactStorage != "object-store" {
 		return nil, fmt.Errorf("PARCELOT_ARTIFACT_STORAGE %q must be control-plane or object-store", cfg.ArtifactStorage)
 	}
-	if rawAuto := strings.TrimSpace(getenv("HEXU_AUTO_SYNC_INTELLIGENCE")); rawAuto != "" {
+	if rawAuto := strings.TrimSpace(getenv("PARCELOT_AUTO_SYNC_INTELLIGENCE")); rawAuto != "" {
 		parsed, err := strconv.ParseBool(rawAuto)
 		if err != nil {
 			return nil, fmt.Errorf("PARCELOT_AUTO_SYNC_INTELLIGENCE %q must be a boolean", rawAuto)
@@ -223,31 +223,31 @@ func Load() (*Config, error) {
 		cfg.AutoSyncIntelligence = parsed
 	}
 	if cfg.ArtifactStorage == "control-plane" {
-		cfg.ArtifactDir = env("HEXU_ARTIFACT_DIR", "./data/artifacts")
+		cfg.ArtifactDir = env("PARCELOT_ARTIFACT_DIR", "./data/artifacts")
 		if strings.TrimSpace(cfg.ArtifactDir) == "" || strings.Contains(cfg.ArtifactDir, "\x00") {
 			return nil, fmt.Errorf("PARCELOT_ARTIFACT_DIR must be a non-empty local directory path")
 		}
 	} else {
-		cfg.ArtifactDir = getenv("HEXU_ARTIFACT_DIR")
+		cfg.ArtifactDir = getenv("PARCELOT_ARTIFACT_DIR")
 		if strings.Contains(cfg.ArtifactDir, "\x00") {
 			return nil, fmt.Errorf("PARCELOT_ARTIFACT_DIR must not contain NUL bytes")
 		}
 	}
-	if rawPathStyle := strings.TrimSpace(getenv("HEXU_ARTIFACT_S3_PATH_STYLE")); rawPathStyle != "" {
+	if rawPathStyle := strings.TrimSpace(getenv("PARCELOT_ARTIFACT_S3_PATH_STYLE")); rawPathStyle != "" {
 		b, err := strconv.ParseBool(rawPathStyle)
 		if err != nil {
 			return nil, fmt.Errorf("PARCELOT_ARTIFACT_S3_PATH_STYLE %q must be a boolean", rawPathStyle)
 		}
 		cfg.ArtifactS3PathStyle = b
 	}
-	if rawInsecure := strings.TrimSpace(getenv("HEXU_ARTIFACT_S3_ALLOW_INSECURE_HTTP")); rawInsecure != "" {
+	if rawInsecure := strings.TrimSpace(getenv("PARCELOT_ARTIFACT_S3_ALLOW_INSECURE_HTTP")); rawInsecure != "" {
 		b, err := strconv.ParseBool(rawInsecure)
 		if err != nil {
 			return nil, fmt.Errorf("PARCELOT_ARTIFACT_S3_ALLOW_INSECURE_HTTP %q must be a boolean", rawInsecure)
 		}
 		cfg.ArtifactS3AllowInsecureHTTP = b
 	}
-	if rawTimeout := strings.TrimSpace(getenv("HEXU_ARTIFACT_S3_REQUEST_TIMEOUT")); rawTimeout != "" {
+	if rawTimeout := strings.TrimSpace(getenv("PARCELOT_ARTIFACT_S3_REQUEST_TIMEOUT")); rawTimeout != "" {
 		d, err := time.ParseDuration(rawTimeout)
 		if err != nil {
 			return nil, fmt.Errorf("PARCELOT_ARTIFACT_S3_REQUEST_TIMEOUT %q must be a valid duration", rawTimeout)
@@ -270,14 +270,14 @@ func Load() (*Config, error) {
 }
 
 // loadOSVMirrorSettings reads the opt-in local OSV mirror. An empty
-// HEXU_OSV_MIRROR_ECOSYSTEMS leaves it off.
+// PARCELOT_OSV_MIRROR_ECOSYSTEMS leaves it off.
 func loadOSVMirrorSettings(cfg *Config) error {
-	ecosystems, err := osvmirror.ParseEcosystems(getenv("HEXU_OSV_MIRROR_ECOSYSTEMS"))
+	ecosystems, err := osvmirror.ParseEcosystems(getenv("PARCELOT_OSV_MIRROR_ECOSYSTEMS"))
 	if err != nil {
 		return fmt.Errorf("PARCELOT_OSV_MIRROR_ECOSYSTEMS: %w", err)
 	}
 	cfg.OSVMirrorEcosystems = ecosystems
-	cfg.OSVMirrorURL = strings.TrimRight(strings.TrimSpace(env("HEXU_OSV_MIRROR_URL", osvmirror.DefaultURL)), "/")
+	cfg.OSVMirrorURL = strings.TrimRight(strings.TrimSpace(env("PARCELOT_OSV_MIRROR_URL", osvmirror.DefaultURL)), "/")
 	cfg.OSVMirrorInterval = time.Hour
 	cfg.OSVMirrorFullRefresh = 7 * 24 * time.Hour
 	for _, d := range []struct {
@@ -286,18 +286,18 @@ func loadOSVMirrorSettings(cfg *Config) error {
 		min, max time.Duration
 		bounds   string
 	}{
-		{"HEXU_OSV_MIRROR_INTERVAL", &cfg.OSVMirrorInterval, 5 * time.Minute, 24 * time.Hour, "5m and 24h"},
-		{"HEXU_OSV_MIRROR_FULL_REFRESH", &cfg.OSVMirrorFullRefresh, 24 * time.Hour, 30 * 24 * time.Hour, "24h and 720h"},
+		{"PARCELOT_OSV_MIRROR_INTERVAL", &cfg.OSVMirrorInterval, 5 * time.Minute, 24 * time.Hour, "5m and 24h"},
+		{"PARCELOT_OSV_MIRROR_FULL_REFRESH", &cfg.OSVMirrorFullRefresh, 24 * time.Hour, 30 * 24 * time.Hour, "24h and 720h"},
 	} {
 		if raw := strings.TrimSpace(getenv(d.key)); raw != "" {
 			parsed, err := time.ParseDuration(raw)
 			if err != nil {
-				return fmt.Errorf("%s %q must be a valid duration", parcelotKey(d.key), raw)
+				return fmt.Errorf("%s %q must be a valid duration", d.key, raw)
 			}
 			*d.into = parsed
 		}
 		if *d.into < d.min || *d.into > d.max {
-			return fmt.Errorf("%s must be between %s", parcelotKey(d.key), d.bounds)
+			return fmt.Errorf("%s must be between %s", d.key, d.bounds)
 		}
 	}
 	return nil
@@ -332,7 +332,7 @@ func validateHASettings(cfg *Config) error {
 	if cfg.Region != "" && !s3RegionPattern.MatchString(cfg.Region) {
 		return fmt.Errorf("PARCELOT_REGION %q must be a valid lowercase region slug", cfg.Region)
 	}
-	if raw := strings.TrimSpace(getenv("HEXU_JOB_CONCURRENCY")); raw != "" {
+	if raw := strings.TrimSpace(getenv("PARCELOT_JOB_CONCURRENCY")); raw != "" {
 		n, err := strconv.Atoi(raw)
 		if err != nil {
 			return fmt.Errorf("PARCELOT_JOB_CONCURRENCY %q must be an integer", raw)
@@ -342,7 +342,7 @@ func validateHASettings(cfg *Config) error {
 	if cfg.JobConcurrency < 1 || cfg.JobConcurrency > 32 {
 		return fmt.Errorf("PARCELOT_JOB_CONCURRENCY must be between 1 and 32")
 	}
-	if raw := strings.TrimSpace(getenv("HEXU_JOB_LEASE_TTL")); raw != "" {
+	if raw := strings.TrimSpace(getenv("PARCELOT_JOB_LEASE_TTL")); raw != "" {
 		d, err := time.ParseDuration(raw)
 		if err != nil {
 			return fmt.Errorf("PARCELOT_JOB_LEASE_TTL %q must be a valid duration", raw)
@@ -352,7 +352,7 @@ func validateHASettings(cfg *Config) error {
 	if cfg.JobLeaseTTL < 10*time.Second || cfg.JobLeaseTTL > 30*time.Minute {
 		return fmt.Errorf("PARCELOT_JOB_LEASE_TTL must be between 10s and 30m")
 	}
-	if raw := strings.TrimSpace(getenv("HEXU_SCHEDULER_LEASE_TTL")); raw != "" {
+	if raw := strings.TrimSpace(getenv("PARCELOT_SCHEDULER_LEASE_TTL")); raw != "" {
 		d, err := time.ParseDuration(raw)
 		if err != nil {
 			return fmt.Errorf("PARCELOT_SCHEDULER_LEASE_TTL %q must be a valid duration", raw)
@@ -362,7 +362,7 @@ func validateHASettings(cfg *Config) error {
 	if cfg.SchedulerLeaseTTL < 3*time.Second || cfg.SchedulerLeaseTTL > 5*time.Minute {
 		return fmt.Errorf("PARCELOT_SCHEDULER_LEASE_TTL must be between 3s and 5m")
 	}
-	if raw := strings.TrimSpace(getenv("HEXU_WORKER_STALE_AFTER")); raw != "" {
+	if raw := strings.TrimSpace(getenv("PARCELOT_WORKER_STALE_AFTER")); raw != "" {
 		d, err := time.ParseDuration(raw)
 		if err != nil {
 			return fmt.Errorf("PARCELOT_WORKER_STALE_AFTER %q must be a valid duration", raw)
@@ -404,7 +404,7 @@ func validateS3Settings(cfg *Config) error {
 	return nil
 }
 
-// clampDBMaxConns bounds HEXU_DB_MAX_CONNS to 4..64 (default 16).
+// clampDBMaxConns bounds PARCELOT_DB_MAX_CONNS to 4..64 (default 16).
 func clampDBMaxConns(n int) int {
 	if n < 4 {
 		return 4
@@ -415,29 +415,16 @@ func clampDBMaxConns(n int) int {
 	return n
 }
 
-// parcelotKey maps a HEXU_* environment key to its PARCELOT_* equivalent.
-// Non-HEXU keys (OTEL_*, SENTRY_*) are returned unchanged.
-func parcelotKey(key string) string {
-	if strings.HasPrefix(key, "HEXU_") {
-		return "PARCELOT_" + strings.TrimPrefix(key, "HEXU_")
-	}
-	return key
-}
-
-// lookupEnv returns the value for key, preferring the PARCELOT_* variant over
-// the legacy HEXU_* variant. The second return value reports whether either
-// variant was set to a non-empty value.
+// lookupEnv returns the key value and whether it was set to a non-empty value.
 func lookupEnv(key string) (string, bool) {
-	if v, ok := os.LookupEnv(parcelotKey(key)); ok && v != "" {
-		return v, true
-	}
-	if v, ok := os.LookupEnv(key); ok && v != "" {
+	v, ok := os.LookupEnv(key)
+	if ok && v != "" {
 		return v, true
 	}
 	return "", false
 }
 
-// getenv returns the value for key, preferring PARCELOT_* over HEXU_*, or "".
+// getenv returns the value for key, or "".
 func getenv(key string) string {
 	v, _ := lookupEnv(key)
 	return v

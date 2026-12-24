@@ -1,5 +1,5 @@
 -- +goose Up
--- Local OSV mirror, opt-in through HEXU_OSV_MIRROR_ECOSYSTEMS. Advisory
+-- Local OSV mirror, opt-in through PARCELOT_OSV_MIRROR_ECOSYSTEMS. Advisory
 -- records are public data shared by every organisation, so these tables
 -- carry no org_id. One row per mirrored ecosystem records its sync state.
 CREATE TABLE osv_mirror_ecosystems (

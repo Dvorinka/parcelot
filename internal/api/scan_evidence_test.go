@@ -12,7 +12,7 @@ const evidencePkg = `{"ecosystem":"npm","name":"left-pad","version":"1.0.0","pur
 const evidenceFinding = `{"id":"GHSA-1","summary":"s","package_purl":"pkg:npm/left-pad@1.0.0","package_name":"left-pad","package_version":"1.0.0","ecosystem":"npm","source_path":"package-lock.json"}`
 
 func evidenceDoc(packages, findings string) string {
-	return `{"schema":"hexu.scan.normalized.v1","scan_type":"dependency-vulnerabilities","packages":[` + packages + `],"findings":[` + findings + `],"truncated":false}`
+	return `{"schema":"parcelot.scan.normalized.v1","scan_type":"dependency-vulnerabilities","packages":[` + packages + `],"findings":[` + findings + `],"truncated":false}`
 }
 
 func TestParseNormalizedEvidence(t *testing.T) {
@@ -28,7 +28,7 @@ func TestParseNormalizedEvidence(t *testing.T) {
 		{"valid", evidenceDoc(evidencePkg, evidenceFinding), sum(1, 1, 0), ""},
 		{"valid empty arrays", evidenceDoc("", ""), sum(0, 0, 0), ""},
 		{"summary count mismatch", evidenceDoc(evidencePkg, evidenceFinding), sum(1, 0, 0), "do not match the result summary"},
-		{"null arrays", `{"schema":"hexu.scan.normalized.v1","scan_type":"dependency-vulnerabilities","packages":null,"findings":null}`, sum(0, 0, 0), "must be arrays"},
+		{"null arrays", `{"schema":"parcelot.scan.normalized.v1","scan_type":"dependency-vulnerabilities","packages":null,"findings":null}`, sum(0, 0, 0), "must be arrays"},
 		{"wrong schema", strings.Replace(evidenceDoc("", ""), "normalized.v1", "normalized.v9", 1), sum(0, 0, 0), "unsupported schema"},
 		{"wrong scan type", strings.Replace(evidenceDoc("", ""), "dependency-vulnerabilities", "sbom-analysis", 1), sum(0, 0, 0), "does not match leased scan type"},
 		{"unknown field", strings.Replace(evidenceDoc("", ""), `"truncated"`, `"surprise":1,"truncated"`, 1), sum(0, 0, 0), "decode"},
@@ -60,7 +60,7 @@ func TestParseNormalizedEvidence(t *testing.T) {
 }
 
 func TestParseNormalizedEvidenceAcceptsPackageOnlySBOMScan(t *testing.T) {
-	doc := `{"schema":"hexu.scan.normalized.v1","scan_type":"sbom-analysis","packages":[` + evidencePkg + `],"findings":[],"truncated":false}`
+	doc := `{"schema":"parcelot.scan.normalized.v1","scan_type":"sbom-analysis","packages":[` + evidencePkg + `],"findings":[],"truncated":false}`
 	got, err := parseNormalizedEvidence([]byte(doc), strings.Repeat("b", 64), scancontract.ScanSBOM, scancontract.ScanSummary{PackageCount: 1})
 	if err != nil {
 		t.Fatalf("package-only sbom evidence rejected: %v", err)
@@ -71,7 +71,7 @@ func TestParseNormalizedEvidenceAcceptsPackageOnlySBOMScan(t *testing.T) {
 }
 
 func TestParseNormalizedEvidenceAcceptsSecretObservations(t *testing.T) {
-	doc := `{"schema":"hexu.scan.observations.v1","scan_type":"secret-detection","input_scope":"dependency-manifest-lockfiles-dockerfiles-terraform-kubernetes-cloudformation","observations":[{"id":"github-pat","kind":"secret","category":"GitHub","title":"GitHub Personal Access Token","severity":"CRITICAL","source_path":"config.env","start_line":2,"end_line":2,"offset":13,"redacted_match":"[redacted]"}],"warnings":["scope warning"],"truncated":false}`
+	doc := `{"schema":"parcelot.scan.observations.v1","scan_type":"secret-detection","input_scope":"dependency-manifest-lockfiles-dockerfiles-terraform-kubernetes-cloudformation","observations":[{"id":"github-pat","kind":"secret","category":"GitHub","title":"GitHub Personal Access Token","severity":"CRITICAL","source_path":"config.env","start_line":2,"end_line":2,"offset":13,"redacted_match":"[redacted]"}],"warnings":["scope warning"],"truncated":false}`
 	got, err := parseNormalizedEvidence([]byte(doc), strings.Repeat("c", 64), scancontract.ScanSecretDetection, scancontract.ScanSummary{FindingCount: 1, WarningCount: 1})
 	if err != nil {
 		t.Fatalf("observation evidence rejected: %v", err)
@@ -86,7 +86,7 @@ func TestParseNormalizedEvidenceAcceptsSecretObservations(t *testing.T) {
 }
 
 func TestParseNormalizedEvidenceRejectsUnmaskedObservationMatch(t *testing.T) {
-	doc := `{"schema":"hexu.scan.observations.v1","scan_type":"secret-detection","input_scope":"dependency-manifest-lockfiles-dockerfiles-terraform-kubernetes-cloudformation","observations":[{"id":"github-pat","kind":"secret","title":"GitHub Personal Access Token","source_path":"config.env","start_line":2,"end_line":2,"offset":13,"redacted_match":"GITHUB_TOKEN=ghp_secret"}],"truncated":false}`
+	doc := `{"schema":"parcelot.scan.observations.v1","scan_type":"secret-detection","input_scope":"dependency-manifest-lockfiles-dockerfiles-terraform-kubernetes-cloudformation","observations":[{"id":"github-pat","kind":"secret","title":"GitHub Personal Access Token","source_path":"config.env","start_line":2,"end_line":2,"offset":13,"redacted_match":"GITHUB_TOKEN=ghp_secret"}],"truncated":false}`
 	_, err := parseNormalizedEvidence([]byte(doc), strings.Repeat("c", 64), scancontract.ScanSecretDetection, scancontract.ScanSummary{FindingCount: 1})
 	if err == nil || !strings.Contains(err.Error(), "explicit redaction") {
 		t.Fatalf("unmasked redacted_match must be rejected: %v", err)
@@ -94,7 +94,7 @@ func TestParseNormalizedEvidenceRejectsUnmaskedObservationMatch(t *testing.T) {
 }
 
 func TestParseNormalizedEvidenceFullRepositoryTargetScopeBinding(t *testing.T) {
-	fullDoc := `{"schema":"hexu.scan.observations.v1","scan_type":"secret-detection","input_scope":"full-repository","observations":[{"id":"github-pat","kind":"secret","title":"GitHub Personal Access Token","source_path":"src/env","start_line":1,"end_line":1,"offset":4,"redacted_match":"[redacted]"}],"truncated":false}`
+	fullDoc := `{"schema":"parcelot.scan.observations.v1","scan_type":"secret-detection","input_scope":"full-repository","observations":[{"id":"github-pat","kind":"secret","title":"GitHub Personal Access Token","source_path":"src/env","start_line":1,"end_line":1,"offset":4,"redacted_match":"[redacted]"}],"truncated":false}`
 	got, err := parseNormalizedEvidenceForTarget([]byte(fullDoc), strings.Repeat("d", 64), scancontract.ScanSecretDetection, scancontract.TargetFilesystemArchive, scancontract.ScanSummary{FindingCount: 1})
 	if err != nil {
 		t.Fatalf("filesystem-archive should accept full-repository scope: %v", err)
@@ -106,7 +106,7 @@ func TestParseNormalizedEvidenceFullRepositoryTargetScopeBinding(t *testing.T) {
 		t.Fatal("repository-snapshot must reject full-repository input_scope")
 	}
 
-	narrowDoc := `{"schema":"hexu.scan.observations.v1","scan_type":"misconfiguration-detection","input_scope":"dockerfiles-terraform-kubernetes-cloudformation","observations":[],"truncated":false}`
+	narrowDoc := `{"schema":"parcelot.scan.observations.v1","scan_type":"misconfiguration-detection","input_scope":"dockerfiles-terraform-kubernetes-cloudformation","observations":[],"truncated":false}`
 	if _, err := parseNormalizedEvidenceForTarget([]byte(narrowDoc), strings.Repeat("e", 64), scancontract.ScanMisconfiguration, scancontract.TargetFilesystemArchive, scancontract.ScanSummary{}); err == nil {
 		t.Fatal("filesystem-archive must reject narrow IaC input_scope")
 	}

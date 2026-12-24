@@ -50,31 +50,31 @@ func Definitions() []SourceDefinition {
 			Key: KEVKey, Name: "CISA Known Exploited Vulnerabilities",
 			UpstreamURL: "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
 			License:     "CC0-1.0", Attribution: "Cybersecurity and Infrastructure Security Agency (CISA), Known Exploited Vulnerabilities Catalog",
-			RedistributionClass: "green", Transformer: "hexu-intel-kev", NormalizationVersion: 1,
+			RedistributionClass: "green", Transformer: "parcelot-intel-kev", NormalizationVersion: 1,
 		},
 		{
 			Key: EPSSKey, Name: "FIRST Exploit Prediction Scoring System",
 			UpstreamURL: "https://epss.cyentia.com/epss_scores-current.csv.gz",
 			License:     "EPSS free access terms; attribution requested", Attribution: "FIRST.org Exploit Prediction Scoring System (EPSS)",
-			RedistributionClass: "restricted_review", Transformer: "hexu-intel-epss", NormalizationVersion: 1,
+			RedistributionClass: "restricted_review", Transformer: "parcelot-intel-epss", NormalizationVersion: 1,
 		},
 		{
 			Key: OSVKey, Name: "OSV Vulnerability Database",
 			UpstreamURL: "https://osv-vulnerabilities.storage.googleapis.com/all.zip",
 			License:     "CC-BY-4.0 (per-ecosystem upstream licenses preserved per advisory)", Attribution: "Open Source Vulnerabilities (OSV.dev) contributors and upstream advisory databases",
-			RedistributionClass: "attribution", Transformer: "hexu-intel-osv", NormalizationVersion: 1,
+			RedistributionClass: "attribution", Transformer: "parcelot-intel-osv", NormalizationVersion: 1,
 		},
 		{
 			Key: GHSAKey, Name: "GitHub Advisory Database (GHSA), newest 1,000 reviewed",
 			UpstreamURL: "https://api.github.com/advisories?type=reviewed&per_page=100",
 			License:     "CC-BY-4.0", Attribution: "GitHub Advisory Database (github.com/advisories)",
-			RedistributionClass: "attribution", Transformer: "hexu-intel-ghsa", NormalizationVersion: 1,
+			RedistributionClass: "attribution", Transformer: "parcelot-intel-ghsa", NormalizationVersion: 1,
 		},
 		{
 			Key: NVDKey, Name: "NIST NVD, CVEs modified in the last 119 days",
 			UpstreamURL: "https://services.nvd.nist.gov/rest/json/cves/2.0?resultsPerPage=2000",
 			License:     "U.S. Government Public Domain (17 U.S.C. 105); NIST attribution notice required", Attribution: "This product uses data from the NVD API but is not endorsed or certified by the NVD.",
-			RedistributionClass: "green", Transformer: "hexu-intel-nvd", NormalizationVersion: 1,
+			RedistributionClass: "green", Transformer: "parcelot-intel-nvd", NormalizationVersion: 1,
 		},
 		{
 			// The OSV per-ecosystem export aggregates several databases; the
@@ -83,14 +83,14 @@ func Definitions() []SourceDefinition {
 			UpstreamURL:         "https://osv-vulnerabilities.storage.googleapis.com/crates.io/all.zip",
 			License:             "Per record: RustSec CC0-1.0, GHSA CC-BY-4.0, OpenSSF malicious-packages Apache-2.0",
 			Attribution:         "OSV.dev crates.io export: RustSec Advisory Database (rustsec.org) and other OSV-aggregated databases",
-			RedistributionClass: "attribution", Transformer: "hexu-intel-rustsec", NormalizationVersion: 1,
+			RedistributionClass: "attribution", Transformer: "parcelot-intel-rustsec", NormalizationVersion: 1,
 		},
 		{
 			Key: GoVulnDBKey, Name: "OSV Go export (Go vulnerability database and GHSA)",
 			UpstreamURL:         "https://osv-vulnerabilities.storage.googleapis.com/Go/all.zip",
 			License:             "Per record: Go vulnerability database CC-BY-4.0, GHSA CC-BY-4.0",
 			Attribution:         "OSV.dev Go export: Go Vulnerability Database (pkg.go.dev/vuln, The Go Authors) and GitHub Advisory Database records",
-			RedistributionClass: "attribution", Transformer: "hexu-intel-govulndb", NormalizationVersion: 1,
+			RedistributionClass: "attribution", Transformer: "parcelot-intel-govulndb", NormalizationVersion: 1,
 		},
 		{
 			// The default upstream is GitHub's malware advisories, not the
@@ -98,20 +98,20 @@ func Definitions() []SourceDefinition {
 			Key: OpenSSFMaliciousKey, Name: "GitHub malware advisories, newest 1,000",
 			UpstreamURL: "https://api.github.com/advisories?type=malware&per_page=100",
 			License:     "CC-BY-4.0", Attribution: "GitHub Advisory Database malware advisories (github.com/advisories?type=malware)",
-			RedistributionClass: "attribution", Transformer: "hexu-intel-openssf-malicious", NormalizationVersion: 1,
+			RedistributionClass: "attribution", Transformer: "parcelot-intel-openssf-malicious", NormalizationVersion: 1,
 		},
 		{
 			Key: PyPAKey, Name: "OSV PyPI export (PyPA, GHSA, OpenSSF malicious packages)",
 			UpstreamURL:         "https://osv-vulnerabilities.storage.googleapis.com/PyPI/all.zip",
 			License:             "Per record: PyPA CC-BY-4.0, GHSA CC-BY-4.0, OpenSSF malicious-packages Apache-2.0",
 			Attribution:         "OSV.dev PyPI export: PyPA Advisory Database, GitHub Advisory Database, and OpenSSF Malicious Packages records",
-			RedistributionClass: "attribution", Transformer: "hexu-intel-pypa", NormalizationVersion: 1,
+			RedistributionClass: "attribution", Transformer: "parcelot-intel-pypa", NormalizationVersion: 1,
 		},
 	}
 }
 
 // ResearchDefinition builds the source metadata for an opt-in customer-configured
-// community or security-research feed (`HEXU_INTEL_RESEARCH_URL`).
+// community or security-research feed (`PARCELOT_INTEL_RESEARCH_URL`).
 func ResearchDefinition(upstreamURL string) SourceDefinition {
 	return SourceDefinition{
 		Key: CommunityResearchKey, Name: "Community & Research Evidence Feed",
@@ -119,7 +119,7 @@ func ResearchDefinition(upstreamURL string) SourceDefinition {
 		License:              "Customer-configured research/community feed; preserve original evidence attribution",
 		Attribution:          "Original researchers and linked upstream evidence sources",
 		RedistributionClass:  "restricted_review",
-		Transformer:          "hexu-intel-research",
+		Transformer:          "parcelot-intel-research",
 		NormalizationVersion: 1,
 	}
 }

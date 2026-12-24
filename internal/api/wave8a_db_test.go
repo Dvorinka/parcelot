@@ -66,7 +66,7 @@ func wave8aSignedResponse(t *testing.T, key *rsa.PrivateKey, spEntity, acsURL, r
 
 func TestWave8ASAMLSCIMSIEMDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 	cipher, err := secrets.New([]byte("01234567890123456789012345678901"))
 	if err != nil {
@@ -106,12 +106,12 @@ func TestWave8ASAMLSCIMSIEMDB(t *testing.T) {
 	}
 	var samlStateCookie *http.Cookie
 	for _, c := range rec.Result().Cookies() {
-		if c.Name == "hexu_saml_state" && c.Value != "" {
+		if c.Name == "parcelot_saml_state" && c.Value != "" {
 			samlStateCookie = c
 		}
 	}
 	if samlStateCookie == nil {
-		t.Fatal("saml start must set hexu_saml_state cookie")
+		t.Fatal("saml start must set parcelot_saml_state cookie")
 	}
 	loc, _ := url.Parse(rec.Header().Get("Location"))
 	requestID := loc.Query().Get("RelayState")
@@ -137,7 +137,7 @@ func TestWave8ASAMLSCIMSIEMDB(t *testing.T) {
 	// Mismatched state cookie must also be rejected (consumed only if cookie matches, never forging across sessions).
 	reqWrongCookie := httptest.NewRequest(http.MethodPost, "/api/v1/auth/saml/"+slug+"/acs", strings.NewReader(form.Encode()))
 	reqWrongCookie.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	reqWrongCookie.AddCookie(&http.Cookie{Name: "hexu_saml_state", Value: "_wrong_state"})
+	reqWrongCookie.AddCookie(&http.Cookie{Name: "parcelot_saml_state", Value: "_wrong_state"})
 	recWrongCookie := httptest.NewRecorder()
 	srv.Engine.ServeHTTP(recWrongCookie, reqWrongCookie)
 	if recWrongCookie.Code != http.StatusBadRequest {
@@ -181,7 +181,7 @@ func TestWave8ASAMLSCIMSIEMDB(t *testing.T) {
 		Token string `json:"token"`
 	}
 	_ = json.Unmarshal(rec.Body.Bytes(), &tokResp)
-	if !strings.HasPrefix(tokResp.Token, "parcelot_scim_") && !strings.HasPrefix(tokResp.Token, "hexu_scim_") {
+	if !strings.HasPrefix(tokResp.Token, "parcelot_scim_") {
 		t.Fatalf("token prefix: %s", rec.Body.String())
 	}
 	authHdr := map[string]string{"Authorization": "Bearer " + tokResp.Token}
@@ -261,7 +261,7 @@ func TestWave8ASAMLSCIMSIEMDB(t *testing.T) {
 	siemSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		siemBodies = append(siemBodies, b)
-		if r.Header.Get("X-Hexu-Signature-256") == "" {
+		if r.Header.Get("X-Parcelot-Signature-256") == "" {
 			t.Errorf("missing SIEM signature header")
 		}
 		w.WriteHeader(204)
@@ -286,7 +286,7 @@ func TestWave8ASAMLSCIMSIEMDB(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("siem flush = %d: %s", rec.Code, rec.Body.String())
 	}
-	if len(siemBodies) == 0 || !strings.Contains(string(siemBodies[0]), `"source":"hexu"`) {
+	if len(siemBodies) == 0 || !strings.Contains(string(siemBodies[0]), `"source":"parcelot"`) {
 		t.Fatalf("siem deliveries=%d", len(siemBodies))
 	}
 	// Second flush: cursor advanced, nothing new except the flush audit event itself may appear once.

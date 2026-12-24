@@ -416,7 +416,7 @@ func (s *Server) ingestCIScan(c *gin.Context) {
 
 	engineName := strings.ToLower(strings.TrimSpace(req.EngineName))
 	if !validCIEngineName.MatchString(engineName) {
-		engineName = "hexu-ci"
+		engineName = "parcelot-ci"
 	}
 	engineVersion := strings.TrimSpace(req.EngineVersion)
 	if engineVersion == "" || len(engineVersion) > 96 {

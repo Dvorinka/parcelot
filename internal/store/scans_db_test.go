@@ -75,7 +75,7 @@ func registerTestScanWorker(t *testing.T, st *Store, ctx context.Context, orgID,
 	if err != nil {
 		t.Fatalf("marshal worker capabilities: %v", err)
 	}
-	token := "hexu_scanworker_" + uuid.NewString()
+	token := "parcelot_scanworker_" + uuid.NewString()
 	sum := sha256.Sum256([]byte(token))
 	tokenHash := hex.EncodeToString(sum[:])
 	w, err := st.CreateScanWorker(ctx, ScanWorker{
@@ -133,7 +133,7 @@ func TestScanWorkerClaimCapabilityAndLegacyBackfill(t *testing.T) {
 	// Duplicate worker name within org must fail with ErrExists.
 	if _, err := st.CreateScanWorker(ctx, ScanWorker{
 		OrgID: orgID, Name: osvWorker.Name, TokenHash: "deadbeef" + uuid.NewString(),
-		TokenPrefix: "hexu_scanwor", Capabilities: json.RawMessage(`{"scan_types":["dependency-vulnerabilities"]}`),
+		TokenPrefix: "parcelot_scanwor", Capabilities: json.RawMessage(`{"scan_types":["dependency-vulnerabilities"]}`),
 		RegisteredBy: &userID,
 	}); !errors.Is(err, ErrExists) {
 		t.Fatalf("duplicate worker name err = %v, want ErrExists", err)
@@ -381,13 +381,13 @@ func TestScanCompleteRetryableNonRetryableAndEvidence(t *testing.T) {
 		},
 		NormalizedOutput: &scancontract.ArtifactRef{
 			Kind: scancontract.ArtifactNormalizedOutput, Storage: "control-plane", Key: normKey,
-			SHA256: normSHA, SizeBytes: 64, MediaType: "application/json", Schema: "hexu.scan.normalized.v1",
+			SHA256: normSHA, SizeBytes: 64, MediaType: "application/json", Schema: "parcelot.scan.normalized.v1",
 		},
 		Summary: scancontract.ScanSummary{PackageCount: 1, FindingCount: 1},
 	}
 	evidence := &ScanEvidenceInput{
 		ScanType:         string(scancontract.ScanDependencyVulnerabilities),
-		Schema:           "hexu.scan.normalized.v1",
+		Schema:           "parcelot.scan.normalized.v1",
 		NormalizedSHA256: normSHA,
 		Packages: []ScanPackage{
 			{Ecosystem: "golang", Name: "example.com/mod", Version: "v1.0.0", PURL: "pkg:golang/example.com/mod@v1.0.0", SourcePath: "go.mod", SourceType: "lockfile", DependencyGroups: []string{}},
@@ -486,13 +486,13 @@ func TestSBOMCatalogAndPackageDiff(t *testing.T) {
 			},
 			NormalizedOutput: &scancontract.ArtifactRef{
 				Kind: scancontract.ArtifactNormalizedOutput, Storage: "control-plane",
-				Key: artifacts.RunKeyPrefix(orgID, run.ID) + "normalized.json", SHA256: normSHA, SizeBytes: 32, MediaType: "application/json", Schema: "hexu.scan.normalized.v1",
+				Key: artifacts.RunKeyPrefix(orgID, run.ID) + "normalized.json", SHA256: normSHA, SizeBytes: 32, MediaType: "application/json", Schema: "parcelot.scan.normalized.v1",
 			},
 			Summary: scancontract.ScanSummary{PackageCount: len(pkgs)},
 		}
 		ev := &ScanEvidenceInput{
 			ScanType:         string(stype),
-			Schema:           "hexu.scan.normalized.v1",
+			Schema:           "parcelot.scan.normalized.v1",
 			NormalizedSHA256: normSHA,
 			Packages:         pkgs,
 		}
@@ -558,10 +558,10 @@ func TestPersistImportedSBOMAndDiff(t *testing.T) {
 		Engine:    scancontract.EngineEvidence{Name: baseEng.Name, Version: baseEng.Version, ConfigSHA256: baseEng.ConfigSHA256},
 		StartedAt: time.Now().UTC().Add(-time.Second), FinishedAt: time.Now().UTC(),
 		RawOutput:        &scancontract.ArtifactRef{Kind: scancontract.ArtifactRawOutput, Storage: "control-plane", Key: artifacts.RunKeyPrefix(orgID, baseRun.ID) + "raw.json", SHA256: strings.Repeat("6", 64), SizeBytes: 10, MediaType: "application/vnd.cyclonedx+json"},
-		NormalizedOutput: &scancontract.ArtifactRef{Kind: scancontract.ArtifactNormalizedOutput, Storage: "control-plane", Key: artifacts.RunKeyPrefix(orgID, baseRun.ID) + "norm.json", SHA256: baseNormSHA, SizeBytes: 10, MediaType: "application/json", Schema: "hexu.scan.normalized.v1"},
+		NormalizedOutput: &scancontract.ArtifactRef{Kind: scancontract.ArtifactNormalizedOutput, Storage: "control-plane", Key: artifacts.RunKeyPrefix(orgID, baseRun.ID) + "norm.json", SHA256: baseNormSHA, SizeBytes: 10, MediaType: "application/json", Schema: "parcelot.scan.normalized.v1"},
 		Summary:          scancontract.ScanSummary{PackageCount: 1},
 	}, &ScanEvidenceInput{
-		ScanType: "sbom-analysis", Schema: "hexu.scan.normalized.v1", NormalizedSHA256: baseNormSHA,
+		ScanType: "sbom-analysis", Schema: "parcelot.scan.normalized.v1", NormalizedSHA256: baseNormSHA,
 		Packages: []ScanPackage{
 			{Ecosystem: "golang", Name: "example.com/shared", Version: "v1.0.0", PURL: "pkg:golang/example.com/shared@v1.0.0", SourcePath: "go.mod", SourceType: "gomod", DependencyGroups: []string{}},
 		},
@@ -594,10 +594,10 @@ func TestPersistImportedSBOMAndDiff(t *testing.T) {
 		},
 		NormalizedArtifact: scancontract.ArtifactRef{
 			Kind: scancontract.ArtifactNormalizedOutput, Storage: "control-plane", Key: artifacts.RunKeyPrefix(orgID, runID) + "normalized/imported.json",
-			SHA256: normSHA, SizeBytes: 128, MediaType: "application/json", Schema: "hexu.scan.normalized.v1",
+			SHA256: normSHA, SizeBytes: 128, MediaType: "application/json", Schema: "parcelot.scan.normalized.v1",
 		},
 		Evidence: ScanEvidenceInput{
-			ScanType: "sbom-analysis", Schema: "hexu.scan.normalized.v1", NormalizedSHA256: normSHA, Warnings: []string{},
+			ScanType: "sbom-analysis", Schema: "parcelot.scan.normalized.v1", NormalizedSHA256: normSHA, Warnings: []string{},
 			Packages: []ScanPackage{
 				{Ecosystem: "golang", Name: "example.com/shared", Version: "v1.0.0", PURL: "pkg:golang/example.com/shared@v1.0.0", SourcePath: "go.mod", SourceType: "imported-spdx", DependencyGroups: []string{}},
 				{Ecosystem: "npm", Name: "added-lib", Version: "2.0.0", PURL: "pkg:npm/added-lib@2.0.0", SourcePath: "imported-sbom", SourceType: "imported-spdx", DependencyGroups: []string{}},

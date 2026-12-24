@@ -62,7 +62,7 @@ func fixtureCases() []fixtureCase {
 			wantArgv:            []string{"lock", "--update"},
 			lockOld:             "1.13.0",
 			lockNew:             "1.15.0",
-			wantBranch:          "hexu/lockfile-regen/rubygems-nokogiri-1-15-0",
+			wantBranch:          "parcelot/lockfile-regen/rubygems-nokogiri-1-15-0",
 			wantFiles:           []string{"Gemfile", "Gemfile.lock"},
 			wantManifest:        "~> 1.15.0",
 			fromVersion:         "1.13.0",
@@ -80,7 +80,7 @@ func fixtureCases() []fixtureCase {
 			wantArgv:            []string{"update", "--with-dependencies", "--no-install", "--no-scripts"},
 			lockOld:             "2.9.0",
 			lockNew:             "3.0.0",
-			wantBranch:          "hexu/lockfile-regen/composer-monolog-monolog-3-0-0",
+			wantBranch:          "parcelot/lockfile-regen/composer-monolog-monolog-3-0-0",
 			wantFiles:           []string{"composer.json", "composer.lock"},
 			wantManifest:        `"monolog/monolog":"^3.0.0"`,
 			fromVersion:         "2.9",
@@ -98,7 +98,7 @@ func fixtureCases() []fixtureCase {
 			wantArgv:            []string{"restore", "--force-evaluate"},
 			lockOld:             "12.0.1",
 			lockNew:             "13.0.3",
-			wantBranch:          "hexu/lockfile-regen/nuget-newtonsoft-json-13-0-3",
+			wantBranch:          "parcelot/lockfile-regen/nuget-newtonsoft-json-13-0-3",
 			wantFiles:           []string{"App.csproj", "packages.lock.json"},
 			wantManifest:        `Version="13.0.3"`,
 			fromVersion:         "12.0.1",
@@ -116,7 +116,7 @@ func fixtureCases() []fixtureCase {
 			wantArgv:            []string{"pub", "upgrade"},
 			lockOld:             "0.13.0",
 			lockNew:             "1.2.0",
-			wantBranch:          "hexu/lockfile-regen/pub-http-1-2-0",
+			wantBranch:          "parcelot/lockfile-regen/pub-http-1-2-0",
 			wantFiles:           []string{"pubspec.yaml", "pubspec.lock"},
 			wantManifest:        "http: ^1.2.0",
 			fromVersion:         "0.13.0",
@@ -197,7 +197,7 @@ func (f *fixtureForge) handle(w http.ResponseWriter, r *http.Request) {
 			"sha":   strings.TrimPrefix(r.URL.Path, "/repos/acme/fixture/statuses/"),
 		})
 	case r.Method == http.MethodGet && r.URL.Path == "/user":
-		_ = json.NewEncoder(w).Encode(map[string]any{"login": "hexu-bot"})
+		_ = json.NewEncoder(w).Encode(map[string]any{"login": "parcelot-bot"})
 	default:
 		http.NotFound(w, r)
 	}
@@ -234,7 +234,7 @@ func (f *fixtureForge) find(method, path string) *forgeRequest {
 
 // stubTemplate is the executable PATH stub installed for each package
 // manager. It asserts the exact argv, refuses install tokens, asserts the
-// script-blocking environment (and that no HEXU_* credential leaked), records
+// script-blocking environment (and that no PARCELOT_* credential leaked), records
 // the invocation, and deterministically rewrites the lockfile. A
 // fail-manager marker next to TMPDIR forces a non-zero exit for error-path
 // tests.
@@ -270,8 +270,8 @@ if [ "${npm_config_ignore_scripts:-}" != "true" ]; then
   echo "@MANAGER@ stub: npm_config_ignore_scripts=true missing from regen env" >&2
   exit 65
 fi
-if env | grep -q '^HEXU_'; then
-  echo "@MANAGER@ stub: HEXU_* credential leaked into regen env" >&2
+if env | grep -q '^PARCELOT_'; then
+  echo "@MANAGER@ stub: PARCELOT_* credential leaked into regen env" >&2
   exit 65
 fi
 if ! grep -qF '@OLD@' '@LOCKNAME@'; then
@@ -711,7 +711,7 @@ func TestLockfileRegenFixtureForgeProviderSurface(t *testing.T) {
 	}
 	iss, err := client.CreateIssue(ctx, provider.IssueInput{
 		Owner: "acme", Repo: "fixture",
-		Title: "hexu security fix needs manual triage",
+		Title: "parcelot security fix needs manual triage",
 		Body:  "lockfile regeneration failed for nokogiri",
 	})
 	if err != nil || iss.Number != 11 {
@@ -720,18 +720,18 @@ func TestLockfileRegenFixtureForgeProviderSurface(t *testing.T) {
 	sha := strings.Repeat("a", 40)
 	if err := client.CreateCommitStatus(ctx, provider.CommitStatusInput{
 		Owner: "acme", Repo: "fixture", SHA: sha, State: "success",
-		TargetURL: "https://parcelot.example/scan/1", Description: "clean", Context: "hexu/security-scan",
+		TargetURL: "https://parcelot.example/scan/1", Description: "clean", Context: "parcelot/security-scan",
 	}); err != nil {
 		t.Fatalf("CreateCommitStatus: %v", err)
 	}
 
 	issueReq := forge.find(http.MethodPost, "/repos/acme/fixture/issues")
-	if issueReq == nil || issueReq.Auth != "Bearer fixture-token" || issueReq.Body["title"] != "hexu security fix needs manual triage" {
+	if issueReq == nil || issueReq.Auth != "Bearer fixture-token" || issueReq.Body["title"] != "parcelot security fix needs manual triage" {
 		t.Fatalf("issue request = %+v", issueReq)
 	}
 	statusReq := forge.find(http.MethodPost, "/repos/acme/fixture/statuses/"+sha)
 	if statusReq == nil || statusReq.Auth != "Bearer fixture-token" ||
-		statusReq.Body["state"] != "success" || statusReq.Body["context"] != "hexu/security-scan" {
+		statusReq.Body["state"] != "success" || statusReq.Body["context"] != "parcelot/security-scan" {
 		t.Fatalf("status request = %+v", statusReq)
 	}
 }

@@ -38,7 +38,7 @@ func makeCert(t *testing.T, pub crypto.PublicKey, priv crypto.Signer) string {
 }
 
 func assertionXML(notBefore, notOnOrAfter string) string {
-	return `<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" ID="_resp1" InResponseTo="_req1" Destination="https://hexu.example.com/api/v1/auth/saml/corp/acs"><saml:Issuer>https://idp.example.com</saml:Issuer><saml:Assertion ID="_assert1"><saml:Issuer>https://idp.example.com</saml:Issuer><saml:Subject><saml:NameID Format="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress">ada@example.com</saml:NameID><saml:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer"><saml:SubjectConfirmationData InResponseTo="_req1" NotBefore="` + notBefore + `" NotOnOrAfter="` + notOnOrAfter + `" Recipient="https://hexu.example.com/api/v1/auth/saml/corp/acs"/></saml:SubjectConfirmation></saml:Subject><saml:Conditions NotBefore="` + notBefore + `" NotOnOrAfter="` + notOnOrAfter + `"><saml:Audience>https://hexu.example.com/sp</saml:Audience></saml:Conditions><saml:AttributeStatement><saml:Attribute Name="email"><saml:AttributeValue>ada@example.com</saml:AttributeValue></saml:Attribute><saml:Attribute Name="name"><saml:AttributeValue>Ada Lovelace</saml:AttributeValue></saml:Attribute><saml:Attribute Name="groups"><saml:AttributeValue>appsec</saml:AttributeValue><saml:AttributeValue>developers</saml:AttributeValue></saml:Attribute></saml:AttributeStatement></saml:Assertion></samlp:Response>`
+	return `<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" ID="_resp1" InResponseTo="_req1" Destination="https://parcelot.example.com/api/v1/auth/saml/corp/acs"><saml:Issuer>https://idp.example.com</saml:Issuer><saml:Assertion ID="_assert1"><saml:Issuer>https://idp.example.com</saml:Issuer><saml:Subject><saml:NameID Format="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress">ada@example.com</saml:NameID><saml:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer"><saml:SubjectConfirmationData InResponseTo="_req1" NotBefore="` + notBefore + `" NotOnOrAfter="` + notOnOrAfter + `" Recipient="https://parcelot.example.com/api/v1/auth/saml/corp/acs"/></saml:SubjectConfirmation></saml:Subject><saml:Conditions NotBefore="` + notBefore + `" NotOnOrAfter="` + notOnOrAfter + `"><saml:Audience>https://parcelot.example.com/sp</saml:Audience></saml:Conditions><saml:AttributeStatement><saml:Attribute Name="email"><saml:AttributeValue>ada@example.com</saml:AttributeValue></saml:Attribute><saml:Attribute Name="name"><saml:AttributeValue>Ada Lovelace</saml:AttributeValue></saml:Attribute><saml:Attribute Name="groups"><saml:AttributeValue>appsec</saml:AttributeValue><saml:AttributeValue>developers</saml:AttributeValue></saml:Attribute></saml:AttributeStatement></saml:Assertion></samlp:Response>`
 }
 
 func signAssertion(t *testing.T, xmlStr string, signer crypto.Signer, certPEM string, omitSig bool) string {
@@ -137,8 +137,8 @@ func validWindow() (string, string) {
 func testConfig(cert string) SAMLConfig {
 	return SAMLConfig{
 		CertificatePEM:      cert,
-		ExpectedAudience:    "https://hexu.example.com/sp",
-		ExpectedDestination: "https://hexu.example.com/api/v1/auth/saml/corp/acs",
+		ExpectedAudience:    "https://parcelot.example.com/sp",
+		ExpectedDestination: "https://parcelot.example.com/api/v1/auth/saml/corp/acs",
 		ExpectedRequestID:   "_req1",
 		ClockSkew:           time.Minute,
 	}
@@ -244,12 +244,12 @@ func TestSAMLInvalidCertFailsClosed(t *testing.T) {
 func TestSAMLMetadataAndRedirect(t *testing.T) {
 	key, _ := rsa.GenerateKey(rand.Reader, 2048)
 	certPEM := makeCert(t, &key.PublicKey, key)
-	md := BuildMetadata("https://hexu.example.com/sp", "https://hexu.example.com/api/v1/auth/saml/corp/acs", certPEM)
+	md := BuildMetadata("https://parcelot.example.com/sp", "https://parcelot.example.com/api/v1/auth/saml/corp/acs", certPEM)
 	if !strings.Contains(md, "EntityDescriptor") || !strings.Contains(md, "AssertionConsumerService") {
 		t.Fatalf("metadata: %s", md)
 	}
 	reqID, _ := NewSAMLRequestID()
-	reqXML := BuildAuthnRequest(reqID, "https://hexu.example.com/sp", "https://hexu.example.com/api/v1/auth/saml/corp/acs", "", "https://idp.example.com/sso")
+	reqXML := BuildAuthnRequest(reqID, "https://parcelot.example.com/sp", "https://parcelot.example.com/api/v1/auth/saml/corp/acs", "", "https://idp.example.com/sso")
 	redirect, err := BuildRedirectURL("https://idp.example.com/sso", reqXML, "/dashboard")
 	if err != nil {
 		t.Fatal(err)
@@ -277,7 +277,7 @@ func TestSAMLRejectsXSWAndDTDAttacks(t *testing.T) {
 	signedStr := string(signedRaw)
 
 	// 1. Multiple Assertions (XSW classic cloned assertion injection).
-	evilAsrt := `<saml:Assertion ID="_evil"><saml:Subject><saml:NameID>admin@example.com</saml:NameID><saml:SubjectConfirmation><saml:SubjectConfirmationData InResponseTo="_req1" NotBefore="` + nb + `" NotOnOrAfter="` + noa + `" Recipient="https://hexu.example.com/api/v1/auth/saml/corp/acs"/></saml:SubjectConfirmation></saml:Subject><saml:Conditions NotBefore="` + nb + `" NotOnOrAfter="` + noa + `"><saml:Audience>https://hexu.example.com/sp</saml:Audience></saml:Conditions></saml:Assertion>`
+	evilAsrt := `<saml:Assertion ID="_evil"><saml:Subject><saml:NameID>admin@example.com</saml:NameID><saml:SubjectConfirmation><saml:SubjectConfirmationData InResponseTo="_req1" NotBefore="` + nb + `" NotOnOrAfter="` + noa + `" Recipient="https://parcelot.example.com/api/v1/auth/saml/corp/acs"/></saml:SubjectConfirmation></saml:Subject><saml:Conditions NotBefore="` + nb + `" NotOnOrAfter="` + noa + `"><saml:Audience>https://parcelot.example.com/sp</saml:Audience></saml:Conditions></saml:Assertion>`
 	xswDual := strings.Replace(signedStr, "</samlp:Response>", evilAsrt+"</samlp:Response>", 1)
 	if _, err := VerifyAndParseSAMLResponse(base64.StdEncoding.EncodeToString([]byte(xswDual)), testConfig(certPEM)); err == nil {
 		t.Fatal("expected dual assertion XSW attack to fail")

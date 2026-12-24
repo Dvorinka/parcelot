@@ -290,7 +290,7 @@ func (c *AzureDevOpsClient) CreateCommitStatus(ctx context.Context, in CommitSta
 	}
 	contextName := strings.TrimSpace(in.Context)
 	if contextName == "" {
-		contextName = "hexu/security-scan"
+		contextName = "parcelot/security-scan"
 	}
 	payload := map[string]any{
 		"state":       azureState,

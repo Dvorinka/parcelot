@@ -20,7 +20,7 @@ import (
 
 func TestWave7BRegistryImageDigestScanDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 
 	const wantDigest = "sha256:2222222222222222222222222222222222222222222222222222222222222222"

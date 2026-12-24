@@ -10,12 +10,12 @@ import subprocess
 import uuid
 from urllib import error, parse, request
 
-BASE = os.environ.get("HEXU_VERIFY_API_URL", "").rstrip("/")
-# The database the API under test uses (HEXU_DATABASE_URL); direct SQL must hit the same one.
-PSQL_DB = parse.urlparse(os.environ.get("HEXU_DATABASE_URL", "")).path.lstrip("/") or "hexu"
-MCP_BIN = os.environ.get("HEXU_VERIFY_MCP", "").strip()
+BASE = os.environ.get("PARCELOT_VERIFY_API_URL", "").rstrip("/")
+# The database the API under test uses (PARCELOT_DATABASE_URL); direct SQL must hit the same one.
+PSQL_DB = parse.urlparse(os.environ.get("PARCELOT_DATABASE_URL", "")).path.lstrip("/") or "parcelot"
+MCP_BIN = os.environ.get("PARCELOT_VERIFY_MCP", "").strip()
 if not BASE:
-    raise SystemExit("HEXU_VERIFY_API_URL is required")
+    raise SystemExit("PARCELOT_VERIFY_API_URL is required")
 
 
 def call(method, path, token=None, json_body=None, expected=(200,), raw_response=False):
@@ -41,9 +41,9 @@ def call(method, path, token=None, json_body=None, expected=(200,), raw_response
 
 def run_mcp(mcp_bin, token, requests):
     env = dict(os.environ)
-    env["HEXU_SERVER"] = BASE
-    env["HEXU_API_TOKEN"] = token
-    env["HEXU_MCP_ENABLE_WRITE"] = "false"
+    env["PARCELOT_SERVER"] = BASE
+    env["PARCELOT_API_TOKEN"] = token
+    env["PARCELOT_MCP_ENABLE_WRITE"] = "false"
     payload = "\n".join(json.dumps(r) for r in requests) + "\n"
     proc = subprocess.run(
         [mcp_bin],
@@ -61,8 +61,8 @@ _, token_body = call(
     "POST",
     "/api/v1/auth/token",
     json_body={
-        "email": os.environ.get("HEXU_BOOTSTRAP_EMAIL", "admin@hexu.local"),
-        "password": os.environ.get("HEXU_BOOTSTRAP_PASSWORD", "hexu-admin-password"),
+        "email": os.environ.get("PARCELOT_BOOTSTRAP_EMAIL", "admin@parcelot.local"),
+        "password": os.environ.get("PARCELOT_BOOTSTRAP_PASSWORD", "parcelot-admin-password"),
         "name": "ha-verify",
     },
     expected=(201,),
@@ -72,7 +72,7 @@ cleanup = {"projects": [], "blobs": [], "workers": [], "tokens": [token_body["re
 
 
 def cleanup_fixture():
-    if os.environ.get("HEXU_VERIFY_KEEP_FIXTURE"):
+    if os.environ.get("PARCELOT_VERIFY_KEEP_FIXTURE"):
         return
     statements = []
     for pid in cleanup["projects"]:
@@ -90,7 +90,7 @@ def cleanup_fixture():
         statements.append(f"DELETE FROM api_tokens WHERE id IN ({tokens});")
     if statements:
         subprocess.run(
-            ["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-q"],
+            ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-q"],
             input="\n".join(statements) + "\n",
             text=True,
             stdout=subprocess.DEVNULL,
@@ -119,7 +119,7 @@ assert obs["is_scheduler_leader"] is True, obs
 assert obs["scheduler_leader_holder"] == leader["holder_id"], obs
 
 _, metrics0 = call("GET", "/metrics", raw_response=True)
-assert "hexu_scheduler_is_leader 1" in metrics0.decode("utf-8"), "missing hexu_scheduler_is_leader 1"
+assert "parcelot_scheduler_is_leader 1" in metrics0.decode("utf-8"), "missing parcelot_scheduler_is_leader 1"
 
 # 2. Validate invalid worker pool/concurrency rejection and register dual-pool workers.
 call(
@@ -194,7 +194,7 @@ def insert_fixture_project(label):
     content_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
     sql = f"""
 INSERT INTO projects (id, org_id, slug, name, provider, repo_full_name, repo_url, default_branch)
-VALUES ('{pid}', '{org_id}', '{slug}', 'HA verify {label}', 'github', 'hexu/{slug}', '', 'main');
+VALUES ('{pid}', '{org_id}', '{slug}', 'HA verify {label}', 'github', 'parcelot/{slug}', '', 'main');
 INSERT INTO repository_snapshots (id, org_id, project_id, provider, default_branch, commit_sha, tree_sha, entry_count, manifest_count, lockfile_count)
 VALUES ('{sid}', '{org_id}', '{pid}', 'github', 'main', '{commit_sha}', '{tree_sha}', 1, 1, 0);
 INSERT INTO repository_file_entries (id, snapshot_id, path, entry_type, mode, size_bytes, blob_sha, ecosystem, file_kind, config_type)
@@ -205,7 +205,7 @@ INSERT INTO manifest_file_ingestions (org_id, snapshot_id, file_entry_id, reposi
 VALUES ('{org_id}', '{sid}', '{fid}', '{bid}', 'fetched', 1048576);
 """
     subprocess.run(
-        ["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
+        ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
         input=sql,
         text=True,
         check=True,
@@ -263,8 +263,8 @@ assert eu_pool and eu_pool["total_capacity"] == 2 and eu_pool["active_runs"] == 
 
 _, metrics1 = call("GET", "/metrics", raw_response=True)
 metrics1_text = metrics1.decode("utf-8")
-assert 'hexu_worker_pool_capacity{pool="ha-verify-eu"} 2' in metrics1_text, metrics1_text
-assert 'hexu_worker_pool_active_runs{pool="ha-verify-eu"} 2' in metrics1_text, metrics1_text
+assert 'parcelot_worker_pool_capacity{pool="ha-verify-eu"} 2' in metrics1_text, metrics1_text
+assert 'parcelot_worker_pool_active_runs{pool="ha-verify-eu"} 2' in metrics1_text, metrics1_text
 
 # 6. Verify drain preserves heartbeat on active run and blocks new claims, then enable restores claimability.
 _, drain_resp = call("POST", f"/api/v1/scan-workers/{eu_worker_id}/drain", operator)
@@ -299,7 +299,7 @@ call(
     f"/api/v1/scan-worker/runs/{eu_run_1}/result",
     eu_worker_token,
     json_body={
-        "contract": "hexu.scan.v1",
+        "contract": "parcelot.scan.v1",
         "scan_request_id": w1["scan_request_id"],
         "scan_run_id": w1["scan_run_id"],
         "org_id": org_id,
@@ -314,9 +314,9 @@ call(
 _, claim_after_enable = call("POST", "/api/v1/scan-worker/claim", eu_worker_token)
 assert claim_after_enable["work"] and claim_after_enable["work"]["scan_request_id"] == eu_req_3, claim_after_enable
 
-# 7. Verify hexu_get_fleet_status via hexu-mcp when binary is provided.
+# 7. Verify parcelot_get_fleet_status via parcelot-mcp when binary is provided.
 if MCP_BIN:
-    assert os.path.isfile(MCP_BIN), f"HEXU_VERIFY_MCP not found: {MCP_BIN}"
+    assert os.path.isfile(MCP_BIN), f"PARCELOT_VERIFY_MCP not found: {MCP_BIN}"
     resps = run_mcp(
         MCP_BIN,
         operator,
@@ -329,12 +329,12 @@ if MCP_BIN:
             },
             {"jsonrpc": "2.0", "method": "notifications/initialized"},
             {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
-            {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "hexu_get_fleet_status", "arguments": {}}},
+            {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "parcelot_get_fleet_status", "arguments": {}}},
         ],
     )
     tools = resps[1]["result"]["tools"]
     assert len(tools) == 45, f"expected 45 read-only MCP tools, got {len(tools)}"
-    assert any(t["name"] == "hexu_get_fleet_status" for t in tools)
+    assert any(t["name"] == "parcelot_get_fleet_status" for t in tools)
     fleet_call = resps[2]["result"]
     assert fleet_call["isError"] is False, fleet_call
     assert "leader=" in fleet_call["content"][0]["text"], fleet_call

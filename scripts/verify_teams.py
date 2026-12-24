@@ -7,11 +7,11 @@ import subprocess
 import uuid
 from urllib import error, parse, request
 
-BASE = os.environ.get("HEXU_VERIFY_API_URL", "").rstrip("/")
-# The database the API under test uses (HEXU_DATABASE_URL); direct SQL must hit the same one.
-PSQL_DB = parse.urlparse(os.environ.get("HEXU_DATABASE_URL", "")).path.lstrip("/") or "hexu"
+BASE = os.environ.get("PARCELOT_VERIFY_API_URL", "").rstrip("/")
+# The database the API under test uses (PARCELOT_DATABASE_URL); direct SQL must hit the same one.
+PSQL_DB = parse.urlparse(os.environ.get("PARCELOT_DATABASE_URL", "")).path.lstrip("/") or "parcelot"
 if not BASE:
-    raise SystemExit("HEXU_VERIFY_API_URL is required")
+    raise SystemExit("PARCELOT_VERIFY_API_URL is required")
 
 
 def call(method, path, token=None, json_body=None, expected=(200,)):
@@ -37,8 +37,8 @@ _, token_body = call(
     "POST",
     "/api/v1/auth/token",
     json_body={
-        "email": os.environ.get("HEXU_BOOTSTRAP_EMAIL", "admin@hexu.local"),
-        "password": os.environ.get("HEXU_BOOTSTRAP_PASSWORD", "hexu-admin-password"),
+        "email": os.environ.get("PARCELOT_BOOTSTRAP_EMAIL", "admin@parcelot.local"),
+        "password": os.environ.get("PARCELOT_BOOTSTRAP_PASSWORD", "parcelot-admin-password"),
         "name": "teams-verify",
     },
     expected=(201,),
@@ -48,7 +48,7 @@ cleanup = {"projects": [], "teams": [], "users": [], "tokens": [token_body["reco
 
 
 def cleanup_fixture():
-    if os.environ.get("HEXU_VERIFY_KEEP_FIXTURE"):
+    if os.environ.get("PARCELOT_VERIFY_KEEP_FIXTURE"):
         return
     statements = []
     for tid in cleanup["teams"]:
@@ -62,7 +62,7 @@ def cleanup_fixture():
     if not statements:
         return
     subprocess.run(
-        ["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-q"],
+        ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-q"],
         input="\n".join(statements) + "\n",
         text=True,
         stdout=subprocess.DEVNULL,
@@ -83,18 +83,18 @@ sec_slug = "acl-sec-" + uuid.uuid4().hex[:8]
 sql = f"""
 INSERT INTO projects (id, org_id, slug, name, provider, repo_full_name, repo_url, default_branch)
 VALUES
-  ('{open_project_id}', '{org_id}', '{open_slug}', 'ACL Open Fixture', 'github', 'hexu/{open_slug}', '', 'main'),
-  ('{sec_project_id}', '{org_id}', '{sec_slug}', 'ACL Restricted Fixture', 'github', 'hexu/{sec_slug}', '', 'main');
+  ('{open_project_id}', '{org_id}', '{open_slug}', 'ACL Open Fixture', 'github', 'parcelot/{open_slug}', '', 'main'),
+  ('{sec_project_id}', '{org_id}', '{sec_slug}', 'ACL Restricted Fixture', 'github', 'parcelot/{sec_slug}', '', 'main');
 """
 subprocess.run(
-    ["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
+    ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
     input=sql,
     text=True,
     check=True,
     stdout=subprocess.DEVNULL,
 )
 
-member_password = "hexu-acl-verify-pass-123"
+member_password = "parcelot-acl-verify-pass-123"
 alice_email = f"alice-{uuid.uuid4().hex[:8]}@example.invalid"
 bob_email = f"bob-{uuid.uuid4().hex[:8]}@example.invalid"
 

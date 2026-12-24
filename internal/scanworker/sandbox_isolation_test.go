@@ -22,7 +22,7 @@ import (
 // production sandbox backend and assert the observed boundaries. They require
 // the namespace/cgroup prerequisites documented in
 // docs/development/scan-isolation-design.md and are enabled with
-// HEXU_TEST_SANDBOX=1 (scripts/verify --runtime sets it).
+// PARCELOT_TEST_SANDBOX=1 (scripts/verify --runtime sets it).
 
 type probeResult struct {
 	Name   string `json:"name"`
@@ -38,15 +38,15 @@ var (
 
 func sandboxTestEnv(t *testing.T) (sandbox, probe string) {
 	t.Helper()
-	if os.Getenv("HEXU_TEST_SANDBOX") != "1" {
-		t.Skip("set HEXU_TEST_SANDBOX=1 after building bin/hexu-sandbox to run sandbox isolation tests")
+	if os.Getenv("PARCELOT_TEST_SANDBOX") != "1" {
+		t.Skip("set PARCELOT_TEST_SANDBOX=1 after building bin/parcelot-sandbox to run sandbox isolation tests")
 	}
-	sandbox, err := filepath.Abs("../../bin/hexu-sandbox")
+	sandbox, err := filepath.Abs("../../bin/parcelot-sandbox")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(sandbox); err != nil {
-		t.Fatalf("bin/hexu-sandbox is not built: %v", err)
+		t.Fatalf("bin/parcelot-sandbox is not built: %v", err)
 	}
 	probeOnce.Do(func() {
 		out, err := filepath.Abs("../../.cache/sandboxprobe-test")
@@ -108,7 +108,7 @@ func parseProbe(t *testing.T, stdout string) map[string]probeResult {
 
 func scopesLeft(t *testing.T) []string {
 	t.Helper()
-	out, err := exec.Command("systemctl", "--user", "list-units", "--all", "--no-legend", "--plain", "hexu-scan-*").Output()
+	out, err := exec.Command("systemctl", "--user", "list-units", "--all", "--no-legend", "--plain", "parcelot-scan-*").Output()
 	if err != nil {
 		t.Fatalf("list scopes: %v", err)
 	}
@@ -149,7 +149,7 @@ func TestSandboxIsolationBoundaries(t *testing.T) {
 	}()
 	_, hostPort, _ := net.SplitHostPort(listener.Addr().String())
 	args := []string{"isolation", hostPort}
-	if os.Getenv("HEXU_TEST_SANDBOX_NETWORK") == "1" {
+	if os.Getenv("PARCELOT_TEST_SANDBOX_NETWORK") == "1" {
 		args = append(args, "live")
 	}
 	process := runProbe(t, context.Background(), probePolicy(512, 128), args...)
@@ -184,7 +184,7 @@ func TestSandboxIsolationBoundaries(t *testing.T) {
 		}
 	}
 	mustAllow := []string{"write_workspace", "write_workspace_tmp", "uid_1000", "cap_eff_zero", "cap_prm_zero", "cap_inh_zero", "cap_amb_zero", "cap_bnd_zero", "no_new_privs", "seccomp_filter"}
-	if os.Getenv("HEXU_TEST_SANDBOX_NETWORK") == "1" {
+	if os.Getenv("PARCELOT_TEST_SANDBOX_NETWORK") == "1" {
 		mustAllow = append(mustAllow, "proxy_connect_osv")
 	}
 	for _, name := range mustAllow {
@@ -292,8 +292,8 @@ func TestSandboxCancellationAndTimeoutReapEverything(t *testing.T) {
 			if n := pgrepCount("/scanbin/sandboxprobe-test sleep"); n != 0 {
 				t.Fatalf("%d sandboxed sleepers survived", n)
 			}
-			if n := pgrepExact("hexu-sandbox"); n != 0 {
-				t.Fatalf("%d hexu-sandbox supervisors survived", n)
+			if n := pgrepExact("parcelot-sandbox"); n != 0 {
+				t.Fatalf("%d parcelot-sandbox supervisors survived", n)
 			}
 			if n := pgrepExact("slirp4netns"); n > beforeSlirp {
 				t.Fatalf("slirp4netns leaked: before=%d after=%d", beforeSlirp, n)

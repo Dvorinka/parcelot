@@ -14,7 +14,7 @@ import (
 func fixture() (store.ScanEvidence, store.ScanRequest, []store.ScanPackage) {
 	evidence := store.ScanEvidence{
 		ScanRunID: uuid.New(), ScanRequestID: uuid.New(), ProjectID: uuid.New(),
-		ScanType: "dependency-vulnerabilities", Schema: "hexu.scan.normalized.v1",
+		ScanType: "dependency-vulnerabilities", Schema: "parcelot.scan.normalized.v1",
 		NormalizedSHA256: strings.Repeat("a", 64), PackageCount: 2, FinishedAt: time.Date(2026, 12, 4, 1, 2, 3, 0, time.UTC),
 	}
 	engine, _ := json.Marshal(map[string]string{"name": "osv-scanner", "version": "2.3.1"})
@@ -52,7 +52,7 @@ func TestCycloneDX(t *testing.T) {
 	count := 0
 	for _, component := range doc.Components {
 		for _, property := range component.Properties {
-			if property.Name == "hexu:source_path" {
+			if property.Name == "parcelot:source_path" {
 				count++
 			}
 		}

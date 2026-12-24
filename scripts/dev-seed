@@ -2,17 +2,16 @@
 # Seed a running local API with REAL findings by scanning public repositories
 # at old tags. Only for local development: queries api.osv.dev.
 # usage: PARCELOT_EMAIL=... PARCELOT_PASSWORD=... scripts/dev-seed [api-url]
-# Legacy HEXU_EMAIL/HEXU_PASSWORD remain accepted as fallback.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 url="${1:-http://localhost:18080}"
 case "$url" in http://localhost:* | http://127.0.0.1:*) ;; *) echo "refusing non-local url: $url" >&2; exit 2 ;; esac
-email="${PARCELOT_EMAIL:-${HEXU_EMAIL:-}}"
-password="${PARCELOT_PASSWORD:-${HEXU_PASSWORD:-}}"
+email="${PARCELOT_EMAIL:-}"
+password="${PARCELOT_PASSWORD:-}"
 : "${email:?set PARCELOT_EMAIL}" "${password:?set PARCELOT_PASSWORD}"
 work="$PWD/.cache/dev-seed"
 mkdir -p "$work" bin
-GOTMPDIR="$PWD/.cache/go-tmp" go build -o bin/parcelot ./cmd/hexu
+GOTMPDIR="$PWD/.cache/go-tmp" go build -o bin/parcelot ./cmd/parcelot
 jar="$(mktemp)"
 trap 'rm -f "$jar"' EXIT
 jq -n --arg email "$email" --arg password "$password" '{email: $email, password: $password}' |

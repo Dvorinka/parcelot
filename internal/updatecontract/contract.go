@@ -1,4 +1,4 @@
-// Package updatecontract defines Parcelot's versioned trust boundary (`hexu.update.v1`)
+// Package updatecontract defines Parcelot's versioned trust boundary (`parcelot.update.v1`)
 // between the control plane and isolated Renovate update workers per ADR 0002.
 // It holds zero AGPL-3.0 code and executes no package managers or Renovate binaries.
 package updatecontract
@@ -21,9 +21,9 @@ import (
 
 const (
 	// Version is the only update-worker contract version currently accepted.
-	Version = "hexu.update.v1"
+	Version = "parcelot.update.v1"
 	// PlanArtifactSchema identifies dry-run update plan payloads.
-	PlanArtifactSchema = "hexu.update.plan.v1"
+	PlanArtifactSchema = "parcelot.update.plan.v1"
 	// EngineRenovate is the AGPL Renovate engine run only in the isolated worker.
 	EngineRenovate = "renovate"
 	// EngineLockfileRegen is the dependency-free MIT lockfile-regeneration engine.

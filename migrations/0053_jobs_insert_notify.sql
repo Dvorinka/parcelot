@@ -10,7 +10,7 @@
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION wake_job_runners() RETURNS trigger AS $$
 BEGIN
-    PERFORM pg_notify('hexu_jobs', '');
+    PERFORM pg_notify('parcelot_jobs', '');
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;

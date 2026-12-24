@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "parcelot.fullname" . }}-config
+  labels:
+    {{- include "parcelot.labels" . | nindent 4 }}
+data:
+  {{- range $k, $v := .Values.api.env }}
+  {{ $k }}: {{ $v | quote }}
+  {{- end }}
+  PARCELOT_SCAN_WORKER_SERVER: {{ .Values.scanWorker.env.PARCELOT_SCAN_WORKER_SERVER | quote }}
+  PARCELOT_UPDATE_WORKER_SERVER: {{ .Values.updateWorker.env.PARCELOT_UPDATE_WORKER_SERVER | quote }}
+  PARCELOT_AGENT_WORKER_SERVER: {{ .Values.agentWorker.env.PARCELOT_AGENT_WORKER_SERVER | quote }}

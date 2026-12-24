@@ -16,11 +16,11 @@ import uuid
 from pathlib import Path
 from urllib import error, parse, request
 
-BASE = os.environ.get("HEXU_VERIFY_API_URL", "").rstrip("/")
-# The database the API under test uses (HEXU_DATABASE_URL); direct SQL must hit the same one.
-PSQL_DB = parse.urlparse(os.environ.get("HEXU_DATABASE_URL", "")).path.lstrip("/") or "hexu"
+BASE = os.environ.get("PARCELOT_VERIFY_API_URL", "").rstrip("/")
+# The database the API under test uses (PARCELOT_DATABASE_URL); direct SQL must hit the same one.
+PSQL_DB = parse.urlparse(os.environ.get("PARCELOT_DATABASE_URL", "")).path.lstrip("/") or "parcelot"
 if not BASE:
-    raise SystemExit("HEXU_VERIFY_API_URL is required")
+    raise SystemExit("PARCELOT_VERIFY_API_URL is required")
 
 
 def call(method, path, token=None, json_body=None, raw_body=None, headers=None, expected=(200,), raw_response=False):
@@ -48,8 +48,8 @@ _, token_body = call(
     "POST",
     "/api/v1/auth/token",
     json_body={
-        "email": os.environ.get("HEXU_BOOTSTRAP_EMAIL", "admin@hexu.local"),
-        "password": os.environ.get("HEXU_BOOTSTRAP_PASSWORD", "hexu-admin-password"),
+        "email": os.environ.get("PARCELOT_BOOTSTRAP_EMAIL", "admin@parcelot.local"),
+        "password": os.environ.get("PARCELOT_BOOTSTRAP_PASSWORD", "parcelot-admin-password"),
         "name": "full-repo-verify",
     },
     expected=(201,),
@@ -59,7 +59,7 @@ cleanup = {"project": None, "workers": [], "tokens": [token_body["record"]["id"]
 
 
 def cleanup_fixture():
-    if os.environ.get("HEXU_VERIFY_KEEP_FIXTURE"):
+    if os.environ.get("PARCELOT_VERIFY_KEEP_FIXTURE"):
         return
     statements = []
     if cleanup["project"]:
@@ -72,7 +72,7 @@ def cleanup_fixture():
         statements.append(f"DELETE FROM api_tokens WHERE id IN ({tokens});")
     if statements:
         subprocess.run(
-            ["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-q"],
+            ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-q"],
             input="\n".join(statements) + "\n",
             text=True,
             stdout=subprocess.DEVNULL,
@@ -89,10 +89,10 @@ cleanup["project"] = project_id
 slug = "full-repo-verify-" + uuid.uuid4().hex[:10]
 sql = (
     f"INSERT INTO projects (id, org_id, slug, name, provider, repo_full_name, repo_url, default_branch) "
-    f"VALUES ('{project_id}', '{org_id}', '{slug}', 'Full-repo verify fixture', 'github', 'hexu/{slug}', '', 'main');\n"
+    f"VALUES ('{project_id}', '{org_id}', '{slug}', 'Full-repo verify fixture', 'github', 'parcelot/{slug}', '', 'main');\n"
 )
 subprocess.run(
-    ["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
+    ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
     input=sql,
     text=True,
     check=True,
@@ -140,22 +140,22 @@ def make_tar(entries, gzipped=False):
 def run_worker_once(worker_home, backend="bubblewrap"):
     env = dict(os.environ)
     env.update({
-        "HEXU_SCAN_WORKER_SERVER": BASE,
-        "HEXU_SCAN_WORKER_TOKEN": worker_token,
-        "HEXU_SCAN_WORKER_OSV_SCANNER": os.environ.get("HEXU_VERIFY_OSV_SCANNER", str(Path.cwd() / ".cache" / "tools" / "osv-scanner")),
-        "HEXU_SCAN_WORKER_SYFT": os.environ.get("HEXU_VERIFY_SYFT", str(Path.cwd() / ".cache" / "tools" / "syft")),
-        "HEXU_SCAN_WORKER_GRYPE": os.environ.get("HEXU_VERIFY_GRYPE", str(Path.cwd() / ".cache" / "tools" / "grype")),
-        "HEXU_SCAN_WORKER_GRYPE_DB_DIR": os.environ.get("HEXU_VERIFY_GRYPE_DB_DIR", str(Path.cwd() / ".cache" / "tools" / "grype-db")),
-        "HEXU_SCAN_WORKER_TRIVY": os.environ.get("HEXU_VERIFY_TRIVY", str(Path.cwd() / ".cache" / "tools" / "trivy")),
-        "HEXU_SCAN_WORKER_TRIVY_DB_DIR": os.environ.get("HEXU_VERIFY_TRIVY_DB_DIR", str(Path.cwd() / ".cache" / "tools" / "trivy-db")),
-        "HEXU_SCAN_WORKER_ONCE": "1",
-        "HEXU_SCAN_WORKER_WORK_DIR": worker_home,
-        "HEXU_SCAN_WORKER_ISOLATION_BACKEND": backend,
+        "PARCELOT_SCAN_WORKER_SERVER": BASE,
+        "PARCELOT_SCAN_WORKER_TOKEN": worker_token,
+        "PARCELOT_SCAN_WORKER_OSV_SCANNER": os.environ.get("PARCELOT_VERIFY_OSV_SCANNER", str(Path.cwd() / ".cache" / "tools" / "osv-scanner")),
+        "PARCELOT_SCAN_WORKER_SYFT": os.environ.get("PARCELOT_VERIFY_SYFT", str(Path.cwd() / ".cache" / "tools" / "syft")),
+        "PARCELOT_SCAN_WORKER_GRYPE": os.environ.get("PARCELOT_VERIFY_GRYPE", str(Path.cwd() / ".cache" / "tools" / "grype")),
+        "PARCELOT_SCAN_WORKER_GRYPE_DB_DIR": os.environ.get("PARCELOT_VERIFY_GRYPE_DB_DIR", str(Path.cwd() / ".cache" / "tools" / "grype-db")),
+        "PARCELOT_SCAN_WORKER_TRIVY": os.environ.get("PARCELOT_VERIFY_TRIVY", str(Path.cwd() / ".cache" / "tools" / "trivy")),
+        "PARCELOT_SCAN_WORKER_TRIVY_DB_DIR": os.environ.get("PARCELOT_VERIFY_TRIVY_DB_DIR", str(Path.cwd() / ".cache" / "tools" / "trivy-db")),
+        "PARCELOT_SCAN_WORKER_ONCE": "1",
+        "PARCELOT_SCAN_WORKER_WORK_DIR": worker_home,
+        "PARCELOT_SCAN_WORKER_ISOLATION_BACKEND": backend,
     })
     if backend == "bubblewrap":
-        env["HEXU_SCAN_WORKER_SANDBOX"] = str(Path.cwd() / "bin" / "hexu-sandbox")
+        env["PARCELOT_SCAN_WORKER_SANDBOX"] = str(Path.cwd() / "bin" / "parcelot-sandbox")
     return subprocess.run(
-        [str(Path.cwd() / "bin" / "hexu-scan-worker")],
+        [str(Path.cwd() / "bin" / "parcelot-scan-worker")],
         env=env,
         text=True,
         stdout=subprocess.PIPE,
@@ -209,7 +209,7 @@ secret_token = "".join(["ghp_", "9876543210", "zyxwvutsrqponmlkjihgfedcba"])
 repo_archive = make_tar([
     ("src/config/bootstrap.env", f"API_ENV=production\nGITHUB_TOKEN={secret_token}\n".encode(), tarfile.REGTYPE, None),
     ("infra/docker/Dockerfile", b"FROM ubuntu:24.04\nRUN apt-get update && apt-get install -y curl\nUSER root\n", tarfile.REGTYPE, None),
-    ("infra/terraform/sg.tf", b'resource "aws_security_group" "bad" {\n  ingress {\n    from_port   = 22\n    to_port     = 22\n    protocol    = "tcp"\n    cidr_blocks = ["0.0.0.0/0"]\n  }\n}\nresource "aws_s3_bucket" "bad" {\n  bucket = "hexu-full-repo-verify-bucket"\n}\n', tarfile.REGTYPE, None),
+    ("infra/terraform/sg.tf", b'resource "aws_security_group" "bad" {\n  ingress {\n    from_port   = 22\n    to_port     = 22\n    protocol    = "tcp"\n    cidr_blocks = ["0.0.0.0/0"]\n  }\n}\nresource "aws_s3_bucket" "bad" {\n  bucket = "parcelot-full-repo-verify-bucket"\n}\n', tarfile.REGTYPE, None),
     ("clusters/prod/pod.yaml", b'apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: app\nspec:\n  selector:\n    matchLabels:\n      app: app\n  template:\n    metadata:\n      labels:\n        app: app\n    spec:\n      containers:\n        - name: app\n          image: nginx:1.25\n          securityContext:\n            privileged: true\n            runAsUser: 0\n            allowPrivilegeEscalation: true\n            capabilities:\n              add: ["SYS_ADMIN"]\n', tarfile.REGTYPE, None),
     (".git/HEAD", b"ref: refs/heads/main\n", tarfile.REGTYPE, None),
     ("docs/latest", None, tarfile.SYMTYPE, "README.md"),
@@ -229,7 +229,7 @@ assert sec_started["archive"]["skipped_metadata"] >= 1, sec_started
 assert sec_started["scan_request"]["target"]["kind"] == "filesystem-archive", sec_started
 sec_scan_id = sec_started["scan_request"]["id"]
 
-with tempfile.TemporaryDirectory(prefix="hexu-full-repo-sec-", dir=Path.cwd() / ".cache") as worker_home:
+with tempfile.TemporaryDirectory(prefix="parcelot-full-repo-sec-", dir=Path.cwd() / ".cache") as worker_home:
     sec_res = run_worker_for_scan(sec_scan_id, worker_home, "bubblewrap")
 assert sec_res.returncode == 0, f"secret worker failed:\n{sec_res.stdout}\n{sec_res.stderr}"
 
@@ -262,7 +262,7 @@ _, iac_started = call(
 )
 iac_scan_id = iac_started["scan_request"]["id"]
 
-with tempfile.TemporaryDirectory(prefix="hexu-full-repo-iac-", dir=Path.cwd() / ".cache") as worker_home:
+with tempfile.TemporaryDirectory(prefix="parcelot-full-repo-iac-", dir=Path.cwd() / ".cache") as worker_home:
     iac_res = run_worker_for_scan(iac_scan_id, worker_home, "bubblewrap")
 assert iac_res.returncode == 0, f"misconfig worker failed:\n{iac_res.stdout}\n{iac_res.stderr}"
 

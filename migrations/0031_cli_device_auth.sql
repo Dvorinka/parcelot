@@ -1,10 +1,10 @@
 -- +goose Up
 -- Browser-mediated device authorization codes for connecting CLI/CI clients
--- (`hexu connect`) without pasting raw passwords into terminals.
+-- (`parcelot connect`) without pasting raw passwords into terminals.
 CREATE TABLE cli_device_codes (
     device_code_hash text PRIMARY KEY,
     user_code text NOT NULL UNIQUE,
-    client_name text NOT NULL DEFAULT 'hexu-cli',
+    client_name text NOT NULL DEFAULT 'parcelot-cli',
     requested_scopes jsonb NOT NULL DEFAULT '["read","write"]'::jsonb,
     status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','denied','consumed','expired')),
     org_id uuid REFERENCES orgs(id) ON DELETE CASCADE,

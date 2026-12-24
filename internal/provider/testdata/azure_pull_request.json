@@ -3,7 +3,7 @@
   "title": "fix go.mod",
   "description": "bumps vulnerable dependency",
   "status": "active",
-  "sourceRefName": "refs/heads/hexu/security/app",
+  "sourceRefName": "refs/heads/parcelot/security/app",
   "targetRefName": "refs/heads/main",
   "url": "https://dev.azure.com/acme/Web/_apis/git/repositories/app/pullRequests/5",
   "lastMergeSourceCommit": {

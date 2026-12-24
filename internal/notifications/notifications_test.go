@@ -131,7 +131,7 @@ func TestBuildPayloadModes(t *testing.T) {
 		t.Fatal(err)
 	}
 	var g map[string]any
-	if err := json.Unmarshal(generic, &g); err != nil || g["specversion"] != "hexu.notification.v1" || g["type"] != EventScanFailed {
+	if err := json.Unmarshal(generic, &g); err != nil || g["specversion"] != "parcelot.notification.v1" || g["type"] != EventScanFailed {
 		t.Fatalf("generic payload: %s %v", generic, err)
 	}
 	slack, err := BuildPayload(ModeSlack, EventScanFailed, "error", scan, "dest", now)

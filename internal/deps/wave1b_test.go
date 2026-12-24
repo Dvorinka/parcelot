@@ -19,8 +19,8 @@ func findPURL(t *testing.T, result Result, substr string) ParsedDependency {
 func joinedWarnings(result Result) string { return strings.Join(result.Warnings, "\n") }
 
 func TestParserVersion5(t *testing.T) {
-	if ParserVersion != "hexu-dependency-parser/5" {
-		t.Fatalf("ParserVersion=%q want hexu-dependency-parser/5", ParserVersion)
+	if ParserVersion != "parcelot-dependency-parser/5" {
+		t.Fatalf("ParserVersion=%q want parcelot-dependency-parser/5", ParserVersion)
 	}
 }
 

@@ -56,13 +56,13 @@ export function IncompleteScanNotice({
 				</ul>
 			)}
 			This scan is incomplete, not clean. Fix the files or set <code>allow_incomplete: true</code>{" "}
-			in <code>.parcelot.yml</code> (or legacy <code>.hexu.yml</code>) to allow the gate.
+			in <code>.parcelot.yml</code> to allow the gate.
 		</Notice>
 	);
 }
 
 export function EvidenceSummary({ evidence }: { evidence: Evidence }) {
-	const observationEvidence = evidence.schema === "hexu.scan.observations.v1";
+	const observationEvidence = evidence.schema === "parcelot.scan.observations.v1";
 	const scopeValue = evidence.input_scope || evidence.schema;
 	const rows: [string, ReactNode][] = [
 		[

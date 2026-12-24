@@ -27,7 +27,7 @@ import (
 )
 
 const (
-	ghAppStateDomain = "hexu-gh-state-v1:"
+	ghAppStateDomain = "parcelot-gh-state-v1:"
 	ghAppStateTTL    = 15 * time.Minute
 )
 
@@ -181,7 +181,7 @@ func (s *Server) githubAppManifest(c *gin.Context) {
 		s.internalError(c, err)
 		return
 	}
-	name := fmt.Sprintf("hexu-%s", user.OrgID.String()[:8])
+	name := fmt.Sprintf("parcelot-%s", user.OrgID.String()[:8])
 	if len(existing) > 0 {
 		var suffix [2]byte
 		_, _ = rand.Read(suffix[:])
@@ -842,7 +842,7 @@ func (s *Server) githubAppCallback(c *gin.Context) {
 
 func (s *Server) startGitHubAppInstall(c *gin.Context) {
 	if len(s.Cfg.SecretKey) == 0 {
-		s.internalError(c, errors.New("HEXU_SECRET_KEY is not configured"))
+		s.internalError(c, errors.New("PARCELOT_SECRET_KEY is not configured"))
 		return
 	}
 	user, _ := currentUser(c)

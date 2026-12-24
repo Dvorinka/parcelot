@@ -19,7 +19,7 @@ import (
 
 func TestAuthHardeningTokenScopesDaysAndPasswordCapsDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-hardprotect-pass-123"
+	password := "parcelot-hardprotect-pass-123"
 	admin := seedAuthOrgUser(t, st, ctx, password)
 	memberHash, err := auth.HashPassword(password)
 	if err != nil {

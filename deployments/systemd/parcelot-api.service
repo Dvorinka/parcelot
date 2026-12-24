@@ -1,0 +1,21 @@
+[Unit]
+Description=Parcelot control plane API
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=parcelot
+Group=parcelot
+EnvironmentFile=/etc/parcelot/api.env
+ExecStart=/usr/local/bin/parcelot-api
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/parcelot
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

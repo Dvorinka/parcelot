@@ -196,7 +196,7 @@ func buildGateTexts(confidential bool, ev store.PolicyEvaluation, project store.
 		verdict = "fail"
 	}
 	title = "Parcelot policy gate: " + verdict
-	link := hexuProjectLink(publicURL, project)
+	link := parcelotProjectLink(publicURL, project)
 	if confidential {
 		summary = "Policy evaluation " + verdict + " for this commit."
 		if link != "" {
@@ -284,11 +284,11 @@ func (s *Server) publishGateForProject(ctx context.Context, orgID uuid.UUID, pro
 	if err != nil {
 		return gatePublishResult{}, err
 	}
-	targetURL := hexuProjectLink(s.Cfg.PublicBaseURL, project)
+	targetURL := parcelotProjectLink(s.Cfg.PublicBaseURL, project)
 	switch {
 	case forge.gh != nil:
 		cr, err := forge.gh.CreateCheckRun(ctx, forge.owner, forge.repo, github.CheckRunInput{
-			Name: "hexu/policy-gate", HeadSHA: sha, Status: "completed", Conclusion: conclusion,
+			Name: "parcelot/policy-gate", HeadSHA: sha, Status: "completed", Conclusion: conclusion,
 			Output: github.CheckRunOutput{Title: title, Summary: summary, Text: text},
 		})
 		if err != nil {
@@ -299,7 +299,7 @@ func (s *Server) publishGateForProject(ctx context.Context, orgID uuid.UUID, pro
 	case forge.client != nil:
 		if w, ok := forge.client.(provider.CheckRunWriter); ok {
 			res, err := w.CreateOrUpdateCheckRun(ctx, provider.CheckRunInput{
-				Owner: forge.owner, Repo: forge.repo, Name: "hexu/policy-gate", SHA: sha,
+				Owner: forge.owner, Repo: forge.repo, Name: "parcelot/policy-gate", SHA: sha,
 				Conclusion: conclusion, Title: title, Summary: summary, Text: text, TargetURL: targetURL,
 			})
 			if err != nil {
@@ -311,7 +311,7 @@ func (s *Server) publishGateForProject(ctx context.Context, orgID uuid.UUID, pro
 			state, _ := provider.CheckRunConclusionCommitStatus(conclusion)
 			if err := w.CreateCommitStatus(ctx, provider.CommitStatusInput{
 				Owner: forge.owner, Repo: forge.repo, SHA: sha, State: state,
-				TargetURL: targetURL, Description: summary, Context: "hexu/policy-gate",
+				TargetURL: targetURL, Description: summary, Context: "parcelot/policy-gate",
 			}); err != nil {
 				return gatePublishResult{}, err
 			}
@@ -322,7 +322,7 @@ func (s *Server) publishGateForProject(ctx context.Context, orgID uuid.UUID, pro
 		return gatePublishResult{}, provider.ErrWriteUnsupported
 	}
 	if prNumber > 0 {
-		comment := "<!-- hexu:pr-gate:" + sha + " -->\n## " + title + "\n\n" + text
+		comment := "<!-- parcelot:pr-gate:" + sha + " -->\n## " + title + "\n\n" + text
 		if err := forge.createChangeRequestComment(ctx, prNumber, comment); err != nil {
 			result.CommentError = err.Error()
 		} else {

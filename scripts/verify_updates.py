@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live API verification for hexu.update.v1 approval-gated Renovate orchestration."""
+"""Live API verification for parcelot.update.v1 approval-gated Renovate orchestration."""
 import atexit
 from datetime import datetime, timezone
 import hashlib
@@ -13,11 +13,11 @@ import time
 import uuid
 from urllib import error, parse, request
 
-BASE = os.environ.get("HEXU_VERIFY_API_URL", "").rstrip("/")
-# The database the API under test uses (HEXU_DATABASE_URL); direct SQL must hit the same one.
-PSQL_DB = parse.urlparse(os.environ.get("HEXU_DATABASE_URL", "")).path.lstrip("/") or "hexu"
+BASE = os.environ.get("PARCELOT_VERIFY_API_URL", "").rstrip("/")
+# The database the API under test uses (PARCELOT_DATABASE_URL); direct SQL must hit the same one.
+PSQL_DB = parse.urlparse(os.environ.get("PARCELOT_DATABASE_URL", "")).path.lstrip("/") or "parcelot"
 if not BASE:
-    raise SystemExit("HEXU_VERIFY_API_URL is required")
+    raise SystemExit("PARCELOT_VERIFY_API_URL is required")
 
 
 def call(method, path, token=None, json_body=None, expected=(200,)):
@@ -88,7 +88,7 @@ def compute_plan_digest(candidates, warnings=None):
             entry["group_name"] = c["group_name"]
         canonical_candidates.append(entry)
     payload = {
-        "schema": "hexu.update.plan.v1",
+        "schema": "parcelot.update.plan.v1",
         "candidates": canonical_candidates,
     }
     if warnings:
@@ -101,8 +101,8 @@ status, token_body = call(
     "POST",
     "/api/v1/auth/token",
     json_body={
-        "email": os.environ.get("HEXU_BOOTSTRAP_EMAIL", "admin@hexu.local"),
-        "password": os.environ.get("HEXU_BOOTSTRAP_PASSWORD", "hexu-admin-password"),
+        "email": os.environ.get("PARCELOT_BOOTSTRAP_EMAIL", "admin@parcelot.local"),
+        "password": os.environ.get("PARCELOT_BOOTSTRAP_PASSWORD", "parcelot-admin-password"),
         "name": "updates-verify",
     },
     expected=(201,),
@@ -112,7 +112,7 @@ cleanup = {"project": None, "mono_project": None, "worker": None, "blob": None, 
 
 
 def cleanup_fixture():
-    if os.environ.get("HEXU_VERIFY_KEEP_FIXTURE"):
+    if os.environ.get("PARCELOT_VERIFY_KEEP_FIXTURE"):
         return
     statements = []
     for cid in cleanup["campaigns"]:
@@ -130,7 +130,7 @@ def cleanup_fixture():
     if cleanup["token"]:
         statements.append(f"DELETE FROM api_tokens WHERE id='{cleanup['token']}';")
     subprocess.run(
-        ["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-q"],
+        ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-q"],
         input="\n".join(statements) + "\n",
         text=True,
         stdout=subprocess.DEVNULL,
@@ -157,7 +157,7 @@ content_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
 
 sql = f"""
 INSERT INTO projects (id, org_id, slug, name, provider, repo_full_name, repo_url, default_branch)
-VALUES ('{project_id}', '{org_id}', '{slug}', 'Updates verification fixture', 'github', 'hexu/{slug}', '', 'main');
+VALUES ('{project_id}', '{org_id}', '{slug}', 'Updates verification fixture', 'github', 'parcelot/{slug}', '', 'main');
 INSERT INTO repository_snapshots (id, org_id, project_id, provider, default_branch, commit_sha, tree_sha, entry_count, manifest_count, lockfile_count)
 VALUES ('{snapshot_id}', '{org_id}', '{project_id}', 'github', 'main', '{commit_sha}', '{tree_sha}', 1, 1, 0);
 INSERT INTO repository_file_entries (id, snapshot_id, path, entry_type, mode, size_bytes, blob_sha, ecosystem, file_kind, config_type)
@@ -168,7 +168,7 @@ INSERT INTO manifest_file_ingestions (org_id, snapshot_id, file_entry_id, reposi
 VALUES ('{org_id}', '{snapshot_id}', '{file_entry_id}', '{blob_id}', 'fetched', 1048576);
 """
 subprocess.run(
-    ["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
+    ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
     input=sql,
     text=True,
     check=True,
@@ -218,8 +218,8 @@ assert not work1.get("approved_plan_digest"), "plan work must omit approved_plan
 _, mat_headers, mat_bytes = call_raw("GET", f"/api/v1/update-worker/runs/{work1['update_run_id']}/materialize", worker_token, expected=(200,))
 norm_headers = {k.lower(): v for k, v in mat_headers.items()}
 assert norm_headers.get("content-type", "").startswith("application/x-tar"), f"unexpected content-type: {mat_headers}"
-assert norm_headers.get("x-hexu-materialization-files") == "1", f"unexpected file count: {mat_headers}"
-assert norm_headers.get("x-hexu-materialization-sha256") == hashlib.sha256(mat_bytes).hexdigest()
+assert norm_headers.get("x-parcelot-materialization-files") == "1", f"unexpected file count: {mat_headers}"
+assert norm_headers.get("x-parcelot-materialization-sha256") == hashlib.sha256(mat_bytes).hexdigest()
 with tarfile.open(fileobj=io.BytesIO(mat_bytes), mode="r:*") as tf:
     names = tf.getnames()
     assert names == ["package.json"], f"unexpected tar entries: {names}"
@@ -254,7 +254,7 @@ call(
     f"/api/v1/update-worker/runs/{work1['update_run_id']}/result",
     worker_token,
     {
-        "contract": "hexu.update.v1",
+        "contract": "parcelot.update.v1",
         "update_request_id": req1["id"],
         "update_run_id": work1["update_run_id"],
         "org_id": org_id,
@@ -265,7 +265,7 @@ call(
         "started_at": started,
         "finished_at": finished,
         "plan_digest": plan_digest,
-        "plan": {"schema": "hexu.update.plan.v1", "candidates": plan_candidates},
+        "plan": {"schema": "parcelot.update.plan.v1", "candidates": plan_candidates},
     },
 )
 _, detail1 = call("GET", f"/api/v1/update-requests/{req1['id']}", operator)
@@ -307,7 +307,7 @@ call(
     f"/api/v1/update-worker/runs/{work2['update_run_id']}/result",
     worker_token,
     {
-        "contract": "hexu.update.v1",
+        "contract": "parcelot.update.v1",
         "update_request_id": req1["id"],
         "update_run_id": work2["update_run_id"],
         "org_id": org_id,
@@ -320,7 +320,7 @@ call(
         "plan_digest": plan_digest,
         "pull_request": {
             "number": 42,
-            "url": f"https://github.com/hexu/{slug}/pull/42",
+            "url": f"https://github.com/parcelot/{slug}/pull/42",
             "head_sha": pr_head_sha,
             "branch": "renovate/lodash-4.x",
         },
@@ -342,7 +342,7 @@ call(
     f"/api/v1/update-worker/runs/{work_r2['update_run_id']}/result",
     worker_token,
     {
-        "contract": "hexu.update.v1",
+        "contract": "parcelot.update.v1",
         "update_request_id": req2_id,
         "update_run_id": work_r2["update_run_id"],
         "org_id": org_id,
@@ -353,7 +353,7 @@ call(
         "started_at": now_rfc3339(),
         "finished_at": now_rfc3339(),
         "plan_digest": plan_digest,
-        "plan": {"schema": "hexu.update.plan.v1", "candidates": plan_candidates},
+        "plan": {"schema": "parcelot.update.plan.v1", "candidates": plan_candidates},
     },
 )
 _, rejected = call("POST", f"/api/v1/update-requests/{req2_id}/reject", operator, {"note": "not now"})
@@ -411,7 +411,7 @@ call(
     f"/api/v1/update-worker/runs/{work_g['update_run_id']}/result",
     worker_token,
     {
-        "contract": "hexu.update.v1",
+        "contract": "parcelot.update.v1",
         "update_request_id": req_g["id"],
         "update_run_id": work_g["update_run_id"],
         "org_id": org_id,
@@ -422,7 +422,7 @@ call(
         "started_at": now_rfc3339(),
         "finished_at": now_rfc3339(),
         "plan_digest": plan_digest,
-        "plan": {"schema": "hexu.update.plan.v1", "candidates": plan_candidates},
+        "plan": {"schema": "parcelot.update.plan.v1", "candidates": plan_candidates},
     },
     expected=(409,),
 )
@@ -455,7 +455,7 @@ call(
     f"/api/v1/update-worker/runs/{work_g['update_run_id']}/result",
     worker_token,
     {
-        "contract": "hexu.update.v1",
+        "contract": "parcelot.update.v1",
         "update_request_id": req_g["id"],
         "update_run_id": work_g["update_run_id"],
         "org_id": org_id,
@@ -466,7 +466,7 @@ call(
         "started_at": now_rfc3339(),
         "finished_at": now_rfc3339(),
         "plan_digest": grouped_digest,
-        "plan": {"schema": "hexu.update.plan.v1", "candidates": grouped_candidates},
+        "plan": {"schema": "parcelot.update.plan.v1", "candidates": grouped_candidates},
     },
 )
 _, detail_g = call("GET", f"/api/v1/update-requests/{req_g['id']}", operator)
@@ -493,7 +493,7 @@ call(
     f"/api/v1/update-worker/runs/{work_g_apply['update_run_id']}/result",
     worker_token,
     {
-        "contract": "hexu.update.v1",
+        "contract": "parcelot.update.v1",
         "update_request_id": req_g["id"],
         "update_run_id": work_g_apply["update_run_id"],
         "org_id": org_id,
@@ -506,7 +506,7 @@ call(
         "plan_digest": grouped_digest,
         "pull_request": {
             "number": 43,
-            "url": f"https://github.com/hexu/{slug}/pull/43",
+            "url": f"https://github.com/parcelot/{slug}/pull/43",
             "head_sha": pr_head_sha,
             "branch": "renovate/npm-dependencies",
         },
@@ -557,7 +557,7 @@ assert sched["policy"].get("automerge") is False
 assert sched["policy"].get("minimumReleaseAge") == "7 days"
 
 subprocess.run(
-    ["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
+    ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
     input=f"UPDATE update_schedules SET next_run_at=now() - interval '1 second' WHERE id='{sched['id']}';\n",
     text=True,
     check=True,
@@ -609,10 +609,10 @@ assert sched_disabled["update_schedule"]["last_update_request_id"] == scheduled_
 _, grants_resp = call("GET", "/api/v1/credential-grants?limit=20", operator)
 assert isinstance(grants_resp.get("credential_grants"), list)
 
-# 13. End-to-end execution of external hexu-update-worker runtime (plan phase + mock Renovate binary)
-worker_bin = os.environ.get("HEXU_VERIFY_UPDATE_WORKER", "").strip()
+# 13. End-to-end execution of external parcelot-update-worker runtime (plan phase + mock Renovate binary)
+worker_bin = os.environ.get("PARCELOT_VERIFY_UPDATE_WORKER", "").strip()
 if worker_bin:
-    assert os.path.isfile(worker_bin), f"HEXU_VERIFY_UPDATE_WORKER not found: {worker_bin}"
+    assert os.path.isfile(worker_bin), f"PARCELOT_VERIFY_UPDATE_WORKER not found: {worker_bin}"
     _, queued_rt = call(
         "POST",
         f"/api/v1/projects/{project_id}/updates/plan",
@@ -636,8 +636,8 @@ if worker_bin:
                 "#!/usr/bin/env python3\n"
                 "import hashlib, json, os\n"
                 "assert 'RENOVATE_TOKEN' not in os.environ, 'plan phase must never pass RENOVATE_TOKEN'\n"
-                "leaked = [k for k in os.environ if k.startswith('HEXU_')]\n"
-                "assert not leaked, f'HEXU_* env leaked into Renovate child: {leaked}'\n"
+                "leaked = [k for k in os.environ if k.startswith('PARCELOT_')]\n"
+                "assert not leaked, f'PARCELOT_* env leaked into Renovate child: {leaked}'\n"
                 "assert os.path.isfile('package.json'), 'materialized package.json missing in cwd'\n"
                 f"assert hashlib.sha256(open('package.json', 'rb').read()).hexdigest() == '{manifest_sha}'\n"
                 "cfg = json.load(open(os.environ['RENOVATE_CONFIG_FILE']))\n"
@@ -674,17 +674,17 @@ if worker_bin:
 
         worker_env = {
             "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
-            "HEXU_UPDATE_WORKER_SERVER": BASE,
-            "HEXU_UPDATE_WORKER_TOKEN": worker_token,
-            "HEXU_UPDATE_WORKER_RENOVATE": mock_renovate,
-            "HEXU_UPDATE_WORKER_WORK_DIR": work_dir,
-            "HEXU_UPDATE_WORKER_ONCE": "1",
-            "HEXU_UPDATE_WORKER_ALLOW_APPLY": "false",
+            "PARCELOT_UPDATE_WORKER_SERVER": BASE,
+            "PARCELOT_UPDATE_WORKER_TOKEN": worker_token,
+            "PARCELOT_UPDATE_WORKER_RENOVATE": mock_renovate,
+            "PARCELOT_UPDATE_WORKER_WORK_DIR": work_dir,
+            "PARCELOT_UPDATE_WORKER_ONCE": "1",
+            "PARCELOT_UPDATE_WORKER_ALLOW_APPLY": "false",
         }
         completed = subprocess.run([worker_bin], env=worker_env, text=True, capture_output=True, timeout=30)
         if completed.returncode != 0:
             raise AssertionError(
-                f"hexu-update-worker failed (rc={completed.returncode}):\n"
+                f"parcelot-update-worker failed (rc={completed.returncode}):\n"
                 f"stdout:\n{completed.stdout}\nstderr:\n{completed.stderr}"
             )
         assert os.listdir(work_dir) == [], f"disposable worker dir not cleaned up: {os.listdir(work_dir)}"
@@ -718,7 +718,7 @@ api_sha256 = hashlib.sha256(api_bytes).hexdigest()
 
 mono_sql = f"""
 INSERT INTO projects (id, org_id, slug, name, provider, repo_full_name, repo_url, default_branch)
-VALUES ('{mono_project_id}', '{org_id}', '{mono_slug}', 'Monorepo fixture', 'github', 'hexu/{mono_slug}', '', 'main');
+VALUES ('{mono_project_id}', '{org_id}', '{mono_slug}', 'Monorepo fixture', 'github', 'parcelot/{mono_slug}', '', 'main');
 INSERT INTO repository_snapshots (id, org_id, project_id, provider, default_branch, commit_sha, tree_sha, entry_count, manifest_count, lockfile_count)
 VALUES ('{mono_snap_id}', '{org_id}', '{mono_project_id}', 'github', 'main', '{commit_sha}', '{tree_sha}', 2, 2, 0);
 INSERT INTO repository_file_entries (id, snapshot_id, path, entry_type, mode, size_bytes, blob_sha, ecosystem, file_kind, config_type) VALUES
@@ -732,7 +732,7 @@ INSERT INTO manifest_file_ingestions (org_id, snapshot_id, file_entry_id, reposi
 ('{org_id}', '{mono_snap_id}', '{api_entry_id}', '{api_blob_id}', 'fetched', 1048576);
 """
 subprocess.run(
-    ["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
+    ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
     input=mono_sql,
     text=True,
     check=True,
@@ -770,7 +770,7 @@ call(
     f"/api/v1/update-worker/runs/{work_s['update_run_id']}/result",
     worker_token,
     {
-        "contract": "hexu.update.v1",
+        "contract": "parcelot.update.v1",
         "update_request_id": scoped_q["update_request"]["id"],
         "update_run_id": work_s["update_run_id"],
         "org_id": org_id,

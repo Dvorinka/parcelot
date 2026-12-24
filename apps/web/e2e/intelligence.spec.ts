@@ -33,7 +33,7 @@ test.describe("intelligence page health", () => {
 				await login(page);
 				await page.setViewportSize({ width, height: width > 800 ? 900 : 844 });
 				await page.addInitScript((t) => {
-					localStorage.setItem("hexu-theme", t);
+					localStorage.setItem("parcelot-theme", t);
 				}, theme);
 				const errors = await attachErrorWatch(page);
 				await page.goto("/intelligence", { waitUntil: "networkidle" });
@@ -86,7 +86,7 @@ test.describe("intelligence getting-started state", () => {
 
 		const sourcesRes = await page.request.get("/api/v1/intelligence/sources");
 		const sourcesData = await sourcesRes.json();
-		// community-research is opt-in behind HEXU_INTEL_RESEARCH_URL, so a
+		// community-research is opt-in behind PARCELOT_INTEL_RESEARCH_URL, so a
 		// seeded row can exist on a server whose sync endpoint has no definition
 		// for it; pick a built-in idle feed instead.
 		const idleSource = (sourcesData.sources ?? []).find(

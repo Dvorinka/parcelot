@@ -19,7 +19,7 @@ import (
 func TestPortfolioFindingsEnvironmentParamsDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
 	_ = ctx
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	user := seedAuthOrgUser(t, st, ctx, password)
 
 	artStore, err := artifacts.Open(t.TempDir())

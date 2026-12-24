@@ -1,6 +1,6 @@
-# Isolated remediation agent worker (`parcelot-agent-worker`, `hexu.agent.v1`)
+# Isolated remediation agent worker (`parcelot-agent-worker`, `parcelot.agent.v1`)
 
-`cmd/hexu-agent-worker` executes pluggable coding/remediation agents outside `parcelot-api` behind two-phase human approval gates.
+`cmd/parcelot-agent-worker` executes pluggable coding/remediation agents outside `parcelot-api` behind two-phase human approval gates.
 
 ## Trust boundary
 
@@ -8,8 +8,8 @@
    - Claims queued tasks matching both worker `phases` and `providers` capabilities (`command`, `claude-code`, `codex`).
    - Materializes immutable repository snapshots (`GET /api/v1/agent-worker/runs/:id/materialize`) into a fresh mode-`0700` workspace (`defer os.RemoveAll`).
    - Strictly receives **zero repository or GitHub credentials**. Calling `/agent-worker/runs/:id/credentials` during `propose` returns `403 propose_credentials_forbidden`.
-   - Subprocesses run with `Setpgid: true` and an allowlisted environment stripping all `PARCELOT_*`/`HEXU_*` API/worker credentials.
-   - Returns structured `hexu.agent.proposal.v1` changes validated fail-closed for path bounds, target-path scoping, workflow/`.git` file protection, max file/diff byte bounds, and secret-prefix checks.
+   - Subprocesses run with `Setpgid: true` and an allowlisted environment stripping all `PARCELOT_*`/`PARCELOT_*` API/worker credentials.
+   - Returns structured `parcelot.agent.proposal.v1` changes validated fail-closed for path bounds, target-path scoping, workflow/`.git` file protection, max file/diff byte bounds, and secret-prefix checks.
 
 2. **Human approval gate**:
    - `POST /api/v1/agent-tasks/:id/approve` requires `admin` role AND `admin` API token scope (or interactive admin session).

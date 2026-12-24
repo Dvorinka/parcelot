@@ -201,7 +201,7 @@ func (r *Runner) ExecuteWork(ctx context.Context, work updatecontract.WorkEnvelo
 	if work.Phase == updatecontract.PhaseApply && !r.cfg.AllowApply {
 		return completeWith(updatecontract.ResultEnvelope{
 			Status: updatecontract.ResultFailed,
-			Errors: []updatecontract.UpdateError{boundedUpdateError("apply_disabled", fmt.Errorf("apply execution is disabled in worker configuration (HEXU_UPDATE_WORKER_ALLOW_APPLY=false)"), false, secrets...)},
+			Errors: []updatecontract.UpdateError{boundedUpdateError("apply_disabled", fmt.Errorf("apply execution is disabled in worker configuration (PARCELOT_UPDATE_WORKER_ALLOW_APPLY=false)"), false, secrets...)},
 		})
 	}
 
@@ -517,7 +517,7 @@ func (r *Runner) failureOrCancel(runCtx context.Context, cause *cancellationCaus
 }
 
 // buildSanitizedEnv constructs an explicit allowlisted environment for the Renovate
-// subprocess, stripping all parent HEXU_* credentials and worker configuration.
+// subprocess, stripping all parent PARCELOT_* credentials and worker configuration.
 func buildSanitizedEnv(workDir, cacheDir, tmpDir, configPath, renovateToken string) []string {
 	pathEnv := os.Getenv("PATH")
 	if strings.TrimSpace(pathEnv) == "" {

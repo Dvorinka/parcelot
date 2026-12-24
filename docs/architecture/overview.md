@@ -1,6 +1,6 @@
 # Parcelot architecture overview
 
-Status: build `2.0.0`, schema `0001`..`0059`.
+Status: build `2.0.0`, schema `0001`..`0060`.
 Parcelot is a modular monolith control plane with isolated execution at every
 untrusted boundary - no premature microservices, no scanner/updater/agent
 code inside `parcelot-api`.
@@ -9,13 +9,13 @@ code inside `parcelot-api`.
 
 | Binary | Role | Trust boundary |
 | --- | --- | --- |
-| `parcelot-api` (`cmd/hexu-api`) | HTTP API + embedded SPA, auth/OIDC SSO, provider connections, webhook ingestion, PostgreSQL job queue, orchestration, reports/SBOM rendering | Holds DB credentials and `PARCELOT_SECRET_KEY`. Executes trusted control-plane jobs only. |
-| `parcelot` (`cmd/hexu`) | Dual-mode CLI: standalone `ci scan` or connected `--upload` | Client-side only; uploads redacted evidence. |
-| `parcelot-scan-worker` (`cmd/hexu-scan-worker`) | Leased pinned-scanner runs (OSV-Scanner, Syft, Grype, Trivy) | No DB/provider credentials; per-pool `parcelot_scanworker_...` token. |
-| `parcelot-sandbox` (`cmd/hexu-sandbox`) | Isolation supervisor for the `bubblewrap` backend | Runs scanner processes under seccomp/cgroups. |
-| `parcelot-update-worker` (`cmd/hexu-update-worker`) | Renovate `hexu.update.v1` plan/apply (ADR 0002) | MIT worker code; `AllowApply=false` default; brokered PR credentials post-approval only. |
-| `parcelot-agent-worker` (`cmd/hexu-agent-worker`) | Isolated remediation agents (`hexu.agent.v1`) | Propose-first, zero credentials in propose phase. |
-| `parcelot-mcp` (`cmd/hexu-mcp`) | Stdio MCP server (52 tools) | Authenticated HTTP client only; never touches PostgreSQL or artifact bytes. |
+| `parcelot-api` (`cmd/parcelot-api`) | HTTP API + embedded SPA, auth/OIDC SSO, provider connections, webhook ingestion, PostgreSQL job queue, orchestration, reports/SBOM rendering | Holds DB credentials and `PARCELOT_SECRET_KEY`. Executes trusted control-plane jobs only. |
+| `parcelot` (`cmd/parcelot`) | Dual-mode CLI: standalone `ci scan` or connected `--upload` | Client-side only; uploads redacted evidence. |
+| `parcelot-scan-worker` (`cmd/parcelot-scan-worker`) | Leased pinned-scanner runs (OSV-Scanner, Syft, Grype, Trivy) | No DB/provider credentials; per-pool `parcelot_scanworker_...` token. |
+| `parcelot-sandbox` (`cmd/parcelot-sandbox`) | Isolation supervisor for the `bubblewrap` backend | Runs scanner processes under seccomp/cgroups. |
+| `parcelot-update-worker` (`cmd/parcelot-update-worker`) | Renovate `parcelot.update.v1` plan/apply (ADR 0002) | MIT worker code; `AllowApply=false` default; brokered PR credentials post-approval only. |
+| `parcelot-agent-worker` (`cmd/parcelot-agent-worker`) | Isolated remediation agents (`parcelot.agent.v1`) | Propose-first, zero credentials in propose phase. |
+| `parcelot-mcp` (`cmd/parcelot-mcp`) | Stdio MCP server (52 tools) | Authenticated HTTP client only; never touches PostgreSQL or artifact bytes. |
 
 PostgreSQL 16 is the system of record and the job queue
 (`FOR UPDATE SKIP LOCKED` + `LISTEN`/`NOTIFY` wakeup, lease fencing,
@@ -31,17 +31,17 @@ HA scheduler leadership via `control_plane_leases`).
   writers), GitHub App manifests/installations, OCI registry connections;
 - projects & inventory: content-addressed commit/tree snapshots, classified
   manifest/lockfile/config blobs, exact pushed-commit targeting;
-- dependency inventory: pure static parsers (`hexu-dependency-parser/5`,
+- dependency inventory: pure static parsers (`parcelot-dependency-parser/5`,
   `internal/deps`) into canonical Package URL rows with scope/exposure,
   parent-child graphs, bulk-`COPY` ingestion;
-- scans: `hexu.scan.v1` contract, capability/table-stakes worker registry,
+- scans: `parcelot.scan.v1` contract, capability/table-stakes worker registry,
   leased attempts/heartbeats/cancellation, immutable artifacts (local
   control-plane or S3 object-store), normalized findings/observations;
 - intelligence: customer-local mirrors (KEV, EPSS, OSV, GHSA, NVD,
   RustSec, Go vuln DB, OpenSSF malicious, PyPA, opt-in research) plus the
   streaming local OSV mirror (`0043`, `internal/osvmirror`), deterministic
   bidirectional matching, severity policy, org policy engine (`0046`);
-- updates & automation: `hexu.update.v1` approval-gated plans, schedules,
+- updates & automation: `parcelot.update.v1` approval-gated plans, schedules,
   portfolio campaigns, confidential-disclosure fix PRs/issues;
 - remediation: OpenVEX assessments, remediation plans + verification scans,
   bulk risk acceptances (dual-control), agent tasks;
@@ -72,14 +72,14 @@ push-driven inventory resolves the immutable pushed `after` commit.
 
 ## Scanner abstraction
 
-Engines are independent worker-side adapters behind `hexu.scan.v1`
+Engines are independent worker-side adapters behind `parcelot.scan.v1`
 (`internal/scancontract`): immutable targets, canonical input digests,
 artifact references, mandatory isolation/resource limits, credential
 modes, leases/heartbeats, cancellation, engine provenance, terminal
 envelopes. Pinned adapters: OSV-Scanner 2.3.1, Grype 0.122.1, Trivy
 0.76.2, Syft 1.57.2. Results preserve raw output plus normalized findings;
 secret/misconfiguration observations use the separate
-`hexu.scan.observations.v1` schema. Unimplemented scan types are planned
+`parcelot.scan.observations.v1` schema. Unimplemented scan types are planned
 capabilities, never pretend support. See
 [scanner-adapters.md](scanner-adapters.md) and
 [scan-worker.md](scan-worker.md).

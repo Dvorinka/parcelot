@@ -19,11 +19,11 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib import error, parse, request
 
-BASE = os.environ.get("HEXU_VERIFY_API_URL", "").rstrip("/")
-# The database the API under test uses (HEXU_DATABASE_URL); direct SQL must hit the same one.
-PSQL_DB = parse.urlparse(os.environ.get("HEXU_DATABASE_URL", "")).path.lstrip("/") or "hexu"
+BASE = os.environ.get("PARCELOT_VERIFY_API_URL", "").rstrip("/")
+# The database the API under test uses (PARCELOT_DATABASE_URL); direct SQL must hit the same one.
+PSQL_DB = parse.urlparse(os.environ.get("PARCELOT_DATABASE_URL", "")).path.lstrip("/") or "parcelot"
 if not BASE:
-    raise SystemExit("HEXU_VERIFY_API_URL is required")
+    raise SystemExit("PARCELOT_VERIFY_API_URL is required")
 
 received = []
 flaky_failures = {"left": 1}
@@ -64,7 +64,7 @@ class ThreadingSMTPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
 
 class MockSMTPHandler(socketserver.StreamRequestHandler):
     def handle(self):
-        self.wfile.write(b"220 hexu-verify-smtp ESMTP\r\n")
+        self.wfile.write(b"220 parcelot-verify-smtp ESMTP\r\n")
         self.wfile.flush()
         rcpts = []
         while True:
@@ -74,7 +74,7 @@ class MockSMTPHandler(socketserver.StreamRequestHandler):
             line = raw.decode("utf-8", errors="replace").rstrip("\r\n")
             upper = line.upper()
             if upper.startswith("EHLO") or upper.startswith("HELO"):
-                self.wfile.write(b"250-hexu-verify-smtp\r\n250-AUTH PLAIN\r\n250 SIZE 10485760\r\n")
+                self.wfile.write(b"250-parcelot-verify-smtp\r\n250-AUTH PLAIN\r\n250 SIZE 10485760\r\n")
             elif upper.startswith("AUTH "):
                 self.wfile.write(b"235 2.7.0 Authentication successful\r\n")
             elif upper.startswith("MAIL FROM:"):
@@ -139,7 +139,7 @@ def call(method, path, token=None, json_body=None, expected=(200,)):
 
 
 def psql(sql):
-    subprocess.run(["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
+    subprocess.run(["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
                    input=sql, text=True, check=True, stdout=subprocess.DEVNULL)
 
 
@@ -154,8 +154,8 @@ def wait_for(description, predicate, timeout=40):
 
 
 _, token_body = call("POST", "/api/v1/auth/token", json_body={
-    "email": os.environ.get("HEXU_BOOTSTRAP_EMAIL", "admin@hexu.local"),
-    "password": os.environ.get("HEXU_BOOTSTRAP_PASSWORD", "hexu-admin-password"),
+    "email": os.environ.get("PARCELOT_BOOTSTRAP_EMAIL", "admin@parcelot.local"),
+    "password": os.environ.get("PARCELOT_BOOTSTRAP_PASSWORD", "parcelot-admin-password"),
     "name": "notification-verify",
 }, expected=(201,))
 operator = token_body["token"]
@@ -167,12 +167,12 @@ destination_ids = []
 
 
 def cleanup():
-    if os.environ.get("HEXU_VERIFY_KEEP_FIXTURE"):
+    if os.environ.get("PARCELOT_VERIFY_KEEP_FIXTURE"):
         return
     statements = [f"DELETE FROM projects WHERE id='{project_id}';",
                   f"DELETE FROM api_tokens WHERE id='{token_body['record']['id']}';",
                   f"DELETE FROM notification_destinations WHERE org_id='{org_id}' AND name LIKE 'verify-%-{suffix}';"]
-    subprocess.run(["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-q"],
+    subprocess.run(["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-q"],
                    input="\n".join(statements) + "\n", text=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -198,7 +198,7 @@ assert "signing_secret" not in listed and "url" not in listed and "/flaky" not i
 
 # The endpoint is sealed at rest: the url column holds only scheme and host.
 stored = subprocess.run(
-    ["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-Atc",
+    ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-Atc",
      f"SELECT url, url_ciphertext IS NOT NULL FROM notification_destinations WHERE id='{flaky['id']}'"],
     check=True, capture_output=True, text=True).stdout.strip()
 assert stored.endswith("/...|t") and "/flaky" not in stored, stored
@@ -220,11 +220,11 @@ assert len(hits) == 2, len(hits)
 final = hits[-1]
 headers = {k.lower(): v for k, v in final["headers"].items()}
 digest = hashlib.sha256(final["body"]).hexdigest()
-assert headers["x-hexu-body-sha256"] == digest
-message = f"v1\n{headers['x-hexu-timestamp']}\n{digest}\n".encode() + final["body"]
+assert headers["x-parcelot-body-sha256"] == digest
+message = f"v1\n{headers['x-parcelot-timestamp']}\n{digest}\n".encode() + final["body"]
 expected_sig = "v1=" + hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
-assert hmac.compare_digest(headers["x-hexu-signature"], expected_sig), "signature mismatch"
-assert headers["x-hexu-event"] == "notification.test"
+assert hmac.compare_digest(headers["x-parcelot-signature"], expected_sig), "signature mismatch"
+assert headers["x-parcelot-event"] == "notification.test"
 
 # Permanent failure (4xx) is not retried.
 _, rejecting = call("POST", "/api/v1/notifications/destinations", operator,
@@ -254,7 +254,7 @@ request_id = str(uuid.uuid4())
 slug = "notify-verify-" + suffix
 psql(f"""
 INSERT INTO projects (id, org_id, slug, name, provider, repo_full_name)
-VALUES ('{project_id}', '{org_id}', '{slug}', 'Notification verification', 'github', 'hexu/{slug}');
+VALUES ('{project_id}', '{org_id}', '{slug}', 'Notification verification', 'github', 'parcelot/{slug}');
 INSERT INTO scan_requests (id, org_id, project_id, scan_type, status, target, engine, isolation, input_digest, idempotency_key, priority, timeout_seconds)
 VALUES ('{request_id}', '{org_id}', '{project_id}', 'dependency-vulnerabilities', 'running', '{{}}', '{{}}', '{{}}',
  '{hashlib.sha256(request_id.encode()).hexdigest()}', 'notify-verify-{suffix}', 100, 300);
@@ -271,7 +271,7 @@ def fanout():
 event = wait_for("scan-failure fan-out delivery", fanout)
 assert event["event_type"] == "scan.failed" and event["severity"] == "error" and event["rule_id"] == rule["rule"]["id"], event
 payload = json.loads(event["payload"]) if isinstance(event["payload"], str) else event["payload"]
-assert payload["scan"]["repo_full_name"] == f"hexu/{slug}" and payload["specversion"] == "hexu.notification.v1", payload
+assert payload["scan"]["repo_full_name"] == f"parcelot/{slug}" and payload["specversion"] == "parcelot.notification.v1", payload
 
 # A succeeded scan is below the rule's severity floor and must not notify.
 second_request = str(uuid.uuid4())
@@ -282,7 +282,7 @@ VALUES ('{second_request}', '{org_id}', '{project_id}', 'dependency-vulnerabilit
 UPDATE scan_requests SET status='succeeded', updated_at=now() WHERE id='{second_request}';
 """)
 wait_for("success event job to be processed", lambda: subprocess.run(
-    ["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-Atc",
+    ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-Atc",
      f"SELECT 1 FROM jobs WHERE type='notification.scan_event' AND payload->>'scan_request_id'='{second_request}' AND status='succeeded'"],
     capture_output=True, text=True).stdout.strip() == "1")
 _, after = call("GET", f"/api/v1/notifications/deliveries?destination_id={flaky['id']}", operator)
@@ -290,8 +290,8 @@ assert not [d for d in after["deliveries"] if d["scan_request_id"] == second_req
 
 # Email notification policy + retry (451 -> 250) + permanent failure (550) + secret redaction.
 for bad_email in (
-    {"host": "smtp.example.com", "port": 25, "tls_mode": "none", "from": "hexu@example.com", "to": ["sec@example.com"]},
-    {"host": "169.254.169.254", "port": 587, "tls_mode": "starttls", "from": "hexu@example.com", "to": ["sec@example.com"]},
+    {"host": "smtp.example.com", "port": 25, "tls_mode": "none", "from": "parcelot@example.com", "to": ["sec@example.com"]},
+    {"host": "169.254.169.254", "port": 587, "tls_mode": "starttls", "from": "parcelot@example.com", "to": ["sec@example.com"]},
 ):
     call("POST", "/api/v1/notifications/destinations", operator,
          json_body={"name": f"verify-email-bad-{suffix}", "payload_mode": "email", "email": bad_email}, expected=(400,))
@@ -305,7 +305,7 @@ _, email_ok = call("POST", "/api/v1/notifications/destinations", operator, json_
         "tls_mode": "none",
         "username": "relayuser",
         "password": "secret-smtp-password",
-        "from": "hexu@localhost.local",
+        "from": "parcelot@localhost.local",
         "to": ["retry@example.test"],
     },
 }, expected=(201,))
@@ -316,7 +316,7 @@ assert email_ok_dest["url_display"] == f"smtp+none://127.0.0.1:{SMTP_PORT} -> re
 assert "secret-smtp-password" not in json.dumps(email_ok), email_ok
 
 email_stored = subprocess.run(
-    ["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-Atc",
+    ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-Atc",
      f"SELECT url, url_ciphertext IS NOT NULL, signing_secret_ciphertext IS NULL FROM notification_destinations WHERE id='{email_ok_dest['id']}'"],
     check=True, capture_output=True, text=True).stdout.strip()
 assert email_stored.endswith("|t|t") and "secret-smtp-password" not in email_stored, email_stored
@@ -335,12 +335,12 @@ assert email_done["status"] == "succeeded" and email_done["attempts"] == 2 and e
 with lock:
     assert len(smtp_received) == 1, smtp_received
     msg_raw = smtp_received[0]["raw"]
-assert "Subject: [Parcelot]" in msg_raw and "X-Hexu-Event: notification.test" in msg_raw, msg_raw
+assert "Subject: [Parcelot]" in msg_raw and "X-Parcelot-Event: notification.test" in msg_raw, msg_raw
 
 _, email_rej = call("POST", "/api/v1/notifications/destinations", operator, json_body={
     "name": f"verify-email-reject-{suffix}",
     "payload_mode": "email",
-    "email": {"host": "127.0.0.1", "port": SMTP_PORT, "tls_mode": "none", "from": "hexu@localhost.local", "to": ["reject@example.test"]},
+    "email": {"host": "127.0.0.1", "port": SMTP_PORT, "tls_mode": "none", "from": "parcelot@localhost.local", "to": ["reject@example.test"]},
 }, expected=(201,))
 email_rej_id = email_rej["destination"]["id"]
 destination_ids.append(email_rej_id)

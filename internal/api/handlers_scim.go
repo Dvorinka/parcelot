@@ -23,14 +23,13 @@ const (
 	scimGroupSchema = "urn:ietf:params:scim:schemas:core:2.0:Group"
 	scimListSchema  = "urn:ietf:params:scim:api:messages:2.0:ListResponse"
 	scimErrSchema   = "urn:ietf:params:scim:api:messages:2.0:Error"
-	ctxSCIMOrg      = "hexu.scim_org_id"
+	ctxSCIMOrg      = "parcelot.scim_org_id"
 
-	scimTokenPrefix       = "parcelot_scim_"
-	legacyScimTokenPrefix = "hexu_scim_"
+	scimTokenPrefix = "parcelot_scim_"
 )
 
 func hasSCIMTokenPrefix(token string) bool {
-	return strings.HasPrefix(token, scimTokenPrefix) || strings.HasPrefix(token, legacyScimTokenPrefix)
+	return strings.HasPrefix(token, scimTokenPrefix)
 }
 
 // --- Bearer middleware ---
@@ -238,7 +237,7 @@ func (s *Server) scimServiceProviderConfig(c *gin.Context) {
 		"sort":             map[string]any{"supported": false},
 		"etag":             map[string]any{"supported": false},
 		"authenticationSchemes": []any{
-			map[string]any{"type": "oauthbearertoken", "name": "OAuth Bearer Token", "description": "Parcelot SCIM token (parcelot_scim_..., legacy hexu_scim_... accepted)"},
+			map[string]any{"type": "oauthbearertoken", "name": "OAuth Bearer Token", "description": "Parcelot SCIM token (parcelot_scim_...)"},
 		},
 		"meta": map[string]any{"resourceType": "ServiceProviderConfig", "location": "/ServiceProviderConfig"},
 	})

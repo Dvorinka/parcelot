@@ -7,7 +7,7 @@ archived in [roadmap-v1.0.md](../archive/roadmap-v1.0.md).
 
 ## Where the project stands (audited 2026-12-24)
 
-Build `2.0.0`, schema `0001`..`0059`, 7 binaries, 52 MCP tools. Go unit tests,
+Build `2.0.0`, schema `0001`..`0060`, 7 binaries, 52 MCP tools. Go unit tests,
 the PostgreSQL suites (`store`, `api`, `jobs`), typecheck, lint, format and build
 pass. OpenAPI and the Go routes match.
 
@@ -56,9 +56,9 @@ There are no frontend tests, which is how a crashing main page shipped.
 ### T-02 A failed lockfile must not pass as clean
 `ci scan` only prints a warning when a lockfile cannot be parsed.
 - Record skipped or failed files as structured coverage in the
-  `hexu.ciscan.v1` report (additive field) and in the upload payload.
+  `parcelot.ciscan.v1` report (additive field) and in the upload payload.
 - Exit non-zero when a lockfile fails to parse, unless
-  `allow_incomplete: true` is set in `.parcelot.yml` (or legacy `.hexu.yml`).
+  `allow_incomplete: true` is set in `.parcelot.yml`.
 - Show "Incomplete scan: N files could not be read" on scan detail, project
   detail and the board (`not scanned`/`clean` gains `incomplete`).
 - Files: `internal/ciscan/`, `internal/api/handlers_ci_ingest.go`, a new
@@ -258,86 +258,33 @@ integrated branch.
 - **Done when:** the parser-corpus workflow is green on the final branch commit
   and the run is recorded in the ledger.
 
-### T-34 Parcelot rebrand and compatibility identifiers
-Finish the rebrand across code, CLI/MCP metadata, UI copy, scripts and release
-artifacts while keeping existing deployments working through one major version.
-- Prefer `PARCELOT_*` environment variables with `HEXU_*` fallback; emit
-  `parcelot_*` API/worker/SCIM tokens while accepting legacy `hexu_*`; read
-  `.parcelot.yml` before `.hexu.yml`; accept `@parcelot` GitHub commands with
-  legacy `@hexu`.
-- **Done when:** user-facing text and new identifiers say Parcelot, legacy
-  identifiers in the compatibility matrix still work, and affected tests pass.
+### T-34 Complete Parcelot identity
+Replace every remaining code, deployment and documentation identifier with the
+Parcelot name and remove the earlier compatibility aliases.
+- `PARCELOT_*` environment variables, `parcelot_*` API/worker/SCIM tokens,
+  `parcelot_device_*` device codes, `.parcelot.yml`, `@parcelot` automation
+  commands, Parcelot headers/metrics/contracts/branch names and Parcelot paths.
+- **Done when:** runtime code no longer accepts earlier brand aliases and tests pass.
 
-### T-35 Documentation and deployment rebrand sweep
-Bring README, AGENTS.md, all non-archive docs, OpenAPI descriptions, Compose,
-Helm and Dockerfiles onto the Parcelot name and `2.0.0` version.
-- Document every intentionally preserved compatibility identifier in R-01 and
-  keep deployment env vars/version sources consistent with `scripts/check-version`.
-- **Done when:** docs/deployment grep is clean outside intentional exceptions,
-  and `./scripts/verify` passes.
+### T-35 Documentation and deployment identity sweep
+Bring README, AGENTS.md, all docs, OpenAPI descriptions, Compose, Helm,
+systemd and Dockerfiles onto the Parcelot name and `2.0.0` version.
+- Remove the compatibility matrix and legacy notes; document only Parcelot
+  identifiers and the immutable migration-history exception.
+- **Done when:** docs/deployment grep shows no earlier brand outside historical
+  migration SQL, and `./scripts/verify` passes.
 
 ---
 
 ## Needs the owner
 
 ### R-01 Rename the technical identifiers
-**Owner go-ahead given 2026-12-24.** Done on `refresh/parcelot`: GitHub
-repository renamed to `Dvorinka/parcelot`, Go module path
-`github.com/dvorinka/parcelot`, `just backend-build` ships `bin/parcelot*` and
-keeps `bin/hexu*` symlinks for one major version, and the UI/docs say Parcelot.
-
-**T-34 progress (this branch):** `PARCELOT_*` environment variables are now read
-first with `HEXU_*` fallback across `internal/config`, all worker configs, the
-CLI, and the MCP server. New API tokens use `parcelot_`, new worker tokens use
-`parcelot_scanworker_` / `parcelot_updateworker_` / `parcelot_agentworker_`, and
-new SCIM tokens use `parcelot_scim_`; all legacy `hexu_*` prefixes remain
-accepted on the wire. `.parcelot.yml` is now the preferred CI config file with
-`.hexu.yml` as fallback. User-facing docs, README, `.env.example`, and web UI
-strings say Parcelot.
-
-**T-35 progress (this branch):** README, AGENTS.md, CONTRIBUTING.md, all
-non-archive docs, OpenAPI descriptions, UI copy, Compose, Helm templates/values
-and Dockerfiles now say Parcelot and carry build `2.0.0`; compatibility notes
-and fallbacks are documented throughout.
-
-**Intentional compatibility exceptions (do not rename):**
-- Stored contract ids (`hexu.*.v1`): `hexu.update.v1`, `hexu.agent.v1`,
-  `hexu.ciscan.v1`, `hexu.scan.observations.v1`, `hexu.report.project.v1`, etc.
-- Rule ids (`HEXU-*`) and parser contract `hexu-dependency-parser/5`
-- Applied migrations (`0001`..`0059`)
-- `cmd/hexu*` directory names
-- Database identifiers (database name `hexu`, user, table/column names)
-- HTTP headers (`X-HEXU-Artifact-SHA256`, `X-Hexu-*` request/response headers)
-  and S3 object metadata keys (`X-Amz-Meta-Hexu-Sha256`, `X-Amz-Meta-Hexu-Kind`)
-- Cookie names (`hexu_session`, `hexu_saml_state`, `hexu_scim_*`)
-- Legacy token prefixes (`hexu_*`, `hexu_scanworker_*`, `hexu_updateworker_*`,
-  `hexu_agentworker_*`, `hexu_scim_*`) and the `hxd_` device-code prefix
-- Gin context keys (`hexu.user`, `hexu.agent_worker`, etc.)
-- MCP tool names (`hexu_*`) - old callers must keep working
-- localStorage keys (`hexu-theme`, `hexu-rail`, `hexu-onboarding-dismissed`)
-- Default dev credentials and org (`admin@hexu.local`, `hexu-admin-password`, org `hexu`)
-- Helm chart directory/template helpers `deployments/helm/hexu/` and
-  Compose container, volume, network and service names
-- Prometheus metric names (`hexu_*`), the `hexu_jobs` `LISTEN`/`NOTIFY`
-  channel, `hexu_event` fields, `hexu.notification.v1` payload contracts and
-  SIEM syslog app name `hexu-audit`
-- GitHub automation branch prefixes `hexu/security/` and `hexu/deps/`,
-  `hexu/security-scan` commit-status contexts, and `<!-- hexu:pr-key:... -->`
-  / `<!-- hexu:issue-key:... -->` markers (existing branches/PRs keep working)
-- CLI/MCP config and cache paths (`~/.config/hexu*`, `~/.cache/hexu*`)
-- GitHub workflow/check names (`hexu-scan.yml`, `hexu-scan`), the `hexu-ci`
-  scan-engine identifier recorded in CI reports, and SBOM metadata properties
-  (`hexu:*`), deterministic serial namespaces and `hexu-scan-*` filenames
-
-Still open (compatibility window): production migration with backup/rollback,
-MCP tool name aliases, Helm chart rename. In separate PRs:
-1. Module path and repository name (GitHub redirects the old one). **Done.**
-2. Binaries: ship `parcelot*`, keep `hexu*` symlinks for one major version. **Done.**
-3. Environment: read `PARCELOT_X`, fall back to `HEXU_X`. **Done (T-34).**
-4. New tokens use the new prefix; old prefixes stay valid until they expire. **Done (T-34).**
-5. Never rename stored contract ids, rule ids or applied migrations: accept old,
-   write new, only on the next major contract version. **Standing rule.**
-6. Migrate production with a backup and the rollback in the runbook. **Open.**
+**Done.** The repository, Go module, source directories, binaries, containers,
+Helm chart, systemd units, environment variables, tokens, cookies, headers,
+metrics, storage names, contracts, rule ids, UI and docs all use Parcelot names.
+The earlier brand is retired from runtime behavior and documentation; only
+immutable historical migration SQL and old git history retain it. Migration
+`0060` updates existing database defaults and stored contract identifiers.
 
 ### R-02 Agent apply in production
 Needs an agent CLI and its credentials in the production worker. Until then

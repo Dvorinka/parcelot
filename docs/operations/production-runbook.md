@@ -1,16 +1,16 @@
 # Parcelot Production Operations Runbook
 
-Date: 2026-12-15. Authoritative operational guide for running Parcelot in production. Schema `0001`..`0059` (59 migrations); see also [workers.md](workers.md), [enterprise.md](enterprise.md), and [performance.md](performance.md).
+Date: 2026-12-15. Authoritative operational guide for running Parcelot in production. Schema `0001`..`0060` (59 migrations); see also [workers.md](workers.md), [enterprise.md](enterprise.md), and [performance.md](performance.md).
 
 ## 1. Deployment topology
 
 Parcelot separates control-plane state from untrusted parser, scanner, and update execution:
 
-1. **`parcelot-api`** (`cmd/hexu-api`): stateless Go/Gin HTTP service + embedded static SPA (`apps/web/dist`) + lease-fenced internal control-plane job runner (GitHub sync, repository tree inventory, scheduled/push scan enqueueing, notification delivery). Multiple `parcelot-api` replicas coordinate singleton pollers and stale-lease cleanup through PostgreSQL `control_plane_leases` while executing queued jobs concurrently across replicas (`PARCELOT_INSTANCE_ID`, `PARCELOT_REGION`, `PARCELOT_JOB_CONCURRENCY`, `PARCELOT_JOB_LEASE_TTL`, `PARCELOT_SCHEDULER_LEASE_TTL`, `PARCELOT_WORKER_STALE_AFTER`). Holds database credentials, GitHub App keys, and `PARCELOT_SECRET_KEY`.
+1. **`parcelot-api`** (`cmd/parcelot-api`): stateless Go/Gin HTTP service + embedded static SPA (`apps/web/dist`) + lease-fenced internal control-plane job runner (GitHub sync, repository tree inventory, scheduled/push scan enqueueing, notification delivery). Multiple `parcelot-api` replicas coordinate singleton pollers and stale-lease cleanup through PostgreSQL `control_plane_leases` while executing queued jobs concurrently across replicas (`PARCELOT_INSTANCE_ID`, `PARCELOT_REGION`, `PARCELOT_JOB_CONCURRENCY`, `PARCELOT_JOB_LEASE_TTL`, `PARCELOT_SCHEDULER_LEASE_TTL`, `PARCELOT_WORKER_STALE_AFTER`). Holds database credentials, GitHub App keys, and `PARCELOT_SECRET_KEY`.
 2. **PostgreSQL 16**: sole durable system of record (users, orgs, installations, immutable snapshots/blobs, dependency occurrences, scan requests/runs/findings/evidence, intelligence mirrors, OpenVEX assessments, update requests/runs, control-plane leases, audit events).
-3. **Isolated scan workers** (`cmd/hexu-scan-worker` + `cmd/hexu-sandbox`): execute only inside isolated containers/hosts, pull work over HTTPS (`Authorization: Bearer parcelot_scanworker_...`) matched by `pool` (`worker_pool`) up to `PARCELOT_SCAN_WORKER_CONCURRENCY` (1–16 slots per worker, registered `max_concurrency`), run pinned `osv-scanner` (`2.3.1`), `grype` (`0.122.1`), `trivy` (`0.76.2`), and `syft` (`1.57.2`), hold **zero PostgreSQL or GitHub credentials**.
-4. **Isolated update & remediation agent workers (`hexu.update.v1` / ADR 0002 & `hexu.agent.v1`)**: operator-deployed external runtimes (`cmd/hexu-update-worker` + opt-in `deployments/update-worker.Dockerfile` / `deployments/docker-compose.update-worker.yml` wrapping `renovate/renovate:39.0.0`, plus `cmd/hexu-agent-worker` supporting `command`/`claude-code`/`codex` adapters) pulling leases via `/api/v1/update-worker/*` (`Authorization: Bearer parcelot_updateworker_...`) and `/api/v1/agent-worker/*` (`Authorization: Bearer parcelot_agentworker_...`). `plan`/`propose` run credential-free (`ALLOW_APPLY=false` by default); `apply` runs only after operator approval of the exact immutable digest with `automerge: false` and repository hooks disabled.
-5. **MCP server (`cmd/hexu-mcp`)**: optional local/operator stdio client authenticating exclusively over HTTP API tokens (never direct PostgreSQL access; **52 tools: 45 read-only by default plus 7 opt-in write tools** gated on `PARCELOT_MCP_ENABLE_WRITE=true` and server-side scopes, never `/approve`). Full reference: [docs/integrations/mcp.md](../integrations/mcp.md).
+3. **Isolated scan workers** (`cmd/parcelot-scan-worker` + `cmd/parcelot-sandbox`): execute only inside isolated containers/hosts, pull work over HTTPS (`Authorization: Bearer parcelot_scanworker_...`) matched by `pool` (`worker_pool`) up to `PARCELOT_SCAN_WORKER_CONCURRENCY` (1–16 slots per worker, registered `max_concurrency`), run pinned `osv-scanner` (`2.3.1`), `grype` (`0.122.1`), `trivy` (`0.76.2`), and `syft` (`1.57.2`), hold **zero PostgreSQL or GitHub credentials**.
+4. **Isolated update & remediation agent workers (`parcelot.update.v1` / ADR 0002 & `parcelot.agent.v1`)**: operator-deployed external runtimes (`cmd/parcelot-update-worker` + opt-in `deployments/update-worker.Dockerfile` / `deployments/docker-compose.update-worker.yml` wrapping `renovate/renovate:39.0.0`, plus `cmd/parcelot-agent-worker` supporting `command`/`claude-code`/`codex` adapters) pulling leases via `/api/v1/update-worker/*` (`Authorization: Bearer parcelot_updateworker_...`) and `/api/v1/agent-worker/*` (`Authorization: Bearer parcelot_agentworker_...`). `plan`/`propose` run credential-free (`ALLOW_APPLY=false` by default); `apply` runs only after operator approval of the exact immutable digest with `automerge: false` and repository hooks disabled.
+5. **MCP server (`cmd/parcelot-mcp`)**: optional local/operator stdio client authenticating exclusively over HTTP API tokens (never direct PostgreSQL access; **52 tools: 45 read-only by default plus 7 opt-in write tools** gated on `PARCELOT_MCP_ENABLE_WRITE=true` and server-side scopes, never `/approve`). Full reference: [docs/integrations/mcp.md](../integrations/mcp.md).
 
 Deployment shapes: production Compose overlay
 (`deployments/docker-compose.yml` + `deployments/docker-compose.prod.yml`):
@@ -20,17 +20,17 @@ the production overlay pulls the published GHCR release images
 removes local builds; workers are behind the per-worker profiles
 `scan-worker`/`update-worker`/`agent-worker` - there is no single `workers`
 profile. Systemd fleet
-(`deployments/systemd/hexu-{api,scan-worker,update-worker,agent-worker}.service`
-with `/etc/hexu/*.env` environment files, `User=hexu`, `ProtectSystem=strict`,
-`ReadWritePaths=/var/lib/hexu/work`), or the production Helm chart
-(`deployments/helm/hexu/`, chart `2.0.0`, app `2.0.0`: API deployment + service
+(`deployments/systemd/parcelot-{api,scan-worker,update-worker,agent-worker}.service`
+with `/etc/parcelot/*.env` environment files, `User=parcelot`, `ProtectSystem=strict`,
+`ReadWritePaths=/var/lib/parcelot/work`), or the production Helm chart
+(`deployments/helm/parcelot/`, chart `2.0.0`, app `2.0.0`: API deployment + service
 + ingress/HPA/PDB/NetworkPolicy, configmap/secret, and scan/update/agent
 worker deployments), which defaults to the same GHCR images:
 
 ```sh
-helm upgrade --install parcelot deployments/helm/hexu \
+helm upgrade --install parcelot deployments/helm/parcelot \
   --namespace parcelot --create-namespace \
-  -f deployments/helm/hexu/values.yaml
+  -f deployments/helm/parcelot/values.yaml
 ```
 
 `helm install` and the production Compose overlay work without a local source
@@ -52,7 +52,7 @@ engines inside the bundle source. Binary prerequisites per worker host are in
 - Linux kernel with unprivileged user namespaces enabled (`sysctl kernel.unprivileged_userns_clone=1` where applicable, AppArmor profile allowing `bwrap` if restricted on Ubuntu 24.04+/26.04+).
 - `bwrap` installed in `PATH` and `parcelot-sandbox` co-located alongside `parcelot-scan-worker` (or explicit `-sandbox-bin`).
 - Pinned scanner binaries installed outside `/work`: `osv-scanner` (`2.3.1`) and `syft` (`1.57.2`).
-- Sandbox guarantees enforced per invocation (`internal/scanworker` + `cmd/hexu-sandbox`):
+- Sandbox guarantees enforced per invocation (`internal/scanworker` + `cmd/parcelot-sandbox`):
   - Pure-Go cBPF seccomp filter (`EPERM` on `io_uring_setup`, `keyctl`, `ptrace`; architecture/x32 enforcement).
   - `--cap-drop ALL` (`CapBnd=0`), `no_new_privileges: true`.
   - Read-only `/work/input` manifest staging, bounded `noexec` tmpfs `/work` disk quota, minimal filesystem without host `/tmp`, and cgroup `MemoryMax`/`TasksMax`/`CPUQuota` bounds.
@@ -87,9 +87,9 @@ pg_dump \
 Restore into a clean target database before restarting `parcelot-api` (so embedded `goose` reconciles any newer binary migrations cleanly):
 
 ```bash
-createdb -h "$PGHOST" -U hexu hexu_restore
+createdb -h "$PGHOST" -U parcelot parcelot_restore
 pg_restore \
-  --dbname="postgres://hexu:${PGPASSWORD}@${PGHOST}:5432/hexu_restore?sslmode=require" \
+  --dbname="postgres://parcelot:${PGPASSWORD}@${PGHOST}:5432/parcelot_restore?sslmode=require" \
   --clean \
   --if-exists \
   --no-owner \
@@ -112,7 +112,7 @@ Also back up external `PARCELOT_ARTIFACT_DIR` storage (when using local `control
 ## 4. Secret & credential rotation
 
 1. **Application encryption key (`PARCELOT_SECRET_KEY`)**: encrypts stored GitHub App private keys and OAuth/integration secrets via AES-256-GCM (`internal/secrets`). Rotate carefully during maintenance windows after re-encrypting stored `github_connections` secrets or re-connecting installations.
-2. **Operator/CI API tokens (`parcelot_...`)**: create replacement tokens in `/settings` (scoped `read`, `write`, or `admin`), deploy updated CI/`parcelot-mcp` configs, then revoke legacy tokens (`DELETE /api/v1/auth/tokens/:id`).
+2. **Operator/CI API tokens (`parcelot_...`)**: create replacement tokens in `/settings` (scoped `read`, `write`, or `admin`), deploy updated CI/`parcelot-mcp` configs, then revoke superseded tokens (`DELETE /api/v1/auth/tokens/:id`).
 3. **Scan & update worker tokens (`parcelot_scanworker_...`, `parcelot_updateworker_...`)**: register a new named worker, roll the worker fleet configuration, verify heartbeats online, then disable the retiring worker (`POST /api/v1/scan-workers/:id/disable` or `POST /api/v1/update-workers/:id/disable`).
 4. **GitHub App webhook secret & private key**: rotate in GitHub App settings and update `PARCELOT_GITHUB_WEBHOOK_SECRET` / installation secrets synchronously so HMAC-SHA256 webhook verification does not drop events.
 5. **Notification signing secrets**: webhook/Slack destinations support per-destination signing secret rotation from `/notifications` without downtime.
@@ -131,7 +131,7 @@ Also back up external `PARCELOT_ARTIFACT_DIR` storage (when using local `control
   - Watch for recurring failures or exhausted retry attempts (`status = failed`) on `github.sync`, `repository.inventory`, `project.scan.schedule`, `project.scan.push`, and `notification.deliver`.
   - Inspect terminal failure messages in `/jobs`; transient GitHub rate limits or unreachable endpoints retry automatically up to bounded `max_attempts`.
 - **Scan & update worker leases & HA rolling upgrades (`/jobs`, `/scans`, `/updates`)**:
-  - Control-plane HA replicas coordinate via `PARCELOT_INSTANCE_ID`, `PARCELOT_REGION` (optional lowercase slug), `PARCELOT_JOB_CONCURRENCY` (1–32), `PARCELOT_JOB_LEASE_TTL` (10s–30m, default 2m), `PARCELOT_SCHEDULER_LEASE_TTL` (3s–5m, default 15s), and `PARCELOT_WORKER_STALE_AFTER` (15s–30m, default 90s). Active scheduler leadership, per-pool capacity (`hexu_worker_pool_capacity`), active runs (`hexu_worker_pool_active_runs`), queued demand (`hexu_worker_pool_queued_scans`), and `hexu_scheduler_is_leader` are exposed via `GET /api/v1/fleet/status`, `GET /api/v1/observability/status`, `/metrics`, and `/jobs`.
+  - Control-plane HA replicas coordinate via `PARCELOT_INSTANCE_ID`, `PARCELOT_REGION` (optional lowercase slug), `PARCELOT_JOB_CONCURRENCY` (1–32), `PARCELOT_JOB_LEASE_TTL` (10s–30m, default 2m), `PARCELOT_SCHEDULER_LEASE_TTL` (3s–5m, default 15s), and `PARCELOT_WORKER_STALE_AFTER` (15s–30m, default 90s). Active scheduler leadership, per-pool capacity (`parcelot_worker_pool_capacity`), active runs (`parcelot_worker_pool_active_runs`), queued demand (`parcelot_worker_pool_queued_scans`), and `parcelot_scheduler_is_leader` are exposed via `GET /api/v1/fleet/status`, `GET /api/v1/observability/status`, `/metrics`, and `/jobs`.
   - Workers register with `pool` (default `default`), optional `region`, and `max_concurrency` (1–16; match `PARCELOT_SCAN_WORKER_CONCURRENCY` on `parcelot-scan-worker`). For zero-disruption rolling upgrades or maintenance, drain a scan worker (`POST /api/v1/scan-workers/:id/drain` or Drain in `/jobs`) so in-flight runs finish with valid heartbeats while new claims stop, then upgrade and re-enable (`POST /api/v1/scan-workers/:id/enable`).
   - Monitor worker `last_seen_at` timestamps and stale/expired run leases; expired leases automatically requeue bounded attempts or mark runs failed without leaving ghost locks, and stale online workers transition to `offline` after `PARCELOT_WORKER_STALE_AFTER`.
   - Cancelled runs signal cancellation on the worker's next `/heartbeat` call and forbid result acceptance after cancellation.
@@ -146,8 +146,7 @@ Also back up external `PARCELOT_ARTIFACT_DIR` storage (when using local `control
 ## 6. Environment variable reference (production)
 
 All variables are validated at startup in `internal/config`; invalid values
-fail closed. Key production variables (`PARCELOT_*` preferred; legacy `HEXU_*`
-equivalents remain valid as fallback — roadmap R-01):
+fail closed. Key production variables:
 
 | Variable | Required / default | Notes |
 | --- | --- | --- |

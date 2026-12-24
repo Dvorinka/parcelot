@@ -218,7 +218,7 @@ func runProviderProcess(ctx context.Context, bin string, args []string, req Prov
 	}
 }
 
-// buildSanitizedEnv strips all parent HEXU_* secrets and credentials and exposes
+// buildSanitizedEnv strips all parent PARCELOT_* secrets and credentials and exposes
 // only explicit runtime inputs; GitHub write tokens exist exclusively in apply phase.
 func buildSanitizedEnv(homeDir, tmpDir string, req ProviderRequest) []string {
 	pathEnv := os.Getenv("PATH")
@@ -231,13 +231,13 @@ func buildSanitizedEnv(homeDir, tmpDir string, req ProviderRequest) []string {
 		"TMPDIR=" + tmpDir,
 		"LANG=C.UTF-8",
 		"LC_ALL=C.UTF-8",
-		"HEXU_AGENT_PHASE=" + string(req.Work.Phase),
-		"HEXU_AGENT_PROVIDER=" + string(req.Work.Provider),
-		"HEXU_AGENT_WORKSPACE=" + req.RepoDir,
-		"HEXU_AGENT_REQUEST_FILE=" + req.RequestFile,
+		"PARCELOT_AGENT_PHASE=" + string(req.Work.Phase),
+		"PARCELOT_AGENT_PROVIDER=" + string(req.Work.Provider),
+		"PARCELOT_AGENT_WORKSPACE=" + req.RepoDir,
+		"PARCELOT_AGENT_REQUEST_FILE=" + req.RequestFile,
 	}
 	if req.Model != "" {
-		env = append(env, "HEXU_AGENT_MODEL="+req.Model)
+		env = append(env, "PARCELOT_AGENT_MODEL="+req.Model)
 	}
 	if req.Work.Phase == agentcontract.PhaseApply && req.BrokeredToken != "" {
 		env = append(env,
@@ -245,7 +245,7 @@ func buildSanitizedEnv(homeDir, tmpDir string, req ProviderRequest) []string {
 			"GH_TOKEN="+req.BrokeredToken,
 		)
 		if req.Repository != "" {
-			env = append(env, "HEXU_AGENT_REPOSITORY="+req.Repository)
+			env = append(env, "PARCELOT_AGENT_REPOSITORY="+req.Repository)
 		}
 	}
 	return env

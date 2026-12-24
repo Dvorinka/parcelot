@@ -44,7 +44,7 @@ test.describe("project detail page", () => {
 				test.skip(!projectId, "no projects in the seeded database");
 				await page.setViewportSize({ width, height: width > 800 ? 900 : 844 });
 				await page.addInitScript((t) => {
-					localStorage.setItem("hexu-theme", t);
+					localStorage.setItem("parcelot-theme", t);
 				}, theme);
 				const errors = await attachErrorWatch(page);
 

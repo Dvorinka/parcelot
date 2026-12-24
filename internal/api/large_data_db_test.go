@@ -27,7 +27,7 @@ import (
 
 func TestLargeDataEndpointsFilteringAndCSVExportDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	user := seedAuthOrgUser(t, st, ctx, password)
 	t.Cleanup(func() {
 		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM scan_runs WHERE org_id=$1`, user.OrgID)
@@ -139,12 +139,12 @@ func TestLargeDataEndpointsFilteringAndCSVExportDB(t *testing.T) {
 				{
 					Ecosystem: "npm", Name: "lodash", Version: "4.17.20", PURL: "pkg:npm/lodash@4.17.20",
 					Relationship: "direct", Scope: "runtime", ResolvedVersion: "4.17.20",
-					Locator: "package.json#lodash", Parser: "hexu-dependency-parser/3",
+					Locator: "package.json#lodash", Parser: "parcelot-dependency-parser/3",
 				},
 				{
 					Ecosystem: "npm", Name: "minimist", Version: "1.2.5", PURL: "pkg:npm/minimist@1.2.5",
 					Relationship: "transitive", Scope: "runtime", ResolvedVersion: "1.2.5",
-					Locator: "package.json#minimist", Parser: "hexu-dependency-parser/3",
+					Locator: "package.json#minimist", Parser: "parcelot-dependency-parser/3",
 				},
 			},
 		},
@@ -155,7 +155,7 @@ func TestLargeDataEndpointsFilteringAndCSVExportDB(t *testing.T) {
 				{
 					Ecosystem: "golang", Namespace: "github.com/jackc", Name: "pgx/v5", Version: "v5.7.6",
 					PURL: "pkg:golang/github.com/jackc/pgx/v5@v5.7.6", Relationship: "direct", Scope: "unknown",
-					ResolvedVersion: "v5.7.6", Locator: "go.mod#pgx", Parser: "hexu-dependency-parser/3",
+					ResolvedVersion: "v5.7.6", Locator: "go.mod#pgx", Parser: "parcelot-dependency-parser/3",
 				},
 			},
 		},
@@ -174,7 +174,7 @@ func TestLargeDataEndpointsFilteringAndCSVExportDB(t *testing.T) {
 				{
 					Ecosystem: "npm", Name: "lodash", Version: "4.17.20", PURL: "pkg:npm/lodash@4.17.20",
 					Relationship: "transitive", Scope: "runtime", ResolvedVersion: "4.17.20",
-					Locator: "package.json#lodash", Parser: "hexu-dependency-parser/3",
+					Locator: "package.json#lodash", Parser: "parcelot-dependency-parser/3",
 				},
 			},
 		},
@@ -185,7 +185,7 @@ func TestLargeDataEndpointsFilteringAndCSVExportDB(t *testing.T) {
 				{
 					Ecosystem: "golang", Namespace: "gopkg.in", Name: "check.v1", Version: "v1.0.0",
 					PURL: "pkg:golang/gopkg.in/check.v1@v1.0.0", Relationship: "unknown", Scope: "unknown",
-					ResolvedVersion: "v1.0.0", Locator: "go.sum#check.v1", Parser: "hexu-dependency-parser/3",
+					ResolvedVersion: "v1.0.0", Locator: "go.sum#check.v1", Parser: "parcelot-dependency-parser/3",
 				},
 			},
 		},
@@ -257,7 +257,7 @@ func TestLargeDataEndpointsFilteringAndCSVExportDB(t *testing.T) {
 		Title:          "chore(security): bump lodash to 4.17.21",
 		ExternalNumber: 42,
 		ExternalURL:    "https://github.com/octo/alpha/pull/42",
-		BranchName:     "hexu/security/npm-lodash",
+		BranchName:     "parcelot/security/npm-lodash",
 		BaseBranch:     "main",
 		PackageName:    "lodash",
 		Ecosystem:      "npm",
@@ -517,8 +517,8 @@ func TestLargeDataEndpointsFilteringAndCSVExportDB(t *testing.T) {
 	if ct := csvRec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/csv") {
 		t.Fatalf("expected text/csv Content-Type, got %q", ct)
 	}
-	if cd := csvRec.Header().Get("Content-Disposition"); !strings.Contains(cd, "hexu-findings.csv") {
-		t.Fatalf("expected hexu-findings.csv disposition, got %q", cd)
+	if cd := csvRec.Header().Get("Content-Disposition"); !strings.Contains(cd, "parcelot-findings.csv") {
+		t.Fatalf("expected parcelot-findings.csv disposition, got %q", cd)
 	}
 	csvRows, err := csv.NewReader(strings.NewReader(csvRec.Body.String())).ReadAll()
 	if err != nil {

@@ -47,8 +47,8 @@ func TestAutomationLabelsConfidential(t *testing.T) {
 
 func TestConfidentialPRTextCarriesNoAdvisoryDetail(t *testing.T) {
 	project := store.Project{ID: uuid.New(), RepoFullName: "acme/web"}
-	single := buildConfidentialPRBody("https://hexu.example", project, "lodash", "4.17.20", "4.17.21", "package.json", "pr:npm:lodash:package.json")
-	grouped := buildConfidentialGroupedPRBody("https://hexu.example", project, "npm", "pr:group:npm", []GroupedPRPatchResult{
+	single := buildConfidentialPRBody("https://parcelot.example", project, "lodash", "4.17.20", "4.17.21", "package.json", "pr:npm:lodash:package.json")
+	grouped := buildConfidentialGroupedPRBody("https://parcelot.example", project, "npm", "pr:group:npm", []GroupedPRPatchResult{
 		{PackageName: "lodash", ManifestPath: "package.json", CurrentVersion: "4.17.20", TargetVersion: "4.17.21"},
 	}, 2)
 	titles := []string{
@@ -70,7 +70,7 @@ func TestConfidentialPRTextCarriesNoAdvisoryDetail(t *testing.T) {
 			t.Errorf("title %q lacks the neutral prefix", title)
 		}
 	}
-	if !strings.Contains(single, "<!-- hexu:pr-key:pr:npm:lodash:package.json -->") {
+	if !strings.Contains(single, "<!-- parcelot:pr-key:pr:npm:lodash:package.json -->") {
 		t.Errorf("single body lost its dedup marker:\n%s", single)
 	}
 	if !strings.Contains(grouped, "2 more packages") {
@@ -91,15 +91,15 @@ func TestBumpPhrase(t *testing.T) {
 	}
 }
 
-func TestHexuManagedBranch(t *testing.T) {
+func TestParcelotManagedBranch(t *testing.T) {
 	for name, want := range map[string]bool{
-		"hexu/security/lodash": true,
-		"hexu/deps/group-npm":  true,
-		"hexu/other":           false,
-		"main":                 false,
+		"parcelot/security/lodash": true,
+		"parcelot/deps/group-npm":  true,
+		"parcelot/other":           false,
+		"main":                     false,
 	} {
-		if got := hexuManagedBranch(name); got != want {
-			t.Errorf("hexuManagedBranch(%q) = %v, want %v", name, got, want)
+		if got := parcelotManagedBranch(name); got != want {
+			t.Errorf("parcelotManagedBranch(%q) = %v, want %v", name, got, want)
 		}
 	}
 }

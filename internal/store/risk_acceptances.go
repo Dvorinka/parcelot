@@ -317,11 +317,11 @@ func (s *Store) RiskAcceptanceByID(ctx context.Context, orgID, id uuid.UUID) (Ri
 }
 
 // RequireIndependentApproval reports whether PARCELOT_REQUIRE_INDEPENDENT_APPROVAL
-// (or legacy HEXU_REQUIRE_INDEPENDENT_APPROVAL) forces dual control.
+// forces dual control.
 func RequireIndependentApproval() bool {
 	v := strings.ToLower(strings.TrimSpace(os.Getenv("PARCELOT_REQUIRE_INDEPENDENT_APPROVAL")))
 	if v == "" {
-		v = strings.ToLower(strings.TrimSpace(os.Getenv("HEXU_REQUIRE_INDEPENDENT_APPROVAL")))
+		v = strings.ToLower(strings.TrimSpace(os.Getenv("PARCELOT_REQUIRE_INDEPENDENT_APPROVAL")))
 	}
 	return v == "true" || v == "1" || v == "yes"
 }

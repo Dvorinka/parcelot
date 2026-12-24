@@ -11,11 +11,11 @@ just test
 ```
 
 The runtime gate requires Docker and PostgreSQL through the local Compose
-configuration. It uses the `hexu` and `hexu_dbtest` databases unless
-`PARCELOT_DATABASE_URL` (legacy `HEXU_DATABASE_URL`) and `DATABASE_URL_TEST` name other existing ones on that
+configuration. It uses the `parcelot` and `parcelot_dbtest` databases unless
+`PARCELOT_DATABASE_URL` and `DATABASE_URL_TEST` name other existing ones on that
 server, for example to verify a branch whose migrations differ from theirs.
 The API under test and the verification scripts' direct SQL both use
-`PARCELOT_DATABASE_URL` (legacy `HEXU_DATABASE_URL`). Frontend changes additionally require browser inspection
+`PARCELOT_DATABASE_URL`. Frontend changes additionally require browser inspection
 at desktop and mobile widths before submission.
 
 ## Expectations

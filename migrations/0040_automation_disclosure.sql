@@ -1,5 +1,5 @@
 -- +goose Up
--- Disclosure decides how much vulnerability detail HEXU writes to GitHub.
+-- Disclosure decides how much vulnerability detail PARCELOT writes to GitHub.
 -- 'auto' keeps details out of public repositories and shows them in private
 -- ones; 'confidential' and 'public' force one behavior.
 ALTER TABLE github_automation_policies

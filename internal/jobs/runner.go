@@ -69,7 +69,7 @@ type Runner struct {
 	tracer     *telemetry.Tracer
 	metrics    *telemetry.Metrics
 	ha         HAOptions
-	// wakeCh is signalled by the LISTEN loop on every hexu_jobs
+	// wakeCh is signalled by the LISTEN loop on every parcelot_jobs
 	// notification (buffered 1: one pending wake covers a burst).
 	wakeCh        chan struct{}
 	listenHealthy atomic.Bool
@@ -119,7 +119,7 @@ func (r *Runner) listenLoop(ctx context.Context) {
 			if ctx.Err() != nil {
 				return
 			}
-			r.log.Warn("listen hexu_jobs", zap.Error(err))
+			r.log.Warn("listen parcelot_jobs", zap.Error(err))
 			if !sleepCtx(ctx, backoff) {
 				return
 			}
@@ -292,10 +292,10 @@ func (r *Runner) drainJobs(ctx context.Context) {
 			ctx,
 			"job."+job.Type,
 			telemetry.SpanKindInternal,
-			telemetry.StringAttr("hexu.job.id", job.ID.String()),
-			telemetry.StringAttr("hexu.job.type", job.Type),
-			telemetry.IntAttr("hexu.job.attempt", int64(job.Attempts)),
-			telemetry.StringAttr("hexu.org.id", job.OrgID.String()),
+			telemetry.StringAttr("parcelot.job.id", job.ID.String()),
+			telemetry.StringAttr("parcelot.job.type", job.Type),
+			telemetry.IntAttr("parcelot.job.attempt", int64(job.Attempts)),
+			telemetry.StringAttr("parcelot.org.id", job.OrgID.String()),
 		)
 		stopHeartbeat := r.startJobHeartbeat(jobCtx, job.ID)
 		execErr := r.exec(jobCtx, job)

@@ -1615,7 +1615,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Streams one persisted artifact as an attachment after re-verifying its size and SHA-256. Content type is allowlisted (application/json, text/plain, else octet-stream); the digest is also returned in X-HEXU-Artifact-SHA256. */
+        /** @description Streams one persisted artifact as an attachment after re-verifying its size and SHA-256. Content type is allowlisted (application/json, text/plain, else octet-stream); the digest is also returned in X-PARCELOT-Artifact-SHA256. */
         get: operations["downloadScanArtifact"];
         put?: never;
         post?: never;
@@ -2056,7 +2056,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Export a project compliance and evidence bundle in JSON (`hexu.report.project.v1`) or spreadsheet-safe UTF-8 CSV. Unscanned projects explicitly report `dependency_scan: null` and `summary.scanned: false`. */
+        /** @description Export a project compliance and evidence bundle in JSON (`parcelot.report.project.v1`) or spreadsheet-safe UTF-8 CSV. Unscanned projects explicitly report `dependency_scan: null` and `summary.scanned: false`. */
         get: operations["projectReport"];
         put?: never;
         post?: never;
@@ -2281,7 +2281,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Recent deliveries with attempt count, last HTTP status and error. Delivery is at-least-once; receivers should deduplicate on X-Hexu-Delivery. */
+        /** @description Recent deliveries with attempt count, last HTTP status and error. Delivery is at-least-once; receivers should deduplicate on X-Parcelot-Delivery. */
         get: operations["listNotificationDeliveries"];
         put?: never;
         post?: never;
@@ -2416,7 +2416,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Settings and per-ecosystem sync state of the opt-in local OSV mirror (PARCELOT_OSV_MIRROR_ECOSYSTEMS, legacy HEXU_OSV_MIRROR_ECOSYSTEMS). The mirror holds public advisory data shared by every organisation. */
+        /** @description Settings and per-ecosystem sync state of the opt-in local OSV mirror (PARCELOT_OSV_MIRROR_ECOSYSTEMS). The mirror holds public advisory data shared by every organisation. */
         get: operations["getOSVMirrorStatus"];
         put?: never;
         post?: never;
@@ -2620,7 +2620,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Upload immutable output artifact bytes for a run actively leased to the authenticated scan worker. Metadata is supplied in X-Hexu-Artifact-* headers; keys must use the organization and run namespace. Bytes are digest- and size-verified before commit. No signed URLs or credentials are used. */
+        /** @description Upload immutable output artifact bytes for a run actively leased to the authenticated scan worker. Metadata is supplied in X-Parcelot-Artifact-* headers; keys must use the organization and run namespace. Bytes are digest- and size-verified before commit. No signed URLs or credentials are used. */
         post: operations["uploadScanArtifact"];
         delete?: never;
         options?: never;
@@ -2702,7 +2702,7 @@ export interface paths {
         };
         /** @description Project recurring update-plan policy. Schedule state is automation control metadata, not execution evidence. */
         get: operations["getUpdateSchedule"];
-        /** @description Create or replace the recurring credential-free update-plan policy for one project. Renovate policy is sanitized before storage; grouping is part of the signed hexu.update.v1 work input. */
+        /** @description Create or replace the recurring credential-free update-plan policy for one project. Renovate policy is sanitized before storage; grouping is part of the signed parcelot.update.v1 work input. */
         put: operations["upsertUpdateSchedule"];
         post?: never;
         delete?: never;
@@ -2737,7 +2737,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Queue a credential-free dry-run update plan request (`hexu.update.v1` phase=plan) against the latest complete snapshot, optionally scoped to monorepo `target_paths` or `incremental` changed workspaces; sanitizes custom Renovate policy and forces `automerge: false`. */
+        /** @description Queue a credential-free dry-run update plan request (`parcelot.update.v1` phase=plan) against the latest complete snapshot, optionally scoped to monorepo `target_paths` or `incremental` changed workspaces; sanitizes custom Renovate policy and forces `automerge: false`. */
         post: operations["queueUpdatePlan"];
         delete?: never;
         options?: never;
@@ -2754,7 +2754,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Queue an MIT lockfile-regen dry-run plan (`hexu.update.v1` phase=plan, engine `lockfile-regen`) for one explicit patch or a `patches[]` set, so lockfile-blocked findings can reach a proposed PR plan in one step. */
+        /** @description Queue an MIT lockfile-regen dry-run plan (`parcelot.update.v1` phase=plan, engine `lockfile-regen`) for one explicit patch or a `patches[]` set, so lockfile-blocked findings can reach a proposed PR plan in one step. */
         post: operations["queueSecurityFix"];
         delete?: never;
         options?: never;
@@ -3238,7 +3238,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Queue a credential-free propose-phase remediation agent task (`hexu.agent.v1` phase=propose). Requires agent:write API scope or interactive session and project maintain ACL. */
+        /** @description Queue a credential-free propose-phase remediation agent task (`parcelot.agent.v1` phase=propose). Requires agent:write API scope or interactive session and project maintain ACL. */
         post: operations["queueAgentTask"];
         delete?: never;
         options?: never;
@@ -4701,7 +4701,7 @@ export interface components {
         };
         ProjectReport: {
             /** @enum {string} */
-            schema: "hexu.report.project.v1";
+            schema: "parcelot.report.project.v1";
             /** Format: date-time */
             generated_at: string;
             project: components["schemas"]["ProjectSummary"];
@@ -4765,7 +4765,7 @@ export interface components {
         };
         PortfolioReport: {
             /** @enum {string} */
-            schema: "hexu.report.portfolio.v1";
+            schema: "parcelot.report.portfolio.v1";
             /** Format: date-time */
             generated_at: string;
             summary: components["schemas"]["PortfolioSummary"];
@@ -4815,7 +4815,7 @@ export interface components {
         };
         ExecutiveReport: {
             /** @enum {string} */
-            schema: "hexu.report.executive.v1";
+            schema: "parcelot.report.executive.v1";
             /** Format: date-time */
             generated_at: string;
             snapshot: components["schemas"]["OrgPostureSnapshot"];
@@ -4917,7 +4917,7 @@ export interface components {
         };
         UpdatePlanArtifact: {
             /** @enum {string} */
-            schema: "hexu.update.plan.v1";
+            schema: "parcelot.update.plan.v1";
             candidates: components["schemas"]["UpdatePlanCandidate"][];
             warnings?: string[];
             plan_diff?: string;
@@ -5118,7 +5118,7 @@ export interface components {
         };
         UpdateWorkEnvelope: {
             /** @enum {string} */
-            contract: "hexu.update.v1";
+            contract: "parcelot.update.v1";
             /** Format: uuid */
             update_request_id: string;
             /** Format: uuid */
@@ -5153,7 +5153,7 @@ export interface components {
         };
         UpdateResultEnvelope: {
             /** @enum {string} */
-            contract: "hexu.update.v1";
+            contract: "parcelot.update.v1";
             /** Format: uuid */
             update_request_id: string;
             /** Format: uuid */
@@ -5214,7 +5214,7 @@ export interface components {
         };
         ScanWorkEnvelope: {
             /** @enum {string} */
-            contract: "hexu.scan.v1";
+            contract: "parcelot.scan.v1";
             /** Format: uuid */
             scan_request_id: string;
             /** Format: uuid */
@@ -5230,7 +5230,7 @@ export interface components {
         };
         ScanResultEnvelope: {
             /** @enum {string} */
-            contract: "hexu.scan.v1";
+            contract: "parcelot.scan.v1";
             /** Format: uuid */
             scan_request_id: string;
             /** Format: uuid */
@@ -6349,7 +6349,7 @@ export interface components {
         };
         AgentProposalArtifact: {
             /** @enum {string} */
-            schema: "hexu.agent.proposal.v1";
+            schema: "parcelot.agent.proposal.v1";
             summary: string;
             rationale: string;
             /** @enum {string} */
@@ -6449,7 +6449,7 @@ export interface components {
         };
         AgentWorkEnvelope: {
             /** @enum {string} */
-            contract: "hexu.agent.v1";
+            contract: "parcelot.agent.v1";
             /** Format: uuid */
             agent_task_id: string;
             /** Format: uuid */
@@ -6480,7 +6480,7 @@ export interface components {
         };
         AgentResultEnvelope: {
             /** @enum {string} */
-            contract: "hexu.agent.v1";
+            contract: "parcelot.agent.v1";
             /** Format: uuid */
             agent_task_id: string;
             /** Format: uuid */
@@ -11110,7 +11110,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Hexu-Webhook-Secret": string;
+                "X-Parcelot-Webhook-Secret": string;
             };
             path?: never;
             cookie?: never;
@@ -14527,7 +14527,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Deterministic regular-file-only tar archive. X-Hexu-Materialization-Files and X-Hexu-Materialization-SHA256 describe the archive. */
+            /** @description Deterministic regular-file-only tar archive. X-Parcelot-Materialization-Files and X-Parcelot-Materialization-SHA256 describe the archive. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -14798,12 +14798,12 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Hexu-Artifact-Kind": "raw-output" | "normalized-output" | "execution-log";
-                "X-Hexu-Artifact-Key": string;
-                "X-Hexu-Artifact-SHA256": string;
-                "X-Hexu-Artifact-Size-Bytes": number;
-                "X-Hexu-Artifact-Schema"?: string;
-                "X-Hexu-Artifact-Storage"?: "control-plane" | "object-store";
+                "X-Parcelot-Artifact-Kind": "raw-output" | "normalized-output" | "execution-log";
+                "X-Parcelot-Artifact-Key": string;
+                "X-Parcelot-Artifact-SHA256": string;
+                "X-Parcelot-Artifact-Size-Bytes": number;
+                "X-Parcelot-Artifact-Schema"?: string;
+                "X-Parcelot-Artifact-Storage"?: "control-plane" | "object-store";
             };
             path: {
                 id: string;
@@ -16294,7 +16294,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Deterministic regular-file-only tar archive. X-Hexu-Materialization-Files and X-Hexu-Materialization-SHA256 describe the archive. */
+            /** @description Deterministic regular-file-only tar archive. X-Parcelot-Materialization-Files and X-Parcelot-Materialization-SHA256 describe the archive. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -16994,7 +16994,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Deterministic regular-file-only tar archive. X-Hexu-Materialization-Files and X-Hexu-Materialization-SHA256 describe the archive. */
+            /** @description Deterministic regular-file-only tar archive. X-Parcelot-Materialization-Files and X-Parcelot-Materialization-SHA256 describe the archive. */
             200: {
                 headers: {
                     [name: string]: unknown;

@@ -103,7 +103,7 @@ func RedactMisconfigOutput(raw []byte) ([]byte, error) {
 			row["Message"] = "[redacted]"
 			if cause, ok := row["CauseMetadata"].(map[string]any); ok {
 				if _, hasCode := cause["Code"]; hasCode {
-					cause["Code"] = map[string]any{"redacted": true, "redaction": "hexu.misconfig-evidence.v1"}
+					cause["Code"] = map[string]any{"redacted": true, "redaction": "parcelot.misconfig-evidence.v1"}
 				}
 			}
 		}

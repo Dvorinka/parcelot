@@ -143,9 +143,9 @@ func TestReadRawOutputBoundsOversizedAndMissingFiles(t *testing.T) {
 }
 
 func TestLoadConfigDefaultsToBubblewrapIsolation(t *testing.T) {
-	t.Setenv("HEXU_SCAN_WORKER_TOKEN", "test-token")
-	t.Setenv("HEXU_SCAN_WORKER_CONFIG", filepath.Join(t.TempDir(), "missing.json"))
-	t.Setenv("HEXU_SCAN_WORKER_ISOLATION_BACKEND", "")
+	t.Setenv("PARCELOT_SCAN_WORKER_TOKEN", "test-token")
+	t.Setenv("PARCELOT_SCAN_WORKER_CONFIG", filepath.Join(t.TempDir(), "missing.json"))
+	t.Setenv("PARCELOT_SCAN_WORKER_ISOLATION_BACKEND", "")
 
 	cfg, err := LoadConfig()
 	if err != nil {
@@ -155,7 +155,7 @@ func TestLoadConfigDefaultsToBubblewrapIsolation(t *testing.T) {
 		t.Fatalf("default IsolationBackend = %q, want bubblewrap", cfg.IsolationBackend)
 	}
 
-	t.Setenv("HEXU_SCAN_WORKER_ISOLATION_BACKEND", "development")
+	t.Setenv("PARCELOT_SCAN_WORKER_ISOLATION_BACKEND", "development")
 	cfg, err = LoadConfig()
 	if err != nil {
 		t.Fatalf("LoadConfig development failed: %v", err)
@@ -164,7 +164,7 @@ func TestLoadConfigDefaultsToBubblewrapIsolation(t *testing.T) {
 		t.Fatalf("explicit IsolationBackend = %q, want development", cfg.IsolationBackend)
 	}
 
-	t.Setenv("HEXU_SCAN_WORKER_ISOLATION_BACKEND", "unsupported")
+	t.Setenv("PARCELOT_SCAN_WORKER_ISOLATION_BACKEND", "unsupported")
 	if _, err := LoadConfig(); err == nil {
 		t.Fatal("expected unsupported isolation backend rejection")
 	}
@@ -189,8 +189,8 @@ func TestClientUploadArtifactAdoptsServerStorageAndRejectsMismatches(t *testing.
 	var returnStorage string
 	var tamperKey string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("X-Hexu-Artifact-Storage") != "" {
-			t.Errorf("worker should let server choose storage, got %q", r.Header.Get("X-Hexu-Artifact-Storage"))
+		if r.Header.Get("X-Parcelot-Artifact-Storage") != "" {
+			t.Errorf("worker should let server choose storage, got %q", r.Header.Get("X-Parcelot-Artifact-Storage"))
 		}
 		resp := ref
 		resp.Storage = returnStorage
@@ -370,13 +370,13 @@ func TestServeConcurrentSlotsExecuteInParallel(t *testing.T) {
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"artifact": scancontract.ArtifactRef{
-					Kind:      scancontract.ArtifactKind(r.Header.Get("X-Hexu-Artifact-Kind")),
+					Kind:      scancontract.ArtifactKind(r.Header.Get("X-Parcelot-Artifact-Kind")),
 					Storage:   "control-plane",
-					Key:       r.Header.Get("X-Hexu-Artifact-Key"),
-					SHA256:    r.Header.Get("X-Hexu-Artifact-SHA256"),
+					Key:       r.Header.Get("X-Parcelot-Artifact-Key"),
+					SHA256:    r.Header.Get("X-Parcelot-Artifact-SHA256"),
 					SizeBytes: r.ContentLength,
 					MediaType: r.Header.Get("Content-Type"),
-					Schema:    r.Header.Get("X-Hexu-Artifact-Schema"),
+					Schema:    r.Header.Get("X-Parcelot-Artifact-Schema"),
 				},
 			})
 		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/result"):
@@ -511,7 +511,7 @@ func containerWorkForPrepare(t *testing.T, withArtifact, withImageName bool) sca
 }
 
 func TestPrepareScanInputContainerRemoteAndMissing(t *testing.T) {
-	runner := &Runner{client: NewClient("http://127.0.0.1:1", "hexu_scanworker_test")}
+	runner := &Runner{client: NewClient("http://127.0.0.1:1", "parcelot_scanworker_test")}
 	root := t.TempDir()
 	// Remote digest-pinned pull: no download, explicit image@digest string.
 	work := containerWorkForPrepare(t, false, true)

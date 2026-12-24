@@ -11,11 +11,11 @@ import subprocess
 import uuid
 from urllib import error, parse, request
 
-BASE = os.environ.get("HEXU_VERIFY_API_URL", "").rstrip("/")
-# The database the API under test uses (HEXU_DATABASE_URL); direct SQL must hit the same one.
-PSQL_DB = parse.urlparse(os.environ.get("HEXU_DATABASE_URL", "")).path.lstrip("/") or "hexu"
+BASE = os.environ.get("PARCELOT_VERIFY_API_URL", "").rstrip("/")
+# The database the API under test uses (PARCELOT_DATABASE_URL); direct SQL must hit the same one.
+PSQL_DB = parse.urlparse(os.environ.get("PARCELOT_DATABASE_URL", "")).path.lstrip("/") or "parcelot"
 if not BASE:
-    raise SystemExit("HEXU_VERIFY_API_URL is required")
+    raise SystemExit("PARCELOT_VERIFY_API_URL is required")
 
 
 def call_raw(method, path, token=None, expected=(200,)):
@@ -57,8 +57,8 @@ def call(method, path, token=None, json_body=None, expected=(200,)):
 
 
 status, token_body = call("POST", "/api/v1/auth/token", json_body={
-    "email": os.environ.get("HEXU_BOOTSTRAP_EMAIL", "admin@hexu.local"),
-    "password": os.environ.get("HEXU_BOOTSTRAP_PASSWORD", "hexu-admin-password"),
+    "email": os.environ.get("PARCELOT_BOOTSTRAP_EMAIL", "admin@parcelot.local"),
+    "password": os.environ.get("PARCELOT_BOOTSTRAP_PASSWORD", "parcelot-admin-password"),
     "name": "finding-assessment-verify",
 }, expected=(201,))
 operator = token_body["token"]
@@ -66,7 +66,7 @@ cleanup = {"project": None, "worker": None, "token": token_body["record"]["id"]}
 
 
 def cleanup_fixture():
-    if os.environ.get("HEXU_VERIFY_KEEP_FIXTURE"):
+    if os.environ.get("PARCELOT_VERIFY_KEEP_FIXTURE"):
         return
     statements = []
     if cleanup["project"]:
@@ -75,7 +75,7 @@ def cleanup_fixture():
         statements.append(f"DELETE FROM scan_workers WHERE id='{cleanup['worker']}';")
     if cleanup["token"]:
         statements.append(f"DELETE FROM api_tokens WHERE id='{cleanup['token']}';")
-    subprocess.run(["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-q"],
+    subprocess.run(["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-q"],
                    input="\n".join(statements) + "\n", text=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -97,9 +97,9 @@ token_hash = hashlib.sha256(b"assessment verification worker token").hexdigest()
 
 sql = f"""
 INSERT INTO projects (id, org_id, slug, name, provider, repo_full_name, repo_url, default_branch)
-VALUES ('{project_id}', '{org_id}', '{slug}', 'Assessment verification fixture', 'github', 'hexu/{slug}', '', 'main');
+VALUES ('{project_id}', '{org_id}', '{slug}', 'Assessment verification fixture', 'github', 'parcelot/{slug}', '', 'main');
 INSERT INTO scan_workers (id, org_id, name, token_hash, token_prefix, capabilities)
-VALUES ('{worker_id}', '{org_id}', 'assessment-worker-{uuid.uuid4().hex[:8]}', '{token_hash}', 'hexu_test', '{{"scan_types":["dependency-vulnerabilities"]}}'::jsonb);
+VALUES ('{worker_id}', '{org_id}', 'assessment-worker-{uuid.uuid4().hex[:8]}', '{token_hash}', 'parcelot_test', '{{"scan_types":["dependency-vulnerabilities"]}}'::jsonb);
 INSERT INTO scan_requests (id, org_id, project_id, scan_type, status, target, engine, isolation, input_digest, idempotency_key, priority, timeout_seconds)
 VALUES ('{request_id}', '{org_id}', '{project_id}', 'dependency-vulnerabilities', 'succeeded',
  '{{"kind":"repository-snapshot","reference":"{commit_sha}"}}'::jsonb,
@@ -109,13 +109,13 @@ VALUES ('{request_id}', '{org_id}', '{project_id}', 'dependency-vulnerabilities'
 INSERT INTO scan_runs (id, org_id, scan_request_id, project_id, worker_id, attempt, status, input_digest, lease_id, lease_expires_at, work_envelope, finished_at)
 VALUES ('{run_id}', '{org_id}', '{request_id}', '{project_id}', '{worker_id}', 1, 'succeeded', '{digest}', '{uuid.uuid4()}', now() + interval '1 minute', '{{}}'::jsonb, now());
 INSERT INTO scan_evidence (scan_run_id, org_id, project_id, scan_request_id, scan_type, schema, normalized_sha256, package_count, finding_count, truncated, warnings, finished_at)
-VALUES ('{run_id}', '{org_id}', '{project_id}', '{request_id}', 'dependency-vulnerabilities', 'hexu.scan.normalized.v1', '{digest}', 1, 1, false, '[]'::jsonb, now());
+VALUES ('{run_id}', '{org_id}', '{project_id}', '{request_id}', 'dependency-vulnerabilities', 'parcelot.scan.normalized.v1', '{digest}', 1, 1, false, '[]'::jsonb, now());
 INSERT INTO scan_packages (scan_run_id, org_id, ecosystem, name, version, purl, source_path, source_type)
 VALUES ('{run_id}', '{org_id}', 'npm', 'assessment-fixture', '1.0.0', '{package_purl}', '{source_path}', 'lockfile');
 INSERT INTO scan_findings (scan_run_id, org_id, vulnerability_id, summary, severity, package_purl, package_name, package_version, ecosystem, source_path)
 VALUES ('{run_id}', '{org_id}', '{vulnerability_id}', 'assessment verification finding', 'HIGH', '{package_purl}', 'assessment-fixture', '1.0.0', 'npm', '{source_path}');
 """
-subprocess.run(["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
+subprocess.run(["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
                input=sql, text=True, check=True, stdout=subprocess.DEVNULL)
 cleanup["worker"] = worker_id
 
@@ -156,8 +156,8 @@ _, vex_headers, vex_raw1 = call_raw("GET", f"/api/v1/projects/{project_id}/vex",
 _, _, vex_raw2 = call_raw("GET", f"/api/v1/projects/{project_id}/vex", operator)
 if vex_raw1 != vex_raw2:
     raise AssertionError("OpenVEX export is not deterministic across repeated fetches")
-if vex_headers.get("x-hexu-vex-schema") != "https://openvex.dev/ns/v0.2.0":
-    raise AssertionError("unexpected X-Hexu-VEX-Schema: " + json.dumps(vex_headers))
+if vex_headers.get("x-parcelot-vex-schema") != "https://openvex.dev/ns/v0.2.0":
+    raise AssertionError("unexpected X-Parcelot-VEX-Schema: " + json.dumps(vex_headers))
 if "application/vnd.openvex+json" not in vex_headers.get("content-type", ""):
     raise AssertionError("unexpected OpenVEX content-type: " + vex_headers.get("content-type", ""))
 vex_doc = json.loads(vex_raw1)
@@ -173,11 +173,11 @@ if (
 call_raw("GET", f"/api/v1/projects/{project_id}/vex?include_expired=maybe", operator, expected=(400,))
 
 _, rep_headers, rep_raw = call_raw("GET", f"/api/v1/projects/{project_id}/report?format=json", operator)
-if rep_headers.get("x-hexu-report-schema") != "hexu.report.project.v1":
-    raise AssertionError("unexpected X-Hexu-Report-Schema: " + json.dumps(rep_headers))
+if rep_headers.get("x-parcelot-report-schema") != "parcelot.report.project.v1":
+    raise AssertionError("unexpected X-Parcelot-Report-Schema: " + json.dumps(rep_headers))
 rep_doc = json.loads(rep_raw)
 if (
-    rep_doc.get("schema") != "hexu.report.project.v1"
+    rep_doc.get("schema") != "parcelot.report.project.v1"
     or not rep_doc["summary"]["scanned"]
     or rep_doc["summary"]["total_findings"] != 1
     or rep_doc["summary"]["assessed_findings"] != 1
@@ -205,10 +205,10 @@ if (
 call_raw("GET", f"/api/v1/projects/{project_id}/report?format=xml", operator, expected=(400,))
 
 _, port_headers, port_raw = call_raw("GET", "/api/v1/reports/portfolio", operator)
-if port_headers.get("x-hexu-report-schema") != "hexu.report.portfolio.v1":
+if port_headers.get("x-parcelot-report-schema") != "parcelot.report.portfolio.v1":
     raise AssertionError("unexpected portfolio schema header: " + json.dumps(port_headers))
 port_doc = json.loads(port_raw)
-if port_doc.get("schema") != "hexu.report.portfolio.v1":
+if port_doc.get("schema") != "parcelot.report.portfolio.v1":
     raise AssertionError("unexpected portfolio schema: " + json.dumps(port_doc))
 matching = [row for row in port_doc.get("projects", []) if row["project_id"] == project_id]
 if (
@@ -230,7 +230,7 @@ bulk_cleanup = {"project": None, "worker": None}
 
 
 def cleanup_bulk_fixture():
-    if os.environ.get("HEXU_VERIFY_KEEP_FIXTURE"):
+    if os.environ.get("PARCELOT_VERIFY_KEEP_FIXTURE"):
         return
     statements = []
     if bulk_cleanup["project"]:
@@ -239,7 +239,7 @@ def cleanup_bulk_fixture():
         statements.append(f"DELETE FROM scan_workers WHERE id='{bulk_cleanup['worker']}';")
     if statements:
         subprocess.run(
-            ["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-q"],
+            ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-q"],
             input="\n".join(statements) + "\n",
             text=True,
             stdout=subprocess.DEVNULL,
@@ -264,9 +264,9 @@ bulk_worker_hash = hashlib.sha256(b"bulk risk acceptance worker token").hexdiges
 
 bulk_sql = f"""
 INSERT INTO projects (id, org_id, slug, name, provider, repo_full_name, repo_url, default_branch)
-VALUES ('{bulk_project_id}', '{org_id}', '{bulk_slug}', 'Bulk risk acceptance verification', 'github', 'hexu/{bulk_slug}', '', 'main');
+VALUES ('{bulk_project_id}', '{org_id}', '{bulk_slug}', 'Bulk risk acceptance verification', 'github', 'parcelot/{bulk_slug}', '', 'main');
 INSERT INTO scan_workers (id, org_id, name, token_hash, token_prefix, capabilities)
-VALUES ('{bulk_worker_id}', '{org_id}', 'bulk-ra-worker-{uuid.uuid4().hex[:8]}', '{bulk_worker_hash}', 'hexu_test', '{{"scan_types":["dependency-vulnerabilities"]}}'::jsonb);
+VALUES ('{bulk_worker_id}', '{org_id}', 'bulk-ra-worker-{uuid.uuid4().hex[:8]}', '{bulk_worker_hash}', 'parcelot_test', '{{"scan_types":["dependency-vulnerabilities"]}}'::jsonb);
 INSERT INTO scan_requests (id, org_id, project_id, scan_type, status, target, engine, isolation, input_digest, idempotency_key, priority, timeout_seconds)
 VALUES ('{bulk_request_id}', '{org_id}', '{bulk_project_id}', 'dependency-vulnerabilities', 'succeeded',
  '{{"kind":"repository-snapshot","reference":"{bulk_commit}"}}'::jsonb,
@@ -276,7 +276,7 @@ VALUES ('{bulk_request_id}', '{org_id}', '{bulk_project_id}', 'dependency-vulner
 INSERT INTO scan_runs (id, org_id, scan_request_id, project_id, worker_id, attempt, status, input_digest, lease_id, lease_expires_at, work_envelope, finished_at)
 VALUES ('{bulk_run_id}', '{org_id}', '{bulk_request_id}', '{bulk_project_id}', '{bulk_worker_id}', 1, 'succeeded', '{bulk_digest}', '{uuid.uuid4()}', now() + interval '1 minute', '{{}}'::jsonb, now());
 INSERT INTO scan_evidence (scan_run_id, org_id, project_id, scan_request_id, scan_type, schema, normalized_sha256, package_count, finding_count, truncated, warnings, finished_at)
-VALUES ('{bulk_run_id}', '{org_id}', '{bulk_project_id}', '{bulk_request_id}', 'dependency-vulnerabilities', 'hexu.scan.normalized.v1', '{bulk_digest}', 1, 2, false, '[]'::jsonb, now());
+VALUES ('{bulk_run_id}', '{org_id}', '{bulk_project_id}', '{bulk_request_id}', 'dependency-vulnerabilities', 'parcelot.scan.normalized.v1', '{bulk_digest}', 1, 2, false, '[]'::jsonb, now());
 INSERT INTO scan_packages (scan_run_id, org_id, ecosystem, name, version, purl, source_path, source_type)
 VALUES ('{bulk_run_id}', '{org_id}', 'npm', 'bulk-fixture', '1.0.0', '{bulk_purl}', '{source_path}', 'lockfile');
 INSERT INTO scan_findings (scan_run_id, org_id, vulnerability_id, summary, severity, package_purl, package_name, package_version, ecosystem, source_path)
@@ -285,7 +285,7 @@ VALUES
  ('{bulk_run_id}', '{org_id}', '{bulk_vuln_2}', 'bulk finding 2', 'CRITICAL', '{bulk_purl}', 'bulk-fixture', '1.0.0', 'npm', '{source_path}');
 """
 subprocess.run(
-    ["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
+    ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-v", "ON_ERROR_STOP=1", "-q"],
     input=bulk_sql,
     text=True,
     check=True,

@@ -135,7 +135,7 @@ func (c *GenericGitClient) ownerRepo() (string, string, error) {
 // withClone runs fn inside a fresh shallow clone, always removing the temp
 // directory afterwards.
 func (c *GenericGitClient) withClone(ctx context.Context, branch string, fn func(cloneDir string) error) error {
-	dir, err := os.MkdirTemp("", "hexu-git-*")
+	dir, err := os.MkdirTemp("", "parcelot-git-*")
 	if err != nil {
 		return err
 	}

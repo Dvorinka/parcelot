@@ -1,8 +1,7 @@
 # Parcelot identity
 
 **Name.** A parcel is a plot of land; a lot is a plot of land. The product maps
-every dependency to its place. Written "Parcelot", one capital. Formerly HEXU, and
-briefly Underbark, which was never released.
+every dependency to its place. Written "Parcelot", one capital.
 
 **Line.** Every dependency in its place. The one upgrade to do next, in coral.
 

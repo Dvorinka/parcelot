@@ -42,13 +42,13 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: hexu
-          POSTGRES_PASSWORD: hexu
-          POSTGRES_DB: hexu_dbtest
+          POSTGRES_USER: parcelot
+          POSTGRES_PASSWORD: parcelot
+          POSTGRES_DB: parcelot_dbtest
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U hexu -d hexu_dbtest"
+          --health-cmd "pg_isready -U parcelot -d parcelot_dbtest"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -60,7 +60,7 @@ jobs:
           cache: true
       - name: PostgreSQL-backed store and API tests
         env:
-          DATABASE_URL_TEST: postgres://hexu:hexu@localhost:5432/hexu_dbtest?sslmode=disable
+          DATABASE_URL_TEST: postgres://parcelot:parcelot@localhost:5432/parcelot_dbtest?sslmode=disable
         # Both packages share one database; -p 1 keeps them from racing.
         run: go test -race -tags=dbtest -p 1 ./internal/store ./internal/api -count=1
   security:
@@ -92,13 +92,13 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: hexu
-          POSTGRES_PASSWORD: hexu
-          POSTGRES_DB: hexu_e2e
+          POSTGRES_USER: parcelot
+          POSTGRES_PASSWORD: parcelot
+          POSTGRES_DB: parcelot_e2e
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U hexu -d hexu_e2e"
+          --health-cmd "pg_isready -U parcelot -d parcelot_e2e"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -106,7 +106,7 @@ jobs:
       PARCELOT_ENV: development
       PARCELOT_WEB_DIR: ${{ github.workspace }}/apps/web/dist
       PARCELOT_HTTP_ADDR: 127.0.0.1:18080
-      PARCELOT_DATABASE_URL: postgres://hexu:hexu@localhost:5432/hexu_e2e?sslmode=disable
+      PARCELOT_DATABASE_URL: postgres://parcelot:parcelot@localhost:5432/parcelot_e2e?sslmode=disable
       PARCELOT_BOOTSTRAP_EMAIL: e2e@parcelot.local
       PARCELOT_BOOTSTRAP_PASSWORD: e2e-password-123
       PARCELOT_AUTO_SYNC_INTELLIGENCE: "false"
@@ -137,7 +137,7 @@ jobs:
         run: |
           (cd apps/web && pnpm build)
           mkdir -p bin .cache/go-tmp
-          GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -o bin/parcelot-api ./cmd/hexu-api
+          GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -o bin/parcelot-api ./cmd/parcelot-api
       - name: Start API and seed real scans
         run: |
           mkdir -p .cache

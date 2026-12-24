@@ -14,20 +14,20 @@ from http.cookiejar import CookieJar
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib import error, parse, request
 
-BASE = os.environ.get("HEXU_VERIFY_API_URL", "").rstrip("/")
-# The database the API under test uses (HEXU_DATABASE_URL); direct SQL must hit the same one.
-PSQL_DB = parse.urlparse(os.environ.get("HEXU_DATABASE_URL", "")).path.lstrip("/") or "hexu"
-CLI_BIN = os.environ.get("HEXU_VERIFY_CLI", "").strip()
+BASE = os.environ.get("PARCELOT_VERIFY_API_URL", "").rstrip("/")
+# The database the API under test uses (PARCELOT_DATABASE_URL); direct SQL must hit the same one.
+PSQL_DB = parse.urlparse(os.environ.get("PARCELOT_DATABASE_URL", "")).path.lstrip("/") or "parcelot"
+CLI_BIN = os.environ.get("PARCELOT_VERIFY_CLI", "").strip()
 if not BASE or not CLI_BIN:
-    raise SystemExit("HEXU_VERIFY_API_URL and HEXU_VERIFY_CLI are required")
+    raise SystemExit("PARCELOT_VERIFY_API_URL and PARCELOT_VERIFY_CLI are required")
 
-WORK_ROOT = tempfile.mkdtemp(prefix="hexu-ci-verify.")
+WORK_ROOT = tempfile.mkdtemp(prefix="parcelot-ci-verify.")
 CLEANUP = {"projects": [], "tokens": []}
 
 
 def cleanup_all():
     shutil.rmtree(WORK_ROOT, ignore_errors=True)
-    if os.environ.get("HEXU_VERIFY_KEEP_FIXTURE"):
+    if os.environ.get("PARCELOT_VERIFY_KEEP_FIXTURE"):
         return
     statements = []
     for pid in CLEANUP["projects"]:
@@ -40,7 +40,7 @@ def cleanup_all():
         statements.append(f"DELETE FROM api_tokens WHERE id IN ({toks});")
     if statements:
         subprocess.run(
-            ["docker", "exec", "-i", "hexu-postgres", "psql", "-U", "hexu", "-d", PSQL_DB, "-q"],
+            ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-q"],
             input="\n".join(statements) + "\n",
             text=True,
             stdout=subprocess.DEVNULL,
@@ -148,7 +148,7 @@ with open(os.path.join(repo_dir, "deploy.yaml"), "w", encoding="utf-8") as fh:
     )
 with open(os.path.join(repo_dir, ".env"), "w", encoding="utf-8") as fh:
     fh.write(f"GITHUB_TOKEN={RAW_SECRET}\n")
-with open(os.path.join(repo_dir, "hexu.vex.json"), "w", encoding="utf-8") as fh:
+with open(os.path.join(repo_dir, "parcelot.vex.json"), "w", encoding="utf-8") as fh:
     json.dump(
         {
             "@context": "https://openvex.dev/ns/v0.2.0",
@@ -296,7 +296,7 @@ run_cli(
         "--osv-url",
         osv_url,
         "--vex",
-        os.path.join(repo_dir, "hexu.vex.json"),
+        os.path.join(repo_dir, "parcelot.vex.json"),
         "--baseline",
         live_json,
         "--only-new",
@@ -314,8 +314,8 @@ call(
     "/api/v1/auth/login",
     opener=browser,
     json_body={
-        "email": os.environ.get("HEXU_BOOTSTRAP_EMAIL", "admin@hexu.local"),
-        "password": os.environ.get("HEXU_BOOTSTRAP_PASSWORD", "hexu-admin-password"),
+        "email": os.environ.get("PARCELOT_BOOTSTRAP_EMAIL", "admin@parcelot.local"),
+        "password": os.environ.get("PARCELOT_BOOTSTRAP_PASSWORD", "parcelot-admin-password"),
     },
     expected=(200,),
 )
@@ -323,8 +323,8 @@ _, pat_resp = call(
     "POST",
     "/api/v1/auth/token",
     json_body={
-        "email": os.environ.get("HEXU_BOOTSTRAP_EMAIL", "admin@hexu.local"),
-        "password": os.environ.get("HEXU_BOOTSTRAP_PASSWORD", "hexu-admin-password"),
+        "email": os.environ.get("PARCELOT_BOOTSTRAP_EMAIL", "admin@parcelot.local"),
+        "password": os.environ.get("PARCELOT_BOOTSTRAP_PASSWORD", "parcelot-admin-password"),
         "name": "verify-ci-direct",
     },
     expected=(201,),
@@ -390,12 +390,12 @@ call(
     expected=(400,),
 )
 
-# 6. Connected CLI `hexu connect --token` + `whoami` + `projects` + `hexu ci scan --upload`.
+# 6. Connected CLI `parcelot connect --token` + `whoami` + `projects` + `parcelot ci scan --upload`.
 xdg_cfg = os.path.join(WORK_ROOT, "xdg")
-cli_env = {"XDG_CONFIG_HOME": xdg_cfg, "HEXU_PROFILE": "verify-ci"}
+cli_env = {"XDG_CONFIG_HOME": xdg_cfg, "PARCELOT_PROFILE": "verify-ci"}
 run_cli(["connect", "--url", BASE, "--token", device_token, "--profile", "verify-ci"], env=cli_env, expected=(0,))
 whoami_out = run_cli(["whoami"], env=cli_env, expected=(0,))
-assert "admin@hexu.local" in whoami_out.stdout
+assert "admin@parcelot.local" in whoami_out.stdout
 run_cli(["projects"], env=cli_env, expected=(0,))
 
 slug = f"dvorinka/ci-verify-{uuid.uuid4().hex[:6]}"

@@ -236,51 +236,51 @@ func (m *Metrics) WritePrometheus(w io.Writer, started time.Time, tracerStats Tr
 		return jobKeys[i].outcome < jobKeys[j].outcome
 	})
 
-	_, _ = fmt.Fprintln(w, "# HELP hexu_http_requests_total Total HTTP requests handled by parcelot-api.")
-	_, _ = fmt.Fprintln(w, "# TYPE hexu_http_requests_total counter")
+	_, _ = fmt.Fprintln(w, "# HELP parcelot_http_requests_total Total HTTP requests handled by parcelot-api.")
+	_, _ = fmt.Fprintln(w, "# TYPE parcelot_http_requests_total counter")
 	for _, k := range httpKeys {
-		_, _ = fmt.Fprintf(w, "hexu_http_requests_total{method=%q,route=%q,status_class=%q} %d\n",
+		_, _ = fmt.Fprintf(w, "parcelot_http_requests_total{method=%q,route=%q,status_class=%q} %d\n",
 			k.method, k.route, k.statusClass, httpCounts[k])
 	}
 
-	_, _ = fmt.Fprintln(w, "# HELP hexu_http_request_duration_seconds HTTP request latency histogram in seconds.")
-	_, _ = fmt.Fprintln(w, "# TYPE hexu_http_request_duration_seconds histogram")
+	_, _ = fmt.Fprintln(w, "# HELP parcelot_http_request_duration_seconds HTTP request latency histogram in seconds.")
+	_, _ = fmt.Fprintln(w, "# TYPE parcelot_http_request_duration_seconds histogram")
 	for _, k := range httpKeys {
-		writeHistogram(w, "hexu_http_request_duration_seconds",
+		writeHistogram(w, "parcelot_http_request_duration_seconds",
 			fmt.Sprintf("method=%q,route=%q,status_class=%q", k.method, k.route, k.statusClass),
 			httpDurations[k])
 	}
 
-	_, _ = fmt.Fprintln(w, "# HELP hexu_jobs_executed_total Total internal control-plane jobs executed.")
-	_, _ = fmt.Fprintln(w, "# TYPE hexu_jobs_executed_total counter")
+	_, _ = fmt.Fprintln(w, "# HELP parcelot_jobs_executed_total Total internal control-plane jobs executed.")
+	_, _ = fmt.Fprintln(w, "# TYPE parcelot_jobs_executed_total counter")
 	for _, k := range jobKeys {
-		_, _ = fmt.Fprintf(w, "hexu_jobs_executed_total{type=%q,outcome=%q} %d\n",
+		_, _ = fmt.Fprintf(w, "parcelot_jobs_executed_total{type=%q,outcome=%q} %d\n",
 			k.jobType, k.outcome, jobCounts[k])
 	}
 
-	_, _ = fmt.Fprintln(w, "# HELP hexu_job_duration_seconds Control-plane job duration histogram in seconds.")
-	_, _ = fmt.Fprintln(w, "# TYPE hexu_job_duration_seconds histogram")
+	_, _ = fmt.Fprintln(w, "# HELP parcelot_job_duration_seconds Control-plane job duration histogram in seconds.")
+	_, _ = fmt.Fprintln(w, "# TYPE parcelot_job_duration_seconds histogram")
 	for _, k := range jobKeys {
-		writeHistogram(w, "hexu_job_duration_seconds",
+		writeHistogram(w, "parcelot_job_duration_seconds",
 			fmt.Sprintf("type=%q,outcome=%q", k.jobType, k.outcome),
 			jobDurations[k])
 	}
 
-	_, _ = fmt.Fprintln(w, "# HELP hexu_telemetry_spans_recorded_total Total spans recorded by parcelot-api.")
-	_, _ = fmt.Fprintln(w, "# TYPE hexu_telemetry_spans_recorded_total counter")
-	_, _ = fmt.Fprintf(w, "hexu_telemetry_spans_recorded_total %d\n", tracerStats.SpansRecorded)
+	_, _ = fmt.Fprintln(w, "# HELP parcelot_telemetry_spans_recorded_total Total spans recorded by parcelot-api.")
+	_, _ = fmt.Fprintln(w, "# TYPE parcelot_telemetry_spans_recorded_total counter")
+	_, _ = fmt.Fprintf(w, "parcelot_telemetry_spans_recorded_total %d\n", tracerStats.SpansRecorded)
 
-	_, _ = fmt.Fprintln(w, "# HELP hexu_telemetry_spans_exported_total Total spans exported via OTLP/HTTP.")
-	_, _ = fmt.Fprintln(w, "# TYPE hexu_telemetry_spans_exported_total counter")
-	_, _ = fmt.Fprintf(w, "hexu_telemetry_spans_exported_total %d\n", tracerStats.SpansExported)
+	_, _ = fmt.Fprintln(w, "# HELP parcelot_telemetry_spans_exported_total Total spans exported via OTLP/HTTP.")
+	_, _ = fmt.Fprintln(w, "# TYPE parcelot_telemetry_spans_exported_total counter")
+	_, _ = fmt.Fprintf(w, "parcelot_telemetry_spans_exported_total %d\n", tracerStats.SpansExported)
 
-	_, _ = fmt.Fprintln(w, "# HELP hexu_telemetry_spans_dropped_total Total spans dropped when the export queue was full.")
-	_, _ = fmt.Fprintln(w, "# TYPE hexu_telemetry_spans_dropped_total counter")
-	_, _ = fmt.Fprintf(w, "hexu_telemetry_spans_dropped_total %d\n", tracerStats.SpansDropped)
+	_, _ = fmt.Fprintln(w, "# HELP parcelot_telemetry_spans_dropped_total Total spans dropped when the export queue was full.")
+	_, _ = fmt.Fprintln(w, "# TYPE parcelot_telemetry_spans_dropped_total counter")
+	_, _ = fmt.Fprintf(w, "parcelot_telemetry_spans_dropped_total %d\n", tracerStats.SpansDropped)
 
-	_, _ = fmt.Fprintln(w, "# HELP hexu_telemetry_export_errors_total Total OTLP/HTTP export batch failures.")
-	_, _ = fmt.Fprintln(w, "# TYPE hexu_telemetry_export_errors_total counter")
-	_, _ = fmt.Fprintf(w, "hexu_telemetry_export_errors_total %d\n", tracerStats.ExportErrors)
+	_, _ = fmt.Fprintln(w, "# HELP parcelot_telemetry_export_errors_total Total OTLP/HTTP export batch failures.")
+	_, _ = fmt.Fprintln(w, "# TYPE parcelot_telemetry_export_errors_total counter")
+	_, _ = fmt.Fprintf(w, "parcelot_telemetry_export_errors_total %d\n", tracerStats.ExportErrors)
 
 	var mem runtime.MemStats
 	runtime.ReadMemStats(&mem)
@@ -288,59 +288,59 @@ func (m *Metrics) WritePrometheus(w io.Writer, started time.Time, tracerStats Tr
 	if uptime < 0 {
 		uptime = 0
 	}
-	_, _ = fmt.Fprintln(w, "# HELP hexu_process_uptime_seconds Process uptime in seconds.")
-	_, _ = fmt.Fprintln(w, "# TYPE hexu_process_uptime_seconds gauge")
-	_, _ = fmt.Fprintf(w, "hexu_process_uptime_seconds %.3f\n", uptime)
+	_, _ = fmt.Fprintln(w, "# HELP parcelot_process_uptime_seconds Process uptime in seconds.")
+	_, _ = fmt.Fprintln(w, "# TYPE parcelot_process_uptime_seconds gauge")
+	_, _ = fmt.Fprintf(w, "parcelot_process_uptime_seconds %.3f\n", uptime)
 
-	_, _ = fmt.Fprintln(w, "# HELP hexu_go_goroutines Current number of Go goroutines.")
-	_, _ = fmt.Fprintln(w, "# TYPE hexu_go_goroutines gauge")
-	_, _ = fmt.Fprintf(w, "hexu_go_goroutines %d\n", runtime.NumGoroutine())
+	_, _ = fmt.Fprintln(w, "# HELP parcelot_go_goroutines Current number of Go goroutines.")
+	_, _ = fmt.Fprintln(w, "# TYPE parcelot_go_goroutines gauge")
+	_, _ = fmt.Fprintf(w, "parcelot_go_goroutines %d\n", runtime.NumGoroutine())
 
-	_, _ = fmt.Fprintln(w, "# HELP hexu_go_mem_alloc_bytes Bytes of allocated heap objects.")
-	_, _ = fmt.Fprintln(w, "# TYPE hexu_go_mem_alloc_bytes gauge")
-	_, _ = fmt.Fprintf(w, "hexu_go_mem_alloc_bytes %d\n", mem.Alloc)
+	_, _ = fmt.Fprintln(w, "# HELP parcelot_go_mem_alloc_bytes Bytes of allocated heap objects.")
+	_, _ = fmt.Fprintln(w, "# TYPE parcelot_go_mem_alloc_bytes gauge")
+	_, _ = fmt.Fprintf(w, "parcelot_go_mem_alloc_bytes %d\n", mem.Alloc)
 
 	dbFlag := 0
 	if dbOK {
 		dbFlag = 1
 	}
-	_, _ = fmt.Fprintln(w, "# HELP hexu_metrics_db_scrape_ok Whether the PostgreSQL operational gauge scrape succeeded.")
-	_, _ = fmt.Fprintln(w, "# TYPE hexu_metrics_db_scrape_ok gauge")
-	_, _ = fmt.Fprintf(w, "hexu_metrics_db_scrape_ok %d\n", dbFlag)
+	_, _ = fmt.Fprintln(w, "# HELP parcelot_metrics_db_scrape_ok Whether the PostgreSQL operational gauge scrape succeeded.")
+	_, _ = fmt.Fprintln(w, "# TYPE parcelot_metrics_db_scrape_ok gauge")
+	_, _ = fmt.Fprintf(w, "parcelot_metrics_db_scrape_ok %d\n", dbFlag)
 
 	leaderFlag := 0
 	if schedulerLeader {
 		leaderFlag = 1
 	}
-	_, _ = fmt.Fprintln(w, "# HELP hexu_scheduler_is_leader Whether this control-plane replica currently holds the PostgreSQL scheduler leader lease.")
-	_, _ = fmt.Fprintln(w, "# TYPE hexu_scheduler_is_leader gauge")
-	_, _ = fmt.Fprintf(w, "hexu_scheduler_is_leader %d\n", leaderFlag)
+	_, _ = fmt.Fprintln(w, "# HELP parcelot_scheduler_is_leader Whether this control-plane replica currently holds the PostgreSQL scheduler leader lease.")
+	_, _ = fmt.Fprintln(w, "# TYPE parcelot_scheduler_is_leader gauge")
+	_, _ = fmt.Fprintf(w, "parcelot_scheduler_is_leader %d\n", leaderFlag)
 
 	if artifactBackend != "" {
-		_, _ = fmt.Fprintln(w, "# HELP hexu_artifact_storage_info Active Parcelot artifact byte-plane storage configuration.")
-		_, _ = fmt.Fprintln(w, "# TYPE hexu_artifact_storage_info gauge")
-		_, _ = fmt.Fprintf(w, "hexu_artifact_storage_info{backend=%q,control_plane_enabled=%q,object_store_enabled=%q} 1\n",
+		_, _ = fmt.Fprintln(w, "# HELP parcelot_artifact_storage_info Active Parcelot artifact byte-plane storage configuration.")
+		_, _ = fmt.Fprintln(w, "# TYPE parcelot_artifact_storage_info gauge")
+		_, _ = fmt.Fprintf(w, "parcelot_artifact_storage_info{backend=%q,control_plane_enabled=%q,object_store_enabled=%q} 1\n",
 			artifactBackend, strconv.FormatBool(artifactCP), strconv.FormatBool(artifactS3))
 	}
 
 	if db != nil {
-		writeStatusGauge(w, "hexu_jobs_by_status", "Control-plane jobs grouped by status.", db.Jobs)
-		writeStatusGauge(w, "hexu_scan_requests_by_status", "Scan requests grouped by status.", db.ScanRequests)
-		writeStatusGauge(w, "hexu_scan_workers_by_status", "Registered scan workers grouped by status.", db.ScanWorkers)
-		writeStatusGauge(w, "hexu_update_requests_by_status", "Update requests grouped by status.", db.UpdateRequests)
-		writeStatusGauge(w, "hexu_update_workers_by_status", "Registered update workers grouped by status.", db.UpdateWorkers)
-		writeStatusGauge(w, "hexu_agent_tasks_by_status", "Remediation agent tasks grouped by status.", db.AgentTasks)
-		writeStatusGauge(w, "hexu_agent_workers_by_status", "Registered remediation agent workers grouped by status.", db.AgentWorkers)
-		writeStatusGauge(w, "hexu_remediation_plans_by_status", "Remediation plans grouped by status.", db.RemediationPlans)
-		writeStatusGauge(w, "hexu_risk_acceptances_by_status", "Risk acceptance requests grouped by status.", db.RiskAcceptances)
-		writeStatusGauge(w, "hexu_intelligence_sources_by_status", "Intelligence mirrors grouped by last sync status.", db.IntelligenceSources)
-		writeLabeledGauge(w, "hexu_scan_artifacts_by_storage", "Persisted scan artifact references grouped by storage backend.", "storage", db.ScanArtifacts)
-		writeLabeledGauge(w, "hexu_worker_pool_capacity", "Configured online scan worker concurrency slots grouped by worker pool.", "pool", db.WorkerPoolCapacity)
-		writeLabeledGauge(w, "hexu_worker_pool_active_runs", "Active running scan attempts grouped by worker pool.", "pool", db.WorkerPoolActiveRuns)
-		writeLabeledGauge(w, "hexu_worker_pool_queued_scans", "Queued scan requests waiting to be claimed grouped by worker pool.", "pool", db.WorkerPoolQueuedScans)
-		_, _ = fmt.Fprintln(w, "# HELP hexu_active_credential_grants Active unrevoked brokered GitHub credential grants.")
-		_, _ = fmt.Fprintln(w, "# TYPE hexu_active_credential_grants gauge")
-		_, _ = fmt.Fprintf(w, "hexu_active_credential_grants %d\n", db.ActiveCredentialGrants)
+		writeStatusGauge(w, "parcelot_jobs_by_status", "Control-plane jobs grouped by status.", db.Jobs)
+		writeStatusGauge(w, "parcelot_scan_requests_by_status", "Scan requests grouped by status.", db.ScanRequests)
+		writeStatusGauge(w, "parcelot_scan_workers_by_status", "Registered scan workers grouped by status.", db.ScanWorkers)
+		writeStatusGauge(w, "parcelot_update_requests_by_status", "Update requests grouped by status.", db.UpdateRequests)
+		writeStatusGauge(w, "parcelot_update_workers_by_status", "Registered update workers grouped by status.", db.UpdateWorkers)
+		writeStatusGauge(w, "parcelot_agent_tasks_by_status", "Remediation agent tasks grouped by status.", db.AgentTasks)
+		writeStatusGauge(w, "parcelot_agent_workers_by_status", "Registered remediation agent workers grouped by status.", db.AgentWorkers)
+		writeStatusGauge(w, "parcelot_remediation_plans_by_status", "Remediation plans grouped by status.", db.RemediationPlans)
+		writeStatusGauge(w, "parcelot_risk_acceptances_by_status", "Risk acceptance requests grouped by status.", db.RiskAcceptances)
+		writeStatusGauge(w, "parcelot_intelligence_sources_by_status", "Intelligence mirrors grouped by last sync status.", db.IntelligenceSources)
+		writeLabeledGauge(w, "parcelot_scan_artifacts_by_storage", "Persisted scan artifact references grouped by storage backend.", "storage", db.ScanArtifacts)
+		writeLabeledGauge(w, "parcelot_worker_pool_capacity", "Configured online scan worker concurrency slots grouped by worker pool.", "pool", db.WorkerPoolCapacity)
+		writeLabeledGauge(w, "parcelot_worker_pool_active_runs", "Active running scan attempts grouped by worker pool.", "pool", db.WorkerPoolActiveRuns)
+		writeLabeledGauge(w, "parcelot_worker_pool_queued_scans", "Queued scan requests waiting to be claimed grouped by worker pool.", "pool", db.WorkerPoolQueuedScans)
+		_, _ = fmt.Fprintln(w, "# HELP parcelot_active_credential_grants Active unrevoked brokered GitHub credential grants.")
+		_, _ = fmt.Fprintln(w, "# TYPE parcelot_active_credential_grants gauge")
+		_, _ = fmt.Fprintf(w, "parcelot_active_credential_grants %d\n", db.ActiveCredentialGrants)
 	}
 }
 

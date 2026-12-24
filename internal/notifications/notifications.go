@@ -189,7 +189,7 @@ func HTTPClient(timeout time.Duration, allowPrivate bool) *http.Client {
 	}}
 }
 
-// BodyDigest is the lowercase hex SHA-256 digest sent in X-Hexu-Body-SHA256.
+// BodyDigest is the lowercase hex SHA-256 digest sent in X-Parcelot-Body-SHA256.
 func BodyDigest(body []byte) string {
 	sum := sha256.Sum256(body)
 	return hex.EncodeToString(sum[:])
@@ -199,10 +199,10 @@ func BodyDigest(body []byte) string {
 //
 //	message = "v1\n" + decimal_unix_timestamp + "\n" + lowercase_hex_sha256(body) + "\n" + raw_body
 //	expected = lowercase_hex_hmac_sha256(signing_secret, message)
-//	header X-Hexu-Signature = "v1=" + expected
+//	header X-Parcelot-Signature = "v1=" + expected
 //
-// The timestamp is also sent in X-Hexu-Timestamp and the digest in
-// X-Hexu-Body-SHA256. Receivers should reject old timestamps (five minutes is
+// The timestamp is also sent in X-Parcelot-Timestamp and the digest in
+// X-Parcelot-Body-SHA256. Receivers should reject old timestamps (five minutes is
 // a sensible default) and compare hexadecimal digests in constant time.
 func Sign(secret string, timestamp time.Time, body []byte) string {
 	message := []byte("v1\n" + strconv.FormatInt(timestamp.Unix(), 10) + "\n" + BodyDigest(body) + "\n")
@@ -364,7 +364,7 @@ func BuildPayload(mode, eventType, severity string, scan *ScanContext, destinati
 				scan.ScanRequestID.String(), severity, occurredAt.UTC().Format(time.RFC3339), destinationName)
 		}
 		payload := map[string]any{
-			"specversion":   "hexu.notification.v1",
+			"specversion":   "parcelot.notification.v1",
 			"channel":       "email",
 			"type":          eventType,
 			"severity":      severity,
@@ -380,7 +380,7 @@ func BuildPayload(mode, eventType, severity string, scan *ScanContext, destinati
 		return json.Marshal(payload)
 	}
 	payload := map[string]any{
-		"specversion":   "hexu.notification.v1",
+		"specversion":   "parcelot.notification.v1",
 		"type":          eventType,
 		"severity":      severity,
 		"occurred_at":   occurredAt.UTC(),

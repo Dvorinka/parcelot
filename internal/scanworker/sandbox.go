@@ -111,17 +111,17 @@ func resolveSandboxPath(configured string) (string, error) {
 		}
 		return configured, nil
 	}
-	// Release binaries ship as parcelot-sandbox; hexu-sandbox remains a
+	// Release binaries ship as parcelot-sandbox; parcelot-sandbox remains a
 	// compatibility alias for one major version.
 	if exe, err := os.Executable(); err == nil {
-		for _, name := range []string{"parcelot-sandbox", "hexu-sandbox"} {
+		for _, name := range []string{"parcelot-sandbox", "parcelot-sandbox"} {
 			sibling := filepath.Join(filepath.Dir(exe), name)
 			if info, statErr := os.Stat(sibling); statErr == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0 {
 				return sibling, nil
 			}
 		}
 	}
-	sandbox, err := lookPathAny("parcelot-sandbox", "hexu-sandbox")
+	sandbox, err := lookPathAny("parcelot-sandbox", "parcelot-sandbox")
 	if err != nil {
 		return "", fmt.Errorf("sandbox supervisor unavailable: %w", err)
 	}
@@ -204,7 +204,7 @@ func executeSandboxedProcess(ctx context.Context, cfg Config, argv []string, wor
 		}
 	case "none", "artifact-only":
 		// No uplink and no proxy are created. Loopback remains available inside
-		// the network namespace; all output is default-drop in hexu-sandbox.
+		// the network namespace; all output is default-drop in parcelot-sandbox.
 	default:
 		return processResult{ExitCode: -1, Err: fmt.Errorf("unsupported sandbox network policy %q", policy.NetworkPolicy)}
 	}
@@ -244,7 +244,7 @@ func executeSandboxedProcess(ctx context.Context, cfg Config, argv []string, wor
 	if _, err := rand.Read(unitSuffix[:]); err != nil {
 		return processResult{ExitCode: -1, Err: fmt.Errorf("generate scope name: %w", err)}
 	}
-	unit := "hexu-scan-" + hex.EncodeToString(unitSuffix[:])
+	unit := "parcelot-scan-" + hex.EncodeToString(unitSuffix[:])
 	// Always reap whatever remains in the scope, including on success.
 	defer func() {
 		_ = exec.Command(systemctl, "--user", "kill", "--signal=SIGKILL", unit+".scope").Run()

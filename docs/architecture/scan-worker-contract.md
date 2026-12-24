@@ -4,7 +4,7 @@ Date: 2026-12-04. Status: contract implemented in `internal/scancontract` and co
 
 ## Purpose
 
-Scanner and updater execution is hostile-adjacent work. Repository contents, package metadata, scanner engines, and network access must never share the `parcelot-api` trust domain. `hexu.scan.v1` is the versioned boundary that a future isolated worker uses before Parcelot runs OSV-Scanner, Syft, Grype, Trivy, Scorecard, Renovate, or an agent executable.
+Scanner and updater execution is hostile-adjacent work. Repository contents, package metadata, scanner engines, and network access must never share the `parcelot-api` trust domain. `parcelot.scan.v1` is the versioned boundary that a future isolated worker uses before Parcelot runs OSV-Scanner, Syft, Grype, Trivy, Scorecard, Renovate, or an agent executable.
 
 The contract is intentionally smaller than a worker implementation. It defines what the control plane may ask, what isolation must exist, how cancellation works, how immutable artifacts are referenced, and what a terminal result must prove.
 

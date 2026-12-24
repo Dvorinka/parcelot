@@ -50,7 +50,7 @@ Rootless Podman remains a valid later alternative, especially if scanners need f
 
 ### 1. Sandbox supervisor
 
-Add a small trusted supervisor, preferably `cmd/hexu-sandbox` or a tightly separated subcommand of the worker. It must not parse scanner output or dependency manifests. Its only jobs are namespace setup, firewall setup, process launch, synchronization, and cleanup.
+Add a small trusted supervisor, preferably `cmd/parcelot-sandbox` or a tightly separated subcommand of the worker. It must not parse scanner output or dependency manifests. Its only jobs are namespace setup, firewall setup, process launch, synchronization, and cleanup.
 
 The worker invokes the supervisor with an explicit argv and environment. Shell interpretation is prohibited. The supervisor owns exact synchronization because network setup has a race: `slirp4netns` cannot configure the namespace until a process in that namespace exists, and the scanner must not start before networking and firewall rules are complete.
 
@@ -151,7 +151,7 @@ No claim of production isolation is valid until these behaviors are implemented 
 1. Implement and unit-test the CONNECT-only egress proxy.
 2. Implement a namespace/sandbox supervisor proof that synchronizes bubblewrap, `slirp4netns`, nftables, non-root execution, and scanner argv without shell races.
 3. Add cgroup scope integration and resource-limit probes.
-4. Integrate the backend into `cmd/hexu-scan-worker` behind explicit backend availability detection.
+4. Integrate the backend into `cmd/parcelot-scan-worker` behind explicit backend availability detection.
 5. Add automated egress, filesystem, privilege, resource, cancellation, cleanup, and breakout verification.
 6. Re-run the S1 real-manifest matrix under the enforced backend and update all docs with measured truth.
 
@@ -159,7 +159,7 @@ Only after step 6 may documentation describe the scan worker as production-isola
 
 ## Implementation status
 
-2026-12-04 (S2 backend implemented and verified for the narrow OSV slice): steps 1-6 of the implementation order are complete. `cmd/hexu-sandbox`, `internal/scanworker/sandbox.go`, and the opt-in `bubblewrap` backend exist; `scripts/verify --runtime` runs the probes below plus the S1 matrix under both backends.
+2026-12-04 (S2 backend implemented and verified for the narrow OSV slice): steps 1-6 of the implementation order are complete. `cmd/parcelot-sandbox`, `internal/scanworker/sandbox.go`, and the opt-in `bubblewrap` backend exist; `scripts/verify --runtime` runs the probes below plus the S1 matrix under both backends.
 
 Verification gates, all automated through the real backend path (`internal/scanworker/sandbox_isolation_test.go` + `testdata/sandboxprobe`):
 

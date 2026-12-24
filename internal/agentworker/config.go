@@ -10,26 +10,15 @@ import (
 	"github.com/dvorinka/parcelot/internal/agentcontract"
 )
 
-// parcelotKey maps a HEXU_* environment key to its PARCELOT_* equivalent.
-func parcelotKey(key string) string {
-	if strings.HasPrefix(key, "HEXU_") {
-		return "PARCELOT_" + strings.TrimPrefix(key, "HEXU_")
-	}
-	return key
-}
-
-// lookupEnv prefers the PARCELOT_* variant over the legacy HEXU_* variant.
 func lookupEnv(key string) (string, bool) {
-	if v, ok := os.LookupEnv(parcelotKey(key)); ok && v != "" {
-		return v, true
-	}
-	if v, ok := os.LookupEnv(key); ok && v != "" {
+	v, ok := os.LookupEnv(key)
+	if ok && v != "" {
 		return v, true
 	}
 	return "", false
 }
 
-// getenv returns the value for key, preferring PARCELOT_* over HEXU_*, or "".
+// getenv returns the value for key, or "".
 func getenv(key string) string {
 	v, _ := lookupEnv(key)
 	return v
@@ -54,30 +43,30 @@ type Config struct {
 func defaultWorkDir() string {
 	home, err := os.UserHomeDir()
 	if err == nil && strings.TrimSpace(home) != "" {
-		return filepath.Join(home, ".cache", "hexu-agent-worker")
+		return filepath.Join(home, ".cache", "parcelot-agent-worker")
 	}
-	return filepath.Join(os.TempDir(), "hexu-agent-worker")
+	return filepath.Join(os.TempDir(), "parcelot-agent-worker")
 }
 
 // LoadConfig reads agent worker configuration and validates mode-0600 token files.
 func LoadConfig() (Config, error) {
-	provider, err := agentcontract.NormalizeProvider(getenv("HEXU_AGENT_PROVIDER"))
+	provider, err := agentcontract.NormalizeProvider(getenv("PARCELOT_AGENT_PROVIDER"))
 	if err != nil {
 		return Config{}, err
 	}
 	cfg := Config{
-		Server:          env("HEXU_AGENT_WORKER_SERVER", "http://localhost:18080"),
-		Token:           getenv("HEXU_AGENT_WORKER_TOKEN"),
+		Server:          env("PARCELOT_AGENT_WORKER_SERVER", "http://localhost:18080"),
+		Token:           getenv("PARCELOT_AGENT_WORKER_TOKEN"),
 		Provider:        provider,
-		ProviderCommand: getenv("HEXU_AGENT_PROVIDER_COMMAND"),
-		ProviderModel:   getenv("HEXU_AGENT_PROVIDER_MODEL"),
-		AllowApply:      boolEnv("HEXU_AGENT_WORKER_ALLOW_APPLY"),
-		WorkDir:         env("HEXU_AGENT_WORKER_WORK_DIR", defaultWorkDir()),
-		PollInterval:    durationEnv("HEXU_AGENT_WORKER_POLL_INTERVAL", 5*time.Second),
-		Once:            boolEnv("HEXU_AGENT_WORKER_ONCE"),
+		ProviderCommand: getenv("PARCELOT_AGENT_PROVIDER_COMMAND"),
+		ProviderModel:   getenv("PARCELOT_AGENT_PROVIDER_MODEL"),
+		AllowApply:      boolEnv("PARCELOT_AGENT_WORKER_ALLOW_APPLY"),
+		WorkDir:         env("PARCELOT_AGENT_WORKER_WORK_DIR", defaultWorkDir()),
+		PollInterval:    durationEnv("PARCELOT_AGENT_WORKER_POLL_INTERVAL", 5*time.Second),
+		Once:            boolEnv("PARCELOT_AGENT_WORKER_ONCE"),
 	}
 	if cfg.Token == "" {
-		if tokenFile := strings.TrimSpace(getenv("HEXU_AGENT_WORKER_TOKEN_FILE")); tokenFile != "" {
+		if tokenFile := strings.TrimSpace(getenv("PARCELOT_AGENT_WORKER_TOKEN_FILE")); tokenFile != "" {
 			info, statErr := os.Stat(tokenFile)
 			if statErr != nil {
 				return Config{}, statErr
@@ -108,13 +97,13 @@ func LoadConfig() (Config, error) {
 	if cfg.Server == "" || strings.ContainsRune(cfg.Server, 0) {
 		return Config{}, fmt.Errorf("agent worker server is invalid")
 	}
-	if cfg.Token == "" || (!strings.HasPrefix(cfg.Token, "parcelot_agentworker_") && !strings.HasPrefix(cfg.Token, "hexu_agentworker_")) || strings.ContainsAny(cfg.Token, "\r\n\x00 ") {
-		return Config{}, fmt.Errorf("agent worker token must start with parcelot_agentworker_ (or legacy hexu_agentworker_) via PARCELOT_AGENT_WORKER_TOKEN or PARCELOT_AGENT_WORKER_TOKEN_FILE")
+	if cfg.Token == "" || !strings.HasPrefix(cfg.Token, "parcelot_agentworker_") || strings.ContainsAny(cfg.Token, "\r\n\x00 ") {
+		return Config{}, fmt.Errorf("agent worker token must start with parcelot_agentworker_ via PARCELOT_AGENT_WORKER_TOKEN or PARCELOT_AGENT_WORKER_TOKEN_FILE")
 	}
 	switch cfg.Provider {
 	case agentcontract.ProviderCommand:
 		if cfg.ProviderCommand == "" || strings.ContainsRune(cfg.ProviderCommand, 0) {
-			return Config{}, fmt.Errorf("HEXU_AGENT_PROVIDER_COMMAND is required for the command provider")
+			return Config{}, fmt.Errorf("PARCELOT_AGENT_PROVIDER_COMMAND is required for the command provider")
 		}
 	case agentcontract.ProviderClaudeCode:
 		if cfg.ProviderCommand == "" {

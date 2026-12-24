@@ -228,7 +228,7 @@ func (s *Server) flushSIEMSinkCore(ctx context.Context, sink store.SIEMSink) (in
 }
 
 // ProcessDueSIEMFlush delivers pending audit events to enabled SIEM sinks
-// on the HexuSIEMFlushInterval cadence (leader tick only). Each tick
+// on the ParcelotSIEMFlushInterval cadence (leader tick only). Each tick
 // flushes at most one 200-event batch per sink; the next tick continues
 // from the advanced cursor.
 func (s *Server) ProcessDueSIEMFlush(ctx context.Context) error {

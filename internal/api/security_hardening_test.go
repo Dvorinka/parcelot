@@ -118,7 +118,7 @@ func TestSecurityHeadersAndHSTS(t *testing.T) {
 		t.Fatalf("development mode unexpectedly set Strict-Transport-Security: %q", got)
 	}
 
-	prodSrv := New(&config.Config{Env: "production", PublicBaseURL: "https://hexu.example"}, nil, nil, zap.NewNop(), nil)
+	prodSrv := New(&config.Config{Env: "production", PublicBaseURL: "https://parcelot.example"}, nil, nil, zap.NewNop(), nil)
 	prodReq := httptest.NewRequest(http.MethodGet, "/api/v1/meta", nil)
 	prodRec := httptest.NewRecorder()
 	prodSrv.Engine.ServeHTTP(prodRec, prodReq)

@@ -50,7 +50,7 @@ test.describe("every route stays healthy", () => {
 				await login(page);
 				await page.setViewportSize({ width, height: width > 800 ? 900 : 844 });
 				await page.addInitScript((t) => {
-					localStorage.setItem("hexu-theme", t);
+					localStorage.setItem("parcelot-theme", t);
 				}, theme);
 				const errors = await attachErrorWatch(page);
 				for (const route of ROUTES) {
@@ -212,7 +212,7 @@ test.describe("core flows", () => {
 
 	test("toggle theme", async ({ page }) => {
 		await login(page);
-		await page.addInitScript(() => localStorage.setItem("hexu-theme", "ink"));
+		await page.addInitScript(() => localStorage.setItem("parcelot-theme", "ink"));
 		await page.goto("/settings", { waitUntil: "networkidle" });
 		const before = await page.evaluate(() => document.documentElement.dataset.theme);
 		await page

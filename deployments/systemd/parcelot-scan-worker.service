@@ -1,0 +1,21 @@
+[Unit]
+Description=Parcelot scan worker
+After=network.target parcelot-api.service
+Wants=parcelot-api.service
+
+[Service]
+Type=simple
+User=parcelot
+Group=parcelot
+EnvironmentFile=/etc/parcelot/scan-worker.env
+ExecStart=/usr/local/bin/parcelot-scan-worker
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/parcelot/work
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

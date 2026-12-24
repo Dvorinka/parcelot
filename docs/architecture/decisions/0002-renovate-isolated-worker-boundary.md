@@ -9,7 +9,7 @@ Parcelot is MIT-licensed control-plane software (`parcelot-api`, `parcelot`, `pa
 ## Decision
 
 1. **Strict process, network, and licensing separation**: Renovate runs unmodified only inside an isolated worker runtime (`parcelot-update-worker`) distributed and deployed as an independent OS process / OCI runtime boundary. `parcelot-api` never imports, embeds, links, or directly executes Renovate code or Node dependencies.
-2. **Versioned control-plane contract (`hexu.update.v1`)**: The control plane communicates with `parcelot-update-worker` exclusively over leased, authenticated HTTP endpoints analogous to `hexu.scan.v1`, using canonical input digests and immutable artifact uploads rather than shared volumes or shared database credentials.
+2. **Versioned control-plane contract (`parcelot.update.v1`)**: The control plane communicates with `parcelot-update-worker` exclusively over leased, authenticated HTTP endpoints analogous to `parcelot.scan.v1`, using canonical input digests and immutable artifact uploads rather than shared volumes or shared database credentials.
 3. **Two-phase gated execution**:
    - Phase A (`plan`): dry-run execution using read-only manifest/repository evidence and allowlisted registry metadata egress (`controlled-egress`). Produces an immutable proposed update plan artifact without write repository tokens.
    - Operator approval gate: an authorized admin/owner explicitly approves a specific sealed plan digest (`proposed -> approved -> queued`).

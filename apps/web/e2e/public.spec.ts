@@ -15,7 +15,7 @@ test.describe("public site and docs", () => {
 			const errors: string[] = [];
 			page.on("pageerror", (err) => errors.push(err.message));
 			await page.setViewportSize({ width, height: width > 800 ? 900 : 844 });
-			await page.addInitScript(() => localStorage.setItem("hexu-theme", "ink"));
+			await page.addInitScript(() => localStorage.setItem("parcelot-theme", "ink"));
 
 			await page.goto("/welcome", { waitUntil: "networkidle" });
 			await expect(
@@ -64,7 +64,7 @@ test.describe("public site and docs", () => {
 	}
 
 	test("docs theme toggle switches and persists", async ({ page }) => {
-		await page.addInitScript(() => localStorage.setItem("hexu-theme", "paper"));
+		await page.addInitScript(() => localStorage.setItem("parcelot-theme", "paper"));
 		await page.goto("/docs", { waitUntil: "networkidle" });
 		await expect(page.locator("html")).toHaveAttribute("data-theme", "paper");
 		await page.getByRole("button", { name: "Use dark theme" }).click();

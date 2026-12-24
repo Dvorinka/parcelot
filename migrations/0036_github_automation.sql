@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS github_automation_policies (
     kev_only boolean NOT NULL DEFAULT false,
     grouping text NOT NULL DEFAULT 'package',
     max_open_prs integer NOT NULL DEFAULT 5,
-    labels text[] NOT NULL DEFAULT ARRAY['hexu','security','dependencies'],
+    labels text[] NOT NULL DEFAULT ARRAY['parcelot','security','dependencies'],
     updated_by uuid REFERENCES users(id) ON DELETE SET NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now()

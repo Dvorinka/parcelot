@@ -1,10 +1,10 @@
 # Isolated update worker runtime (`parcelot-update-worker`)
 
-Date: 2026-12-06. Status: implemented (`cmd/hexu-update-worker`, `internal/updateworker`, `deployments/update-worker.Dockerfile`, `deployments/docker-compose.update-worker.yml`).
+Date: 2026-12-06. Status: implemented (`cmd/parcelot-update-worker`, `internal/updateworker`, `deployments/update-worker.Dockerfile`, `deployments/docker-compose.update-worker.yml`).
 
 ## Overview
 
-`parcelot-update-worker` is Parcelot's MIT-licensed out-of-process update worker binary implementing the [ADR 0002](decisions/0002-renovate-isolated-worker-boundary.md) and [`hexu.update.v1`](renovate-boundary.md) boundary. It links zero AGPL-3.0 code and holds zero PostgreSQL or GitHub App credentials.
+`parcelot-update-worker` is Parcelot's MIT-licensed out-of-process update worker binary implementing the [ADR 0002](decisions/0002-renovate-isolated-worker-boundary.md) and [`parcelot.update.v1`](renovate-boundary.md) boundary. It links zero AGPL-3.0 code and holds zero PostgreSQL or GitHub App credentials.
 
 Instead of embedding Renovate inside `parcelot-api`, operators who opt into automated dependency updates deploy `parcelot-update-worker` beside an external upstream `renovate` executable (or inside `deployments/update-worker.Dockerfile`).
 
@@ -14,7 +14,7 @@ Instead of embedding Renovate inside `parcelot-api`, operators who opt into auto
 2. **Apply safety gate**: Before contacting the credential broker or spawning Renovate, `Runner.ExecuteWork` fails closed (`apply_disabled`) whenever `phase == "apply"` and `PARCELOT_UPDATE_WORKER_ALLOW_APPLY` is unset/false (the default).
 3. **Disposable workspace**: Each run uses a fresh mode-`0700` directory under `PARCELOT_UPDATE_WORKER_WORK_DIR` with separate `repo`, `renovate-cache`, and `tmp` subdirectories, always deleted on exit (`defer os.RemoveAll`).
 4. **Phase preparation**:
-   - `plan`: calls `GET /api/v1/update-worker/runs/{id}/materialize`, verifies `X-Hexu-Materialization-SHA256`, and unpacks regular-file-only manifests (`inventory.ValidateRepositoryPath`, size capped to leased `MaxDiskMiB` / 32 MiB) into `repo`. Zero write credentials are requested or passed.
+   - `plan`: calls `GET /api/v1/update-worker/runs/{id}/materialize`, verifies `X-Parcelot-Materialization-SHA256`, and unpacks regular-file-only manifests (`inventory.ValidateRepositoryPath`, size capped to leased `MaxDiskMiB` / 32 MiB) into `repo`. Zero write credentials are requested or passed.
    - `apply`: calls `POST /api/v1/update-worker/runs/{id}/credentials` to mint an ephemeral single-repository scoped GitHub installation token (`contents: write`, `pull_requests: write`; workflows/admin forbidden), and registers guaranteed revocation (`POST /credentials/revoke`) on exit.
 5. **Config hardening (`BuildRenovateConfig`)**:
    - Sanitizes leased `WorkEnvelope.Policy` via `updatecontract.SanitizeRepoConfig`.
@@ -23,7 +23,7 @@ Instead of embedding Renovate inside `parcelot-api`, operators who opt into auto
    - Sets `platform: "local"` + `dryRun: "lookup"` (or `"extract"` when `network_policy == "none"`) for `plan`, and `platform: "github"` (without `dryRun`) for `apply`.
 6. **Subprocess isolation & supervision**:
    - Executes `PARCELOT_UPDATE_WORKER_RENOVATE` directly (`exec.Command`, no shell) in its own process group (`Setpgid: true`).
-   - Builds an explicit environment allowlist (`PATH`, `HOME`, `TMPDIR`, TLS/proxy vars, `RENOVATE_CONFIG_FILE`, `RENOVATE_*` disables), stripping all `PARCELOT_*`/`HEXU_*` parent environment variables and passing `RENOVATE_TOKEN` **only** during `apply`.
+   - Builds an explicit environment allowlist (`PATH`, `HOME`, `TMPDIR`, TLS/proxy vars, `RENOVATE_CONFIG_FILE`, `RENOVATE_*` disables), stripping all `PARCELOT_*` parent environment variables and passing `RENOVATE_TOKEN` **only** during `apply`.
    - Renews leases on `lease.heartbeat_interval_seconds`; operator cancellation (`cancel: true`), lease expiry, or `timeout_seconds` kills `-pid` immediately via `SIGKILL` and submits `cancelled`.
 7. **Fail-closed report parsing & secret redaction**:
    - `plan`: parses the Renovate JSON report via `ParseRenovatePlanReport`, validates `PlanArtifact`, enforces `updatecontract.ValidatePlanGrouping`, computes canonical `plan_digest`, and submits `succeeded`.
@@ -36,9 +36,9 @@ Instead of embedding Renovate inside `parcelot-api`, operators who opt into auto
 | --- | --- | --- |
 | `PARCELOT_UPDATE_WORKER_SERVER` | `http://localhost:18080` | Control-plane base URL |
 | `PARCELOT_UPDATE_WORKER_TOKEN` | _(or mode-0600 JSON config)_ | `parcelot_updateworker_...` bearer token |
-| `PARCELOT_UPDATE_WORKER_CONFIG` | `~/.config/hexu-update-worker/config.json` (compatibility path, R-01) | Optional mode-0600 JSON `{"server","token"}` |
+| `PARCELOT_UPDATE_WORKER_CONFIG` | `~/.config/parcelot-update-worker/config.json` | Optional mode-0600 JSON `{"server","token"}` |
 | `PARCELOT_UPDATE_WORKER_RENOVATE` | `renovate` | Path/name of external Renovate binary |
-| `PARCELOT_UPDATE_WORKER_WORK_DIR` | `~/.cache/hexu-update-worker` (compatibility path, R-01) | Disposable workspace parent directory |
+| `PARCELOT_UPDATE_WORKER_WORK_DIR` | `~/.cache/parcelot-update-worker` | Disposable workspace parent directory |
 | `PARCELOT_UPDATE_WORKER_POLL_INTERVAL` | `5s` | Idle poll interval (`1s`..`60s`) |
 | `PARCELOT_UPDATE_WORKER_ONCE` | `false` | Claim/execute at most one run then exit |
 | `PARCELOT_UPDATE_WORKER_ALLOW_APPLY` | `false` | Opt-in gate required to accept `apply` runs |

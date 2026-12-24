@@ -103,7 +103,7 @@ func (s *Server) startCLIDeviceAuth(c *gin.Context) {
 		clientName = clientName[:80]
 	}
 
-	deviceCode, deviceHash, err := auth.NewToken("hxd_")
+	deviceCode, deviceHash, err := auth.NewToken("parcelot_device_")
 	if err != nil {
 		s.internalError(c, err)
 		return

@@ -8,7 +8,7 @@ on:
     paths:
       - "internal/deps/**"
       - "internal/ciscan/**"
-      - "cmd/hexu/ci.go"
+      - "cmd/parcelot/ci.go"
       - "scripts/parser-corpus.json"
       - "scripts/verify-parser-corpus"
       - ".github/workflows/parser-corpus.yml"
@@ -33,6 +33,6 @@ jobs:
       - name: Build Parcelot CLI
         run: |
           mkdir -p bin .cache/go-tmp
-          GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -o bin/parcelot ./cmd/hexu
+          GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -o bin/parcelot ./cmd/parcelot
       - name: Verify real-world parser corpus
         run: python3 scripts/verify-parser-corpus

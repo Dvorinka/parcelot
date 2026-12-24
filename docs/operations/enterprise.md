@@ -73,14 +73,14 @@ project and feed Phase 8 PR gating comments.
 Bulk risk acceptances (`0025`) separate requester from approver: members
 propose (with reason, scope = finding set, expiry), admins approve/reject,
 and approval atomically materializes OpenVEX `affected` assessments.
-Requesters cannot self-approve; admins can revoke. `@parcelot ignore` (legacy
-`@hexu ignore` accepted) records a 90-day `affected` acceptance, never a false
+Requesters cannot self-approve; admins can revoke. `@parcelot ignore` records a
+90-day `affected` acceptance, never a false
 `not_affected` claim.
 
 ## Audit Log export
 
 `GET /api/v1/audit-events` (admin/owner session or token only; MCP
-`hexu_list_audit_events` requires an admin/owner token) supports
+`parcelot_list_audit_events` requires an admin/owner token) supports
 `action`, `user_id`, `subject`, `q` (action/subject/actor text), and
 RFC3339 `since`/`until` filters, JSON paging or
 `?format=csv` download (`parcelot-audit-events.csv`, spreadsheet-safe cell
@@ -113,7 +113,7 @@ Alongside OIDC, orgs can configure SAML 2.0 SP providers (`0051`,
   only), `GET /api/v1/auth/saml/:slug/metadata` (SP metadata XML),
   `GET /api/v1/auth/saml/:slug/start` (AuthnRequest redirect), and
   `POST /api/v1/auth/saml/:slug/acs` (assertion consumer).
-- `start` sets the HttpOnly `hexu_saml_state` cookie (signed, expiring) and a
+- `start` sets the HttpOnly `parcelot_saml_state` cookie (signed, expiring) and a
   single-use `saml_auth_states` row keyed by request ID; the ACS callback
   consumes both atomically.
 - Assertions are verified with Strict DOM parsing (`internal/auth/saml.go`:
@@ -144,8 +144,7 @@ lifecycle management:
   `application/scim+json`.
 - Auth: per-org bearer tokens prefixed `parcelot_scim_` (shown once on create at
   `POST /api/v1/scim/tokens`, stored hashed, revocable; mismatched/revoked
-  tokens are 401). Legacy `hexu_scim_` tokens remain accepted until expiry
-  (roadmap R-01). The token's org scopes every SCIM operation.
+  tokens are 401). The token's org scopes every SCIM operation.
 - SCIM `userName` is the email; unknown users are created as org members
   under the token's org — there is no cross-org provisioning.
 

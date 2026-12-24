@@ -10,26 +10,15 @@ import (
 	"time"
 )
 
-// parcelotKey maps a HEXU_* environment key to its PARCELOT_* equivalent.
-func parcelotKey(key string) string {
-	if strings.HasPrefix(key, "HEXU_") {
-		return "PARCELOT_" + strings.TrimPrefix(key, "HEXU_")
-	}
-	return key
-}
-
-// lookupEnv prefers the PARCELOT_* variant over the legacy HEXU_* variant.
 func lookupEnv(key string) (string, bool) {
-	if v, ok := os.LookupEnv(parcelotKey(key)); ok && v != "" {
-		return v, true
-	}
-	if v, ok := os.LookupEnv(key); ok && v != "" {
+	v, ok := os.LookupEnv(key)
+	if ok && v != "" {
 		return v, true
 	}
 	return "", false
 }
 
-// getenv returns the value for key, preferring PARCELOT_* over HEXU_*, or "".
+// getenv returns the value for key, or "".
 func getenv(key string) string {
 	v, _ := lookupEnv(key)
 	return v
@@ -63,36 +52,36 @@ func defaultConfigPath() string {
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(home, ".config", "hexu-scan-worker", "config.json")
+	return filepath.Join(home, ".config", "parcelot-scan-worker", "config.json")
 }
 
 // LoadConfig reads environment first and optionally a mode-0600 JSON config.
 func LoadConfig() (Config, error) {
 	home, _ := os.UserHomeDir()
 	cfg := Config{
-		Server:           env("HEXU_SCAN_WORKER_SERVER", "http://localhost:18080"),
-		Token:            getenv("HEXU_SCAN_WORKER_TOKEN"),
-		EnginePath:       env("HEXU_SCAN_WORKER_OSV_SCANNER", "osv-scanner"),
-		SyftPath:         env("HEXU_SCAN_WORKER_SYFT", "syft"),
-		GrypePath:        env("HEXU_SCAN_WORKER_GRYPE", "grype"),
-		GrypeDBDir:       env("HEXU_SCAN_WORKER_GRYPE_DB_DIR", ""),
-		TrivyPath:        env("HEXU_SCAN_WORKER_TRIVY", "trivy"),
-		TrivyDBDir:       env("HEXU_SCAN_WORKER_TRIVY_DB_DIR", ""),
-		SandboxPath:      getenv("HEXU_SCAN_WORKER_SANDBOX"),
-		IsolationBackend: env("HEXU_SCAN_WORKER_ISOLATION_BACKEND", "bubblewrap"),
-		WorkDir:          env("HEXU_SCAN_WORKER_WORK_DIR", filepath.Join(home, ".cache", "hexu-scan-worker")),
-		PollInterval:     durationEnv("HEXU_SCAN_WORKER_POLL_INTERVAL", 5*time.Second),
+		Server:           env("PARCELOT_SCAN_WORKER_SERVER", "http://localhost:18080"),
+		Token:            getenv("PARCELOT_SCAN_WORKER_TOKEN"),
+		EnginePath:       env("PARCELOT_SCAN_WORKER_OSV_SCANNER", "osv-scanner"),
+		SyftPath:         env("PARCELOT_SCAN_WORKER_SYFT", "syft"),
+		GrypePath:        env("PARCELOT_SCAN_WORKER_GRYPE", "grype"),
+		GrypeDBDir:       env("PARCELOT_SCAN_WORKER_GRYPE_DB_DIR", ""),
+		TrivyPath:        env("PARCELOT_SCAN_WORKER_TRIVY", "trivy"),
+		TrivyDBDir:       env("PARCELOT_SCAN_WORKER_TRIVY_DB_DIR", ""),
+		SandboxPath:      getenv("PARCELOT_SCAN_WORKER_SANDBOX"),
+		IsolationBackend: env("PARCELOT_SCAN_WORKER_ISOLATION_BACKEND", "bubblewrap"),
+		WorkDir:          env("PARCELOT_SCAN_WORKER_WORK_DIR", filepath.Join(home, ".cache", "parcelot-scan-worker")),
+		PollInterval:     durationEnv("PARCELOT_SCAN_WORKER_POLL_INTERVAL", 5*time.Second),
 		Concurrency:      1,
-		Once:             boolEnv("HEXU_SCAN_WORKER_ONCE"),
+		Once:             boolEnv("PARCELOT_SCAN_WORKER_ONCE"),
 	}
-	if rawConc := strings.TrimSpace(getenv("HEXU_SCAN_WORKER_CONCURRENCY")); rawConc != "" {
+	if rawConc := strings.TrimSpace(getenv("PARCELOT_SCAN_WORKER_CONCURRENCY")); rawConc != "" {
 		parsed, parseErr := strconv.Atoi(rawConc)
 		if parseErr != nil {
-			return Config{}, fmt.Errorf("HEXU_SCAN_WORKER_CONCURRENCY %q must be an integer", rawConc)
+			return Config{}, fmt.Errorf("PARCELOT_SCAN_WORKER_CONCURRENCY %q must be an integer", rawConc)
 		}
 		cfg.Concurrency = parsed
 	}
-	path := env("HEXU_SCAN_WORKER_CONFIG", defaultConfigPath())
+	path := env("PARCELOT_SCAN_WORKER_CONFIG", defaultConfigPath())
 	if path != "" {
 		if info, err := os.Stat(path); err == nil {
 			if info.Mode().Perm()&0o077 != 0 {
@@ -109,7 +98,7 @@ func LoadConfig() (Config, error) {
 			if cfg.Token == "" {
 				cfg.Token = file.Token
 			}
-			if getenv("HEXU_SCAN_WORKER_SERVER") == "" && file.Server != "" {
+			if getenv("PARCELOT_SCAN_WORKER_SERVER") == "" && file.Server != "" {
 				cfg.Server = file.Server
 			}
 		} else if !os.IsNotExist(err) {
@@ -122,7 +111,7 @@ func LoadConfig() (Config, error) {
 		return Config{}, fmt.Errorf("scan worker server is invalid")
 	}
 	if cfg.Token == "" {
-		return Config{}, fmt.Errorf("scan worker token is required via HEXU_SCAN_WORKER_TOKEN or mode-0600 config")
+		return Config{}, fmt.Errorf("scan worker token is required via PARCELOT_SCAN_WORKER_TOKEN or mode-0600 config")
 	}
 	if cfg.EnginePath == "" || strings.Contains(cfg.EnginePath, "\x00") {
 		return Config{}, fmt.Errorf("osv-scanner path is invalid")
@@ -149,7 +138,7 @@ func LoadConfig() (Config, error) {
 		return Config{}, fmt.Errorf("scan worker poll interval must be between 1s and 60s")
 	}
 	if cfg.Concurrency < 1 || cfg.Concurrency > 16 {
-		return Config{}, fmt.Errorf("HEXU_SCAN_WORKER_CONCURRENCY must be between 1 and 16")
+		return Config{}, fmt.Errorf("PARCELOT_SCAN_WORKER_CONCURRENCY must be between 1 and 16")
 	}
 	if cfg.IsolationBackend != "development" && cfg.IsolationBackend != "bubblewrap" {
 		return Config{}, fmt.Errorf("scan worker isolation backend must be development or bubblewrap")

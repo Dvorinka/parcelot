@@ -272,8 +272,8 @@ export function NotificationsPage() {
 							<CopyButton value={issuedSecret} label="Copy secret" />
 						</div>
 						<span>
-							Receivers verify <code>X-Hexu-Signature</code>: <code>v1=HMAC-SHA256</code> over the
-							timestamp, body digest and body.
+							Receivers verify <code>X-Parcelot-Signature</code>: <code>v1=HMAC-SHA256</code> over
+							the timestamp, body digest and body.
 						</span>
 					</div>
 				</Notice>

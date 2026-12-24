@@ -123,7 +123,7 @@ func TestMultiWorkerPoolsConcurrencyDrainFairnessAndStaleReconcileDB(t *testing.
 	})
 
 	createPoolWorker := func(name, pool, region string, maxConc int) (ScanWorker, string) {
-		tok := "hexu_scanworker_" + uuid.NewString()
+		tok := "parcelot_scanworker_" + uuid.NewString()
 		sum := sha256.Sum256([]byte(tok))
 		h := hex.EncodeToString(sum[:])
 		w, err := st.CreateScanWorker(ctx, ScanWorker{

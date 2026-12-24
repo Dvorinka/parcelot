@@ -72,16 +72,16 @@ func TestLockfileRegenEnvBlocksScripts(t *testing.T) {
 		}
 	}
 	for _, entry := range env {
-		if strings.HasPrefix(entry, "HEXU_") {
+		if strings.HasPrefix(entry, "PARCELOT_") {
 			t.Errorf("parent Parcelot env leaked: %q", entry)
 		}
 	}
 }
 
 func TestWrapSandboxArgvWhenConfigured(t *testing.T) {
-	cfg := Config{SandboxPath: "/usr/local/bin/hexu-sandbox"}
+	cfg := Config{SandboxPath: "/usr/local/bin/parcelot-sandbox"}
 	wrapped := wrapSandboxArgv(cfg, "/work", []string{"npm", "install"}, 256)
-	if len(wrapped) == 0 || wrapped[0] != "/usr/local/bin/hexu-sandbox" {
+	if len(wrapped) == 0 || wrapped[0] != "/usr/local/bin/parcelot-sandbox" {
 		t.Fatalf("expected sandbox wrap, got %v", wrapped)
 	}
 	if !strings.Contains(strings.Join(wrapped, " "), "--workspace=/work") {

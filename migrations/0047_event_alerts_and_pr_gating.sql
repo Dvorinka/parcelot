@@ -23,7 +23,7 @@ END $$;
 
 -- Generic destinations keep a mandatory signing secret. Slack/email forbid
 -- one (unchanged from 0032). The new webhook adapters (PagerDuty, Discord,
--- Teams, Linear, Jira) may carry an optional HEXU signing secret; HEXU signs
+-- Teams, Linear, Jira) may carry an optional PARCELOT signing secret; PARCELOT signs
 -- with it only when one is configured.
 ALTER TABLE notification_destinations
     ADD CONSTRAINT notification_destinations_payload_mode_check CHECK (payload_mode IN ('generic','slack','email','pagerduty','discord','teams','linear','jira')),

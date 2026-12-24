@@ -94,19 +94,19 @@ func TestClassifyIgnoredGitHubWebhook(t *testing.T) {
 		{
 			name:       "issue_comment non-pr ignored",
 			event:      "issue_comment",
-			body:       `{"action":"created","issue":{"number":3},"comment":{"body":"@hexu close","author_association":"OWNER","user":{"login":"octo","type":"User"}}}`,
+			body:       `{"action":"created","issue":{"number":3},"comment":{"body":"@parcelot close","author_association":"OWNER","user":{"login":"octo","type":"User"}}}`,
 			wantIgnore: true,
 		},
 		{
 			name:       "issue_comment bot ignored",
 			event:      "issue_comment",
-			body:       `{"action":"created","issue":{"number":3,"pull_request":{"url":"https://api.github.com/repos/o/r/pulls/3"}},"comment":{"body":"@hexu close","author_association":"OWNER","user":{"login":"hexu[bot]","type":"Bot"}}}`,
+			body:       `{"action":"created","issue":{"number":3,"pull_request":{"url":"https://api.github.com/repos/o/r/pulls/3"}},"comment":{"body":"@parcelot close","author_association":"OWNER","user":{"login":"parcelot[bot]","type":"Bot"}}}`,
 			wantIgnore: true,
 		},
 		{
 			name:       "issue_comment stranger ignored",
 			event:      "issue_comment",
-			body:       `{"action":"created","issue":{"number":3,"pull_request":{"url":"https://api.github.com/repos/o/r/pulls/3"}},"comment":{"body":"@hexu close","author_association":"NONE","user":{"login":"stranger","type":"User"}}}`,
+			body:       `{"action":"created","issue":{"number":3,"pull_request":{"url":"https://api.github.com/repos/o/r/pulls/3"}},"comment":{"body":"@parcelot close","author_association":"NONE","user":{"login":"stranger","type":"User"}}}`,
 			wantIgnore: true,
 		},
 		{
@@ -118,7 +118,7 @@ func TestClassifyIgnoredGitHubWebhook(t *testing.T) {
 		{
 			name:       "issue_comment valid command kept",
 			event:      "issue_comment",
-			body:       `{"action":"created","issue":{"number":3,"pull_request":{"url":"https://api.github.com/repos/o/r/pulls/3"}},"comment":{"body":"@hexu rebase","author_association":"OWNER","user":{"login":"octo","type":"User"}}}`,
+			body:       `{"action":"created","issue":{"number":3,"pull_request":{"url":"https://api.github.com/repos/o/r/pulls/3"}},"comment":{"body":"@parcelot rebase","author_association":"OWNER","user":{"login":"octo","type":"User"}}}`,
 			wantIgnore: false,
 		},
 		{
@@ -128,9 +128,9 @@ func TestClassifyIgnoredGitHubWebhook(t *testing.T) {
 			wantIgnore: true,
 		},
 		{
-			name:       "issue_comment non-command hexu text ignored",
+			name:       "issue_comment non-command parcelot text ignored",
 			event:      "issue_comment",
-			body:       `{"action":"created","issue":{"number":3,"pull_request":{"url":"https://api.github.com/repos/o/r/pulls/3"}},"comment":{"body":"@hexu please rebase this","author_association":"OWNER","user":{"login":"octo","type":"User"}}}`,
+			body:       `{"action":"created","issue":{"number":3,"pull_request":{"url":"https://api.github.com/repos/o/r/pulls/3"}},"comment":{"body":"@parcelot please rebase this","author_association":"OWNER","user":{"login":"octo","type":"User"}}}`,
 			wantIgnore: true,
 		},
 		{

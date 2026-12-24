@@ -86,8 +86,8 @@ func (s *Server) streamSnapshotMaterializationTarFiltered(c *gin.Context, orgID,
 	}()
 	c.Header("Content-Type", "application/x-tar")
 	c.Header("Content-Length", strconv.FormatInt(size, 10))
-	c.Header("X-Hexu-Materialization-Files", strconv.Itoa(len(files)))
-	c.Header("X-Hexu-Materialization-SHA256", digest)
+	c.Header("X-Parcelot-Materialization-Files", strconv.Itoa(len(files)))
+	c.Header("X-Parcelot-Materialization-SHA256", digest)
 	if _, err := io.Copy(c.Writer, spool); err != nil {
 		return
 	}
@@ -98,7 +98,7 @@ func (s *Server) streamSnapshotMaterializationTarFiltered(c *gin.Context, orgID,
 func manifestTarSpool(files []store.MaterializationFile) (*os.File, int64, string, error) {
 	ordered := append([]store.MaterializationFile(nil), files...)
 	sort.Slice(ordered, func(i, j int) bool { return ordered[i].Path < ordered[j].Path })
-	spool, err := os.CreateTemp("", "hexu-materialization-*.tar")
+	spool, err := os.CreateTemp("", "parcelot-materialization-*.tar")
 	if err != nil {
 		return nil, 0, "", err
 	}

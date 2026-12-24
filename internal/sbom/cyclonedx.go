@@ -83,7 +83,7 @@ type groupedEvidence struct {
 }
 
 func validateAndGroupPackages(evidence store.ScanEvidence, request store.ScanRequest, packages []store.ScanPackage) (groupedEvidence, error) {
-	if (evidence.ScanType != "dependency-vulnerabilities" && evidence.ScanType != "sbom-analysis") || evidence.Schema != "hexu.scan.normalized.v1" {
+	if (evidence.ScanType != "dependency-vulnerabilities" && evidence.ScanType != "sbom-analysis") || evidence.Schema != "parcelot.scan.normalized.v1" {
 		return groupedEvidence{}, fmt.Errorf("unsupported evidence schema %q for scan type %q", evidence.Schema, evidence.ScanType)
 	}
 	if evidence.Truncated {
@@ -150,15 +150,15 @@ func CycloneDX(evidence store.ScanEvidence, request store.ScanRequest, packages 
 	doc.BOMFormat = "CycloneDX"
 	doc.SpecVersion = "1.6"
 	doc.Version = 1
-	serial := uuid.NewHash(sha1.New(), uuid.NameSpaceURL, []byte("hexu-scan-sbom/"+evidence.NormalizedSHA256), 5)
+	serial := uuid.NewHash(sha1.New(), uuid.NameSpaceURL, []byte("parcelot-scan-sbom/"+evidence.NormalizedSHA256), 5)
 	doc.SerialNumber = "urn:uuid:" + serial.String()
 	doc.Metadata.Timestamp = evidence.FinishedAt.UTC().Format("2006-01-02T15:04:05Z")
 	doc.Metadata.Tools.Components = []toolComponent{{Type: "application", Name: grouped.engineName, Version: grouped.engineVersion}}
 	doc.Metadata.Properties = []property{
-		{Name: "hexu:scan_request_id", Value: evidence.ScanRequestID.String()},
-		{Name: "hexu:scan_run_id", Value: evidence.ScanRunID.String()},
-		{Name: "hexu:normalized_sha256", Value: evidence.NormalizedSHA256},
-		{Name: "hexu:evidence_schema", Value: evidence.Schema},
+		{Name: "parcelot:scan_request_id", Value: evidence.ScanRequestID.String()},
+		{Name: "parcelot:scan_run_id", Value: evidence.ScanRunID.String()},
+		{Name: "parcelot:normalized_sha256", Value: evidence.NormalizedSHA256},
+		{Name: "parcelot:evidence_schema", Value: evidence.Schema},
 	}
 	locatorToPURL := locatorToPURLMap(packages)
 	doc.Components = make([]component, 0, len(grouped.purls))
@@ -176,16 +176,16 @@ func CycloneDX(evidence store.ScanEvidence, request store.ScanRequest, packages 
 			}
 			edgeSet[parent][purl] = true
 		}
-		properties := []property{{Name: "hexu:ecosystem", Value: first.Ecosystem}}
+		properties := []property{{Name: "parcelot:ecosystem", Value: first.Ecosystem}}
 		paths, types, groups := collectPackageMetadata(rows)
 		for _, key := range paths {
-			properties = append(properties, property{Name: "hexu:source_path", Value: key})
+			properties = append(properties, property{Name: "parcelot:source_path", Value: key})
 		}
 		for _, key := range types {
-			properties = append(properties, property{Name: "hexu:source_type", Value: key})
+			properties = append(properties, property{Name: "parcelot:source_type", Value: key})
 		}
 		for _, key := range groups {
-			properties = append(properties, property{Name: "hexu:dependency_group", Value: key})
+			properties = append(properties, property{Name: "parcelot:dependency_group", Value: key})
 		}
 		doc.Components = append(doc.Components, component{
 			Type: "library", BOMRef: purl, Name: first.Name, Version: first.Version, PURL: purl,

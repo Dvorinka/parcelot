@@ -143,7 +143,7 @@ func (s *Store) ScanFindingIntelligence(ctx context.Context, orgID, scanRunID uu
 // active projects in an organization without join fan-out.
 func (s *Store) PortfolioReport(ctx context.Context, orgID uuid.UUID) (PortfolioReportData, error) {
 	out := PortfolioReportData{
-		Schema:      "hexu.report.portfolio.v1",
+		Schema:      "parcelot.report.portfolio.v1",
 		GeneratedAt: time.Now().UTC(),
 		Ecosystems:  []PortfolioEcosystemRow{},
 		Projects:    []PortfolioProjectRow{},
@@ -482,7 +482,7 @@ func (s *Store) ComplianceReport(ctx context.Context, orgID uuid.UUID, profile s
 		counts[c.Status]++
 	}
 	return ComplianceReportData{
-		Schema:      "hexu.report.compliance.v1",
+		Schema:      "parcelot.report.compliance.v1",
 		Profile:     profile,
 		GeneratedAt: time.Now().UTC(),
 		Summary:     sum,

@@ -15,7 +15,7 @@ import (
 )
 
 // ProjectReportSchema identifies Parcelot's project compliance evidence bundle.
-const ProjectReportSchema = "hexu.report.project.v1"
+const ProjectReportSchema = "parcelot.report.project.v1"
 
 // SeverityCounts tracks exact normalized severity distribution across persisted findings.
 type SeverityCounts struct {

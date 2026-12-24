@@ -109,7 +109,7 @@ func scanDockerfile(rel, content string, cfg Config) []Observation {
 	for idx, rawLine := range lines {
 		lineNo := idx + 1
 		line := strings.TrimSpace(rawLine)
-		if line == "" || strings.HasPrefix(line, "#") || strings.Contains(line, "hexu:ignore") {
+		if line == "" || strings.HasPrefix(line, "#") || strings.Contains(line, "parcelot:ignore") {
 			continue
 		}
 		upper := strings.ToUpper(line)
@@ -136,7 +136,7 @@ func scanDockerfile(rel, content string, cfg Config) []Observation {
 						hasNonRootUser = true
 					}
 					if strings.HasSuffix(lowerImg, ":latest") || (!strings.Contains(img, ":") && !strings.Contains(img, "@sha256:")) {
-						appendMisconfig(&obs, cfg, "HEXU-DOCK-001", "dockerfile", fmt.Sprintf("Dockerfile base image %s lacks an immutable tag or digest pin", img), "MEDIUM", rel, lineNo)
+						appendMisconfig(&obs, cfg, "PARCELOT-DOCK-001", "dockerfile", fmt.Sprintf("Dockerfile base image %s lacks an immutable tag or digest pin", img), "MEDIUM", rel, lineNo)
 					}
 				}
 			}
@@ -150,18 +150,18 @@ func scanDockerfile(rel, content string, cfg Config) []Observation {
 				explicitRootLine = 0
 			}
 		case strings.HasPrefix(upper, "RUN ") && dockerPipeShellRegex.MatchString(line):
-			appendMisconfig(&obs, cfg, "HEXU-DOCK-003", "dockerfile", "Dockerfile pipes remote download directly into a shell", "HIGH", rel, lineNo)
+			appendMisconfig(&obs, cfg, "PARCELOT-DOCK-003", "dockerfile", "Dockerfile pipes remote download directly into a shell", "HIGH", rel, lineNo)
 		case strings.HasPrefix(upper, "ADD ") && (strings.Contains(strings.ToLower(line), "http://") || strings.Contains(strings.ToLower(line), "https://")):
-			appendMisconfig(&obs, cfg, "HEXU-DOCK-004", "dockerfile", "Dockerfile ADD fetches remote URL instead of verified COPY", "MEDIUM", rel, lineNo)
+			appendMisconfig(&obs, cfg, "PARCELOT-DOCK-004", "dockerfile", "Dockerfile ADD fetches remote URL instead of verified COPY", "MEDIUM", rel, lineNo)
 		case dockerSecretEnvRegex.MatchString(line):
-			appendMisconfig(&obs, cfg, "HEXU-DOCK-005", "dockerfile", "Dockerfile defines hardcoded credential-like ENV/ARG default", "HIGH", rel, lineNo)
+			appendMisconfig(&obs, cfg, "PARCELOT-DOCK-005", "dockerfile", "Dockerfile defines hardcoded credential-like ENV/ARG default", "HIGH", rel, lineNo)
 		}
 	}
 
 	if explicitRootLine > 0 {
-		appendMisconfig(&obs, cfg, "HEXU-DOCK-002", "dockerfile", "Dockerfile final stage runs container as root user", "MEDIUM", rel, explicitRootLine)
+		appendMisconfig(&obs, cfg, "PARCELOT-DOCK-002", "dockerfile", "Dockerfile final stage runs container as root user", "MEDIUM", rel, explicitRootLine)
 	} else if fromLine > 0 && !hasNonRootUser {
-		appendMisconfig(&obs, cfg, "HEXU-DOCK-002", "dockerfile", "Dockerfile final stage omits non-root USER instruction", "MEDIUM", rel, fromLine)
+		appendMisconfig(&obs, cfg, "PARCELOT-DOCK-002", "dockerfile", "Dockerfile final stage omits non-root USER instruction", "MEDIUM", rel, fromLine)
 	}
 	return obs
 }
@@ -173,7 +173,7 @@ func scanGitHubWorkflow(rel, content string, cfg Config) []Observation {
 
 	for idx, rawLine := range lines {
 		lineNo := idx + 1
-		if strings.Contains(rawLine, "hexu:ignore") {
+		if strings.Contains(rawLine, "parcelot:ignore") {
 			continue
 		}
 		trimmed := strings.TrimSpace(rawLine)
@@ -181,7 +181,7 @@ func scanGitHubWorkflow(rel, content string, cfg Config) []Observation {
 			continue
 		}
 		if strings.Contains(trimmed, "permissions:") && strings.Contains(trimmed, "write-all") {
-			appendMisconfig(&obs, cfg, "HEXU-GHA-001", "github-actions", "GitHub Actions workflow requests write-all permissions", "HIGH", rel, lineNo)
+			appendMisconfig(&obs, cfg, "PARCELOT-GHA-001", "github-actions", "GitHub Actions workflow requests write-all permissions", "HIGH", rel, lineNo)
 		}
 		if m := ghaUsesPattern.FindStringSubmatch(rawLine); len(m) == 2 {
 			target := strings.Trim(m[1], `"'`)
@@ -189,18 +189,18 @@ func scanGitHubWorkflow(rel, content string, cfg Config) []Observation {
 				if !ghaSHA40Pattern.MatchString(target) {
 					lowerTarget := strings.ToLower(target)
 					if strings.HasPrefix(lowerTarget, "actions/") || strings.HasPrefix(lowerTarget, "github/") {
-						appendMisconfig(&obs, cfg, "HEXU-GHA-005", "github-actions", fmt.Sprintf("Official GitHub Action %s is not pinned to a 40-char commit SHA", target), "LOW", rel, lineNo)
+						appendMisconfig(&obs, cfg, "PARCELOT-GHA-005", "github-actions", fmt.Sprintf("Official GitHub Action %s is not pinned to a 40-char commit SHA", target), "LOW", rel, lineNo)
 					} else {
-						appendMisconfig(&obs, cfg, "HEXU-GHA-002", "github-actions", fmt.Sprintf("Third-party GitHub Action %s is not pinned to a 40-char commit SHA", target), "MEDIUM", rel, lineNo)
+						appendMisconfig(&obs, cfg, "PARCELOT-GHA-002", "github-actions", fmt.Sprintf("Third-party GitHub Action %s is not pinned to a 40-char commit SHA", target), "MEDIUM", rel, lineNo)
 					}
 				}
 			}
 		}
 		if hasPullRequestTarget && strings.Contains(trimmed, "github.event.pull_request.head") {
-			appendMisconfig(&obs, cfg, "HEXU-GHA-003", "github-actions", "pull_request_target workflow references untrusted PR head ref", "CRITICAL", rel, lineNo)
+			appendMisconfig(&obs, cfg, "PARCELOT-GHA-003", "github-actions", "pull_request_target workflow references untrusted PR head ref", "CRITICAL", rel, lineNo)
 		}
 		if ghaDangerousExpr.MatchString(rawLine) {
-			appendMisconfig(&obs, cfg, "HEXU-GHA-004", "github-actions", "Workflow interpolates untrusted github.event input in shell script", "HIGH", rel, lineNo)
+			appendMisconfig(&obs, cfg, "PARCELOT-GHA-004", "github-actions", "Workflow interpolates untrusted github.event input in shell script", "HIGH", rel, lineNo)
 		}
 	}
 	return obs
@@ -215,7 +215,7 @@ func scanKubernetesYAML(rel, content string, cfg Config) []Observation {
 	lines := strings.Split(content, "\n")
 	for idx, rawLine := range lines {
 		lineNo := idx + 1
-		if strings.Contains(rawLine, "hexu:ignore") {
+		if strings.Contains(rawLine, "parcelot:ignore") {
 			continue
 		}
 		trimmed := strings.TrimSpace(rawLine)
@@ -224,13 +224,13 @@ func scanKubernetesYAML(rel, content string, cfg Config) []Observation {
 		}
 		switch {
 		case k8sPrivilegedRegex.MatchString(rawLine):
-			appendMisconfig(&obs, cfg, "HEXU-K8S-001", "kubernetes", "Kubernetes container runs in privileged mode", "CRITICAL", rel, lineNo)
+			appendMisconfig(&obs, cfg, "PARCELOT-K8S-001", "kubernetes", "Kubernetes container runs in privileged mode", "CRITICAL", rel, lineNo)
 		case k8sHostNetRegex.MatchString(rawLine):
-			appendMisconfig(&obs, cfg, "HEXU-K8S-002", "kubernetes", "Kubernetes workload shares host network, PID, or IPC namespace", "HIGH", rel, lineNo)
+			appendMisconfig(&obs, cfg, "PARCELOT-K8S-002", "kubernetes", "Kubernetes workload shares host network, PID, or IPC namespace", "HIGH", rel, lineNo)
 		case k8sAllowPrivEscRegex.MatchString(rawLine):
-			appendMisconfig(&obs, cfg, "HEXU-K8S-003", "kubernetes", "Kubernetes container allows privilege escalation", "HIGH", rel, lineNo)
+			appendMisconfig(&obs, cfg, "PARCELOT-K8S-003", "kubernetes", "Kubernetes container allows privilege escalation", "HIGH", rel, lineNo)
 		case k8sRunAsRootRegex.MatchString(rawLine):
-			appendMisconfig(&obs, cfg, "HEXU-K8S-004", "kubernetes", "Kubernetes container permits running as UID 0 / root", "MEDIUM", rel, lineNo)
+			appendMisconfig(&obs, cfg, "PARCELOT-K8S-004", "kubernetes", "Kubernetes container permits running as UID 0 / root", "MEDIUM", rel, lineNo)
 		}
 	}
 	return obs

@@ -61,20 +61,20 @@ func TestBitbucketCloudWrites(t *testing.T) {
 		switch {
 		case p == "/2.0/repositories/acme/app/refs/branches/main" && r.Method == http.MethodGet:
 			_ = json.NewEncoder(w).Encode(map[string]any{"name": "main", "target": map[string]any{"hash": testCommitSHA}})
-		case p == "/2.0/repositories/acme/app/refs/branches/hexu/security/app" && r.Method == http.MethodGet:
+		case p == "/2.0/repositories/acme/app/refs/branches/parcelot/security/app" && r.Method == http.MethodGet:
 			if !branchExists {
 				http.NotFound(w, r)
 				return
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"name": "hexu/security/app"})
-		case p == "/2.0/repositories/acme/app/refs/branches/hexu/security/app" && r.Method == http.MethodDelete:
+			_ = json.NewEncoder(w).Encode(map[string]any{"name": "parcelot/security/app"})
+		case p == "/2.0/repositories/acme/app/refs/branches/parcelot/security/app" && r.Method == http.MethodDelete:
 			branchDeleted = true
 			w.WriteHeader(http.StatusNoContent)
 		case p == "/2.0/repositories/acme/app/refs/branches" && r.Method == http.MethodPost:
 			_ = json.NewDecoder(r.Body).Decode(&branchBody)
 			branchExists = true
 			w.WriteHeader(http.StatusCreated)
-			_ = json.NewEncoder(w).Encode(map[string]any{"name": "hexu/security/app"})
+			_ = json.NewEncoder(w).Encode(map[string]any{"name": "parcelot/security/app"})
 		case p == "/2.0/repositories/acme/app/src" && r.Method == http.MethodPost:
 			srcFields, multipartErr = readMultipartFields(r)
 			w.WriteHeader(http.StatusCreated)
@@ -143,7 +143,7 @@ func TestBitbucketCloudWrites(t *testing.T) {
 	}
 
 	in := ChangeRequestInput{
-		Owner: "acme", Repo: "app", BaseBranch: "main", Branch: "hexu/security/app",
+		Owner: "acme", Repo: "app", BaseBranch: "main", Branch: "parcelot/security/app",
 		Title: "fix go.mod", Body: "bumps vulnerable dependency", CommitMessage: "fix deps",
 		Files: map[string]string{"go.mod": "module cloud2\n"},
 	}
@@ -224,21 +224,21 @@ func TestBitbucketCloudWrites(t *testing.T) {
 
 	if err := client.CreateCommitStatus(ctx, CommitStatusInput{
 		Owner: "acme", Repo: "app", SHA: testCommitSHA, State: "success",
-		TargetURL: "https://hexu.example/scan/1", Description: "scan clean", Context: "hexu/security-scan",
+		TargetURL: "https://parcelot.example/scan/1", Description: "scan clean", Context: "parcelot/security-scan",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if statusBody["state"] != "SUCCESSFUL" || statusBody["key"] != "hexu/security-scan" || statusBody["url"] != "https://hexu.example/scan/1" {
+	if statusBody["state"] != "SUCCESSFUL" || statusBody["key"] != "parcelot/security-scan" || statusBody["url"] != "https://parcelot.example/scan/1" {
 		t.Fatalf("cloud status body = %+v", statusBody)
 	}
 	res, err := client.CreateOrUpdateCheckRun(ctx, CheckRunInput{
-		Owner: "acme", Repo: "app", Name: "hexu/policy-gate", SHA: testCommitSHA,
-		Conclusion: "failure", Title: "Parcelot policy gate: fail", Summary: "bad", TargetURL: "https://hexu.example/gate",
+		Owner: "acme", Repo: "app", Name: "parcelot/policy-gate", SHA: testCommitSHA,
+		Conclusion: "failure", Title: "Parcelot policy gate: fail", Summary: "bad", TargetURL: "https://parcelot.example/gate",
 	})
 	if err != nil || res.Conclusion != "failure" || res.Status != "completed" {
 		t.Fatalf("CreateOrUpdateCheckRun = %+v, %v", res, err)
 	}
-	if statusBody["state"] != "FAILED" || statusBody["key"] != "hexu/policy-gate" || statusBody["description"] != "bad" {
+	if statusBody["state"] != "FAILED" || statusBody["key"] != "parcelot/policy-gate" || statusBody["description"] != "bad" {
 		t.Fatalf("cloud check-run fallback body = %+v", statusBody)
 	}
 	if err := client.DeleteBranch(ctx, "acme", "app", in.Branch); err != nil || !branchDeleted {
@@ -262,17 +262,17 @@ func TestBitbucketDataCenterWrites(t *testing.T) {
 		switch {
 		case p == repoBase+"/branches/main" && r.Method == http.MethodGet:
 			_ = json.NewEncoder(w).Encode(map[string]any{"latestCommit": testCommitSHA})
-		case p == repoBase+"/branches/hexu/security/app" && r.Method == http.MethodGet:
+		case p == repoBase+"/branches/parcelot/security/app" && r.Method == http.MethodGet:
 			if !branchExists {
 				http.NotFound(w, r)
 				return
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"id": "refs/heads/hexu/security/app"})
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": "refs/heads/parcelot/security/app"})
 		case p == repoBase+"/branches" && r.Method == http.MethodPost:
 			_ = json.NewDecoder(r.Body).Decode(&branchBody)
 			branchExists = true
 			w.WriteHeader(http.StatusCreated)
-			_ = json.NewEncoder(w).Encode(map[string]any{"id": "refs/heads/hexu/security/app"})
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": "refs/heads/parcelot/security/app"})
 		case p == repoBase+"/browse/go.mod" && r.Method == http.MethodPut:
 			browseFields, multipartErr = readMultipartFields(r)
 			_ = json.NewEncoder(w).Encode(map[string]any{"path": "go.mod", "commits": []map[string]any{{"id": testCommitSHA}}})
@@ -329,7 +329,7 @@ func TestBitbucketDataCenterWrites(t *testing.T) {
 		t.Fatalf("GetFileContent = %q, %v", text, err)
 	}
 	in := ChangeRequestInput{
-		Owner: "PRJ", Repo: "app", BaseBranch: "main", Branch: "hexu/security/app",
+		Owner: "PRJ", Repo: "app", BaseBranch: "main", Branch: "parcelot/security/app",
 		Title: "fix go.mod", Body: "bumps vulnerable dependency", CommitMessage: "fix deps",
 		Files: map[string]string{"go.mod": "module dc2\n"},
 	}
@@ -380,21 +380,21 @@ func TestBitbucketDataCenterWrites(t *testing.T) {
 	}
 	if err := client.CreateCommitStatus(ctx, CommitStatusInput{
 		Owner: "PRJ", Repo: "app", SHA: testCommitSHA, State: "success",
-		TargetURL: "https://hexu.example/scan/1", Description: "scan clean", Context: "hexu/security-scan",
+		TargetURL: "https://parcelot.example/scan/1", Description: "scan clean", Context: "parcelot/security-scan",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if statusBody["state"] != "SUCCESSFUL" || statusBody["key"] != "hexu/security-scan" || statusBody["url"] != "https://hexu.example/scan/1" {
+	if statusBody["state"] != "SUCCESSFUL" || statusBody["key"] != "parcelot/security-scan" || statusBody["url"] != "https://parcelot.example/scan/1" {
 		t.Fatalf("dc status body = %+v", statusBody)
 	}
 	res, err := client.CreateOrUpdateCheckRun(ctx, CheckRunInput{
-		Owner: "PRJ", Repo: "app", Name: "hexu/policy-gate", SHA: testCommitSHA,
-		Conclusion: "failure", Title: "Parcelot policy gate: fail", Summary: "bad", TargetURL: "https://hexu.example/gate",
+		Owner: "PRJ", Repo: "app", Name: "parcelot/policy-gate", SHA: testCommitSHA,
+		Conclusion: "failure", Title: "Parcelot policy gate: fail", Summary: "bad", TargetURL: "https://parcelot.example/gate",
 	})
 	if err != nil || res.Conclusion != "failure" {
 		t.Fatalf("CreateOrUpdateCheckRun = %+v, %v", res, err)
 	}
-	if statusBody["state"] != "FAILED" || statusBody["name"] != "hexu/policy-gate" {
+	if statusBody["state"] != "FAILED" || statusBody["name"] != "parcelot/policy-gate" {
 		t.Fatalf("dc check-run fallback body = %+v", statusBody)
 	}
 	if err := client.DeleteBranch(ctx, "PRJ", "app", in.Branch); err != nil || !branchDeleted {
@@ -449,10 +449,10 @@ func TestAzureDevOpsWrites(t *testing.T) {
 			switch filter {
 			case "heads/main":
 				_ = json.NewEncoder(w).Encode(map[string]any{"value": []map[string]any{{"name": "refs/heads/main", "objectId": testCommitSHA}}})
-			case "heads/hexu/security/app":
+			case "heads/parcelot/security/app":
 				value := []map[string]any{}
 				if branchExists {
-					value = append(value, map[string]any{"name": "refs/heads/hexu/security/app", "objectId": testCommitSHA})
+					value = append(value, map[string]any{"name": "refs/heads/parcelot/security/app", "objectId": testCommitSHA})
 				}
 				_ = json.NewEncoder(w).Encode(map[string]any{"value": value})
 			default:
@@ -522,7 +522,7 @@ func TestAzureDevOpsWrites(t *testing.T) {
 		t.Fatalf("GetFileContent = %q, %v", text, err)
 	}
 	in := ChangeRequestInput{
-		Owner: "Web", Repo: "app", BaseBranch: "main", Branch: "hexu/security/app",
+		Owner: "Web", Repo: "app", BaseBranch: "main", Branch: "parcelot/security/app",
 		Title: "fix go.mod", Body: "bumps vulnerable dependency", CommitMessage: "fix deps",
 		Files: map[string]string{"go.mod": "module az2\n"},
 	}
@@ -586,22 +586,22 @@ func TestAzureDevOpsWrites(t *testing.T) {
 	}
 	if err := client.CreateCommitStatus(ctx, CommitStatusInput{
 		Owner: "Web", Repo: "app", SHA: testCommitSHA, State: "success",
-		TargetURL: "https://hexu.example/scan/1", Description: "scan clean", Context: "hexu/security-scan",
+		TargetURL: "https://parcelot.example/scan/1", Description: "scan clean", Context: "parcelot/security-scan",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if statusBody["state"] != "succeeded" || statusBody["targetUrl"] != "https://hexu.example/scan/1" ||
-		statusBody["context"].(map[string]any)["name"] != "hexu/security-scan" || statusBody["context"].(map[string]any)["genre"] != "continuous-integration" {
+	if statusBody["state"] != "succeeded" || statusBody["targetUrl"] != "https://parcelot.example/scan/1" ||
+		statusBody["context"].(map[string]any)["name"] != "parcelot/security-scan" || statusBody["context"].(map[string]any)["genre"] != "continuous-integration" {
 		t.Fatalf("azure status body = %+v", statusBody)
 	}
 	res, err := client.CreateOrUpdateCheckRun(ctx, CheckRunInput{
-		Owner: "Web", Repo: "app", Name: "hexu/policy-gate", SHA: testCommitSHA,
-		Conclusion: "failure", Title: "Parcelot policy gate: fail", Summary: "bad", TargetURL: "https://hexu.example/gate",
+		Owner: "Web", Repo: "app", Name: "parcelot/policy-gate", SHA: testCommitSHA,
+		Conclusion: "failure", Title: "Parcelot policy gate: fail", Summary: "bad", TargetURL: "https://parcelot.example/gate",
 	})
 	if err != nil || res.Conclusion != "failure" || res.Status != "completed" {
 		t.Fatalf("CreateOrUpdateCheckRun = %+v, %v", res, err)
 	}
-	if statusBody["state"] != "failed" || statusBody["context"].(map[string]any)["name"] != "hexu/policy-gate" {
+	if statusBody["state"] != "failed" || statusBody["context"].(map[string]any)["name"] != "parcelot/policy-gate" {
 		t.Fatalf("azure check-run fallback body = %+v", statusBody)
 	}
 	if err := client.DeleteBranch(ctx, "Web", "app", in.Branch); err != nil || !branchDeleted {

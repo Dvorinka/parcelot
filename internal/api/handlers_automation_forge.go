@@ -333,7 +333,7 @@ func (s *Server) PublishCommitStatusForScan(ctx context.Context, orgID, projectI
 	}
 	if forge.gh != nil {
 		_, err := forge.gh.CreateCommitStatus(ctx, forge.owner, forge.repo, commitSHA, github.CommitStatusInput{
-			State: normalized, TargetURL: targetURL, Description: description, Context: "hexu/security-scan",
+			State: normalized, TargetURL: targetURL, Description: description, Context: "parcelot/security-scan",
 		})
 		return err
 	}
@@ -343,7 +343,7 @@ func (s *Server) PublishCommitStatusForScan(ctx context.Context, orgID, projectI
 	}
 	return writer.CreateCommitStatus(ctx, provider.CommitStatusInput{
 		Owner: forge.owner, Repo: forge.repo, SHA: commitSHA, State: normalized,
-		TargetURL: targetURL, Description: description, Context: "hexu/security-scan",
+		TargetURL: targetURL, Description: description, Context: "parcelot/security-scan",
 	})
 }
 

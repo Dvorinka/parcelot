@@ -83,9 +83,9 @@ func (s *Server) downloadProjectVEX(c *gin.Context) {
 		fail(c, http.StatusUnprocessableEntity, "vex_evidence_invalid", err.Error())
 		return
 	}
-	filename := "hexu-vex-" + safeFilenameSlug(project.Slug, project.ID) + ".openvex.json"
+	filename := "parcelot-vex-" + safeFilenameSlug(project.Slug, project.ID) + ".openvex.json"
 	c.Header("Content-Disposition", "attachment; filename="+strconv.Quote(filename))
-	c.Header("X-Hexu-VEX-Schema", reports.OpenVEXContext)
+	c.Header("X-Parcelot-VEX-Schema", reports.OpenVEXContext)
 	c.Header("Cache-Control", "private, no-store")
 	c.Data(http.StatusOK, "application/vnd.openvex+json", doc)
 }
@@ -181,7 +181,7 @@ func (s *Server) projectReport(c *gin.Context) {
 
 	report := reports.BuildProjectReport(project, snapshotPtr, depEvPtr, depReqPtr, sbomEvPtr, sbomReqPtr, findings, assessments, intel, time.Now().UTC())
 	slug := safeFilenameSlug(project.Slug, project.ID)
-	c.Header("X-Hexu-Report-Schema", reports.ProjectReportSchema)
+	c.Header("X-Parcelot-Report-Schema", reports.ProjectReportSchema)
 	c.Header("Cache-Control", "private, no-store")
 	if format == "csv" {
 		csvBytes, err := reports.ProjectReportCSV(report)
@@ -189,12 +189,12 @@ func (s *Server) projectReport(c *gin.Context) {
 			s.internalError(c, err)
 			return
 		}
-		c.Header("Content-Disposition", "attachment; filename="+strconv.Quote("hexu-report-"+slug+".csv"))
+		c.Header("Content-Disposition", "attachment; filename="+strconv.Quote("parcelot-report-"+slug+".csv"))
 		c.Data(http.StatusOK, "text/csv; charset=utf-8", csvBytes)
 		return
 	}
 	if download {
-		c.Header("Content-Disposition", "attachment; filename="+strconv.Quote("hexu-report-"+slug+".json"))
+		c.Header("Content-Disposition", "attachment; filename="+strconv.Quote("parcelot-report-"+slug+".json"))
 	}
 	c.JSON(http.StatusOK, report)
 }
@@ -210,10 +210,10 @@ func (s *Server) portfolioReport(c *gin.Context) {
 		s.internalError(c, err)
 		return
 	}
-	c.Header("X-Hexu-Report-Schema", report.Schema)
+	c.Header("X-Parcelot-Report-Schema", report.Schema)
 	c.Header("Cache-Control", "private, no-store")
 	if download {
-		c.Header("Content-Disposition", `attachment; filename="hexu-portfolio-report.json"`)
+		c.Header("Content-Disposition", `attachment; filename="parcelot-portfolio-report.json"`)
 	}
 	c.JSON(http.StatusOK, report)
 }
@@ -230,7 +230,7 @@ func (s *Server) complianceReport(c *gin.Context) {
 		s.internalError(c, err)
 		return
 	}
-	c.Header("X-Hexu-Report-Schema", report.Schema)
+	c.Header("X-Parcelot-Report-Schema", report.Schema)
 	c.Header("Cache-Control", "private, no-store")
 	c.JSON(http.StatusOK, report)
 }

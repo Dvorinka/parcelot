@@ -79,7 +79,7 @@ func TestProtocolErrorsAndLifecycle(t *testing.T) {
 		{"parse error", `{not json}` + "\n", parseError},
 		{"request before initialize", `{"jsonrpc":"2.0","id":2,"method":"tools/list"}` + "\n", invalidRequest},
 		{"unknown method", initializeFrame(1, protocolVersion) + initializedFrame() + `{"jsonrpc":"2.0","id":3,"method":"resources/list"}` + "\n", methodNotFound},
-		{"unknown tool", initializeFrame(1, protocolVersion) + initializedFrame() + `{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"hexu_write_everything","arguments":{}}}` + "\n", invalidParams},
+		{"unknown tool", initializeFrame(1, protocolVersion) + initializedFrame() + `{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"parcelot_write_everything","arguments":{}}}` + "\n", invalidParams},
 		{"operation before initialized", initializeFrame(1, protocolVersion) + `{"jsonrpc":"2.0","id":5,"method":"tools/list"}` + "\n", invalidRequest},
 	}
 	for _, tc := range tests {
@@ -151,26 +151,26 @@ func TestToolsListSchemas(t *testing.T) {
 		}
 	}
 	for _, name := range []string{
-		"hexu_overview", "hexu_list_projects", "hexu_get_project_inventory", "hexu_list_jobs", "hexu_get_job",
-		"hexu_list_scan_requests", "hexu_get_scan_request", "hexu_list_scan_findings", "hexu_list_scan_packages",
-		"hexu_list_project_findings", "hexu_get_scan_diff", "hexu_list_scan_artifacts",
-		"hexu_list_intelligence_sources", "hexu_list_intelligence_items", "hexu_list_intelligence_matches", "hexu_list_finding_assessments",
-		"hexu_list_sboms", "hexu_get_portfolio_report", "hexu_get_project_report",
-		"hexu_list_project_workspaces", "hexu_list_portfolio_campaigns",
-		"hexu_list_update_requests", "hexu_get_update_schedule", "hexu_list_credential_grants", "hexu_get_dependency_graph",
-		"hexu_list_remediation_plans", "hexu_get_remediation_plan", "hexu_get_severity_policy",
-		"hexu_list_risk_acceptances", "hexu_get_risk_acceptance",
-		"hexu_list_org_members", "hexu_list_teams", "hexu_get_team",
-		"hexu_get_observability_status", "hexu_get_fleet_status",
-		"hexu_list_agent_workers", "hexu_list_agent_tasks", "hexu_get_agent_task",
-		"hexu_get_github_app_status", "hexu_list_connections", "hexu_list_webhook_deliveries",
-		"hexu_list_portfolio_findings", "hexu_list_portfolio_advisories", "hexu_list_automation_items", "hexu_list_audit_events",
+		"parcelot_overview", "parcelot_list_projects", "parcelot_get_project_inventory", "parcelot_list_jobs", "parcelot_get_job",
+		"parcelot_list_scan_requests", "parcelot_get_scan_request", "parcelot_list_scan_findings", "parcelot_list_scan_packages",
+		"parcelot_list_project_findings", "parcelot_get_scan_diff", "parcelot_list_scan_artifacts",
+		"parcelot_list_intelligence_sources", "parcelot_list_intelligence_items", "parcelot_list_intelligence_matches", "parcelot_list_finding_assessments",
+		"parcelot_list_sboms", "parcelot_get_portfolio_report", "parcelot_get_project_report",
+		"parcelot_list_project_workspaces", "parcelot_list_portfolio_campaigns",
+		"parcelot_list_update_requests", "parcelot_get_update_schedule", "parcelot_list_credential_grants", "parcelot_get_dependency_graph",
+		"parcelot_list_remediation_plans", "parcelot_get_remediation_plan", "parcelot_get_severity_policy",
+		"parcelot_list_risk_acceptances", "parcelot_get_risk_acceptance",
+		"parcelot_list_org_members", "parcelot_list_teams", "parcelot_get_team",
+		"parcelot_get_observability_status", "parcelot_get_fleet_status",
+		"parcelot_list_agent_workers", "parcelot_list_agent_tasks", "parcelot_get_agent_task",
+		"parcelot_get_github_app_status", "parcelot_list_connections", "parcelot_list_webhook_deliveries",
+		"parcelot_list_portfolio_findings", "parcelot_list_portfolio_advisories", "parcelot_list_automation_items", "parcelot_list_audit_events",
 	} {
 		if seen[name] == nil {
 			t.Fatalf("required tool %s missing", name)
 		}
 	}
-	inventory := seen["hexu_get_project_inventory"]
+	inventory := seen["parcelot_get_project_inventory"]
 	schema := inventory["inputSchema"].(map[string]any)
 	required := schema["required"].([]any)
 	if len(required) != 1 || required[0] != "project_id" {
@@ -184,7 +184,7 @@ func TestToolsListSchemas(t *testing.T) {
 	}
 
 	// Default server must block write tools even if invoked directly.
-	blockedCall := serveInput(t, testServer(), initializeFrame(1, protocolVersion)+initializedFrame()+`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"hexu_queue_agent_task","arguments":{"project_id":"550e8400-e29b-41d4-a716-446655440000","title":"Test","objective":"Should be disabled without opt-in"}}}`+"\n")
+	blockedCall := serveInput(t, testServer(), initializeFrame(1, protocolVersion)+initializedFrame()+`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"parcelot_queue_agent_task","arguments":{"project_id":"550e8400-e29b-41d4-a716-446655440000","title":"Test","objective":"Should be disabled without opt-in"}}}`+"\n")
 	if blockedCall[1]["error"] == nil {
 		t.Fatalf("expected disabled write tool call to return JSON-RPC error, got %#v", blockedCall[1])
 	}
@@ -201,18 +201,18 @@ func TestToolsListSchemas(t *testing.T) {
 		tool := item.(map[string]any)
 		name := tool["name"].(string)
 		ann := tool["annotations"].(map[string]any)
-		if name == "hexu_queue_agent_task" || name == "hexu_cancel_agent_task" ||
-			name == "hexu_reconcile_github_app" || name == "hexu_sync_connection" ||
-			name == "hexu_quick_scan_project" || name == "hexu_open_security_pr" || name == "hexu_open_security_issue" {
+		if name == "parcelot_queue_agent_task" || name == "parcelot_cancel_agent_task" ||
+			name == "parcelot_reconcile_github_app" || name == "parcelot_sync_connection" ||
+			name == "parcelot_quick_scan_project" || name == "parcelot_open_security_pr" || name == "parcelot_open_security_issue" {
 			foundWrite[name] = true
 			if ann["readOnlyHint"] != false {
 				t.Fatalf("%s readOnlyHint = %v, want false", name, ann["readOnlyHint"])
 			}
 		}
 	}
-	if !foundWrite["hexu_queue_agent_task"] || !foundWrite["hexu_cancel_agent_task"] ||
-		!foundWrite["hexu_reconcile_github_app"] || !foundWrite["hexu_sync_connection"] ||
-		!foundWrite["hexu_quick_scan_project"] || !foundWrite["hexu_open_security_pr"] || !foundWrite["hexu_open_security_issue"] {
+	if !foundWrite["parcelot_queue_agent_task"] || !foundWrite["parcelot_cancel_agent_task"] ||
+		!foundWrite["parcelot_reconcile_github_app"] || !foundWrite["parcelot_sync_connection"] ||
+		!foundWrite["parcelot_quick_scan_project"] || !foundWrite["parcelot_open_security_pr"] || !foundWrite["parcelot_open_security_issue"] {
 		t.Fatalf("missing opt-in write tools: %#v", foundWrite)
 	}
 }

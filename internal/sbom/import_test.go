@@ -38,7 +38,7 @@ func TestParseImportRoundTripsCycloneDXAndSPDX(t *testing.T) {
 		ScanRequestID:    uuid.New(),
 		ProjectID:        uuid.New(),
 		ScanType:         "sbom-analysis",
-		Schema:           "hexu.scan.normalized.v1",
+		Schema:           "parcelot.scan.normalized.v1",
 		NormalizedSHA256: strings.Repeat("a", 64),
 		PackageCount:     len(packages),
 		FinishedAt:       time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC),

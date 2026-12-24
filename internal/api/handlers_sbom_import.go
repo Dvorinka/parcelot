@@ -111,7 +111,7 @@ func (s *Server) importProjectSBOM(c *gin.Context) {
 		SHA256:    imported.NormalizedSHA256,
 		SizeBytes: int64(len(imported.NormalizedJSON)),
 		MediaType: "application/json",
-		Schema:    "hexu.scan.normalized.v1",
+		Schema:    "parcelot.scan.normalized.v1",
 	}
 
 	if _, _, err := s.Artifacts.Put(ctx, rawRef, bytes.NewReader(raw)); err != nil {
@@ -138,7 +138,7 @@ func (s *Server) importProjectSBOM(c *gin.Context) {
 		NormalizedArtifact: normalizedRef,
 		Evidence: store.ScanEvidenceInput{
 			ScanType:         string(scancontract.ScanSBOM),
-			Schema:           "hexu.scan.normalized.v1",
+			Schema:           "parcelot.scan.normalized.v1",
 			NormalizedSHA256: imported.NormalizedSHA256,
 			Truncated:        false,
 			Warnings:         imported.Warnings,

@@ -1,7 +1,7 @@
 -- +goose Up
 -- Operator-owned recurring update policy. Schedule rows are control state only;
 -- immutable execution evidence remains update_requests/update_runs and grouping
--- semantics stay inside the versioned hexu.update.v1 worker contract.
+-- semantics stay inside the versioned parcelot.update.v1 worker contract.
 CREATE TABLE update_schedules (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id uuid NOT NULL REFERENCES orgs(id) ON DELETE CASCADE,

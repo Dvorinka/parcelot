@@ -266,7 +266,7 @@ func (s *Server) startProviderOAuth(c *gin.Context) {
 		return
 	}
 	if len(s.Cfg.SecretKey) == 0 {
-		s.internalError(c, errors.New("HEXU_SECRET_KEY is not configured"))
+		s.internalError(c, errors.New("PARCELOT_SECRET_KEY is not configured"))
 		return
 	}
 	state := provider.SignOAuthState(s.Cfg.SecretKey, user.OrgID, p, time.Now())
@@ -297,7 +297,7 @@ func (s *Server) callbackProviderOAuth(c *gin.Context) {
 		return
 	}
 	if len(s.Cfg.SecretKey) == 0 {
-		s.internalError(c, errors.New("HEXU_SECRET_KEY is not configured"))
+		s.internalError(c, errors.New("PARCELOT_SECRET_KEY is not configured"))
 		return
 	}
 	stateOrg, stateProvider, err := provider.VerifyOAuthState(s.Cfg.SecretKey, state, time.Now(), 10*time.Minute)
@@ -401,7 +401,7 @@ func extractWebhookHeaders(c *gin.Context, providerName string) (event, delivery
 		}
 		return event, deliveryID, secretOrSig, nil
 	case provider.ProviderAzureDevOps:
-		for _, hdr := range []string{"X-Hexu-Webhook-Secret", "X-Webhook-Secret", "X-Hexu-Secret"} {
+		for _, hdr := range []string{"X-Parcelot-Webhook-Secret", "X-Webhook-Secret", "X-Parcelot-Secret"} {
 			if v := strings.TrimSpace(c.GetHeader(hdr)); v != "" {
 				secretOrSig = v
 				break

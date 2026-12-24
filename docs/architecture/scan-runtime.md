@@ -4,7 +4,7 @@ Date: 2026-12-06. Status: control-plane orchestration, local `control-plane` and
 
 ## Purpose
 
-The scan runtime is the bridge between `hexu.scan.v1` and future isolated scanner adapters. It persists scan intent, registers workers, leases work, renews heartbeats, propagates cancellation, verifies immutable artifact bytes, records terminal envelopes, and stores artifact references. It does not execute OSV-Scanner, Syft, Grype, Trivy, package managers, repository hooks, or agent code.
+The scan runtime is the bridge between `parcelot.scan.v1` and future isolated scanner adapters. It persists scan intent, registers workers, leases work, renews heartbeats, propagates cancellation, verifies immutable artifact bytes, records terminal envelopes, and stores artifact references. It does not execute OSV-Scanner, Syft, Grype, Trivy, package managers, repository hooks, or agent code.
 
 ## Trust domains
 
@@ -20,7 +20,7 @@ Artifact rows are references only. PostgreSQL never stores inline artifact bytes
 
 - **`control-plane` backend (local filesystem)**:
   - root configured by `PARCELOT_ARTIFACT_DIR`, defaulting to `./data/artifacts` when `PARCELOT_ARTIFACT_STORAGE=control-plane`;
-  - Compose persists it in the `hexu-artifacts` volume at `/var/lib/hexu/artifacts`;
+  - Compose persists it in the `parcelot-artifacts` volume at `/var/lib/parcelot/artifacts`;
   - objects are private regular files written through a temporary file, fsynced, and atomically hard-linked into place via `os.Root` confinement.
 - **`object-store` backend (S3-compatible AWS SigV4)**:
   - pure-Go `AWS4-HMAC-SHA256` signer (`internal/artifacts/sigv4.go`) and backend (`internal/artifacts/s3.go`) supporting MinIO, AWS S3, Ceph RGW, Garage, and RustFS via `PARCELOT_ARTIFACT_STORAGE=object-store` + `PARCELOT_ARTIFACT_S3_*`;
@@ -52,7 +52,7 @@ No schema migration was required for the byte plane. The input digest is compute
 
 ## Worker capabilities
 
-Worker registration requires `capabilities.scan_types` with one or more valid `hexu.scan.v1` scan types. Claiming uses that capability as a database predicate: a worker that does not declare a scan type cannot lease it. Capability declarations are admission control only; they do not prove a scanner binary exists. Adapter evidence still comes only from verified terminal result envelopes.
+Worker registration requires `capabilities.scan_types` with one or more valid `parcelot.scan.v1` scan types. Claiming uses that capability as a database predicate: a worker that does not declare a scan type cannot lease it. Capability declarations are admission control only; they do not prove a scanner binary exists. Adapter evidence still comes only from verified terminal result envelopes.
 
 ## Lifecycle
 
@@ -65,7 +65,7 @@ Worker registration requires `capabilities.scan_types` with one or more valid `h
 7. For a `repository-snapshot` target, the worker may reconstruct dependency input through `GET /api/v1/scan-worker/runs/:id/materialize`. The control plane verifies snapshot identity and exact commit match, rejects truncated/error inventory, requires every manifest/lockfile ingestion to have fetched immutable blob bytes, revalidates blob integrity, bounds aggregate size by the leased artifact limit, and returns a deterministic tar containing regular files only. This is manifest-only reconstruction, not a full git checkout, and uses no provider credentials.
 8. For a `filesystem-archive` target (queued by `POST /api/v1/projects/:id/scans?scope=full-repository` downloading the commit tarball from GitHub or by `POST /api/v1/projects/:id/scans/archive` accepting a bounded `.tar` or `.tar.gz`), `parcelot-api` runs `SanitizeRepositoryArchive` (`internal/inventory/archive.go`) before enqueueing: gzip and tar expansion are capped (`64 MiB` compressed/payload, `128 MiB` expanded, `8 MiB` per file, `20,000` files), `.git/` metadata, symlinks, devices, FIFOs, and hardlinks are stripped, path traversal and duplicates fail closed, and only a deterministic PAX regular-file tar is written as an immutable `input` artifact on the configured `control-plane` or `object-store` backend. Workers claim the work under `trivyscanner.FullRepositoryIsolation()` (`MaxArtifactBytes: 128 MiB`, `MaxMemoryMiB: 1536`, `MaxDiskMiB: 512`), download via `/artifacts/input`, execute offline Trivy `secret` or `misconfig` scans inside `bubblewrap` without narrow-scope warnings, and record `input_scope = "full-repository"` in `scan_evidence`.
 9. The worker reads leased input bytes through `GET /api/v1/scan-worker/runs/:id/artifacts/input?key=...&sha256=...`. The server requires an active lease, an exact key/digest pair present in that run's work envelope, organization key namespacing, and successful digest/size re-verification before streaming.
-10. The worker uploads output bytes through `POST /api/v1/scan-worker/runs/:id/artifacts` using `X-Hexu-Artifact-Kind`, `X-Hexu-Artifact-Key`, `X-Hexu-Artifact-SHA256`, `X-Hexu-Artifact-Size-Bytes`, and optional `X-Hexu-Artifact-Schema` headers. Only `raw-output`, `normalized-output`, and `execution-log` are accepted. The key must belong to the active organization/run namespace and the size must fit the leased isolation artifact limit.
+10. The worker uploads output bytes through `POST /api/v1/scan-worker/runs/:id/artifacts` using `X-Parcelot-Artifact-Kind`, `X-Parcelot-Artifact-Key`, `X-Parcelot-Artifact-SHA256`, `X-Parcelot-Artifact-Size-Bytes`, and optional `X-Parcelot-Artifact-Schema` headers. Only `raw-output`, `normalized-output`, and `execution-log` are accepted. The key must belong to the active organization/run namespace and the size must fit the leased isolation artifact limit.
 11. The worker renews the lease through `POST /api/v1/scan-worker/runs/:id/heartbeat`. Renewal derives the timeout from the stored scan request; workers cannot extend their own timeout.
 12. Operator cancellation through `POST /api/v1/scan-requests/:id/cancel` immediately cancels queued work. Running work becomes `cancelling`; the next heartbeat returns `cancel=true` and the reason.
 13. The worker submits a terminal `ResultEnvelope` through `POST /api/v1/scan-worker/runs/:id/result`. Before persistence, the server validates contract shape, path/run identity, organization, input digest, active lease, exact engine name/version/configuration evidence, artifact kind labels, run-scoped output namespaces, and actual digest/size-verified raw/normalized/log bytes. Successful scans therefore cannot persist merely by referencing missing or corrupt output objects.

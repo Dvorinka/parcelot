@@ -66,7 +66,7 @@ func TestNormalizeSecretsEmitsObservationsWithoutPackages(t *testing.T) {
 	if err != nil {
 		t.Fatalf("normalize secrets failed: %v", err)
 	}
-	if out.Schema != "hexu.scan.observations.v1" || out.ScanType != string(scancontract.ScanSecretDetection) {
+	if out.Schema != "parcelot.scan.observations.v1" || out.ScanType != string(scancontract.ScanSecretDetection) {
 		t.Fatalf("wrong observation schema identity: %+v", out)
 	}
 	if len(out.Observations) != 1 {
@@ -96,7 +96,7 @@ func TestRedactSecretOutputRemovesContextLines(t *testing.T) {
 	if strings.Contains(text, "wJalrXUtn") || strings.Contains(text, "AWS_SECRET_ACCESS_KEY=wJalr") {
 		t.Fatalf("adjacent unmasked secret survived redaction: %s", text)
 	}
-	if !strings.Contains(text, "hexu.secret-evidence.v1") || !strings.Contains(text, "github-pat") {
+	if !strings.Contains(text, "parcelot.secret-evidence.v1") || !strings.Contains(text, "github-pat") {
 		t.Fatalf("redaction marker or rule evidence missing: %s", text)
 	}
 	var decoded map[string]any

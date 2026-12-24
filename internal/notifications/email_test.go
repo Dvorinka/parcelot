@@ -18,7 +18,7 @@ func TestValidateEmailConfig(t *testing.T) {
 	validRemote := EmailConfig{
 		Host:    "smtp.example.com",
 		TLSMode: TLSModeStartTLS,
-		From:    "hexu@example.com",
+		From:    "parcelot@example.com",
 		To:      []string{"sec@example.com", "SEC@example.com", "ops@example.com"},
 	}
 	norm, allowPriv, err := ValidateEmailConfig(validRemote)
@@ -33,7 +33,7 @@ func TestValidateEmailConfig(t *testing.T) {
 	}
 
 	localPlain, allowPriv, err := ValidateEmailConfig(EmailConfig{
-		Host: "127.0.0.1", Port: 1025, TLSMode: TLSModeNone, From: "hexu@localhost.local", To: []string{"ops@localhost.local"},
+		Host: "127.0.0.1", Port: 1025, TLSMode: TLSModeNone, From: "parcelot@localhost.local", To: []string{"ops@localhost.local"},
 	})
 	if err != nil || !allowPriv || localPlain.Port != 1025 {
 		t.Fatalf("local plain config failed: allowPriv=%v err=%v", allowPriv, err)
@@ -161,7 +161,7 @@ func TestSendEmailSuccessAndSMTPCodes(t *testing.T) {
 	}
 
 	code, err := SendEmail(context.Background(), EmailConfig{
-		Host: host, Port: port, TLSMode: TLSModeNone, From: "hexu@localhost.local", To: []string{"ok@localhost.local"},
+		Host: host, Port: port, TLSMode: TLSModeNone, From: "parcelot@localhost.local", To: []string{"ok@localhost.local"},
 	}, payload, EventScanFailed, "error", deliveryID)
 	if err != nil || code != 250 {
 		t.Fatalf("SendEmail ok failed: code=%d err=%v", code, err)
@@ -174,14 +174,14 @@ func TestSendEmailSuccessAndSMTPCodes(t *testing.T) {
 	srv.mu.Unlock()
 
 	code, err = SendEmail(context.Background(), EmailConfig{
-		Host: host, Port: port, TLSMode: TLSModeNone, From: "hexu@localhost.local", To: []string{"tempfail@localhost.local"},
+		Host: host, Port: port, TLSMode: TLSModeNone, From: "parcelot@localhost.local", To: []string{"tempfail@localhost.local"},
 	}, payload, EventScanFailed, "error", deliveryID)
 	if err == nil || code != 451 || !RetryableSMTPCode(code) {
 		t.Fatalf("expected retryable 451, got code=%d err=%v", code, err)
 	}
 
 	code, err = SendEmail(context.Background(), EmailConfig{
-		Host: host, Port: port, TLSMode: TLSModeNone, From: "hexu@localhost.local", To: []string{"permfail@localhost.local"},
+		Host: host, Port: port, TLSMode: TLSModeNone, From: "parcelot@localhost.local", To: []string{"permfail@localhost.local"},
 	}, payload, EventScanFailed, "error", deliveryID)
 	if err == nil || code != 550 || RetryableSMTPCode(code) {
 		t.Fatalf("expected non-retryable 550, got code=%d err=%v", code, err)

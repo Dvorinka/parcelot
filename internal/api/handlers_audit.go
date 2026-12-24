@@ -95,7 +95,7 @@ func (s *Server) listAuditEvents(c *gin.Context) {
 			s.internalError(c, err)
 			return
 		}
-		c.Header("Content-Disposition", "attachment; filename="+strconv.Quote("hexu-audit-events.csv"))
+		c.Header("Content-Disposition", "attachment; filename="+strconv.Quote("parcelot-audit-events.csv"))
 		c.Header("Cache-Control", "private, no-store")
 		c.Data(http.StatusOK, "text/csv; charset=utf-8", buf.Bytes())
 		return

@@ -635,7 +635,7 @@ func (s *Server) processPullRequestEvent(ctx context.Context, orgID uuid.UUID, b
 	if err := s.Store.UpdateGitHubAutomationItemStatus(ctx, orgID, it.ID, nextStatus, closedAt, ""); err != nil {
 		return "failed", err.Error()
 	}
-	if nextStatus != "open" && hexuManagedBranch(it.BranchName) {
+	if nextStatus != "open" && parcelotManagedBranch(it.BranchName) {
 		if ghClient, owner, repo, cliErr := s.projectGitHubClient(ctx, orgID, project); cliErr == nil {
 			bestEffortDeleteSecurityBranch(ctx, ghClient, owner, repo, it.BranchName)
 		}
@@ -694,8 +694,8 @@ func (s *Server) processIssuesEvent(ctx context.Context, orgID uuid.UUID, body [
 }
 
 func parseParcelotPRCommand(commentBody, appSlug string) string {
-	prefixes := []string{"@parcelot", "@hexu"}
-	if slug := strings.ToLower(strings.TrimSpace(appSlug)); slug != "" && slug != "parcelot" && slug != "hexu" {
+	prefixes := []string{"@parcelot"}
+	if slug := strings.ToLower(strings.TrimSpace(appSlug)); slug != "" && slug != "parcelot" {
 		prefixes = append(prefixes, "@"+slug, "@"+slug+"[bot]")
 	}
 	for _, rawLine := range strings.Split(commentBody, "\n") {
@@ -809,9 +809,9 @@ func (s *Server) processIssueCommentEvent(ctx context.Context, orgID uuid.UUID, 
 	return s.executePRCommand(ctx, orgID, project, it, ghClient, owner, repo, cmd, senderLogin)
 }
 
-// hexuIgnoreDeferral is how long `@parcelot ignore` (or legacy `@hexu ignore`) suppresses fix PRs before the
+// parcelotIgnoreDeferral is how long `@parcelot ignore` suppresses fix PRs before the
 // findings resurface for a fresh decision.
-const hexuIgnoreDeferral = 90 * 24 * time.Hour
+const parcelotIgnoreDeferral = 90 * 24 * time.Hour
 
 func (s *Server) executePRCommand(
 	ctx context.Context,
@@ -879,7 +879,7 @@ func (s *Server) executePRCommand(
 		ignoredSeen := map[string]bool{}
 		// Ignoring a fix is a risk decision, not evidence of non-exploitability:
 		// record it as a time-boxed OpenVEX `affected` deferral, never `not_affected`.
-		expires := now.Add(hexuIgnoreDeferral)
+		expires := now.Add(parcelotIgnoreDeferral)
 		detail := fmt.Sprintf("Fix deferred via `@parcelot ignore` on GitHub PR #%d by @%s", it.ExternalNumber, senderLogin)
 		action := fmt.Sprintf("Risk accepted by @%s; Parcelot suppresses automated fix PRs for this finding until %s.", senderLogin, expires.Format("2006-01-02"))
 		for _, f := range findings {

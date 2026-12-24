@@ -43,7 +43,7 @@ const WORKSPACE_NAV: NavItem[] = [
 type Overview = ResponseOf<"/overview", "get">;
 type Meta = ResponseOf<"/meta", "get">;
 
-const RAIL_KEY = "hexu-rail";
+const RAIL_KEY = "parcelot-rail";
 
 function readCollapsed(): boolean {
 	try {

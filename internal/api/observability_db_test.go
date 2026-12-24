@@ -21,19 +21,19 @@ import (
 
 func TestObservabilityMetricsAuthAndOTLPTraceDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 	member, memberEmail := seedMemberUserInOrg(t, st, ctx, owner.OrgID, password)
 	_ = member
 
 	// 1. Development open /metrics scrape returns Prometheus text format with live DB gauges.
-	devSrv := New(&config.Config{Env: "development", SessionTTL: time.Hour, OTELServiceName: "hexu-api"}, st, nil, zap.NewNop(), nil)
-	if rec := doJSONRequest(devSrv, http.MethodGet, "/metrics", nil, nil); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "hexu_metrics_db_scrape_ok 1") {
+	devSrv := New(&config.Config{Env: "development", SessionTTL: time.Hour, OTELServiceName: "parcelot-api"}, st, nil, zap.NewNop(), nil)
+	if rec := doJSONRequest(devSrv, http.MethodGet, "/metrics", nil, nil); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "parcelot_metrics_db_scrape_ok 1") {
 		t.Fatalf("dev GET /metrics = %d body=%s", rec.Code, rec.Body.String())
 	}
 
 	// 2. Metrics token enforcement rejects missing/wrong tokens (401) and accepts exact bearer (200).
-	tokSrv := New(&config.Config{Env: "production", MetricsToken: "scrape-secret-123", SessionTTL: time.Hour, OTELServiceName: "hexu-api"}, st, nil, zap.NewNop(), nil)
+	tokSrv := New(&config.Config{Env: "production", MetricsToken: "scrape-secret-123", SessionTTL: time.Hour, OTELServiceName: "parcelot-api"}, st, nil, zap.NewNop(), nil)
 	if rec := doJSONRequest(tokSrv, http.MethodGet, "/metrics", nil, nil); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("token metrics unauth = %d, want 401", rec.Code)
 	}
@@ -45,7 +45,7 @@ func TestObservabilityMetricsAuthAndOTLPTraceDB(t *testing.T) {
 	}
 
 	// 3. Production without MetricsToken fails closed for unauth (401) and members (403), allows admin session (200).
-	prodSrv := New(&config.Config{Env: "production", SessionTTL: time.Hour, OTELServiceName: "hexu-api"}, st, nil, zap.NewNop(), nil)
+	prodSrv := New(&config.Config{Env: "production", SessionTTL: time.Hour, OTELServiceName: "parcelot-api"}, st, nil, zap.NewNop(), nil)
 	ownerCookie := sessionCookieFromLogin(t, devSrv, owner.Email, password)
 	memberCookie := sessionCookieFromLogin(t, devSrv, memberEmail, password)
 	if rec := doJSONRequest(prodSrv, http.MethodGet, "/metrics", nil, nil); rec.Code != http.StatusUnauthorized {
@@ -78,7 +78,7 @@ func TestObservabilityMetricsAuthAndOTLPTraceDB(t *testing.T) {
 	defer collector.Close()
 
 	tracer, err := telemetry.New(telemetry.Config{
-		ServiceName:    "hexu-api",
+		ServiceName:    "parcelot-api",
 		ServiceVersion: "0.1.0",
 		Environment:    "test",
 		OTLPEndpoint:   collector.URL,

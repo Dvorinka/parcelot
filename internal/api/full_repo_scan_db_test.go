@@ -75,7 +75,7 @@ func makeDBTestArchive(t *testing.T, gzipped bool, entries []struct {
 
 func TestFullRepositoryArchiveAndGitHubTarballScansDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	user := seedAuthOrgUser(t, st, ctx, password)
 	t.Cleanup(func() {
 		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM scan_runs WHERE org_id=$1`, user.OrgID)
@@ -143,7 +143,7 @@ func TestFullRepositoryArchiveAndGitHubTarballScansDB(t *testing.T) {
 	cookie := sessionCookieFromLogin(t, srv, user.Email, password)
 
 	appRow, err := st.PutGitHubApp(ctx, store.GitHubApp{
-		OrgID: user.OrgID, AppID: 88801, Slug: "hexu-full-" + uuid.NewString()[:6],
+		OrgID: user.OrgID, AppID: 88801, Slug: "parcelot-full-" + uuid.NewString()[:6],
 		Name: "Parcelot FullRepo Test", PEMCiphertext: pemCT, PEMNonce: pemNonce,
 		SecretCiphertext: secCT, SecretNonce: secNonce, HTMLURL: mockGH.URL, CreatedBy: user.ID,
 	})
@@ -270,12 +270,12 @@ func TestFullRepositoryArchiveAndGitHubTarballScansDB(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/scan-worker/runs/"+runID.String()+"/artifacts", bytes.NewReader(payload))
 		req.Header.Set("Authorization", "Bearer "+regResp.Token)
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("X-Hexu-Artifact-Kind", string(kind))
-		req.Header.Set("X-Hexu-Artifact-Key", artifacts.RunKeyPrefix(user.OrgID, runID)+filename)
-		req.Header.Set("X-Hexu-Artifact-SHA256", hex.EncodeToString(sum[:]))
-		req.Header.Set("X-Hexu-Artifact-Size-Bytes", strconv.Itoa(len(payload)))
+		req.Header.Set("X-Parcelot-Artifact-Kind", string(kind))
+		req.Header.Set("X-Parcelot-Artifact-Key", artifacts.RunKeyPrefix(user.OrgID, runID)+filename)
+		req.Header.Set("X-Parcelot-Artifact-SHA256", hex.EncodeToString(sum[:]))
+		req.Header.Set("X-Parcelot-Artifact-Size-Bytes", strconv.Itoa(len(payload)))
 		if schema != "" {
-			req.Header.Set("X-Hexu-Artifact-Schema", schema)
+			req.Header.Set("X-Parcelot-Artifact-Schema", schema)
 		}
 		rec := httptest.NewRecorder()
 		srv.Engine.ServeHTTP(rec, req)

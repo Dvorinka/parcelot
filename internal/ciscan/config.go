@@ -17,7 +17,7 @@ import (
 )
 
 // Config declares policy and analyzer settings loaded from .parcelot.yml (or
-// legacy .hexu.yml) and CLI flags.
+// .parcelot.yml) and CLI flags.
 type Config struct {
 	FailOn          string   `yaml:"fail_on" json:"fail_on,omitempty"`
 	ScanTypes       []string `yaml:"scan_types" json:"scan_types,omitempty"`
@@ -111,7 +111,7 @@ var defaultSkippedDirs = map[string]bool{
 	"coverage":      true,
 }
 
-// LoadConfig reads .parcelot.yml (preferred) or legacy .hexu.yml (or explicit
+// LoadConfig reads .parcelot.yml (or explicit
 // configPath) and validates fields fail-closed.
 func LoadConfig(root, configPath string) (Config, error) {
 	var target string
@@ -123,7 +123,7 @@ func LoadConfig(root, configPath string) (Config, error) {
 			target = filepath.Join(root, explicit)
 		}
 	} else {
-		for _, candidate := range []string{".parcelot.yml", ".parcelot.yaml", ".hexu.yml", ".hexu.yaml"} {
+		for _, candidate := range []string{".parcelot.yml", ".parcelot.yaml"} {
 			p := filepath.Join(root, candidate)
 			if _, err := os.Stat(p); err == nil {
 				target = p

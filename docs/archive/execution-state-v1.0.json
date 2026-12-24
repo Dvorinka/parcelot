@@ -5,20 +5,20 @@
   "build_version": "1.0.3",
   "migrations": "0001..0055",
   "binaries": [
-    "hexu",
-    "hexu-api",
-    "hexu-mcp",
-    "hexu-sandbox",
-    "hexu-scan-worker",
-    "hexu-update-worker",
-    "hexu-agent-worker"
+    "parcelot",
+    "parcelot-api",
+    "parcelot-mcp",
+    "parcelot-sandbox",
+    "parcelot-scan-worker",
+    "parcelot-update-worker",
+    "parcelot-agent-worker"
   ],
   "mcp_tools": {
     "total": 52,
     "read_only": 45,
     "opt_in_write": 7
   },
-  "parser_version": "hexu-dependency-parser/5",
+  "parser_version": "parcelot-dependency-parser/5",
   "tasks": [
     {
       "id": "phase-0-foundation",
@@ -41,7 +41,7 @@
       "priority": 30,
       "status": "completed",
       "phase": "Phase 2",
-      "summary": "Static parsers through hexu-dependency-parser/5 (npm, Go, Python, Cargo, Ruby, PHP, Maven/Gradle, NuGet, Dart/Pub, Terraform lock, GitHub Actions, Dockerfile/Compose); dependency graph and index; hexu.update.v1 approval-gated updates with isolated hexu-update-worker (ADR 0002).",
+      "summary": "Static parsers through parcelot-dependency-parser/5 (npm, Go, Python, Cargo, Ruby, PHP, Maven/Gradle, NuGet, Dart/Pub, Terraform lock, GitHub Actions, Dockerfile/Compose); dependency graph and index; parcelot.update.v1 approval-gated updates with isolated parcelot-update-worker (ADR 0002).",
       "notes": "Lockfile scope/exposure derived from lockfile graphs (lockscope.go). Phase 8 adds sandboxed MIT lockfile-regen."
     },
     {
@@ -49,7 +49,7 @@
       "priority": 40,
       "status": "completed",
       "phase": "Phase 3",
-      "summary": "hexu.scan.v1 isolated workers (bubblewrap default), credential broker, local + S3 object-store artifacts, pinned OSV-Scanner/Grype/Trivy/Syft, full-repository archive scans, CycloneDX 1.6/SPDX 2.3 export and import.",
+      "summary": "parcelot.scan.v1 isolated workers (bubblewrap default), credential broker, local + S3 object-store artifacts, pinned OSV-Scanner/Grype/Trivy/Syft, full-repository archive scans, CycloneDX 1.6/SPDX 2.3 export and import.",
       "notes": "NTIA/CRA SBOM enrichment and buildinfo stamping added in Phase 7."
     },
     {
@@ -122,7 +122,7 @@
       "status": "completed",
       "phase": "Phase 10 (v1.0.0)",
       "summary": "SAML 2.0 + SCIM provisioning; historical posture snapshots + executive SLA/MTTR trend packs; signed offline air-gap bundles; SIEM audit streaming (Syslog/OTLP/Webhook); multi-tenant hardening + Helm chart.",
-      "notes": "Shipped in v1.0.0: migrations 0051 (SAML 2.0 SP /auth/saml/:slug/{metadata,start,acs} hexu_saml_state Strict DOM; SCIM 2.0 /scim/v2 hexu_scim_ tokens; SIEM webhook/syslog_tls/otlp_logs) and 0052 (org_posture_snapshots /reports/{trends,executive}; Ed25519 hexu airgap bundles; Helm chart deployments/helm/hexu/)."
+      "notes": "Shipped in v1.0.0: migrations 0051 (SAML 2.0 SP /auth/saml/:slug/{metadata,start,acs} parcelot_saml_state Strict DOM; SCIM 2.0 /scim/v2 parcelot_scim_ tokens; SIEM webhook/syslog_tls/otlp_logs) and 0052 (org_posture_snapshots /reports/{trends,executive}; Ed25519 parcelot airgap bundles; Helm chart deployments/helm/parcelot/)."
     }
   ]
 }

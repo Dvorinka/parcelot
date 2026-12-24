@@ -24,7 +24,7 @@ import (
 
 func TestWave3AMultiForgeConnectionsRegistriesAndWritesDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
-	password := "hexu-dbtest-pass-1234"
+	password := "parcelot-dbtest-pass-1234"
 	owner := seedAuthOrgUser(t, st, ctx, password)
 
 	commitSHA := strings.Repeat("a1", 20)
@@ -38,7 +38,7 @@ func TestWave3AMultiForgeConnectionsRegistriesAndWritesDB(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case r.URL.Path == "/user":
-			_ = json.NewEncoder(w).Encode(map[string]any{"login": "hexu-bot", "type": "User"})
+			_ = json.NewEncoder(w).Encode(map[string]any{"login": "parcelot-bot", "type": "User"})
 		case r.URL.Path == "/user/repos":
 			_ = json.NewEncoder(w).Encode([]map[string]any{{"id": 11, "name": "app", "full_name": "acme/app", "html_url": "https://github.com/acme/app", "default_branch": "main", "private": true}})
 		case r.URL.Path == "/repos/acme/app":
@@ -66,7 +66,7 @@ func TestWave3AMultiForgeConnectionsRegistriesAndWritesDB(t *testing.T) {
 		p := r.URL.Path
 		switch {
 		case p == "/rest/api/1.0/users/me":
-			_ = json.NewEncoder(w).Encode(map[string]any{"slug": "hexu-bot"})
+			_ = json.NewEncoder(w).Encode(map[string]any{"slug": "parcelot-bot"})
 		case p == "/rest/api/1.0/projects/PRJ/repos":
 			_ = json.NewEncoder(w).Encode(map[string]any{"values": []map[string]any{{"id": 21, "slug": "app", "defaultBranch": "main", "public": false, "project": map[string]any{"key": "PRJ"}}}, "isLastPage": true})
 		case p == "/rest/api/1.0/projects/PRJ/repos/app":
@@ -272,19 +272,19 @@ func TestWave3AMultiForgeConnectionsRegistriesAndWritesDB(t *testing.T) {
 	}
 
 	// 7. Commit status publishing succeeds for GitLab, Bitbucket DC and Azure DevOps.
-	if err := srv.PublishCommitStatusForScan(ctx, owner.OrgID, glProject.ID, commitSHA, "success", "scan clean", "https://hexu.example/scan/1"); err != nil {
+	if err := srv.PublishCommitStatusForScan(ctx, owner.OrgID, glProject.ID, commitSHA, "success", "scan clean", "https://parcelot.example/scan/1"); err != nil {
 		t.Fatalf("PublishCommitStatusForScan(gitlab): %v", err)
 	}
 	if glStatusState != "success" {
 		t.Fatalf("gitlab status state = %q", glStatusState)
 	}
-	if err := srv.PublishCommitStatusForScan(ctx, owner.OrgID, bbProject.ID, commitSHA, "success", "x", "https://hexu.example/scan/1"); err != nil {
+	if err := srv.PublishCommitStatusForScan(ctx, owner.OrgID, bbProject.ID, commitSHA, "success", "x", "https://parcelot.example/scan/1"); err != nil {
 		t.Fatalf("PublishCommitStatusForScan(bitbucket): %v", err)
 	}
 	if bbStatusState != "SUCCESSFUL" {
 		t.Fatalf("bitbucket status state = %q", bbStatusState)
 	}
-	if err := srv.PublishCommitStatusForScan(ctx, owner.OrgID, azProject.ID, commitSHA, "failure", "x", "https://hexu.example/scan/1"); err != nil {
+	if err := srv.PublishCommitStatusForScan(ctx, owner.OrgID, azProject.ID, commitSHA, "failure", "x", "https://parcelot.example/scan/1"); err != nil {
 		t.Fatalf("PublishCommitStatusForScan(azuredevops): %v", err)
 	}
 	if azStatusState != "failed" {

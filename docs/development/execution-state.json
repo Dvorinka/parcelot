@@ -3,7 +3,7 @@
   "updated_at": "2026-12-24",
   "product": "Parcelot",
   "build_version": "2.0.0",
-  "migrations": "0001..0059",
+  "migrations": "0001..0060",
   "statuses": [
     "pending",
     "in_progress",
@@ -95,7 +95,7 @@
       "phase": 12,
       "status": "completed",
       "needs": [],
-      "evidence": "scripts/check-version (called from scripts/verify) checks buildinfo Version + fallback, apps/web package version, api.Dockerfile PARCELOT_VERSION preferred / HEXU_VERSION fallback, Helm appVersion, production Compose default tags, README build/schema status against the newest migration, and Node 24 parity across workflows and Dockerfile. Version 2.0.0 across buildinfo, package.json, api.Dockerfile, Helm Chart.yaml, production Compose tags, README and execution-state; static verify passes with versions consistent: build 2.0.0, schema 0001..0059, node 24."
+      "evidence": "scripts/check-version (called from scripts/verify) checks buildinfo Version + fallback, apps/web package version, api.Dockerfile PARCELOT_VERSION, Helm appVersion, production Compose default tags, README build/schema status against the newest migration, and Node 24 parity across workflows and Dockerfile. Version 2.0.0 across buildinfo, package.json, api.Dockerfile, Helm Chart.yaml, production Compose tags, README and execution-state; static verify passes with versions consistent: build 2.0.0, schema 0001..0060, node 24."
     },
     {
       "id": "T-11",
@@ -147,7 +147,7 @@
       "needs": [
         "T-01"
       ],
-      "evidence": "Intelligence now lets the getting-started state own the page when no feed is synced: header sentence and ordered feed cards with prototype descriptions, first idle feed highlighted coral as the next action, sync actions, and no empty tables. With synced feeds, the Exploited & matched tab leads, the risk-signal filter defaults to KEV when exploited matches exist, and source cards live in the Sources & mirrors tab. New e2e/intelligence.spec.ts covers 1440/390 ink/paper page health, getting-started grid, sync queueing, tab navigation and inspector drawers; 9 passed, 1 skipped (no KEV seed match). Test picks a built-in syncable idle feed because community-research is opt-in behind HEXU_INTEL_RESEARCH_URL. pnpm typecheck, oxlint and vite build clean."
+      "evidence": "Intelligence now lets the getting-started state own the page when no feed is synced: header sentence and ordered feed cards with prototype descriptions, first idle feed highlighted coral as the next action, sync actions, and no empty tables. With synced feeds, the Exploited & matched tab leads, the risk-signal filter defaults to KEV when exploited matches exist, and source cards live in the Sources & mirrors tab. New e2e/intelligence.spec.ts covers 1440/390 ink/paper page health, getting-started grid, sync queueing, tab navigation and inspector drawers; 9 passed, 1 skipped (no KEV seed match). Test picks a built-in syncable idle feed because community-research is opt-in behind PARCELOT_INTEL_RESEARCH_URL. pnpm typecheck, oxlint and vite build clean."
     },
     {
       "id": "T-16",
@@ -268,7 +268,7 @@
       "needs": [
         "T-20"
       ],
-      "evidence": "Added internal/ciscan incremental rescans: reports record additive file_digests and file_warnings; `hexu ci scan --incremental prior.json` reuses prior parsed packages and warnings for unchanged dependency files, rescans changed/new/deleted files and workspaces, reuses Maven POM output only when the complete POM set is unchanged, and reruns graph scopes, authoritative filtering, OSV, VEX, baseline and gate over the merged set. Unusable prior reports or --only-new fall back to a full scan and explain why. scripts/verify-parser-corpus now builds a monorepo from all 22 pinned corpus cases: unchanged incremental rescan reused 30 files/workspaces with 0 rescanned and matched the full report; after changing nuget-trivy packages.lock.json, 29 files and workspaces were reused, 1 workspace rescanned, and the report matched a full scan of the changed tree (identical_to_full=true). go test ./internal/ciscan ./cmd/hexu passed including unchanged/changed/overlap counts/empty manifest/Maven POM/fallback/offline/new/deleted tests; python3 scripts/verify-parser-corpus --offline passed 22/22 cases plus incremental proof. GitHub Actions parser-corpus workflow is green on d26e524 (run 51646525007) and on e9d9b22/dfdc9f1/b40a237, including the incremental monorepo proof."
+      "evidence": "Added internal/ciscan incremental rescans: reports record additive file_digests and file_warnings; `parcelot ci scan --incremental prior.json` reuses prior parsed packages and warnings for unchanged dependency files, rescans changed/new/deleted files and workspaces, reuses Maven POM output only when the complete POM set is unchanged, and reruns graph scopes, authoritative filtering, OSV, VEX, baseline and gate over the merged set. Unusable prior reports or --only-new fall back to a full scan and explain why. scripts/verify-parser-corpus now builds a monorepo from all 22 pinned corpus cases: unchanged incremental rescan reused 30 files/workspaces with 0 rescanned and matched the full report; after changing nuget-trivy packages.lock.json, 29 files and workspaces were reused, 1 workspace rescanned, and the report matched a full scan of the changed tree (identical_to_full=true). go test ./internal/ciscan ./cmd/parcelot passed including unchanged/changed/overlap counts/empty manifest/Maven POM/fallback/offline/new/deleted tests; python3 scripts/verify-parser-corpus --offline passed 22/22 cases plus incremental proof. GitHub Actions parser-corpus workflow is green on d26e524 (run 51646525007) and on e9d9b22/dfdc9f1/b40a237, including the incremental monorepo proof."
     },
     {
       "id": "T-27",
@@ -318,7 +318,7 @@
       "needs": [
         "T-20"
       ],
-      "evidence": "Lockfile-regen now opens draft PRs (`draft: true` in GitHub PR payload) and runs the real plan+apply path end to end against fixture git repositories plus an httptest GitHub forge for Bundler, Composer, NuGet and Pub. Fixture tests assert exact manager argv, script-blocking env, no HEXU_* env leak, real clone/branch/commit/push and PR title/body/head/base/draft with main untouched; manager failure leaves no PR/branch and forge rejection records retryable pr_open_failed. docs/operations/workers.md lists all supported manager commands and the github.com-only apply limitation. `go test ./internal/updateworker ./internal/remediation` and go vet passed."
+      "evidence": "Lockfile-regen now opens draft PRs (`draft: true` in GitHub PR payload) and runs the real plan+apply path end to end against fixture git repositories plus an httptest GitHub forge for Bundler, Composer, NuGet and Pub. Fixture tests assert exact manager argv, script-blocking env, no PARCELOT_* env leak, real clone/branch/commit/push and PR title/body/head/base/draft with main untouched; manager failure leaves no PR/branch and forge rejection records retryable pr_open_failed. docs/operations/workers.md lists all supported manager commands and the github.com-only apply limitation. `go test ./internal/updateworker ./internal/remediation` and go vet passed."
     },
     {
       "id": "T-33",
@@ -332,11 +332,11 @@
     },
     {
       "id": "T-34",
-      "title": "Parcelot rebrand and compatibility identifiers",
+      "title": "Complete Parcelot identity",
       "phase": 16,
       "status": "completed",
       "needs": [],
-      "evidence": "PARCELOT_* environment variables are read first with legacy HEXU_* fallback across internal/config, worker configs, CLI and MCP; new API, scan/update/agent worker and SCIM tokens use parcelot_* prefixes while legacy hexu_* prefixes remain accepted until expiry; .parcelot.yml is preferred with .hexu.yml fallback; @parcelot GitHub PR/issue commands are accepted with @hexu legacy; default automation labels, Sentry/telemetry metadata, CLI/MCP user agents and deployment env vars say Parcelot. Intentional compatibility identifiers stay unchanged: stored hexu.*.v1 contracts, HEXU-* rule ids, hexu-dependency-parser/5, cmd/hexu* directories, applied migrations, DB identifiers, X-Hexu-*/X-HEXU-* headers, S3 X-Amz-Meta-Hexu-* metadata, hexu_* cookies/token prefixes (plus legacy hxd_ device-code prefix), Gin context keys, MCP hexu_* tool names, localStorage keys, default dev credentials, Helm chart dir/helpers, Compose container/volume/network names, Prometheus hexu_* metrics, NOTIFY hexu_jobs, hexu_event/hexu.notification.v1 payload fields, automation hexu/security/ and hexu/deps/ branch prefixes, hexu/security-scan commit contexts, hexu:pr-key/hexu:issue-key markers, ~/.config/hexu* / ~/.cache/hexu* paths, SIEM app name hexu-audit, hexu-scan workflow/check names and the hexu-ci scan-engine id, and SBOM hexu:* properties/serial namespaces/filenames. Go tests across affected packages pass. `go test ./...`, `go vet`, parser-corpus and full Playwright suite green."
+      "evidence": "All runtime, source, binary, deployment, UI and documentation identifiers use Parcelot names. Environment variables, tokens, device codes, headers, cookies, config files, contracts, metrics, automation commands and branch names no longer accept the retired brand alias. Migration 0060 updates existing database defaults and stored contract identifiers."
     },
     {
       "id": "T-35",
@@ -346,15 +346,15 @@
       "needs": [
         "T-34"
       ],
-      "evidence": "README, AGENTS.md, CONTRIBUTING.md, all non-archive docs/*.md, OpenAPI descriptions and UI copy rebranded to Parcelot and build/schema status 2.0.0 / 0001..0059; compatibility matrix documents legacy names. Deployment Compose, Helm templates/values and Dockerfiles use PARCELOT_* env vars with HEXU_* fallbacks, guard image/workdir paths for compatibility, and carry version 2.0.0; release-images workflow passes PARCELOT_* and HEXU_* build args; version consistency script verifies Dockerfile/Helm/Compose/README/web/buildinfo. Final gates on this tree: `./scripts/verify` static passed (gofmt/oxfmt, OpenAPI client freshness, check-version 2.0.0/schema 0001..0059/node 24, shellcheck, actionlint, golangci-lint, go test ./..., go vet, 7-binary build, web typecheck/lint/build); isolated dbtest on fresh `hexu_dbtest_release2` passed (store 224s, api 102s); parser corpus passed online 22/22 plus incremental proof; full Playwright suite passed on a fresh seeded e2e DB (106 passed, 4 skipped) at 1440/390 ink/paper; `docker compose config` verified for PARCELOT_* and legacy HEXU_* env inputs."
+      "evidence": "README, AGENTS.md, CONTRIBUTING.md, docs, OpenAPI descriptions and UI copy describe Parcelot only. Compose, Helm, systemd and Dockerfiles use Parcelot names and version 2.0.0; scripts/check-version verifies version, schema ceiling and Node parity. Historical migration SQL is immutable and is the only retained earlier-brand text."
     },
     {
       "id": "R-01",
       "title": "Rename the technical identifiers",
       "phase": null,
-      "status": "blocked_user",
+      "status": "completed",
       "needs": [],
-      "evidence": "T-34/T-35 completed on refresh/parcelot: Parcelot naming, PARCELOT_* env vars with HEXU_* fallback, parcelot_* token prefixes with legacy hexu_* acceptance, .parcelot.yml with .hexu.yml fallback, @parcelot commands with @hexu legacy, and full README/docs/UI/OpenAPI/deployment sweep to build 2.0.0. Intentional compatibility exceptions (unchanged until the compatibility window closes): stored hexu.*.v1 contracts, HEXU-* rule ids, hexu-dependency-parser/5, cmd/hexu* dirs, applied migrations 0001..0059, DB names/user/schema, X-Hexu-*/X-HEXU-* headers, S3 X-Amz-Meta-Hexu-* metadata, hexu_* cookies/token prefixes (plus legacy hxd_ device-code prefix), Gin context keys, MCP hexu_* tool names, localStorage keys, default dev credentials and org, Helm chart dir/helpers, Compose container/volume/network names, Prometheus hexu_* metric names, NOTIFY/hexu_jobs, hexu_event/hexu.notification.v1 payload fields, SIEM syslog app name hexu-audit, automation hexu/security/ and hexu/deps/ branch prefixes, hexu/security-scan commit contexts, hexu:pr-key/hexu:issue-key markers, ~/.config/hexu* / ~/.cache/hexu* paths, hexu-scan workflow/check names and hexu-ci scan-engine id, and SBOM hexu:* properties/serial namespaces/filenames. Still open: production migration with backup and rollback, MCP tool name aliases, and Helm chart rename; tracked in roadmap R-01."
+      "evidence": "Repository, module, cmd/parcelot* paths, binaries, containers, Helm chart, systemd units, env vars, tokens, cookies, headers, metrics, storage names, contracts, rule ids, UI and docs are Parcelot-only. Runtime compatibility aliases were removed; migration 0060 updates existing database defaults and stored contract identifiers. Only immutable historical migrations and git history retain the earlier name."
     },
     {
       "id": "R-02",

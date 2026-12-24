@@ -97,7 +97,7 @@ func (c *Client) Heartbeat(ctx context.Context, runID uuid.UUID) (Heartbeat, err
 // maxBytes, hashing on the fly, and verifies size/digest before returning
 // the rewound file. Callers own the file and must remove it.
 func streamToTempFile(body io.Reader, maxBytes int64, wantSHA string, wantSize int64) (*os.File, error) {
-	file, err := os.CreateTemp("", "hexu-scan-input-*")
+	file, err := os.CreateTemp("", "parcelot-scan-input-*")
 	if err != nil {
 		return nil, err
 	}
@@ -150,7 +150,7 @@ func (c *Client) MaterializeToFile(ctx context.Context, runID uuid.UUID, maxByte
 	if res.StatusCode != http.StatusOK {
 		return nil, StatusError{Code: res.StatusCode, Detail: readStatusDetail(res.Body)}
 	}
-	return streamToTempFile(res.Body, maxBytes, res.Header.Get("X-Hexu-Materialization-SHA256"), -1)
+	return streamToTempFile(res.Body, maxBytes, res.Header.Get("X-Parcelot-Materialization-SHA256"), -1)
 }
 
 func (c *Client) Materialize(ctx context.Context, runID uuid.UUID, maxBytes int64) ([]byte, error) {
@@ -206,14 +206,14 @@ func (c *Client) DownloadInputArtifact(ctx context.Context, runID uuid.UUID, ref
 
 func (c *Client) UploadArtifact(ctx context.Context, runID uuid.UUID, artifact scancontract.ArtifactRef, data []byte) (scancontract.ArtifactRef, error) {
 	headers := map[string]string{
-		"Content-Type":               artifact.MediaType,
-		"X-Hexu-Artifact-Kind":       string(artifact.Kind),
-		"X-Hexu-Artifact-Key":        artifact.Key,
-		"X-Hexu-Artifact-SHA256":     artifact.SHA256,
-		"X-Hexu-Artifact-Size-Bytes": strconv.FormatInt(artifact.SizeBytes, 10),
+		"Content-Type":                   artifact.MediaType,
+		"X-Parcelot-Artifact-Kind":       string(artifact.Kind),
+		"X-Parcelot-Artifact-Key":        artifact.Key,
+		"X-Parcelot-Artifact-SHA256":     artifact.SHA256,
+		"X-Parcelot-Artifact-Size-Bytes": strconv.FormatInt(artifact.SizeBytes, 10),
 	}
 	if artifact.Schema != "" {
-		headers["X-Hexu-Artifact-Schema"] = artifact.Schema
+		headers["X-Parcelot-Artifact-Schema"] = artifact.Schema
 	}
 	var response struct {
 		Artifact scancontract.ArtifactRef `json:"artifact"`
