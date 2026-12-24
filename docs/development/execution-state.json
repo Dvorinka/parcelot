@@ -57,9 +57,9 @@
       "id": "T-06",
       "title": "Runtime verification in CI",
       "phase": 11,
-      "status": "in_progress",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "runtime-verify workflow run 51611816093 (https://github.com/Dvorinka/parcelot/actions/runs/51611816093) passed on commit b2c6894: ./scripts/verify --runtime green with all sandbox probes run (fail on any skipped probe), ha scheduling, ci/cd dual-mode CLI and live runtime smoke passed. Workflow triggers on nightly cron 03:47 UTC and v* tags; the nightly schedule takes effect on the default branch once PR #78 merges."
     },
     {
       "id": "T-07",
@@ -101,11 +101,11 @@
       "id": "T-11",
       "title": "Vulnerabilities",
       "phase": 13,
-      "status": "pending",
+      "status": "completed",
       "needs": [
         "T-01"
       ],
-      "evidence": ""
+      "evidence": "apps/web/src/components/vulnerabilities/filter-bar.tsx replaces the seven dropdowns, facet row, TriagePresets bar, EcosystemSpectrum and severity card title with one bar: search, severity toggles, Filters menu (ecosystem, scope, reachability, repository, intel source, PR status, sort, quick toggles, saved triage presets, keyboard help) with Escape close/focus restore and 390px bottom sheet, plus removable active-filter chips and Reset all. Headline sentence carries live numbers; table starts above the fold at 1440x900 (table y=342, first row y=380); One at a time deck retains A/R/S keys. Playwright e2e 16 passed, 1 skipped (E2E_EMAIL=e2e@parcelot.local, PLAYWRIGHT_BASE_URL=http://127.0.0.1:18081) including 'vulnerabilities filter bar: search, severity toggles, Filters menu, chips'; ink/paper at 1440 and 390 screenshots (.cache/t11shots) show no overflow and no page errors; tsc, oxlint (0 errors), vite build and ./scripts/verify clean."
     },
     {
       "id": "T-12",

@@ -4,6 +4,12 @@
 ## Unreleased
 
 ### Added
+- The Vulnerabilities page now leads with one filter bar instead of seven
+  dropdowns: search, severity toggles, a Filters menu (ecosystem, dependency
+  scope, reachability, repository, intelligence source, PR status, sort, quick
+  toggles, saved triage presets and keyboard help) and removable active-filter
+  chips. The table starts above the fold at 1440x900 and the layout collapses
+  to a bottom sheet at 390px, with the One at a time deck unchanged.
 - The public site now shows an interactive gallery of real screenshots captured
   from the seeded database (overview board, project detail, scan evidence) with
   keyboard tabs and a lightbox preview, and its scripts load from external
