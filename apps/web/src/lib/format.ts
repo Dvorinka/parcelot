@@ -2,6 +2,28 @@ export function shortSHA(value: string | undefined | null, n = 12) {
 	return value ? value.slice(0, n) : "unknown";
 }
 
+/** "1 package" / "2 packages" with a localized count. */
+export function countLabel(n: number, singular: string, plural = `${singular}s`) {
+	return `${n.toLocaleString()} ${n === 1 ? singular : plural}`;
+}
+
+export function str(value: unknown, fallback = "unknown") {
+	return typeof value === "string" && value ? value : fallback;
+}
+
+/** Container-image targets render as image@digest (digest-pinned, never a tag). */
+export function containerTargetLabel(target: {
+	kind?: unknown;
+	reference?: unknown;
+	image_name?: unknown;
+}): string | null {
+	if (str(target.kind, "") !== "container-image") return null;
+	const ref = str(target.reference, "");
+	const digest = ref.replace(/^sha256:/, "");
+	const name = str(target.image_name, "image");
+	return `${name}@sha256:${shortSHA(digest, 12)}…`;
+}
+
 /** Short label for an immutable scan target. Only snapshot targets name a
  * commit; archive and SBOM targets are content digests, so they say so. */
 export function targetRef(target: { kind?: unknown; reference?: unknown }, n = 10) {

@@ -4,7 +4,15 @@ import { Link, useParams } from "react-router-dom";
 import { Download, ScanSearch } from "lucide-react";
 import { api, APIError, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { fileSize, scanTypeLabel, shortSHA, targetRef } from "../lib/format";
+import {
+	countLabel,
+	containerTargetLabel,
+	fileSize,
+	scanTypeLabel,
+	shortSHA,
+	str,
+	targetRef,
+} from "../lib/format";
 import { useDebouncedValue } from "../lib/hooks";
 import {
 	Button,
@@ -23,9 +31,9 @@ import {
 	Time,
 } from "../components/ui";
 import { ScanEvidencePanel, ScanObservationsPanel } from "../components/findings";
+import { isObservationScan, ScanStory } from "../components/scan-story";
 
 type Scans = ResponseOf<"/scan-requests", "get">;
-type Scan = Scans["scan_requests"][number];
 type ScanDetail = ResponseOf<"/scan-requests/{id}", "get">;
 type Run = ScanDetail["runs"][number];
 type Artifact = ScanDetail["artifacts"][number];
@@ -33,20 +41,6 @@ type Projects = ResponseOf<"/projects", "get">;
 type Workers = ResponseOf<"/scan-workers", "get">;
 
 const ACTIVE = new Set(["queued", "running", "cancelling"]);
-
-function str(value: unknown, fallback = "unknown") {
-	return typeof value === "string" && value ? value : fallback;
-}
-
-/** Container-image targets render as image@digest (digest-pinned, never a tag). */
-function containerTargetLabel(target: Scan["target"]): string | null {
-	if (str(target.kind, "") !== "container-image") return null;
-	const ref = str(target.reference, "");
-	const digest = ref.replace(/^sha256:/, "");
-	const name =
-		typeof target.image_name === "string" && target.image_name ? target.image_name : "image";
-	return `${name}@sha256:${shortSHA(digest, 12)}…`;
-}
 
 function scanTypeText(scanType: string): string {
 	return scanType === "container-vulnerabilities" ? "Container images" : scanTypeLabel(scanType);
@@ -469,13 +463,62 @@ export function ScanDetailPage() {
 					}
 				: null;
 	const lastRun = runs[runs.length - 1];
+	const summary = lastRun?.summary ?? null;
+	const observationScan = isObservationScan(scan.scan_type);
+	// The opening sentence answers what happened, with live numbers (T-14).
+	let headline: string;
+	switch (scan.status) {
+		case "succeeded": {
+			if (!summary) {
+				headline = "The scan finished.";
+				break;
+			}
+			const foundCount = summary.finding_count;
+			if (observationScan) {
+				const noun =
+					scan.scan_type === "secret-detection"
+						? (["secret detection", "secret detections"] as const)
+						: (["misconfiguration", "misconfigurations"] as const);
+				headline =
+					foundCount > 0
+						? `Found ${countLabel(foundCount, noun[0], noun[1])}.`
+						: `Found no ${noun[1]}.`;
+			} else {
+				headline =
+					foundCount > 0
+						? `Found ${countLabel(foundCount, "advisory", "advisories")} in ${countLabel(summary.package_count, "package")}.`
+						: `Read ${countLabel(summary.package_count, "package")} and found nothing known.`;
+			}
+			break;
+		}
+		case "failed":
+			headline = "The scan failed before it finished.";
+			break;
+		case "cancelled":
+			headline = "The scan was cancelled.";
+			break;
+		case "queued":
+			headline = "Waiting for a worker to claim this scan.";
+			break;
+		case "cancelling":
+			headline = "Cancelling the scan…";
+			break;
+		default:
+			headline = "Scanning now.";
+			break;
+	}
 	return (
 		<>
 			<PageHeader
 				crumbs={[{ to: "/scans", label: "Scans" }]}
-				title={
+				title={headline}
+				desc={
 					<>
-						Scan <span className="mono text-[0.8em] font-medium">{shortSHA(scan.id, 8)}</span>
+						Scan <code>{shortSHA(scan.id, 8)}</code> · {scanTypeText(scan.scan_type)} scan · engine{" "}
+						<code>
+							{str(scan.engine.name, "engine")} {str(scan.engine.version, "")}
+						</code>{" "}
+						· pool <code>{scan.worker_pool}</code> · requested <Time value={scan.created_at} />.
 					</>
 				}
 				meta={
@@ -550,9 +593,9 @@ export function ScanDetailPage() {
 			{scan.status === "queued" && (
 				<Notice tone="warn">Waiting for a worker to claim this scan.</Notice>
 			)}
+			<ScanStory scan={scan} runs={runs} />
 			{scan.status === "succeeded" &&
-				(scan.scan_type === "secret-detection" ||
-				scan.scan_type === "misconfiguration-detection" ? (
+				(observationScan ? (
 					<ScanObservationsPanel scanId={scan.id} scanType={scan.scan_type} />
 				) : (
 					<ScanEvidencePanel scanId={scan.id} />
