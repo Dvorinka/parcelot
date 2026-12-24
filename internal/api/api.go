@@ -326,6 +326,7 @@ func (s *Server) buildRouter() *gin.Engine {
 		authed.GET("/connections", s.listConnections)
 		authed.GET("/connections/registries", s.listRegistryConnections)
 		authed.GET("/connections/registries/:id/images", s.listRegistryImages)
+		authed.GET("/deployments", s.listDeployments)
 		authed.GET("/oauth/providers", s.listOAuthProviders)
 		authed.GET("/github-app/status", s.githubAppStatus)
 

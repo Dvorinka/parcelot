@@ -388,6 +388,9 @@ func (s *Server) performProjectInventoryForce(ctx context.Context, orgID, projec
 					return fmt.Errorf("ingest manifest blobs for reused snapshot: %w", err)
 				}
 			}
+			if err := s.extractProjectDeployments(ctx, orgID, projectID, existing.ID); err != nil {
+				return fmt.Errorf("extract project deployments: %w", err)
+			}
 			if err := s.enqueuePushScanJobIfEnabled(ctx, orgID, projectID, existing.ID); err != nil {
 				return fmt.Errorf("enqueue push scan evaluation: %w", err)
 			}
@@ -418,6 +421,9 @@ func (s *Server) performProjectInventoryForce(ctx context.Context, orgID, projec
 	}
 	if err := s.ingestManifestBlobs(ctx, orgID, project, storedSnapshot.ID, client); err != nil {
 		return fmt.Errorf("ingest manifest blobs: %w", err)
+	}
+	if err := s.extractProjectDeployments(ctx, orgID, projectID, storedSnapshot.ID); err != nil {
+		return fmt.Errorf("extract project deployments: %w", err)
 	}
 	if err := s.enqueuePushScanJobIfEnabled(ctx, orgID, projectID, storedSnapshot.ID); err != nil {
 		return fmt.Errorf("enqueue push scan evaluation: %w", err)

@@ -124,6 +124,13 @@ For container-image digest resolution and scan queueing
    `oci-archive:<tar>` or a `controlled-egress` remote pull of
    `<image>@sha256:<digest>` with the image host in `AllowedEgress`. Floating
    tags are never scanned as-is.
+5. Where it runs: Docker Compose and Kubernetes configuration files are parsed
+   during repository inventory into deployments with their environment
+   (`production`, `staging`, `development`, `unknown`) and image reference.
+   Resolved image digests link to matching deployments by digest or
+   repository:tag; `GET /api/v1/deployments` lists production first and
+   registry image rows carry their environments, workloads and a production
+   flag (production-linked digests sort first).
 
 Update/write parity: forges with write clients (GitHub App/PAT, GitLab,
 Gitea/Forgejo, Bitbucket Cloud/Data Center, Azure DevOps) support fix PRs,

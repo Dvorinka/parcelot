@@ -10,17 +10,20 @@ import (
 // RegistryImageDigest is one resolved repository:tag -> sha256 digest row
 // for a registry connection. Scans always target the digest, never the tag.
 type RegistryImageDigest struct {
-	ID                   uuid.UUID  `json:"id"`
-	OrgID                uuid.UUID  `json:"org_id"`
-	RegistryConnectionID uuid.UUID  `json:"registry_connection_id"`
-	ProjectID            *uuid.UUID `json:"project_id,omitempty"`
-	Repository           string     `json:"repository"`
-	Tag                  string     `json:"tag"`
-	Digest               string     `json:"digest"`
-	LastScanRequestID    *uuid.UUID `json:"last_scan_request_id,omitempty"`
-	ScanStatus           string     `json:"scan_status,omitempty"`
-	ResolvedAt           time.Time  `json:"resolved_at"`
-	UpdatedAt            time.Time  `json:"updated_at"`
+	ID                   uuid.UUID       `json:"id"`
+	OrgID                uuid.UUID       `json:"org_id"`
+	RegistryConnectionID uuid.UUID       `json:"registry_connection_id"`
+	ProjectID            *uuid.UUID      `json:"project_id,omitempty"`
+	Repository           string          `json:"repository"`
+	Tag                  string          `json:"tag"`
+	Digest               string          `json:"digest"`
+	LastScanRequestID    *uuid.UUID      `json:"last_scan_request_id,omitempty"`
+	ScanStatus           string          `json:"scan_status,omitempty"`
+	ResolvedAt           time.Time       `json:"resolved_at"`
+	UpdatedAt            time.Time       `json:"updated_at"`
+	Environments         []string        `json:"environments"`
+	Production           bool            `json:"production"`
+	Deployments          []DeploymentRef `json:"deployments"`
 }
 
 const registryImageDigestCols = `d.id, d.org_id, d.registry_connection_id, d.project_id,
@@ -106,5 +109,9 @@ func (s *Store) ListRegistryImageDigests(ctx context.Context, orgID, connectionI
 	if err := rows.Err(); err != nil {
 		return nil, 0, err
 	}
-	return out, total, nil
+	linked, err := s.attachDeploymentRefs(ctx, orgID, out)
+	if err != nil {
+		return nil, 0, err
+	}
+	return linked, total, nil
 }

@@ -858,6 +858,19 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { description: Admin role or scope required, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '404': { description: Registry connection not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /deployments:
+    get:
+      operationId: listDeployments
+      description: List repository deployments and environments extracted from Docker Compose and Kubernetes configuration, production first, with linked registry image digests when resolved.
+      parameters:
+        - { name: environment, in: query, required: false, schema: { type: string, enum: [production, staging, development, unknown] } }
+        - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200': { description: Deployments, content: { application/json: { schema: { $ref: '#/components/schemas/DeploymentListResponse' } } } }
+        '400': { description: Invalid filter or pagination, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /connections/registries/{id}/images:
     get:
       operationId: listRegistryImages
@@ -4837,6 +4850,51 @@ components:
         scan_status: { type: string }
         resolved_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+        environments: { type: array, items: { type: string } }
+        production: { type: boolean }
+        deployments: { type: array, items: { $ref: '#/components/schemas/DeploymentRef' } }
+    DeploymentRef:
+      type: object
+      required: [id, project_id, project_name, source_path, workload, environment]
+      properties:
+        id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        project_name: { type: string }
+        source_path: { type: string }
+        workload: { type: string }
+        environment: { type: string, enum: [production, staging, development, unknown] }
+    Deployment:
+      type: object
+      required: [id, org_id, project_id, project_name, repo_full_name, source_path, workload, environment, image_reference, image_repository, image_tag, image_digest, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        project_name: { type: string }
+        repo_full_name: { type: string }
+        source_path: { type: string }
+        workload: { type: string }
+        environment: { type: string, enum: [production, staging, development, unknown] }
+        image_reference: { type: string }
+        image_repository: { type: string }
+        image_tag: { type: string }
+        image_digest: { type: string }
+        matched_digest: { type: string }
+        matched_tag: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    DeploymentListResponse:
+      type: object
+      required: [deployments, page]
+      properties:
+        deployments: { type: array, items: { $ref: '#/components/schemas/Deployment' } }
+        page:
+          type: object
+          required: [limit, offset, total]
+          properties:
+            limit: { type: integer }
+            offset: { type: integer }
+            total: { type: integer }
     RegistryImageListResponse:
       type: object
       required: [images, page]

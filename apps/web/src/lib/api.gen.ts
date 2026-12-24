@@ -1005,6 +1005,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/deployments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List repository deployments and environments extracted from Docker Compose and Kubernetes configuration, production first, with linked registry image digests when resolved. */
+        get: operations["listDeployments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/connections/registries/{id}/images": {
         parameters: {
             query?: never;
@@ -5341,6 +5358,52 @@ export interface components {
             resolved_at: string;
             /** Format: date-time */
             updated_at: string;
+            environments?: string[];
+            production?: boolean;
+            deployments?: components["schemas"]["DeploymentRef"][];
+        };
+        DeploymentRef: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id: string;
+            project_name: string;
+            source_path: string;
+            workload: string;
+            /** @enum {string} */
+            environment: "production" | "staging" | "development" | "unknown";
+        };
+        Deployment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            org_id: string;
+            /** Format: uuid */
+            project_id: string;
+            project_name: string;
+            repo_full_name: string;
+            source_path: string;
+            workload: string;
+            /** @enum {string} */
+            environment: "production" | "staging" | "development" | "unknown";
+            image_reference: string;
+            image_repository: string;
+            image_tag: string;
+            image_digest: string;
+            matched_digest?: string;
+            matched_tag?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        DeploymentListResponse: {
+            deployments: components["schemas"]["Deployment"][];
+            page: {
+                limit: number;
+                offset: number;
+                total: number;
+            };
         };
         RegistryImageListResponse: {
             images: components["schemas"]["RegistryImageDigest"][];
@@ -10019,6 +10082,41 @@ export interface operations {
                     "application/json": components["schemas"]["APIError"];
                 };
             };
+        };
+    };
+    listDeployments: {
+        parameters: {
+            query?: {
+                environment?: "production" | "staging" | "development" | "unknown";
+                project_id?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deployments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentListResponse"];
+                };
+            };
+            /** @description Invalid filter or pagination */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     listRegistryImages: {

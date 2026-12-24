@@ -254,11 +254,11 @@
       "id": "T-25",
       "title": "Where it runs",
       "phase": 15,
-      "status": "pending",
+      "status": "completed",
       "needs": [
         "T-20"
       ],
-      "evidence": ""
+      "evidence": "Added internal/deployments parsers for Docker Compose and multi-document Kubernetes configuration (Deployment/StatefulSet/DaemonSet/ReplicaSet/Pod/Job/CronJob; production/staging/development/unknown from environment vars, labels, namespaces and paths) with tests. Migration 0058 adds deployments; inventory extracts deployment rows from fetched config blobs after every snapshot; GET /api/v1/deployments returns them production-first with environment/project filters and matched digest links (by explicit digest or repository:tag, with registry host normalization). Registry image digest rows include environments, production flag, deployments and sort production-linked digests first; Registries panel shows Where it runs tags/workloads and a deployments table. Store dbtest TestDeploymentsLinkRegistryDigestsDB passed; ./scripts/verify static and just web-test clean."
     },
     {
       "id": "T-26",

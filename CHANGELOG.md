@@ -4,6 +4,12 @@
 ## Unreleased
 
 ### Added
+- Where it runs: Docker Compose and Kubernetes configuration files are parsed
+  during inventory into deployments and environments (production, staging,
+  development, unknown) and linked to resolved registry image digests by
+  digest or repository:tag. `GET /api/v1/deployments` lists production first,
+  and registry image rows show their environments and workloads with
+  production-linked digests first.
 - Ownership: Parcelot reads repository CODEOWNERS files during inventory,
   resolves an owner for every finding (falling back to the repository owner),
   shows it in the findings and scan tables, and lets notification rules route
