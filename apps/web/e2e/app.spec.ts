@@ -102,6 +102,69 @@ test.describe("core flows", () => {
 		await expect(page.getByRole("dialog")).toHaveCount(0);
 	});
 
+	test("vulnerabilities filter bar: search, severity toggles, Filters menu, chips", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await login(page);
+		await page.goto("/vulnerabilities", { waitUntil: "networkidle" });
+
+		// One bar: search input, severity toggle group, Filters button.
+		const bar = page.getByRole("group", { name: "Filter vulnerabilities" });
+		await expect(bar).toBeVisible();
+		await expect(bar.getByLabel("Search vulnerabilities")).toBeVisible();
+		await expect(bar.getByRole("group", { name: "Filter by severity" })).toBeVisible();
+		const filtersButton = bar.getByRole("button", { name: /Filters/ });
+		await expect(filtersButton).toBeVisible();
+		await expect(filtersButton).toHaveAttribute("aria-expanded", "false");
+
+		// No wall of selects: the old seven dropdowns are gone from the bar.
+		await expect(bar.locator("select")).toHaveCount(0);
+
+		// Severity toggle filters via the API-backed URL param.
+		await bar.getByRole("button", { name: /^Critical/ }).click();
+		await expect(page).toHaveURL(/severity=CRITICAL/);
+		await bar.getByRole("button", { name: /^Critical/ }).click();
+		await expect(page).not.toHaveURL(/severity=CRITICAL/);
+
+		// Filters menu opens, traps Escape, and closes on outside click.
+		await filtersButton.click();
+		await expect(filtersButton).toHaveAttribute("aria-expanded", "true");
+		const menu = page.getByRole("dialog", { name: "Filter options" });
+		await expect(menu).toBeVisible();
+		await expect(menu.getByLabel("Ecosystem")).toBeVisible();
+		await expect(menu.getByLabel("Dependency scope")).toBeVisible();
+		await expect(menu.getByLabel("Reachability")).toBeVisible();
+		await expect(menu.getByLabel("Repository")).toBeVisible();
+		await expect(menu.getByLabel("PR status")).toBeVisible();
+		await expect(menu.getByLabel("Sort")).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(menu).toHaveCount(0);
+		await expect(filtersButton).toHaveAttribute("aria-expanded", "false");
+		await expect(filtersButton).toBeFocused();
+
+		// Apply a quick-filter toggle from the menu; a removable chip appears.
+		await filtersButton.click();
+		await menu.getByRole("button", { name: /^Fixable [0-9]/ }).click();
+		await page.keyboard.press("Escape");
+		await expect(page).toHaveURL(/fixable=true/);
+		const chips = page.getByRole("group", { name: "Active filters" });
+		await expect(chips).toBeVisible();
+		const chip = chips.getByText("Fixable", { exact: true });
+		await expect(chip).toBeVisible();
+
+		// Removing the chip clears the filter.
+		await chips.getByRole("button", { name: "Remove filter: Fixable" }).click();
+		await expect(page).not.toHaveURL(/fixable=true/);
+		await expect(chips).toHaveCount(0);
+
+		// Search input filters results via the debounced API query.
+		const heading = page.getByRole("heading", { level: 1 });
+		const beforeSearch = await heading.textContent();
+		await bar.getByLabel("Search vulnerabilities").fill("lodash");
+		await expect.poll(async () => heading.textContent(), { timeout: 5000 }).not.toBe(beforeSearch);
+	});
+
 	test("filter by ecosystem", async ({ page }) => {
 		await login(page);
 		await page.goto("/dependencies", { waitUntil: "networkidle" });
