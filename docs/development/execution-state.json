@@ -41,9 +41,9 @@
       "id": "T-04",
       "title": "Dependencies page must include CI scans",
       "phase": 11,
-      "status": "in_progress",
+      "status": "completed",
       "needs": [],
-      "evidence": "Dependency index and project inventory fall back to latest default-branch CI scan when no snapshot; e2e covers /dependencies ecosystem filter and project Packages tab. Pending dedicated dbtest."
+      "evidence": "internal/store/scan_inventory.go + handlers_inventory.go + TestDependencyIndexIncludesCIScanWithoutSnapshot (dbtest); e2e /dependencies ecosystem filter and project Packages tab pass."
     },
     {
       "id": "T-05",
