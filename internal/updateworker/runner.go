@@ -409,8 +409,8 @@ func (r *Runner) runRenovateProcess(ctx context.Context, execDir, workDir, cache
 	}
 }
 
-// githubAPIBase is a var so tests can point the evidence fallback at a
-// local fake GitHub API.
+// githubAPIBase is a var so tests can point the evidence fallback and the
+// lockfile-regen pull request creation at a local fake GitHub API.
 var githubAPIBase = "https://api.github.com"
 
 // fetchPullRequestEvidence recovers complete PR evidence for the first

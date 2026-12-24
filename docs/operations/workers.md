@@ -151,12 +151,27 @@ without a secret pull anonymously as before.
   `deployments/update-worker.Dockerfile` (ADR 0002 legal separation).
 - **MIT `lockfile-regen` engine** (`internal/updateworker/lockfile_regen.go`,
   migration `0048`): the same worker can run the MIT lockfile-regen engine
-  (`engine_name = 'lockfile-regen'`) instead of Renovate — sandboxed
-  `npm`/`pnpm`/`yarn`/`bun`/`go`/`cargo`/`uv` regeneration with scripts
-  disabled, producing green, installable fix commits/PRs for lockfile-pinned
-  ecosystems. Queued via `POST /api/v1/projects/:id/updates/security-fix`;
+  (`engine_name = 'lockfile-regen'`) instead of Renovate. It patches the
+  manifest, then regenerates the lockfile with install scripts disabled:
+  `npm install --package-lock-only --ignore-scripts`,
+  `pnpm install --lockfile-only --ignore-scripts`,
+  `yarn install --mode=update-lockfile`, `bun install --lockfile-only`,
+  `go get <mod>@<version>` + `go mod tidy`,
+  `cargo update -p <crate> --precise <version>`, `uv lock`,
+  `poetry lock --no-update`, `pdm lock`, `pipenv lock`,
+  `bundle lock --update` (Bundler),
+  `composer update --with-dependencies --no-install --no-scripts` (Composer),
+  `dotnet restore --force-evaluate` (NuGet) and `dart pub upgrade` (Pub).
+  Apply pushes the regenerated branch and opens a **draft** pull request
+  titled `hexu: lockfile-regen security fix` via the GitHub API, so
+  automated fix branches never request review by default. Lockfile-regen
+  apply currently targets github.com only (clone URL and PR API); other
+  forges use the Renovate engine or the provider write path. Queued via
+  `POST /api/v1/projects/:id/updates/security-fix`;
   `AllowApply=false` remains the default (`HEXU_UPDATE_WORKER_ALLOW_APPLY`),
   so apply still requires deliberate operator enablement plus approval.
+  Fixture proof with real git and real HTTP lives in
+  `internal/updateworker/lockfile_regen_fixture_test.go`.
 - Agent worker runs `command`/`claude-code`/`codex` adapters in fresh
   mode-0700 workspaces (`hexu.agent.v1`): propose phase has zero
   credentials; apply requires digest-pinned human approval and mints
