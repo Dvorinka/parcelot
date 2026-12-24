@@ -72,7 +72,19 @@ function tone(g: PackageGroup, lens: Lens): number {
 /** What the lockfile engine can regenerate. Mirrors RegenCommands in internal/remediation. */
 const REGEN_FILES =
 	/(^|\/)(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|go\.(mod|sum|work\.sum)|cargo\.lock|uv\.lock|poetry\.lock|pdm\.lock|pipfile\.lock|gemfile\.lock|composer\.lock|pubspec\.lock|packages\.lock\.json|paket\.lock)$/i;
-const REGEN_ECOSYSTEMS = new Set(["npm", "cargo", "golang", "go", "rubygems", "gem", "bundler", "composer", "packagist", "nuget", "pub"]);
+const REGEN_ECOSYSTEMS = new Set([
+	"npm",
+	"cargo",
+	"golang",
+	"go",
+	"rubygems",
+	"gem",
+	"bundler",
+	"composer",
+	"packagist",
+	"nuget",
+	"pub",
+]);
 
 /**
  * How the plan can carry this fix. Null means the plan cannot: `can_plan_update` alone

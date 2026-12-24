@@ -1067,8 +1067,6 @@ func patchPubspecYAML(content, pkg, target string) (string, bool, string, error)
 	return strings.Join(lines, "\n"), true, fmt.Sprintf("updated %s -> %s in pubspec.yaml", pkg, cleanTarget), nil
 }
 
-var nugetPackageRefRe = regexp.MustCompile(`<PackageReference\s+[^>]*Include\s*=\s*["']` + `([^"']+)` + `["'][^>]*>`)
-
 // patchNuGetProject bumps a PackageReference Version in a .csproj/.fsproj/.vbproj
 // file. Handles both attribute form (Version="1.2.3") and child element form
 // (<Version>1.2.3</Version>).
