@@ -5,6 +5,8 @@ COPY apps/web/package.json apps/web/pnpm-lock.yaml ./
 RUN npm install -g pnpm@12.21.0 && pnpm install --frozen-lockfile
 COPY apps/web ./
 COPY openapi.yaml ../../openapi.yaml
+COPY README.md ../../README.md
+COPY docs ../../docs
 ARG VITE_SENTRY_DSN=
 ENV VITE_SENTRY_DSN=${VITE_SENTRY_DSN}
 RUN pnpm generate && pnpm build
