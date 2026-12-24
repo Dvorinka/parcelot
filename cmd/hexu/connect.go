@@ -58,7 +58,7 @@ func runConnect(args []string) error {
 
 	profile := strings.TrimSpace(*profileFlag)
 	if profile == "" {
-		profile = strings.TrimSpace(os.Getenv("HEXU_PROFILE"))
+		profile = strings.TrimSpace(getenv("HEXU_PROFILE"))
 	}
 	if profile == "" {
 		profile = "default"
@@ -76,7 +76,7 @@ func runConnect(args []string) error {
 		}
 	}
 	if tokenVal == "" && strings.TrimSpace(*urlFlag) != "" {
-		tokenVal = strings.TrimSpace(os.Getenv("HEXU_TOKEN"))
+		tokenVal = strings.TrimSpace(getenv("HEXU_TOKEN"))
 	}
 
 	cl := resolveClient(profile, *urlFlag, tokenVal)

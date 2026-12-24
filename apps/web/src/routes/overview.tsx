@@ -217,7 +217,7 @@ export function OverviewPage() {
 			) : packages.isLoading || portfolio.isLoading ? null : incomplete.projects > 0 ? (
 				<BoardEmpty
 					title={incompleteScanLabel(incomplete.files)}
-					hint={`${incomplete.projects === 1 ? "One repository has" : `${incomplete.projects} repositories have`} dependency files Parcelot could not read. They are incomplete, not clean. Fix the lockfiles or set allow_incomplete: true in .hexu.yml.`}
+					hint={`${incomplete.projects === 1 ? "One repository has" : `${incomplete.projects} repositories have`} dependency files Parcelot could not read. They are incomplete, not clean. Fix the lockfiles or set allow_incomplete: true in .parcelot.yml (or legacy .hexu.yml).`}
 					incomplete={incomplete}
 					action={<ButtonLink to="/scans">Go to scans</ButtonLink>}
 				/>

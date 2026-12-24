@@ -75,7 +75,7 @@ func runCIScan(args []string) error {
 	offline := fs.Bool("offline", false, "skip live OSV network queries")
 	osvURL := fs.String("osv-url", "", "custom OSV API base URL (default https://api.osv.dev)")
 	failOn := fs.String("fail-on", "", "fail CI gate at severity (critical|high|medium|low)")
-	cfgPath := fs.String("config", "", "path to .hexu.yml policy config")
+	cfgPath := fs.String("config", "", "path to .parcelot.yml (or legacy .hexu.yml) policy config")
 	vexPath := fs.String("vex", "", "path to OpenVEX JSON suppressions file")
 	baselinePath := fs.String("baseline", "", "path to previous Parcelot JSON report or SARIF baseline")
 	incrementalPath := fs.String("incremental", "", "path to prior Parcelot JSON report for incremental rescan: unchanged files reuse prior results")

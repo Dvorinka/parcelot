@@ -10,6 +10,31 @@ import (
 	"time"
 )
 
+// parcelotKey maps a HEXU_* environment key to its PARCELOT_* equivalent.
+func parcelotKey(key string) string {
+	if strings.HasPrefix(key, "HEXU_") {
+		return "PARCELOT_" + strings.TrimPrefix(key, "HEXU_")
+	}
+	return key
+}
+
+// lookupEnv prefers the PARCELOT_* variant over the legacy HEXU_* variant.
+func lookupEnv(key string) (string, bool) {
+	if v, ok := os.LookupEnv(parcelotKey(key)); ok && v != "" {
+		return v, true
+	}
+	if v, ok := os.LookupEnv(key); ok && v != "" {
+		return v, true
+	}
+	return "", false
+}
+
+// getenv returns the value for key, preferring PARCELOT_* over HEXU_*, or "".
+func getenv(key string) string {
+	v, _ := lookupEnv(key)
+	return v
+}
+
 // Config holds local execution settings for the external update worker.
 // Secrets live only in environment variables or a mode-0600 JSON config file.
 type Config struct {
@@ -51,7 +76,7 @@ func defaultWorkDir() string {
 func LoadConfig() (Config, error) {
 	cfg := Config{
 		Server:       env("HEXU_UPDATE_WORKER_SERVER", "http://localhost:18080"),
-		Token:        os.Getenv("HEXU_UPDATE_WORKER_TOKEN"),
+		Token:        getenv("HEXU_UPDATE_WORKER_TOKEN"),
 		RenovatePath: env("HEXU_UPDATE_WORKER_RENOVATE", "renovate"),
 		SandboxPath:  env("HEXU_UPDATE_WORKER_SANDBOX", ""),
 		WorkDir:      env("HEXU_UPDATE_WORKER_WORK_DIR", defaultWorkDir()),
@@ -81,7 +106,7 @@ func LoadConfig() (Config, error) {
 			if cfg.Token == "" {
 				cfg.Token = file.Token
 			}
-			if os.Getenv("HEXU_UPDATE_WORKER_SERVER") == "" && file.Server != "" {
+			if getenv("HEXU_UPDATE_WORKER_SERVER") == "" && file.Server != "" {
 				cfg.Server = file.Server
 			}
 		} else if !os.IsNotExist(err) {
@@ -114,15 +139,15 @@ func LoadConfig() (Config, error) {
 }
 
 func env(key, def string) string {
-	if value := os.Getenv(key); value != "" {
-		return value
+	if v, ok := lookupEnv(key); ok {
+		return v
 	}
 	return def
 }
 
 func durationEnv(key string, def time.Duration) time.Duration {
-	if value := os.Getenv(key); value != "" {
-		if parsed, err := time.ParseDuration(value); err == nil {
+	if v, ok := lookupEnv(key); ok {
+		if parsed, err := time.ParseDuration(v); err == nil {
 			return parsed
 		}
 	}
@@ -130,6 +155,6 @@ func durationEnv(key string, def time.Duration) time.Duration {
 }
 
 func boolEnv(key string) bool {
-	value := strings.ToLower(strings.TrimSpace(os.Getenv(key)))
+	value := strings.ToLower(strings.TrimSpace(getenv(key)))
 	return value == "1" || value == "true" || value == "yes"
 }

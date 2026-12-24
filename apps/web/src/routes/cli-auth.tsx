@@ -136,7 +136,7 @@ export function CLIAuthPage() {
 						</div>
 						<p>
 							Signed in as <strong>{user.email}</strong> ({user.role}). Verify the code printed by{" "}
-							<code>hexu connect</code> before granting an API token.
+							<code>parcelot connect</code> before granting an API token.
 						</p>
 					</header>
 
@@ -200,7 +200,7 @@ export function CLIAuthPage() {
 										<Input
 											value={tokenName}
 											onChange={(e) => setTokenName(e.target.value)}
-											placeholder="hexu-cli"
+											placeholder="parcelot-cli"
 										/>
 									</label>
 

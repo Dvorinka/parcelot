@@ -359,11 +359,11 @@ export function SettingsPage() {
 		{
 			mcpServers: {
 				parcelot: {
-					command: "hexu-mcp",
+					command: "parcelot-mcp",
 					env: {
-						HEXU_API_URL: origin,
-						HEXU_API_TOKEN: created || "<your-hexu-api-token>",
-						HEXU_MCP_ENABLE_WRITE: mcpWriteEnabled ? "true" : "false",
+						PARCELOT_API_URL: origin,
+						PARCELOT_API_TOKEN: created || "<your-parcelot-api-token>",
+						PARCELOT_MCP_ENABLE_WRITE: mcpWriteEnabled ? "true" : "false",
 					},
 				},
 			},
@@ -371,7 +371,7 @@ export function SettingsPage() {
 		null,
 		2,
 	);
-	const connectSnippet = `hexu connect --url ${origin}`;
+	const connectSnippet = `parcelot connect --url ${origin}`;
 	const obs = observabilityQuery.data?.observability;
 	const fleet = fleetQuery.data?.fleet;
 
@@ -1138,9 +1138,10 @@ export function SettingsPage() {
 								<div className="pad stack-sm">
 									<p className="note">
 										Exposes <strong>37 read-only tools</strong> by default. Opt-in write automation
-										adds <code>hexu_queue_agent_task</code> and <code>hexu_cancel_agent_task</code>{" "}
-										(39 tools total) when combined with an <code>agent:write</code> token; human
-										approvals remain exclusive to the interactive web UI.
+										adds <code>parcelot_queue_agent_task</code> and{" "}
+										<code>parcelot_cancel_agent_task</code> (39 tools total) when combined with an{" "}
+										<code>agent:write</code> token; human approvals remain exclusive to the
+										interactive web UI.
 									</p>
 									<label className="inline-flex items-center gap-2 text-[13px]">
 										<input

@@ -7,7 +7,7 @@ type SentryEvent = {
 const secretPattern =
 	/(authorization|cookie|x-api-key|api[-_ ]?key|secret|password|token|bearer)\s*[:=]\s*[^\s,;]+/gi;
 const bearerPattern = /bearer\s+[A-Za-z0-9._+/=-]+/gi;
-const hexuTokenPattern = /hexu_[A-Za-z0-9._-]+/g;
+const hexuTokenPattern = /(?:hexu|parcelot)_[A-Za-z0-9._-]+/g;
 
 export function scrubSentryText(value: string): string {
 	return value

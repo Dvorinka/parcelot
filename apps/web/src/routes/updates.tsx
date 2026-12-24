@@ -1375,7 +1375,7 @@ export function UpdatesPage() {
 				<>
 					<Card
 						title="Isolated update workers"
-						sub="External Renovate worker registrations authenticating via hexu_updateworker_* bearer tokens"
+						sub="External Renovate worker registrations authenticating via parcelot_updateworker_* bearer tokens"
 						foot="Plan phases run credential-free; apply phases require exact plan_digest approval with automerge disabled."
 					>
 						{canAdmin && (

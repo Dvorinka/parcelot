@@ -309,7 +309,7 @@ func runGitHubAppConnect(args []string) error {
 		if err != nil {
 			return fmt.Errorf("read --pem-file: %w", err)
 		}
-		webhookSecret := strings.TrimSpace(os.Getenv("HEXU_GITHUB_WEBHOOK_SECRET"))
+		webhookSecret := strings.TrimSpace(getenv("HEXU_GITHUB_WEBHOOK_SECRET"))
 		if strings.TrimSpace(*secretFileFlag) != "" {
 			secBytes, err := os.ReadFile(strings.TrimSpace(*secretFileFlag))
 			if err != nil {

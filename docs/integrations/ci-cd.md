@@ -13,7 +13,7 @@ in two modes:
    diffs, and emits JSON, SARIF 2.1.0, CycloneDX/SPDX SBOMs, and Markdown
    step summaries.
 2. **Connected Control-Plane Mode** - authenticates once via browser device
-   authorization (`hexu connect`) or a CI token (`HEXU_TOKEN`) and streams
+   authorization (`parcelot connect`) or a CI token (`PARCELOT_TOKEN`, legacy `HEXU_TOKEN`) and streams
    normalized evidence + redacted observations to
    `POST /api/v1/ci/ingest`, where Parcelot persists immutable artifacts,
    correlates KEV/EPSS/OSV-mirror intelligence, evaluates active OpenVEX
@@ -28,7 +28,7 @@ resolves against a network.
 | Ecosystem | Files |
 | --- | --- |
 | npm | `package.json`, `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml` (v6/v9/v12, multi-document), `yarn.lock` (Classic & Berry), `bun.lock` |
-| Go | `go.mod` (`replace` directives applied), `go.sum`; `hexu ci` also reports `pkg:golang/stdlib` at the build toolchain version |
+| Go | `go.mod` (`replace` directives applied), `go.sum`; `parcelot ci` also reports `pkg:golang/stdlib` at the build toolchain version |
 | Python | `requirements*.txt`, `requirements.in`, `pyproject.toml`, `Pipfile.lock`, `poetry.lock`, `uv.lock`, `pdm.lock` |
 | Cargo | `Cargo.toml` (incl. workspaces), `Cargo.lock` |
 | Ruby | `Gemfile`, `Gemfile.lock` |
@@ -45,25 +45,25 @@ empty inventory. Lockfile scope/exposure for `yarn.lock`/`Cargo.lock` (and
 pnpm/bun graphs) is derived from graph reachability from the declaring
 manifests (`internal/deps/lockscope.go`).
 
-## Developer Authentication (`hexu connect`)
+## Developer Authentication (`parcelot connect`)
 
 ```sh
-hexu connect --url https://hexu.example.invalid
+parcelot connect --url https://parcelot.example.invalid
 ```
 
-`hexu connect` initiates an OAuth2-style device flow
+`parcelot connect` initiates an OAuth2-style device flow
 (`POST /api/v1/auth/device`), displays a one-time verification code and
 approval URL (`/cli-auth?code=...`), waits for an interactive browser
 session to approve scopes at `/api/v1/auth/device/approve` (rejecting
 non-interactive API tokens), performs single-use AES-GCM token pickup at
 `/api/v1/auth/device/poll`, verifies `/api/v1/auth/me`, and saves the named
 profile under `~/.config/hexu/config.json` (mode `0600`). For automated
-environments use `HEXU_URL`/`HEXU_TOKEN` (or `--url`/`--token` flags).
+environments use `PARCELOT_URL`/`PARCELOT_TOKEN` (legacy `HEXU_URL`/`HEXU_TOKEN`) (or `--url`/`--token` flags).
 
 ## Standalone CI Scan
 
 ```sh
-hexu ci scan . \
+parcelot ci scan . \
   --fail-on high \
   --sarif hexu.sarif \
   --sbom hexu.cdx.json \
@@ -122,9 +122,9 @@ incremental rescans equal full scans across the pinned real-world corpus.
 ## Connected CI Scan (`--upload`)
 
 ```sh
-HEXU_URL=https://hexu.example.invalid \
-HEXU_TOKEN=hexu_... \
-hexu ci scan . --upload --fail-on high --sarif hexu.sarif --sbom hexu.cdx.json
+PARCELOT_URL=https://parcelot.example.invalid \
+PARCELOT_TOKEN=parcelot_... \
+parcelot ci scan . --upload --fail-on high --sarif parcelot.sarif --sbom parcelot.cdx.json
 ```
 
 1. Normalized packages, OSV findings, and strictly `[redacted]` secret/
@@ -140,9 +140,9 @@ hexu ci scan . --upload --fail-on high --sarif hexu.sarif --sbom hexu.cdx.json
    the project's default branch and it is not a pull-request run
    (`0042_scan_evidence_branch.sql`).
 
-## Configuration File (`.hexu.yml`)
+## Configuration File (`.parcelot.yml`)
 
-Place `.hexu.yml` at the repository root (CLI flags override file values):
+Place `.parcelot.yml` (or legacy `.hexu.yml`) at the repository root (CLI flags override file values):
 
 ```yaml
 fail_on: high
@@ -171,8 +171,8 @@ offline: false
     sarif: "hexu.sarif"
     sbom: "hexu.cdx.json"
     upload: "true"
-    url: ${{ vars.HEXU_URL }}
-    token: ${{ secrets.HEXU_TOKEN }}
+    url: ${{ vars.PARCELOT_URL }}
+    token: ${{ secrets.PARCELOT_TOKEN }}
 ```
 
 ## GitLab CI
@@ -183,7 +183,7 @@ hexu_scan:
     name: hexu-ci:latest
     entrypoint: [""]
   script:
-    - hexu ci scan . --fail-on high --json hexu-report.json --sbom hexu.cdx.json
+    - parcelot ci scan . --fail-on high --json parcelot-report.json --sbom parcelot.cdx.json
   artifacts:
     when: always
     paths:
@@ -194,7 +194,7 @@ hexu_scan:
 ## KERN CI
 
 ```sh
-hexu ci scan . --upload --url "$HEXU_URL" --token "$HEXU_TOKEN" --fail-on high --sarif hexu.sarif
+parcelot ci scan . --upload --url "$PARCELOT_URL" --token "$PARCELOT_TOKEN" --fail-on high --sarif parcelot.sarif
 ```
 
 The CLI writes the Markdown summary to `$KERN_STEP_SUMMARY` automatically
@@ -202,7 +202,7 @@ when exported. See [docs/operations/performance.md](../operations/performance.md
 for offline/OSV-mirror tuning of CI scans.
 
 
-## Reachability (`hexu ci scan`)
+## Reachability (`parcelot ci scan`)
 
 CI findings carry `reachability` (`reachable`/`imported`/`unreachable`/
 `unknown`, migration `0049`) alongside exposure, computed locally in

@@ -184,25 +184,25 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("OTEL_EXPORTER_OTLP_PROTOCOL %q must be http/protobuf or http/json", cfg.OTELProtocol)
 	}
 	if cfg.OTELFlushInterval < 200*time.Millisecond || cfg.OTELFlushInterval > 60*time.Second {
-		return nil, fmt.Errorf("HEXU_OTEL_FLUSH_INTERVAL must be between 200ms and 60s")
+		return nil, fmt.Errorf("PARCELOT_OTEL_FLUSH_INTERVAL must be between 200ms and 60s")
 	}
 	if len(cfg.SecretKey) != 32 {
 		if cfg.Env == "development" {
 			cfg.SecretKey = []byte(devDefaultSecretKey)
 		} else {
-			return nil, fmt.Errorf("HEXU_SECRET_KEY must be exactly 32 bytes (AES-256)")
+			return nil, fmt.Errorf("PARCELOT_SECRET_KEY must be exactly 32 bytes (AES-256)")
 		}
 	}
 	if cfg.Env != "development" && string(cfg.SecretKey) == devDefaultSecretKey {
-		return nil, fmt.Errorf("HEXU_SECRET_KEY must not use the development default outside development")
+		return nil, fmt.Errorf("PARCELOT_SECRET_KEY must not use the development default outside development")
 	}
 	if len(cfg.BootstrapPass) < 8 {
-		return nil, fmt.Errorf("HEXU_BOOTSTRAP_PASSWORD must be at least 8 characters")
+		return nil, fmt.Errorf("PARCELOT_BOOTSTRAP_PASSWORD must be at least 8 characters")
 	}
 	if cfg.Env != "development" && (cfg.BootstrapPass == devDefaultBootstrapPassword || len(cfg.BootstrapPass) < 12) {
-		return nil, fmt.Errorf("HEXU_BOOTSTRAP_PASSWORD must be at least 12 characters and not the development default outside development")
+		return nil, fmt.Errorf("PARCELOT_BOOTSTRAP_PASSWORD must be at least 12 characters and not the development default outside development")
 	}
-	if _, explicit := os.LookupEnv("HEXU_ALLOWED_ORIGINS"); !explicit && cfg.Env != "development" {
+	if _, explicit := lookupEnv("HEXU_ALLOWED_ORIGINS"); !explicit && cfg.Env != "development" {
 		if u, err := url.Parse(cfg.PublicBaseURL); err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" {
 			cfg.AllowedOrigins = []string{strings.ToLower(u.Scheme) + "://" + u.Host}
 		} else {
@@ -210,47 +210,47 @@ func Load() (*Config, error) {
 		}
 	}
 	if cfg.ManifestMaxBytes < 16*1024 || cfg.ManifestMaxBytes > 8*1024*1024 {
-		return nil, fmt.Errorf("HEXU_MANIFEST_MAX_BYTES must be between 16 KiB and 8 MiB")
+		return nil, fmt.Errorf("PARCELOT_MANIFEST_MAX_BYTES must be between 16 KiB and 8 MiB")
 	}
 	if cfg.ArtifactStorage != "control-plane" && cfg.ArtifactStorage != "object-store" {
-		return nil, fmt.Errorf("HEXU_ARTIFACT_STORAGE %q must be control-plane or object-store", cfg.ArtifactStorage)
+		return nil, fmt.Errorf("PARCELOT_ARTIFACT_STORAGE %q must be control-plane or object-store", cfg.ArtifactStorage)
 	}
-	if rawAuto := strings.TrimSpace(os.Getenv("HEXU_AUTO_SYNC_INTELLIGENCE")); rawAuto != "" {
+	if rawAuto := strings.TrimSpace(getenv("HEXU_AUTO_SYNC_INTELLIGENCE")); rawAuto != "" {
 		parsed, err := strconv.ParseBool(rawAuto)
 		if err != nil {
-			return nil, fmt.Errorf("HEXU_AUTO_SYNC_INTELLIGENCE %q must be a boolean", rawAuto)
+			return nil, fmt.Errorf("PARCELOT_AUTO_SYNC_INTELLIGENCE %q must be a boolean", rawAuto)
 		}
 		cfg.AutoSyncIntelligence = parsed
 	}
 	if cfg.ArtifactStorage == "control-plane" {
 		cfg.ArtifactDir = env("HEXU_ARTIFACT_DIR", "./data/artifacts")
 		if strings.TrimSpace(cfg.ArtifactDir) == "" || strings.Contains(cfg.ArtifactDir, "\x00") {
-			return nil, fmt.Errorf("HEXU_ARTIFACT_DIR must be a non-empty local directory path")
+			return nil, fmt.Errorf("PARCELOT_ARTIFACT_DIR must be a non-empty local directory path")
 		}
 	} else {
-		cfg.ArtifactDir = os.Getenv("HEXU_ARTIFACT_DIR")
+		cfg.ArtifactDir = getenv("HEXU_ARTIFACT_DIR")
 		if strings.Contains(cfg.ArtifactDir, "\x00") {
-			return nil, fmt.Errorf("HEXU_ARTIFACT_DIR must not contain NUL bytes")
+			return nil, fmt.Errorf("PARCELOT_ARTIFACT_DIR must not contain NUL bytes")
 		}
 	}
-	if rawPathStyle := strings.TrimSpace(os.Getenv("HEXU_ARTIFACT_S3_PATH_STYLE")); rawPathStyle != "" {
+	if rawPathStyle := strings.TrimSpace(getenv("HEXU_ARTIFACT_S3_PATH_STYLE")); rawPathStyle != "" {
 		b, err := strconv.ParseBool(rawPathStyle)
 		if err != nil {
-			return nil, fmt.Errorf("HEXU_ARTIFACT_S3_PATH_STYLE %q must be a boolean", rawPathStyle)
+			return nil, fmt.Errorf("PARCELOT_ARTIFACT_S3_PATH_STYLE %q must be a boolean", rawPathStyle)
 		}
 		cfg.ArtifactS3PathStyle = b
 	}
-	if rawInsecure := strings.TrimSpace(os.Getenv("HEXU_ARTIFACT_S3_ALLOW_INSECURE_HTTP")); rawInsecure != "" {
+	if rawInsecure := strings.TrimSpace(getenv("HEXU_ARTIFACT_S3_ALLOW_INSECURE_HTTP")); rawInsecure != "" {
 		b, err := strconv.ParseBool(rawInsecure)
 		if err != nil {
-			return nil, fmt.Errorf("HEXU_ARTIFACT_S3_ALLOW_INSECURE_HTTP %q must be a boolean", rawInsecure)
+			return nil, fmt.Errorf("PARCELOT_ARTIFACT_S3_ALLOW_INSECURE_HTTP %q must be a boolean", rawInsecure)
 		}
 		cfg.ArtifactS3AllowInsecureHTTP = b
 	}
-	if rawTimeout := strings.TrimSpace(os.Getenv("HEXU_ARTIFACT_S3_REQUEST_TIMEOUT")); rawTimeout != "" {
+	if rawTimeout := strings.TrimSpace(getenv("HEXU_ARTIFACT_S3_REQUEST_TIMEOUT")); rawTimeout != "" {
 		d, err := time.ParseDuration(rawTimeout)
 		if err != nil {
-			return nil, fmt.Errorf("HEXU_ARTIFACT_S3_REQUEST_TIMEOUT %q must be a valid duration", rawTimeout)
+			return nil, fmt.Errorf("PARCELOT_ARTIFACT_S3_REQUEST_TIMEOUT %q must be a valid duration", rawTimeout)
 		}
 		cfg.ArtifactS3Timeout = d
 	}
@@ -272,9 +272,9 @@ func Load() (*Config, error) {
 // loadOSVMirrorSettings reads the opt-in local OSV mirror. An empty
 // HEXU_OSV_MIRROR_ECOSYSTEMS leaves it off.
 func loadOSVMirrorSettings(cfg *Config) error {
-	ecosystems, err := osvmirror.ParseEcosystems(os.Getenv("HEXU_OSV_MIRROR_ECOSYSTEMS"))
+	ecosystems, err := osvmirror.ParseEcosystems(getenv("HEXU_OSV_MIRROR_ECOSYSTEMS"))
 	if err != nil {
-		return fmt.Errorf("HEXU_OSV_MIRROR_ECOSYSTEMS: %w", err)
+		return fmt.Errorf("PARCELOT_OSV_MIRROR_ECOSYSTEMS: %w", err)
 	}
 	cfg.OSVMirrorEcosystems = ecosystems
 	cfg.OSVMirrorURL = strings.TrimRight(strings.TrimSpace(env("HEXU_OSV_MIRROR_URL", osvmirror.DefaultURL)), "/")
@@ -289,15 +289,15 @@ func loadOSVMirrorSettings(cfg *Config) error {
 		{"HEXU_OSV_MIRROR_INTERVAL", &cfg.OSVMirrorInterval, 5 * time.Minute, 24 * time.Hour, "5m and 24h"},
 		{"HEXU_OSV_MIRROR_FULL_REFRESH", &cfg.OSVMirrorFullRefresh, 24 * time.Hour, 30 * 24 * time.Hour, "24h and 720h"},
 	} {
-		if raw := strings.TrimSpace(os.Getenv(d.key)); raw != "" {
+		if raw := strings.TrimSpace(getenv(d.key)); raw != "" {
 			parsed, err := time.ParseDuration(raw)
 			if err != nil {
-				return fmt.Errorf("%s %q must be a valid duration", d.key, raw)
+				return fmt.Errorf("%s %q must be a valid duration", parcelotKey(d.key), raw)
 			}
 			*d.into = parsed
 		}
 		if *d.into < d.min || *d.into > d.max {
-			return fmt.Errorf("%s must be between %s", d.key, d.bounds)
+			return fmt.Errorf("%s must be between %s", parcelotKey(d.key), d.bounds)
 		}
 	}
 	return nil
@@ -327,79 +327,79 @@ func defaultInstanceID() string {
 
 func validateHASettings(cfg *Config) error {
 	if !instanceIDPattern.MatchString(cfg.InstanceID) {
-		return fmt.Errorf("HEXU_INSTANCE_ID %q must be 2-96 alphanumeric, dot, underscore, or hyphen characters", cfg.InstanceID)
+		return fmt.Errorf("PARCELOT_INSTANCE_ID %q must be 2-96 alphanumeric, dot, underscore, or hyphen characters", cfg.InstanceID)
 	}
 	if cfg.Region != "" && !s3RegionPattern.MatchString(cfg.Region) {
-		return fmt.Errorf("HEXU_REGION %q must be a valid lowercase region slug", cfg.Region)
+		return fmt.Errorf("PARCELOT_REGION %q must be a valid lowercase region slug", cfg.Region)
 	}
-	if raw := strings.TrimSpace(os.Getenv("HEXU_JOB_CONCURRENCY")); raw != "" {
+	if raw := strings.TrimSpace(getenv("HEXU_JOB_CONCURRENCY")); raw != "" {
 		n, err := strconv.Atoi(raw)
 		if err != nil {
-			return fmt.Errorf("HEXU_JOB_CONCURRENCY %q must be an integer", raw)
+			return fmt.Errorf("PARCELOT_JOB_CONCURRENCY %q must be an integer", raw)
 		}
 		cfg.JobConcurrency = n
 	}
 	if cfg.JobConcurrency < 1 || cfg.JobConcurrency > 32 {
-		return fmt.Errorf("HEXU_JOB_CONCURRENCY must be between 1 and 32")
+		return fmt.Errorf("PARCELOT_JOB_CONCURRENCY must be between 1 and 32")
 	}
-	if raw := strings.TrimSpace(os.Getenv("HEXU_JOB_LEASE_TTL")); raw != "" {
+	if raw := strings.TrimSpace(getenv("HEXU_JOB_LEASE_TTL")); raw != "" {
 		d, err := time.ParseDuration(raw)
 		if err != nil {
-			return fmt.Errorf("HEXU_JOB_LEASE_TTL %q must be a valid duration", raw)
+			return fmt.Errorf("PARCELOT_JOB_LEASE_TTL %q must be a valid duration", raw)
 		}
 		cfg.JobLeaseTTL = d
 	}
 	if cfg.JobLeaseTTL < 10*time.Second || cfg.JobLeaseTTL > 30*time.Minute {
-		return fmt.Errorf("HEXU_JOB_LEASE_TTL must be between 10s and 30m")
+		return fmt.Errorf("PARCELOT_JOB_LEASE_TTL must be between 10s and 30m")
 	}
-	if raw := strings.TrimSpace(os.Getenv("HEXU_SCHEDULER_LEASE_TTL")); raw != "" {
+	if raw := strings.TrimSpace(getenv("HEXU_SCHEDULER_LEASE_TTL")); raw != "" {
 		d, err := time.ParseDuration(raw)
 		if err != nil {
-			return fmt.Errorf("HEXU_SCHEDULER_LEASE_TTL %q must be a valid duration", raw)
+			return fmt.Errorf("PARCELOT_SCHEDULER_LEASE_TTL %q must be a valid duration", raw)
 		}
 		cfg.SchedulerLeaseTTL = d
 	}
 	if cfg.SchedulerLeaseTTL < 3*time.Second || cfg.SchedulerLeaseTTL > 5*time.Minute {
-		return fmt.Errorf("HEXU_SCHEDULER_LEASE_TTL must be between 3s and 5m")
+		return fmt.Errorf("PARCELOT_SCHEDULER_LEASE_TTL must be between 3s and 5m")
 	}
-	if raw := strings.TrimSpace(os.Getenv("HEXU_WORKER_STALE_AFTER")); raw != "" {
+	if raw := strings.TrimSpace(getenv("HEXU_WORKER_STALE_AFTER")); raw != "" {
 		d, err := time.ParseDuration(raw)
 		if err != nil {
-			return fmt.Errorf("HEXU_WORKER_STALE_AFTER %q must be a valid duration", raw)
+			return fmt.Errorf("PARCELOT_WORKER_STALE_AFTER %q must be a valid duration", raw)
 		}
 		cfg.WorkerStaleAfter = d
 	}
 	if cfg.WorkerStaleAfter < 15*time.Second || cfg.WorkerStaleAfter > 30*time.Minute {
-		return fmt.Errorf("HEXU_WORKER_STALE_AFTER must be between 15s and 30m")
+		return fmt.Errorf("PARCELOT_WORKER_STALE_AFTER must be between 15s and 30m")
 	}
 	return nil
 }
 
 func validateS3Settings(cfg *Config) error {
 	if cfg.ArtifactS3Endpoint == "" {
-		return fmt.Errorf("HEXU_ARTIFACT_S3_ENDPOINT is required when object-store storage is enabled")
+		return fmt.Errorf("PARCELOT_ARTIFACT_S3_ENDPOINT is required when object-store storage is enabled")
 	}
 	u, err := url.Parse(cfg.ArtifactS3Endpoint)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || strings.TrimSpace(u.Host) == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-		return fmt.Errorf("HEXU_ARTIFACT_S3_ENDPOINT %q must be a valid http(s) URL without userinfo, query, or fragment", cfg.ArtifactS3Endpoint)
+		return fmt.Errorf("PARCELOT_ARTIFACT_S3_ENDPOINT %q must be a valid http(s) URL without userinfo, query, or fragment", cfg.ArtifactS3Endpoint)
 	}
 	if u.Scheme == "http" && cfg.Env != "development" && !cfg.ArtifactS3AllowInsecureHTTP {
-		return fmt.Errorf("HEXU_ARTIFACT_S3_ENDPOINT %q must use https outside development unless HEXU_ARTIFACT_S3_ALLOW_INSECURE_HTTP=true", cfg.ArtifactS3Endpoint)
+		return fmt.Errorf("PARCELOT_ARTIFACT_S3_ENDPOINT %q must use https outside development unless PARCELOT_ARTIFACT_S3_ALLOW_INSECURE_HTTP=true", cfg.ArtifactS3Endpoint)
 	}
 	if !s3BucketPattern.MatchString(cfg.ArtifactS3Bucket) || strings.Contains(cfg.ArtifactS3Bucket, "..") || strings.Contains(cfg.ArtifactS3Bucket, ".-") || strings.Contains(cfg.ArtifactS3Bucket, "-.") {
-		return fmt.Errorf("HEXU_ARTIFACT_S3_BUCKET %q is invalid", cfg.ArtifactS3Bucket)
+		return fmt.Errorf("PARCELOT_ARTIFACT_S3_BUCKET %q is invalid", cfg.ArtifactS3Bucket)
 	}
 	if !s3RegionPattern.MatchString(cfg.ArtifactS3Region) {
-		return fmt.Errorf("HEXU_ARTIFACT_S3_REGION %q is invalid", cfg.ArtifactS3Region)
+		return fmt.Errorf("PARCELOT_ARTIFACT_S3_REGION %q is invalid", cfg.ArtifactS3Region)
 	}
 	if cfg.ArtifactS3AccessKeyID == "" {
-		return fmt.Errorf("HEXU_ARTIFACT_S3_ACCESS_KEY_ID is required when object-store storage is enabled")
+		return fmt.Errorf("PARCELOT_ARTIFACT_S3_ACCESS_KEY_ID is required when object-store storage is enabled")
 	}
 	if cfg.ArtifactS3SecretAccessKey == "" {
-		return fmt.Errorf("HEXU_ARTIFACT_S3_SECRET_ACCESS_KEY is required when object-store storage is enabled")
+		return fmt.Errorf("PARCELOT_ARTIFACT_S3_SECRET_ACCESS_KEY is required when object-store storage is enabled")
 	}
 	if cfg.ArtifactS3Timeout < 2*time.Second || cfg.ArtifactS3Timeout > 5*time.Minute {
-		return fmt.Errorf("HEXU_ARTIFACT_S3_REQUEST_TIMEOUT must be between 2s and 5m")
+		return fmt.Errorf("PARCELOT_ARTIFACT_S3_REQUEST_TIMEOUT must be between 2s and 5m")
 	}
 	return nil
 }
@@ -415,15 +415,43 @@ func clampDBMaxConns(n int) int {
 	return n
 }
 
-func env(key, def string) string {
+// parcelotKey maps a HEXU_* environment key to its PARCELOT_* equivalent.
+// Non-HEXU keys (OTEL_*, SENTRY_*) are returned unchanged.
+func parcelotKey(key string) string {
+	if strings.HasPrefix(key, "HEXU_") {
+		return "PARCELOT_" + strings.TrimPrefix(key, "HEXU_")
+	}
+	return key
+}
+
+// lookupEnv returns the value for key, preferring the PARCELOT_* variant over
+// the legacy HEXU_* variant. The second return value reports whether either
+// variant was set to a non-empty value.
+func lookupEnv(key string) (string, bool) {
+	if v, ok := os.LookupEnv(parcelotKey(key)); ok && v != "" {
+		return v, true
+	}
 	if v, ok := os.LookupEnv(key); ok && v != "" {
+		return v, true
+	}
+	return "", false
+}
+
+// getenv returns the value for key, preferring PARCELOT_* over HEXU_*, or "".
+func getenv(key string) string {
+	v, _ := lookupEnv(key)
+	return v
+}
+
+func env(key, def string) string {
+	if v, ok := lookupEnv(key); ok {
 		return v
 	}
 	return def
 }
 
 func duration(key string, def time.Duration) time.Duration {
-	if v, ok := os.LookupEnv(key); ok && v != "" {
+	if v, ok := lookupEnv(key); ok {
 		if d, err := time.ParseDuration(v); err == nil {
 			return d
 		}
@@ -446,7 +474,7 @@ func splitList(v string) []string {
 }
 
 func integer(key string, def int) int {
-	if v, ok := os.LookupEnv(key); ok && v != "" {
+	if v, ok := lookupEnv(key); ok {
 		if n, err := strconv.Atoi(v); err == nil {
 			return n
 		}

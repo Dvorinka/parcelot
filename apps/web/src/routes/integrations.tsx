@@ -81,7 +81,7 @@ const PROVIDER_DEFAULTS: Record<
 		defaultBaseURL: "https://gitlab.com",
 		placeholderURL: "https://gitlab.com",
 		tokenHint: "Personal or Group Access Token with read_api scope.",
-		envHint: "HEXU_GITLAB_CLIENT_ID / HEXU_GITLAB_CLIENT_SECRET",
+		envHint: "PARCELOT_GITLAB_CLIENT_ID / PARCELOT_GITLAB_CLIENT_SECRET",
 		webhookHeader: "X-Gitlab-Token",
 		oauth: true,
 		needsUsername: false,
@@ -91,7 +91,7 @@ const PROVIDER_DEFAULTS: Record<
 		defaultBaseURL: "",
 		placeholderURL: "https://gitea.example.com",
 		tokenHint: "Personal Access Token with read:repository, read:user, and read:organization.",
-		envHint: "HEXU_GITEA_URL / HEXU_GITEA_CLIENT_ID / HEXU_GITEA_CLIENT_SECRET",
+		envHint: "PARCELOT_GITEA_URL / PARCELOT_GITEA_CLIENT_ID / PARCELOT_GITEA_CLIENT_SECRET",
 		webhookHeader: "X-Gitea-Signature (HMAC-SHA256)",
 		oauth: true,
 		needsUsername: false,
@@ -101,7 +101,7 @@ const PROVIDER_DEFAULTS: Record<
 		defaultBaseURL: "https://codeberg.org",
 		placeholderURL: "https://codeberg.org",
 		tokenHint: "Personal Access Token with read:repository and read:user scopes.",
-		envHint: "HEXU_FORGEJO_URL / HEXU_FORGEJO_CLIENT_ID / HEXU_FORGEJO_CLIENT_SECRET",
+		envHint: "PARCELOT_FORGEJO_URL / PARCELOT_FORGEJO_CLIENT_ID / PARCELOT_FORGEJO_CLIENT_SECRET",
 		webhookHeader: "X-Forgejo-Signature (HMAC-SHA256)",
 		oauth: true,
 		needsUsername: false,
@@ -277,7 +277,7 @@ export function IntegrationsPage() {
 	const connectCmd = `parcelot connect --url ${origin}`;
 	const standaloneCmd =
 		"parcelot ci scan . --fail-on high --sarif parcelot.sarif --sbom parcelot.cdx.json";
-	const ghaSnippet = `- uses: Dvorinka/parcelot@main\n  with:\n    upload: "true"\n    url: \${{ vars.HEXU_URL }}\n    token: \${{ secrets.HEXU_TOKEN }}\n    fail-on: "high"`;
+	const ghaSnippet = `- uses: Dvorinka/parcelot@main\n  with:\n    upload: "true"\n    url: \${{ vars.PARCELOT_URL }}\n    token: \${{ secrets.PARCELOT_TOKEN }}\n    fail-on: "high"`;
 
 	const headerTitle =
 		rows.length === 0

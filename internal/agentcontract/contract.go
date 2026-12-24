@@ -65,7 +65,7 @@ var (
 	sha256Pattern   = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	gitSHAPattern   = regexp.MustCompile(`^[0-9a-f]{40}$`)
 	hostnamePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$`)
-	secretPrefixes  = []string{"ghp_", "ghs_", "github_pat_", "hexu_", "-----BEGIN "}
+	secretPrefixes  = []string{"ghp_", "ghs_", "github_pat_", "hexu_", "parcelot_", "-----BEGIN "}
 )
 
 // NormalizeProvider validates and returns a canonical agent provider identifier.

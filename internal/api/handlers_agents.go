@@ -16,7 +16,14 @@ import (
 	"github.com/dvorinka/parcelot/internal/store"
 )
 
-const agentWorkerTokenPrefix = "hexu_agentworker_"
+const (
+	agentWorkerTokenPrefix       = "parcelot_agentworker_"
+	legacyAgentWorkerTokenPrefix = "hexu_agentworker_"
+)
+
+func hasAgentWorkerTokenPrefix(token string) bool {
+	return strings.HasPrefix(token, agentWorkerTokenPrefix) || strings.HasPrefix(token, legacyAgentWorkerTokenPrefix)
+}
 
 func currentAgentWorker(c *gin.Context) (store.AgentWorker, bool) {
 	v, ok := c.Get("hexu.agent_worker")
@@ -30,7 +37,7 @@ func currentAgentWorker(c *gin.Context) (store.AgentWorker, bool) {
 func (s *Server) requireAgentWorker() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		token := bearer(c)
-		if token == "" || !strings.HasPrefix(token, agentWorkerTokenPrefix) {
+		if token == "" || !hasAgentWorkerTokenPrefix(token) {
 			fail(c, http.StatusUnauthorized, "unauthenticated", "agent worker token required")
 			return
 		}

@@ -160,7 +160,7 @@ func flagVal(args []string, name, def string) string {
 func login(args []string) error {
 	url := strings.TrimRight(flagVal(args, "--url", env("HEXU_URL", "http://localhost:18080")), "/")
 	email := flagVal(args, "--email", "")
-	name := flagVal(args, "--name", "hexu-cli")
+	name := flagVal(args, "--name", "parcelot-cli")
 	profile := flagVal(args, "--profile", env("HEXU_PROFILE", "default"))
 	password := env("HEXU_PASSWORD", "")
 	if email == "" {

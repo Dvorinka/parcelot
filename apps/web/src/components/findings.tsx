@@ -56,7 +56,7 @@ export function IncompleteScanNotice({
 				</ul>
 			)}
 			This scan is incomplete, not clean. Fix the files or set <code>allow_incomplete: true</code>{" "}
-			in <code>.hexu.yml</code> to allow the gate.
+			in <code>.parcelot.yml</code> (or legacy <code>.hexu.yml</code>) to allow the gate.
 		</Notice>
 	);
 }

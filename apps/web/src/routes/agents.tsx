@@ -997,7 +997,7 @@ export function AgentsPage() {
 							<div className="secret">
 								<div className="secret-row">
 									<span>
-										One-time <code>hexu-agent-worker</code> token — store in mode-0600 file or
+										One-time <code>parcelot-agent-worker</code> token — store in mode-0600 file or
 										secret manager.
 									</span>
 									<CopyButton value={issuedWorkerToken} label="Copy token" />
@@ -1010,7 +1010,7 @@ export function AgentsPage() {
 							<EmptyState
 								icon={<Wrench size={20} strokeWidth={1.6} aria-hidden="true" />}
 								title="No isolated agent workers registered"
-								hint="Register a worker to mint a scoped hexu_agentworker_ token for cmd/hexu-agent-worker."
+								hint="Register a worker to mint a scoped parcelot_agentworker_ token for the parcelot-agent-worker binary."
 							/>
 						) : (
 							<Table<AgentWorker>

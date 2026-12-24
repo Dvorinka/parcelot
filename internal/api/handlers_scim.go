@@ -24,7 +24,14 @@ const (
 	scimListSchema  = "urn:ietf:params:scim:api:messages:2.0:ListResponse"
 	scimErrSchema   = "urn:ietf:params:scim:api:messages:2.0:Error"
 	ctxSCIMOrg      = "hexu.scim_org_id"
+
+	scimTokenPrefix       = "parcelot_scim_"
+	legacyScimTokenPrefix = "hexu_scim_"
 )
+
+func hasSCIMTokenPrefix(token string) bool {
+	return strings.HasPrefix(token, scimTokenPrefix) || strings.HasPrefix(token, legacyScimTokenPrefix)
+}
 
 // --- Bearer middleware ---
 
@@ -40,7 +47,7 @@ func scimFail(c *gin.Context, status int, detail string) {
 func (s *Server) requireSCIMToken() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		tok := bearer(c)
-		if tok == "" || !strings.HasPrefix(tok, "hexu_scim_") {
+		if tok == "" || !hasSCIMTokenPrefix(tok) {
 			scimFail(c, http.StatusUnauthorized, "SCIM bearer token is required")
 			return
 		}
@@ -99,7 +106,7 @@ func (s *Server) createSCIMTokenAdmin(c *gin.Context) {
 		s.internalError(c, err)
 		return
 	}
-	plain := "hexu_scim_" + base64.RawURLEncoding.EncodeToString(raw)
+	plain := scimTokenPrefix + base64.RawURLEncoding.EncodeToString(raw)
 	rec, err := s.Store.CreateSCIMToken(c.Request.Context(), user.OrgID, name, auth.HashToken(plain), auth.TokenPrefix(plain), &user.ID)
 	if errors.Is(err, store.ErrExists) {
 		fail(c, http.StatusConflict, "exists", "SCIM token collision, retry")
@@ -231,7 +238,7 @@ func (s *Server) scimServiceProviderConfig(c *gin.Context) {
 		"sort":             map[string]any{"supported": false},
 		"etag":             map[string]any{"supported": false},
 		"authenticationSchemes": []any{
-			map[string]any{"type": "oauthbearertoken", "name": "OAuth Bearer Token", "description": "Parcelot SCIM token (hexu_scim_...)"},
+			map[string]any{"type": "oauthbearertoken", "name": "OAuth Bearer Token", "description": "Parcelot SCIM token (parcelot_scim_..., legacy hexu_scim_... accepted)"},
 		},
 		"meta": map[string]any{"resourceType": "ServiceProviderConfig", "location": "/ServiceProviderConfig"},
 	})

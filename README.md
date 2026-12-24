@@ -4,7 +4,24 @@
 
 # Parcelot
 
-> Formerly HEXU. The repository and Go module are now Parcelot. Binaries ship as `parcelot*` with `hexu*` aliases kept for one major version. `HEXU_*` environment variables, stored `hexu.*.v1` contracts and `hexu_*` token prefixes stay valid for compatibility (roadmap R-01).
+> Formerly HEXU. The repository and Go module are now Parcelot. Binaries ship as `parcelot*` with `hexu*` aliases kept for one major version. `PARCELOT_*` environment variables are preferred; legacy `HEXU_*` variables remain valid as fallback. Stored `hexu.*.v1` contracts, `HEXU-*` rule ids, `hexu_*` token prefixes, and applied migrations stay valid for compatibility (roadmap R-01).
+
+## Compatibility matrix
+
+| Identifier | New (preferred) | Legacy (still accepted) | Notes |
+| --- | --- | --- | --- |
+| Environment variables | `PARCELOT_*` | `HEXU_*` | `PARCELOT_*` wins when both are set |
+| API tokens (new) | `parcelot_...` | `hexu_...` | Old tokens valid until expiry; validation is hash-based |
+| Worker tokens (new) | `parcelot_scanworker_`, `parcelot_updateworker_`, `parcelot_agentworker_` | `hexu_scanworker_`, `hexu_updateworker_`, `hexu_agentworker_` | Both prefixes accepted on the wire |
+| SCIM tokens (new) | `parcelot_scim_...` | `hexu_scim_...` | Both prefixes accepted |
+| CI config file | `.parcelot.yml` | `.hexu.yml` | `.parcelot.yml` is read first |
+| CLI binary | `parcelot` | `hexu` | Symlink alias for one major version |
+| Stored contracts | `hexu.*.v1` | (same) | Intentionally unchanged; rename only on next major contract version |
+| Rule ids | `HEXU-*` | (same) | Intentionally unchanged |
+| HTTP headers | `X-HEXU-Artifact-SHA256` | (same) | Intentionally unchanged to avoid breaking existing integrations |
+| Cookie names | `hexu_session`, `hexu_saml_state` | (same) | Intentionally unchanged to preserve existing sessions |
+| Database identifiers | `hexu` | (same) | Intentionally unchanged |
+| MCP tool names | `hexu_*` | (same) | Old callers keep working; new aliases tracked in R-01 |
 
 Parcelot is an open-source, self-hosted dependency-intelligence and software
 supply-chain security control plane. It inventories repository dependency files
@@ -119,7 +136,7 @@ just web                       # terminal 2 - http://localhost:5173
 ```
 
 Development bootstrap credentials default to `admin@hexu.local` /
-`hexu-admin-password`. Override them outside local development.
+`hexu-admin-password` (legacy defaults, override with `PARCELOT_BOOTSTRAP_EMAIL` / `PARCELOT_BOOTSTRAP_PASSWORD`). Override them outside local development.
 
 Full local stack via Compose (the worker profiles are per-worker in the
 Compose files; there is no single `workers` profile):
@@ -156,10 +173,10 @@ without building locally; override the tag with `PARCELOT_VERSION`. Generate
 real values; do not reuse the examples:
 
 ```sh
-export HEXU_POSTGRES_PASSWORD='generate-a-long-random-database-password'
-export HEXU_SECRET_KEY='generate-exactly-32-random-bytes!!'
-export HEXU_BOOTSTRAP_PASSWORD='generate-a-long-random-admin-password'
-export HEXU_PUBLIC_URL='https://hexu.example.invalid'
+export PARCELOT_POSTGRES_PASSWORD='generate-a-long-random-database-password'
+export PARCELOT_SECRET_KEY='generate-exactly-32-random-bytes!!'
+export PARCELOT_BOOTSTRAP_PASSWORD='generate-a-long-random-admin-password'
+export PARCELOT_PUBLIC_URL='https://hexu.example.invalid'
 docker compose -f deployments/docker-compose.yml -f deployments/docker-compose.prod.yml up -d
 docker compose -f deployments/docker-compose.yml -f deployments/docker-compose.prod.yml \
   --profile scan-worker --profile update-worker --profile agent-worker up -d
@@ -191,7 +208,7 @@ systemd units for the API and all three workers live in
 | [docs/architecture/vulnerability-intelligence.md](docs/architecture/vulnerability-intelligence.md) | Mirrors, OSV mirror, matching |
 | [docs/architecture/scan-worker.md](docs/architecture/scan-worker.md) | Scanner contract, artifacts, and isolation boundary |
 | [docs/integrations/mcp.md](docs/integrations/mcp.md) | MCP server: all 52 tools |
-| [docs/integrations/ci-cd.md](docs/integrations/ci-cd.md) | Dual-mode CI/CD CLI, `.hexu.yml`, exit codes |
+| [docs/integrations/ci-cd.md](docs/integrations/ci-cd.md) | Dual-mode CI/CD CLI, `.parcelot.yml` (or legacy `.hexu.yml`), exit codes |
 | [docs/integrations/notifications.md](docs/integrations/notifications.md) | All 8 notification payload modes, event alerts, and SSRF rules |
 | [docs/integrations/providers.md](docs/integrations/providers.md) | GitHub/GitLab/Gitea/Forgejo/Bitbucket/Azure/generic-git/OCI setup |
 | [docs/integrations/github-automation.md](docs/integrations/github-automation.md) | Confidential disclosure, fix PRs and tracking issues |

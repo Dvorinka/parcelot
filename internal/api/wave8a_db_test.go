@@ -181,7 +181,7 @@ func TestWave8ASAMLSCIMSIEMDB(t *testing.T) {
 		Token string `json:"token"`
 	}
 	_ = json.Unmarshal(rec.Body.Bytes(), &tokResp)
-	if !strings.HasPrefix(tokResp.Token, "hexu_scim_") {
+	if !strings.HasPrefix(tokResp.Token, "parcelot_scim_") && !strings.HasPrefix(tokResp.Token, "hexu_scim_") {
 		t.Fatalf("token prefix: %s", rec.Body.String())
 	}
 	authHdr := map[string]string{"Authorization": "Bearer " + tokResp.Token}

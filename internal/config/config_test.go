@@ -210,3 +210,119 @@ func TestLoadDBMaxConnsClamped(t *testing.T) {
 		}
 	}
 }
+
+func TestParcelotEnvVarPrecedenceAndFallback(t *testing.T) {
+	t.Run("PARCELOT_ takes precedence over HEXU_", func(t *testing.T) {
+		t.Setenv("HEXU_ENV", "development")
+		t.Setenv("HEXU_HTTP_ADDR", ":11111")
+		t.Setenv("PARCELOT_HTTP_ADDR", ":22222")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.HTTPAddr != ":22222" {
+			t.Fatalf("HTTPAddr = %q, want :22222 (PARCELOT_ wins)", cfg.HTTPAddr)
+		}
+	})
+
+	t.Run("HEXU_ fallback works when PARCELOT_ is unset", func(t *testing.T) {
+		t.Setenv("HEXU_ENV", "development")
+		t.Setenv("HEXU_HTTP_ADDR", ":33333")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.HTTPAddr != ":33333" {
+			t.Fatalf("HTTPAddr = %q, want :33333 (HEXU_ fallback)", cfg.HTTPAddr)
+		}
+	})
+
+	t.Run("PARCELOT_ alone works without HEXU_", func(t *testing.T) {
+		t.Setenv("PARCELOT_ENV", "development")
+		t.Setenv("PARCELOT_HTTP_ADDR", ":44444")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.HTTPAddr != ":44444" {
+			t.Fatalf("HTTPAddr = %q, want :44444 (PARCELOT_ only)", cfg.HTTPAddr)
+		}
+		if cfg.Env != "development" {
+			t.Fatalf("Env = %q, want development (PARCELOT_ENV)", cfg.Env)
+		}
+	})
+
+	t.Run("PARCELOT_ secret key accepted in production", func(t *testing.T) {
+		t.Setenv("PARCELOT_ENV", "production")
+		t.Setenv("PARCELOT_SECRET_KEY", "prod-only-secret-key-32-bytes!!!")
+		t.Setenv("PARCELOT_BOOTSTRAP_PASSWORD", "super-strong-pass-123")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("Load with PARCELOT_ vars: %v", err)
+		}
+		if string(cfg.SecretKey) != "prod-only-secret-key-32-bytes!!!" {
+			t.Fatalf("SecretKey mismatch")
+		}
+	})
+
+	t.Run("HEXU_ secret key still accepted in production (fallback)", func(t *testing.T) {
+		t.Setenv("HEXU_ENV", "production")
+		t.Setenv("HEXU_SECRET_KEY", "prod-only-secret-key-32-bytes!!!")
+		t.Setenv("HEXU_BOOTSTRAP_PASSWORD", "super-strong-pass-123")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("Load with HEXU_ vars: %v", err)
+		}
+		if string(cfg.SecretKey) != "prod-only-secret-key-32-bytes!!!" {
+			t.Fatalf("SecretKey mismatch")
+		}
+	})
+
+	t.Run("PARCELOT_ duration and integer vars work", func(t *testing.T) {
+		t.Setenv("PARCELOT_ENV", "development")
+		t.Setenv("PARCELOT_SESSION_TTL", "48h")
+		t.Setenv("PARCELOT_DB_MAX_CONNS", "32")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.SessionTTL != 48*time.Hour {
+			t.Fatalf("SessionTTL = %v, want 48h", cfg.SessionTTL)
+		}
+		if cfg.DBMaxConns != 32 {
+			t.Fatalf("DBMaxConns = %d, want 32", cfg.DBMaxConns)
+		}
+	})
+
+	t.Run("PARCELOT_ boolean and list vars work", func(t *testing.T) {
+		t.Setenv("PARCELOT_ENV", "development")
+		t.Setenv("PARCELOT_AUTO_SYNC_INTELLIGENCE", "true")
+		t.Setenv("PARCELOT_ALLOWED_ORIGINS", "https://a.example,https://b.example")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !cfg.AutoSyncIntelligence {
+			t.Fatal("AutoSyncIntelligence = false, want true")
+		}
+		if len(cfg.AllowedOrigins) != 2 {
+			t.Fatalf("AllowedOrigins = %v, want 2 entries", cfg.AllowedOrigins)
+		}
+	})
+
+	t.Run("non-HEXU vars (OTEL_*, SENTRY_*) are unaffected", func(t *testing.T) {
+		t.Setenv("HEXU_ENV", "development")
+		t.Setenv("OTEL_SERVICE_NAME", "my-service")
+		t.Setenv("SENTRY_DSN", "https://sentry.example/123")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.OTELServiceName != "my-service" {
+			t.Fatalf("OTELServiceName = %q, want my-service", cfg.OTELServiceName)
+		}
+		if cfg.SentryDSN != "https://sentry.example/123" {
+			t.Fatalf("SentryDSN = %q, want https://sentry.example/123", cfg.SentryDSN)
+		}
+	})
+}

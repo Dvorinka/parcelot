@@ -267,17 +267,41 @@ integrated branch.
 repository renamed to `Dvorinka/parcelot`, Go module path
 `github.com/dvorinka/parcelot`, `just backend-build` ships `bin/parcelot*` and
 keeps `bin/hexu*` symlinks for one major version, and the UI/docs say Parcelot.
-Still open (compatibility window): `HEXU_*` environment variables (add
-`PARCELOT_*` with fallback), `hexu.*.v1` contracts, `HEXU-*` rule ids,
-`hexu_*` token prefixes and MCP tool names, `cmd/hexu*` directories, database,
-Helm chart and production migration with backup/rollback. In separate PRs:
-1. Module path and repository name (GitHub redirects the old one).
-2. Binaries: ship `parcelot*`, keep `hexu*` symlinks for one major version.
-3. Environment: read `PARCELOT_X`, fall back to `HEXU_X` with one warning.
-4. New tokens use the new prefix; old prefixes stay valid until they expire.
+
+**T-34 progress (this branch):** `PARCELOT_*` environment variables are now read
+first with `HEXU_*` fallback across `internal/config`, all worker configs, the
+CLI, and the MCP server. New API tokens use `parcelot_`, new worker tokens use
+`parcelot_scanworker_` / `parcelot_updateworker_` / `parcelot_agentworker_`, and
+new SCIM tokens use `parcelot_scim_`; all legacy `hexu_*` prefixes remain
+accepted on the wire. `.parcelot.yml` is now the preferred CI config file with
+`.hexu.yml` as fallback. User-facing docs, README, `.env.example`, and web UI
+strings say Parcelot.
+
+**Intentional compatibility exceptions (do not rename):**
+- Stored contract ids (`hexu.*.v1`): `hexu.update.v1`, `hexu.agent.v1`,
+  `hexu.ciscan.v1`, `hexu.scan.observations.v1`, `hexu.report.project.v1`, etc.
+- Rule ids (`HEXU-*`)
+- Applied migrations (`0001`..`0059`)
+- `cmd/hexu*` directory names
+- Database identifiers (database name, user, table/column names)
+- HTTP header `X-HEXU-Artifact-SHA256`
+- Cookie names (`hexu_session`, `hexu_saml_state`, `hexu_scim_*`)
+- Gin context keys (`hexu.user`, `hexu.agent_worker`, etc.)
+- MCP tool names (`hexu_*`) - old callers must keep working
+- localStorage keys (`hexu-theme`, `hexu-rail`, `hexu-onboarding-dismissed`)
+- Default dev credentials (`admin@hexu.local` / `hexu-admin-password`)
+- Helm chart directory `deployments/helm/hexu/`
+- Docker Compose service/container names
+
+Still open (compatibility window): production migration with backup/rollback,
+MCP tool name aliases, Helm chart rename. In separate PRs:
+1. Module path and repository name (GitHub redirects the old one). **Done.**
+2. Binaries: ship `parcelot*`, keep `hexu*` symlinks for one major version. **Done.**
+3. Environment: read `PARCELOT_X`, fall back to `HEXU_X`. **Done (T-34).**
+4. New tokens use the new prefix; old prefixes stay valid until they expire. **Done (T-34).**
 5. Never rename stored contract ids, rule ids or applied migrations: accept old,
-   write new, only on the next major contract version.
-6. Migrate production with a backup and the rollback in the runbook.
+   write new, only on the next major contract version. **Standing rule.**
+6. Migrate production with a backup and the rollback in the runbook. **Open.**
 
 ### R-02 Agent apply in production
 Needs an agent CLI and its credentials in the production worker. Until then

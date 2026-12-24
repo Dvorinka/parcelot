@@ -77,7 +77,7 @@ const NAV_ROUTES: { to: string; label: string; group: string; detail: string }[]
 		to: "/cli-auth",
 		label: "Authorize CLI Device",
 		group: "Navigate",
-		detail: "Approve browser device code for `hexu connect`",
+		detail: "Approve browser device code for `parcelot connect`",
 	},
 	{
 		to: "/notifications",

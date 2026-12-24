@@ -2258,7 +2258,7 @@ paths:
   /intelligence/osv-mirror:
     get:
       operationId: getOSVMirrorStatus
-      description: Settings and per-ecosystem sync state of the opt-in local OSV mirror (HEXU_OSV_MIRROR_ECOSYSTEMS). The mirror holds public advisory data shared by every organisation.
+      description: Settings and per-ecosystem sync state of the opt-in local OSV mirror (PARCELOT_OSV_MIRROR_ECOSYSTEMS, legacy HEXU_OSV_MIRROR_ECOSYSTEMS). The mirror holds public advisory data shared by every organisation.
       responses:
         '200': { description: Local OSV mirror status, content: { application/json: { schema: { $ref: '#/components/schemas/OSVMirrorStatus' } } } }
   /intelligence/sources/{key}/sync:
@@ -6067,7 +6067,7 @@ components:
         max_epss: { type: number, format: double, nullable: true }
         source_keys: { type: array, items: { type: string } }
         assessment_state: { type: string }
-        assessment_expires_at: { type: string, format: date-time, description: 'Set when the active assessment is time-boxed, such as an @hexu ignore deferral.' }
+        assessment_expires_at: { type: string, format: date-time, description: 'Set when the active assessment is time-boxed, such as an @parcelot ignore deferral.' }
         open_pr_url: { type: string }
         open_pr_number: { type: integer }
         open_issue_url: { type: string }
