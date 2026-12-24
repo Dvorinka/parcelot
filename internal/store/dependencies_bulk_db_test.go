@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/blobintegrity"
-	"github.com/dvorinka/hexu/internal/deps"
+	"github.com/dvorinka/parcelot/internal/blobintegrity"
+	"github.com/dvorinka/parcelot/internal/deps"
 )
 
 // TestReplaceDependencyOccurrencesBulkDB exercises the set-based staging

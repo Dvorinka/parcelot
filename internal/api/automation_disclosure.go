@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/github"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/github"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 // Confidential disclosure keeps vulnerability detail out of GitHub. Pull

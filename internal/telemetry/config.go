@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/buildinfo"
+	"github.com/dvorinka/parcelot/internal/buildinfo"
 )
 
 // Config governs OTLP/HTTP trace batching and export behavior.

@@ -11,8 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/dvorinka/hexu/internal/intel"
-	"github.com/dvorinka/hexu/internal/scanner/evidence"
+	"github.com/dvorinka/parcelot/internal/intel"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 )
 
 func TestScanDirectoryEndToEndRedactionOSVVEXBaselineSARIFAndSBOM(t *testing.T) {

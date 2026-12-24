@@ -15,11 +15,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/artifacts"
-	"github.com/dvorinka/hexu/internal/auth"
-	"github.com/dvorinka/hexu/internal/sbom"
-	"github.com/dvorinka/hexu/internal/scancontract"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/artifacts"
+	"github.com/dvorinka/parcelot/internal/auth"
+	"github.com/dvorinka/parcelot/internal/sbom"
+	"github.com/dvorinka/parcelot/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 const scanWorkerTokenPrefix = "hexu_scanworker_"

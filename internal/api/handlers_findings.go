@@ -8,8 +8,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/scancontract"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 // evidencePage serves one page of persisted normalized evidence. The evidence

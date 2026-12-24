@@ -10,7 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/remediation"
+	"github.com/dvorinka/parcelot/internal/remediation"
 )
 
 // FindingIdentityKey returns the canonical unambiguous identity key for a

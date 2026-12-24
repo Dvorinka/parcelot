@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/notifications"
+	"github.com/dvorinka/parcelot/internal/notifications"
 )
 
 // SIEMEvent is a transport-neutral audit event for SIEM delivery.

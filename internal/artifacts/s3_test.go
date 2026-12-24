@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/scancontract"
 )
 
 func TestSigV4OfficialGETObjectVector(t *testing.T) {

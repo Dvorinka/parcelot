@@ -20,8 +20,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/scancontract"
-	"github.com/dvorinka/hexu/internal/scanner/evidence"
+	"github.com/dvorinka/parcelot/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 )
 
 func tarBytes(t *testing.T, entries map[string]string) []byte {

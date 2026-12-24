@@ -11,8 +11,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/dvorinka/hexu/internal/auth"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/auth"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 const (

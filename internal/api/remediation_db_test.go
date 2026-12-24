@@ -18,11 +18,11 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	"github.com/dvorinka/hexu/internal/artifacts"
-	"github.com/dvorinka/hexu/internal/config"
-	"github.com/dvorinka/hexu/internal/scancontract"
-	"github.com/dvorinka/hexu/internal/scanner/evidence"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/artifacts"
+	"github.com/dvorinka/parcelot/internal/config"
+	"github.com/dvorinka/parcelot/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 func uploadScanArtifactsForTest(t *testing.T, srv *Server, workerToken string, runID uuid.UUID, orgID uuid.UUID, rawData, normData []byte) (scancontract.ArtifactRef, scancontract.ArtifactRef) {

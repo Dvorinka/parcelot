@@ -16,13 +16,13 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/buildinfo"
-	"github.com/dvorinka/hexu/internal/ciscan"
-	"github.com/dvorinka/hexu/internal/intel"
-	"github.com/dvorinka/hexu/internal/osvmirror"
-	"github.com/dvorinka/hexu/internal/scancontract"
-	"github.com/dvorinka/hexu/internal/scanner/evidence"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/buildinfo"
+	"github.com/dvorinka/parcelot/internal/ciscan"
+	"github.com/dvorinka/parcelot/internal/intel"
+	"github.com/dvorinka/parcelot/internal/osvmirror"
+	"github.com/dvorinka/parcelot/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 const quickScanJobType = "project.quick_scan"

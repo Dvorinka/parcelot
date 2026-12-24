@@ -8,7 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/dvorinka/hexu/internal/inventory"
+	"github.com/dvorinka/parcelot/internal/inventory"
 )
 
 // extractManifestTar unpacks the control plane's regular-file-only tar stream

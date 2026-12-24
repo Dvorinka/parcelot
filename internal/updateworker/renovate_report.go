@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/dvorinka/hexu/internal/updatecontract"
+	"github.com/dvorinka/parcelot/internal/updatecontract"
 )
 
 type renovateReport struct {

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/dvorinka/hexu/internal/mcp"
+	"github.com/dvorinka/parcelot/internal/mcp"
 )
 
 func main() {

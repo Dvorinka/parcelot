@@ -11,10 +11,10 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/dvorinka/hexu/internal/ciscan"
-	"github.com/dvorinka/hexu/internal/config"
-	"github.com/dvorinka/hexu/internal/scanner/evidence"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/ciscan"
+	"github.com/dvorinka/parcelot/internal/config"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 func TestQuickScanConversionAndAliasDeduplication(t *testing.T) {

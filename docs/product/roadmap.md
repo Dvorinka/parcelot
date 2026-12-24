@@ -215,12 +215,14 @@ Start only when phases 11-14 are complete.
 ## Needs the owner
 
 ### R-01 Rename the technical identifiers
-The product is called Parcelot; the code still says `hexu`: 7 binaries, 149
-`HEXU_*` variables, `hexu.*.v1` contracts, `HEXU-*` rule ids, `hexu_*` tokens and
-MCP tools, the Go module, database, Helm chart and GitHub repository. It is
-split off because it breaks running installs. **Do not start without the
-owner's written go-ahead**, after they accept the name and register a domain.
-Then, in separate PRs:
+**Owner go-ahead given 2026-12-24.** Done on `refresh/parcelot`: GitHub
+repository renamed to `Dvorinka/parcelot`, Go module path
+`github.com/dvorinka/parcelot`, `just backend-build` ships `bin/parcelot*` and
+keeps `bin/hexu*` symlinks for one major version, and the UI/docs say Parcelot.
+Still open (compatibility window): `HEXU_*` environment variables (add
+`PARCELOT_*` with fallback), `hexu.*.v1` contracts, `HEXU-*` rule ids,
+`hexu_*` token prefixes and MCP tool names, `cmd/hexu*` directories, database,
+Helm chart and production migration with backup/rollback. In separate PRs:
 1. Module path and repository name (GitHub redirects the old one).
 2. Binaries: ship `parcelot*`, keep `hexu*` symlinks for one major version.
 3. Environment: read `PARCELOT_X`, fall back to `HEXU_X` with one warning.

@@ -10,8 +10,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/buildinfo"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/buildinfo"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 type spdxCreationInfo struct {

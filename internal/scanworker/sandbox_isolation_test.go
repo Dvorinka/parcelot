@@ -15,7 +15,7 @@ import (
 
 	"encoding/json"
 
-	"github.com/dvorinka/hexu/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/scancontract"
 )
 
 // These tests execute a purpose-built probe as the scanner inside the real

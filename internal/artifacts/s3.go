@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/scancontract"
 )
 
 const (

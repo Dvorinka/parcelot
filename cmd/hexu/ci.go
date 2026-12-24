@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/ciscan"
+	"github.com/dvorinka/parcelot/internal/ciscan"
 )
 
 type ciUploadResponse struct {

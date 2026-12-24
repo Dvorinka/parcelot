@@ -10,8 +10,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/auth"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/auth"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 const maxAuthBodyBytes int64 = 16 << 10

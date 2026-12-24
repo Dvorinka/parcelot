@@ -6,14 +6,17 @@ backend-build:
 	mkdir -p .cache/go-tmp bin
 	COMMIT="$(git rev-parse HEAD 2>/dev/null || true)"; \
 	BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; \
-	LDFLAGS="-X github.com/dvorinka/hexu/internal/buildinfo.Commit=${COMMIT} -X github.com/dvorinka/hexu/internal/buildinfo.BuildTime=${BUILD_TIME}"; \
-	GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -ldflags="${LDFLAGS}" -o bin/hexu-api ./cmd/hexu-api && \
-	GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -ldflags="${LDFLAGS}" -o bin/hexu ./cmd/hexu && \
-	GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -ldflags="${LDFLAGS}" -o bin/hexu-scan-worker ./cmd/hexu-scan-worker && \
-	GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -ldflags="${LDFLAGS}" -o bin/hexu-update-worker ./cmd/hexu-update-worker && \
-	GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -ldflags="${LDFLAGS}" -o bin/hexu-agent-worker ./cmd/hexu-agent-worker && \
-	GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -ldflags="${LDFLAGS}" -o bin/hexu-mcp ./cmd/hexu-mcp && \
-	GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -ldflags="${LDFLAGS}" -o bin/hexu-sandbox ./cmd/hexu-sandbox
+	LDFLAGS="-X github.com/dvorinka/parcelot/internal/buildinfo.Commit=${COMMIT} -X github.com/dvorinka/parcelot/internal/buildinfo.BuildTime=${BUILD_TIME}"; \
+	GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -ldflags="${LDFLAGS}" -o bin/parcelot-api ./cmd/hexu-api && \
+	GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -ldflags="${LDFLAGS}" -o bin/parcelot ./cmd/hexu && \
+	GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -ldflags="${LDFLAGS}" -o bin/parcelot-scan-worker ./cmd/hexu-scan-worker && \
+	GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -ldflags="${LDFLAGS}" -o bin/parcelot-update-worker ./cmd/hexu-update-worker && \
+	GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -ldflags="${LDFLAGS}" -o bin/parcelot-agent-worker ./cmd/hexu-agent-worker && \
+	GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -ldflags="${LDFLAGS}" -o bin/parcelot-mcp ./cmd/hexu-mcp && \
+	GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -ldflags="${LDFLAGS}" -o bin/parcelot-sandbox ./cmd/hexu-sandbox && \
+	ln -sf parcelot-api bin/hexu-api && ln -sf parcelot bin/hexu && ln -sf parcelot-scan-worker bin/hexu-scan-worker && \
+	ln -sf parcelot-update-worker bin/hexu-update-worker && ln -sf parcelot-agent-worker bin/hexu-agent-worker && \
+	ln -sf parcelot-mcp bin/hexu-mcp && ln -sf parcelot-sandbox bin/hexu-sandbox
 
 backend-test:
 	mkdir -p .cache/go-tmp

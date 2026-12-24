@@ -11,7 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 // ProjectReportSchema identifies Parcelot's project compliance evidence bundle.

@@ -14,8 +14,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/agentcontract"
-	"github.com/dvorinka/hexu/internal/telemetry"
+	"github.com/dvorinka/parcelot/internal/agentcontract"
+	"github.com/dvorinka/parcelot/internal/telemetry"
 )
 
 // Client communicates with Parcelot's /api/v1/agent-worker routes with zero DB access.

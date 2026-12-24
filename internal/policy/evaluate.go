@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/deps"
+	"github.com/dvorinka/parcelot/internal/deps"
 )
 
 // OrgPolicy is the central organisation policy (persisted in org_policies).

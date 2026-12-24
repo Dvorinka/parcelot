@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/updatecontract"
+	"github.com/dvorinka/parcelot/internal/updatecontract"
 )
 
 func testLockfileWork(patches []updatecontract.TargetPatch) updatecontract.WorkEnvelope {

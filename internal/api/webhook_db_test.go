@@ -11,7 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 func TestUnknownProjectPushQueuesTargetedSync(t *testing.T) {

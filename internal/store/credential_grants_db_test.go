@@ -13,7 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/updatecontract"
+	"github.com/dvorinka/parcelot/internal/updatecontract"
 )
 
 func TestCredentialGrantsAndActiveUpdateRunDB(t *testing.T) {

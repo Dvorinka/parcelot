@@ -12,8 +12,8 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	"github.com/dvorinka/hexu/internal/config"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/config"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 func seedUpdateProjectWithSnapshot(t *testing.T, st *store.Store, user store.User, slugPrefix string, archived bool) store.Project {

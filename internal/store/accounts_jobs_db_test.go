@@ -12,7 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/auth"
+	"github.com/dvorinka/parcelot/internal/auth"
 )
 
 func TestAccountsSessionsAndAPITokensLifecycle(t *testing.T) {

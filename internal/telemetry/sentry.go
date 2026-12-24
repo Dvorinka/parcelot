@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/buildinfo"
+	"github.com/dvorinka/parcelot/internal/buildinfo"
 )
 
 // SentryClient posts opt-in Sentry envelopes. Empty DSN is a complete no-op.

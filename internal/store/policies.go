@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/dvorinka/hexu/internal/policy"
+	"github.com/dvorinka/parcelot/internal/policy"
 )
 
 // OrgPolicyRecord is the persisted organisation policy.

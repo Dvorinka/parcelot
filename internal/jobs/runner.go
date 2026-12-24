@@ -11,8 +11,8 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	"github.com/dvorinka/hexu/internal/store"
-	"github.com/dvorinka/hexu/internal/telemetry"
+	"github.com/dvorinka/parcelot/internal/store"
+	"github.com/dvorinka/parcelot/internal/telemetry"
 )
 
 const controlPlaneSchedulerLease = "control-plane-scheduler"

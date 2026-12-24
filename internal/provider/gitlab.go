@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/github"
+	"github.com/dvorinka/parcelot/internal/github"
 )
 
 // GitLabClient accesses GitLab REST API v4 repositories, trees, blobs, and archives.

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dvorinka/hexu/internal/scanner/evidence"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 )
 
 func TestScanDirectoryReportsGoStdlibFromBuildToolchain(t *testing.T) {

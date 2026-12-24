@@ -11,13 +11,13 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	"github.com/dvorinka/hexu/internal/artifacts"
-	"github.com/dvorinka/hexu/internal/buildinfo"
-	"github.com/dvorinka/hexu/internal/config"
-	"github.com/dvorinka/hexu/internal/github"
-	"github.com/dvorinka/hexu/internal/secrets"
-	"github.com/dvorinka/hexu/internal/store"
-	"github.com/dvorinka/hexu/internal/telemetry"
+	"github.com/dvorinka/parcelot/internal/artifacts"
+	"github.com/dvorinka/parcelot/internal/buildinfo"
+	"github.com/dvorinka/parcelot/internal/config"
+	"github.com/dvorinka/parcelot/internal/github"
+	"github.com/dvorinka/parcelot/internal/secrets"
+	"github.com/dvorinka/parcelot/internal/store"
+	"github.com/dvorinka/parcelot/internal/telemetry"
 )
 
 // Server owns API dependencies and routing.

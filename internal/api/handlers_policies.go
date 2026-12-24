@@ -12,10 +12,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/github"
-	"github.com/dvorinka/hexu/internal/policy"
-	"github.com/dvorinka/hexu/internal/provider"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/github"
+	"github.com/dvorinka/parcelot/internal/policy"
+	"github.com/dvorinka/parcelot/internal/provider"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 func (s *Server) getOrgPolicy(c *gin.Context) {

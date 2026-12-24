@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/intel"
+	"github.com/dvorinka/parcelot/internal/intel"
 )
 
 const (

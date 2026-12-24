@@ -12,7 +12,7 @@ import (
 	"github.com/goccy/go-yaml"
 	"go.uber.org/zap"
 
-	"github.com/dvorinka/hexu/internal/config"
+	"github.com/dvorinka/parcelot/internal/config"
 )
 
 type openAPISpec struct {

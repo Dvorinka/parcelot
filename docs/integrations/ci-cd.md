@@ -139,7 +139,7 @@ offline: false
 ## GitHub Actions
 
 ```yaml
-- uses: Dvorinka/hexu@main
+- uses: Dvorinka/parcelot@main
   with:
     fail-on: "high"
     sarif: "hexu.sarif"

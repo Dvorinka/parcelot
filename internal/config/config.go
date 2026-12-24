@@ -12,7 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/osvmirror"
+	"github.com/dvorinka/parcelot/internal/osvmirror"
 )
 
 const (

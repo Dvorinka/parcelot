@@ -9,7 +9,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/dvorinka/hexu/internal/agentworker"
+	"github.com/dvorinka/parcelot/internal/agentworker"
 )
 
 func main() {

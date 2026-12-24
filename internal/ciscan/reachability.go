@@ -14,7 +14,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/dvorinka/hexu/internal/scanner/evidence"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 )
 
 const (

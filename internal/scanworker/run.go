@@ -17,8 +17,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/inventory"
-	"github.com/dvorinka/hexu/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/inventory"
+	"github.com/dvorinka/parcelot/internal/scancontract"
 )
 
 // Runner is the isolated worker executable runtime. In this initial slice its

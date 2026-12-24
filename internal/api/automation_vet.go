@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/dvorinka/hexu/internal/ciscan"
-	"github.com/dvorinka/hexu/internal/remediation"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/ciscan"
+	"github.com/dvorinka/parcelot/internal/remediation"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 // fixTargetOSVRounds bounds how often a target that OSV still reports as

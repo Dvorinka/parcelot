@@ -9,8 +9,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/dvorinka/hexu/internal/scancontract"
-	"github.com/dvorinka/hexu/internal/scanner/evidence"
+	"github.com/dvorinka/parcelot/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 )
 
 // PinnedVersion is the only Trivy version the worker accepts. It must match

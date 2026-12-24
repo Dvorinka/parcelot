@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/dvorinka/hexu/internal/github"
+	"github.com/dvorinka/parcelot/internal/github"
 )
 
 var (

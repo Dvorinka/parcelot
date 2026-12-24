@@ -9,9 +9,11 @@ Tasks: [roadmap](docs/product/roadmap.md). Status:
 [visual-system.md](docs/product/visual-system.md). `docs/archive/` is history;
 never plan from it.
 
-**Names.** The product was HEXU. Say "Parcelot" in anything a person reads. Keep
-`hexu` binaries, `HEXU_*` variables, `hexu.*.v1` contracts, `HEXU-*` rule ids and
-the module path exactly as they are (roadmap task R-01).
+**Names.** The product was HEXU. Say "Parcelot" in anything a person reads. The
+repository and Go module are `parcelot`; packaged binaries ship as `parcelot*`
+with `hexu*` aliases. `HEXU_*` environment variables, `hexu.*.v1` stored
+contracts, `HEXU-*` rule ids, `hexu_*` token prefixes and applied migrations
+stay as they are until the compatibility window in roadmap R-01 closes.
 
 ## Architecture (7 binaries)
 

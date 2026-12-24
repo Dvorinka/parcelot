@@ -37,7 +37,7 @@ RUN set -eu; \
     if [ -z "${BUILD_TIME}" ]; then \
       BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; \
     fi; \
-    LDFLAGS="-s -w -X github.com/dvorinka/hexu/internal/buildinfo.Version=${HEXU_VERSION} -X github.com/dvorinka/hexu/internal/buildinfo.Commit=${COMMIT} -X github.com/dvorinka/hexu/internal/buildinfo.BuildTime=${BUILD_TIME}"; \
+    LDFLAGS="-s -w -X github.com/dvorinka/parcelot/internal/buildinfo.Version=${HEXU_VERSION} -X github.com/dvorinka/parcelot/internal/buildinfo.Commit=${COMMIT} -X github.com/dvorinka/parcelot/internal/buildinfo.BuildTime=${BUILD_TIME}"; \
     CGO_ENABLED=0 go build -trimpath -ldflags="${LDFLAGS}" -o /out/hexu-api ./cmd/hexu-api && \
     CGO_ENABLED=0 go build -trimpath -ldflags="${LDFLAGS}" -o /out/hexu ./cmd/hexu
 

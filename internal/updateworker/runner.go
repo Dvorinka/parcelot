@@ -19,7 +19,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/updatecontract"
+	"github.com/dvorinka/parcelot/internal/updatecontract"
 )
 
 const (

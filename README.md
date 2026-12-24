@@ -4,7 +4,7 @@
 
 # Parcelot
 
-> Formerly HEXU. Binaries, environment variables and the repository still use the `hexu` name.
+> Formerly HEXU. The repository and Go module are now Parcelot. Binaries ship as `parcelot*` with `hexu*` aliases kept for one major version. `HEXU_*` environment variables, stored `hexu.*.v1` contracts and `hexu_*` token prefixes stay valid for compatibility (roadmap R-01).
 
 Parcelot is an open-source, self-hosted dependency-intelligence and software
 supply-chain security control plane. It inventories repository dependency files
@@ -72,12 +72,12 @@ Step-by-step setup: [docs/integrations/providers.md](docs/integrations/providers
 
 | Path | What it is |
 | --- | --- |
-| `cmd/hexu-api` | Control-plane API, auth/SSO, integrations, jobs, orchestration |
-| `cmd/hexu` | Dual-mode CLI & serverless CI security scanner (`hexu ci scan`, `hexu connect`, `hexu airgap keygen|export|verify|import`) |
-| `cmd/hexu-scan-worker` | External scan worker for leased scan runs |
-| `cmd/hexu-update-worker` | External MIT update worker running isolated Renovate `hexu.update.v1` plan/apply and the MIT `lockfile-regen` engine |
-| `cmd/hexu-agent-worker` | External isolated remediation agent runner (`command`, `claude-code`, `codex`) |
-| `cmd/hexu-sandbox` | Isolation supervisor and sandbox execution helper |
+| `bin/parcelot-api` (`cmd/hexu-api`) | Control-plane API, auth/SSO, integrations, jobs, orchestration |
+| `bin/parcelot` (`cmd/hexu`) | Dual-mode CLI & serverless CI security scanner (`parcelot ci scan`, `parcelot connect`, `parcelot airgap keygen|export|verify|import`) |
+| `bin/parcelot-scan-worker` (`cmd/hexu-scan-worker`) | External scan worker for leased scan runs |
+| `bin/parcelot-update-worker` (`cmd/hexu-update-worker`) | External MIT update worker running isolated Renovate `hexu.update.v1` plan/apply and the MIT `lockfile-regen` engine |
+| `bin/parcelot-agent-worker` (`cmd/hexu-agent-worker`) | External isolated remediation agent runner (`command`, `claude-code`, `codex`) |
+| `bin/parcelot-sandbox` (`cmd/hexu-sandbox`) | Isolation supervisor and sandbox execution helper |
 | `cmd/hexu-mcp` | Official stdio MCP server (52 tools: 45 read-only + 7 opt-in write) |
 
 ## Quickstart
@@ -112,7 +112,7 @@ just test                  # backend + frontend static verification
 Or run standalone CI scanning directly without running the server:
 
 ```sh
-go run ./cmd/hexu ci scan . --fail-on high --sarif hexu.sarif --sbom hexu.cdx.json
+go run ./cmd/hexu ci scan . --fail-on high --sarif parcelot.sarif --sbom parcelot.cdx.json
 go run ./cmd/hexu connect --url http://localhost:18080
 ```
 

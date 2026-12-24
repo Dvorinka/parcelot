@@ -11,7 +11,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/dvorinka/hexu/internal/updateworker"
+	"github.com/dvorinka/parcelot/internal/updateworker"
 )
 
 func main() {

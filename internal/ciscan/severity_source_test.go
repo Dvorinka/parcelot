@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/dvorinka/hexu/internal/scanner/evidence"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 )
 
 func decodeRecord(t *testing.T, raw string) osvVulnRecord {

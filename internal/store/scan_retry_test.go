@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/scancontract"
 )
 
 func TestRetryableScanResultRequiresAllErrorsRetryable(t *testing.T) {

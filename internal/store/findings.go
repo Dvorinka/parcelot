@@ -12,8 +12,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/dvorinka/hexu/internal/remediation"
-	"github.com/dvorinka/hexu/internal/scanner/evidence"
+	"github.com/dvorinka/parcelot/internal/remediation"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 )
 
 // ScanEvidenceInput is the validated content of one normalized-output artifact.

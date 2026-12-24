@@ -3,8 +3,8 @@ package api
 import (
 	"testing"
 
-	"github.com/dvorinka/hexu/internal/deps"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/deps"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 func TestNeedsDependencyParse(t *testing.T) {

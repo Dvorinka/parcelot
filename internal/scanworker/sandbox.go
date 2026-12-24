@@ -19,7 +19,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/scancontract"
+	"github.com/dvorinka/parcelot/internal/scancontract"
 )
 
 type sandboxReadyMessage struct {

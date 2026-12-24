@@ -16,8 +16,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/agentcontract"
-	"github.com/dvorinka/hexu/internal/inventory"
+	"github.com/dvorinka/parcelot/internal/agentcontract"
+	"github.com/dvorinka/parcelot/internal/inventory"
 )
 
 // Runner polls Parcelot for agent work and executes providers inside isolated disposable directories.

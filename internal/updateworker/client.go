@@ -14,8 +14,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/telemetry"
-	"github.com/dvorinka/hexu/internal/updatecontract"
+	"github.com/dvorinka/parcelot/internal/telemetry"
+	"github.com/dvorinka/parcelot/internal/updatecontract"
 )
 
 // Client talks to Parcelot's worker-token API without any database or GitHub App access.

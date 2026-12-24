@@ -20,8 +20,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/remediation"
-	"github.com/dvorinka/hexu/internal/updatecontract"
+	"github.com/dvorinka/parcelot/internal/remediation"
+	"github.com/dvorinka/parcelot/internal/updatecontract"
 )
 
 // lockfileRegenEnv builds the explicit script-blocking environment for regen

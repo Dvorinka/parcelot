@@ -13,8 +13,8 @@ import (
 
 	packageurl "github.com/package-url/packageurl-go"
 
-	"github.com/dvorinka/hexu/internal/scanner/evidence"
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 const (

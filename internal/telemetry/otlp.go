@@ -94,7 +94,7 @@ func MarshalOTLPProtobuf(serviceName, serviceVersion, environment string, spans 
 	}
 
 	var scopeBytes []byte
-	scopeBytes = appendStringField(scopeBytes, 1, "github.com/dvorinka/hexu/internal/telemetry")
+	scopeBytes = appendStringField(scopeBytes, 1, "github.com/dvorinka/parcelot/internal/telemetry")
 	scopeBytes = appendStringField(scopeBytes, 2, serviceVersion)
 
 	var scopeSpansBytes []byte
@@ -170,7 +170,7 @@ func MarshalOTLPJSON(serviceName, serviceVersion, environment string, spans []Fi
 				"scopeSpans": []any{
 					map[string]any{
 						"scope": map[string]any{
-							"name":    "github.com/dvorinka/hexu/internal/telemetry",
+							"name":    "github.com/dvorinka/parcelot/internal/telemetry",
 							"version": serviceVersion,
 						},
 						"spans": jsonSpans,

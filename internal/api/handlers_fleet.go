@@ -11,7 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"github.com/dvorinka/hexu/internal/store"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 var workerSlugPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)

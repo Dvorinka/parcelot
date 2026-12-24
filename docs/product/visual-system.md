@@ -53,9 +53,10 @@ ecosystems are named, not colour-coded.
 
 - **Board, sign-in, navigation (done).** Reference quality. The sidebar closes to
   icons with its button or Ctrl/Cmd+B; the choice is stored in `hexu-rail`.
-- **Every other page** has the new tokens, type and shapes, but still the old
-  layout. The specs below are what is left. Names in brackets are functions or view
-  names in `prototype/app/app.js`.
+- **Every page (2026-12-24):** Projects, Vulnerabilities (with One at a time),
+  Project detail, Dependencies, Scans, Intelligence, Updates, Agents, Jobs,
+  Settings, Notifications, Integrations and SBOM now follow the parcel layout
+  and the specs below; remaining gaps are tracked in T-11..T-17, T-29.
 - **Vulnerabilities (T-11).** Sentence with live numbers, then one bar: search,
   severity toggles, a Filters menu, removable chips. The table starts above the fold
   at 1440x900. Second mode "One at a time" (`triage`, `triGo`): one card, keys A add

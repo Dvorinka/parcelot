@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/deps"
+	"github.com/dvorinka/parcelot/internal/deps"
 )
 
 func deduplicateCIScanPackages(pkgs []Package) []Package {
@@ -865,7 +865,7 @@ func RenderSARIF(report Report) ([]byte, error) {
 				"tool": map[string]any{
 					"driver": map[string]any{
 						"name":           "hexu",
-						"informationUri": "https://github.com/Dvorinka/hexu",
+						"informationUri": "https://github.com/dvorinka/parcelot",
 						"version":        "0.1.0",
 						"rules":          rules,
 					},

@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/notifications"
+	"github.com/dvorinka/parcelot/internal/notifications"
 )
 
 // providerClients caches one SSRF-guarded HTTP client per (timeout,

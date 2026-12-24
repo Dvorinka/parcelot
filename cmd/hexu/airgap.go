@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/dvorinka/hexu/internal/airgap"
+	"github.com/dvorinka/parcelot/internal/airgap"
 )
 
 func runAirgap(args []string) error {

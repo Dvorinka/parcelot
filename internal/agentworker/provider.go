@@ -11,7 +11,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/dvorinka/hexu/internal/agentcontract"
+	"github.com/dvorinka/parcelot/internal/agentcontract"
 )
 
 const (

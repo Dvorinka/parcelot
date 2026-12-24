@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dvorinka/hexu/internal/agentcontract"
+	"github.com/dvorinka/parcelot/internal/agentcontract"
 )
 
 const maxTokenFileBytes = 4096

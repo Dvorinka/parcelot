@@ -102,8 +102,8 @@ runs:
       env:
         ACTION_PATH: ${{ github.action_path }}
       run: |
-        mkdir -p "${RUNNER_TEMP}/hexu-bin"
-        (cd "${ACTION_PATH}" && go build -o "${RUNNER_TEMP}/hexu-bin/hexu" ./cmd/hexu)
+        mkdir -p "${RUNNER_TEMP}/parcelot-bin"
+        (cd "${ACTION_PATH}" && go build -o "${RUNNER_TEMP}/parcelot-bin/parcelot" ./cmd/hexu)
 
     - name: Run Parcelot CI scan
       id: scan
@@ -141,7 +141,7 @@ runs:
         if [ -n "${INPUT_JSON}" ]; then args+=(--json "${INPUT_JSON}"); fi
 
         set +e
-        "${RUNNER_TEMP}/hexu-bin/hexu" "${args[@]}"
+        "${RUNNER_TEMP}/parcelot-bin/parcelot" "${args[@]}"
         rc=$?
         set -e
         echo "exit-code=${rc}" >> "${GITHUB_OUTPUT}"

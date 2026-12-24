@@ -1,4 +1,4 @@
-module github.com/dvorinka/hexu
+module github.com/dvorinka/parcelot
 
 go 1.27.0
 
