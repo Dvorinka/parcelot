@@ -37,6 +37,9 @@ web-generate:
 web-test:
 	cd apps/web && pnpm typecheck && pnpm lint && pnpm build
 
+web-e2e:
+	cd apps/web && pnpm exec playwright test
+
 test: backend-test web-test
 
 compose-up:

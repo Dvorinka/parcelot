@@ -84,3 +84,71 @@ jobs:
       - name: Frontend dependency audit
         working-directory: apps/web
         run: pnpm audit --prod
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: hexu
+          POSTGRES_PASSWORD: hexu
+          POSTGRES_DB: hexu_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hexu -d hexu_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      HEXU_ENV: development
+      HEXU_WEB_DIR: ${{ github.workspace }}/apps/web/dist
+      HEXU_HTTP_ADDR: 127.0.0.1:18080
+      HEXU_DATABASE_URL: postgres://hexu:hexu@localhost:5432/hexu_e2e?sslmode=disable
+      HEXU_BOOTSTRAP_EMAIL: e2e@parcelot.local
+      HEXU_BOOTSTRAP_PASSWORD: e2e-password-123
+      HEXU_AUTO_SYNC_INTELLIGENCE: "false"
+      E2E_EMAIL: e2e@parcelot.local
+      E2E_PASSWORD: e2e-password-123
+      PLAYWRIGHT_BASE_URL: http://127.0.0.1:18080
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: 1.27.5
+          cache: true
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.21.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - name: Install frontend dependencies
+        working-directory: apps/web
+        run: pnpm install --frozen-lockfile
+      - name: Install Playwright Chromium
+        working-directory: apps/web
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Build frontend and API
+        run: |
+          (cd apps/web && pnpm build)
+          mkdir -p bin .cache/go-tmp
+          GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -o bin/parcelot-api ./cmd/hexu-api
+      - name: Start API and seed real scans
+        run: |
+          export HEXU_INTEL_KEV_URL=http://127.0.0.1:9 HEXU_INTEL_EPSS_URL=http://127.0.0.1:9
+          export HEXU_INTEL_OSV_URL=http://127.0.0.1:9 HEXU_INTEL_PYPA_URL=http://127.0.0.1:9
+          export HEXU_INTEL_RUSTSEC_URL=http://127.0.0.1:9 HEXU_INTEL_GOVULNDB_URL=http://127.0.0.1:9
+          export HEXU_INTEL_GHSA_URL=http://127.0.0.1:9 HEXU_INTEL_NVD_URL=http://127.0.0.1:9
+          export HEXU_INTEL_OPENSSF_MALICIOUS_URL=http://127.0.0.1:9
+          nohup ./bin/parcelot-api > api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:18080/readyz >/dev/null && break; sleep 1; done
+          curl -sf http://127.0.0.1:18080/readyz >/dev/null
+          GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build HEXU_EMAIL=$E2E_EMAIL HEXU_PASSWORD=$E2E_PASSWORD scripts/dev-seed
+      - name: Browser tests
+        working-directory: apps/web
+        run: pnpm exec playwright test

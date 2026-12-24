@@ -15,9 +15,9 @@
       "id": "T-01",
       "title": "Browser tests in CI",
       "phase": 11,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "apps/web/e2e/app.spec.ts + playwright.config.ts; just web-e2e; e2e job in .github/workflows/ci.yml; local run 10 passed, 1 skipped."
     },
     {
       "id": "T-02",
@@ -41,9 +41,9 @@
       "id": "T-04",
       "title": "Dependencies page must include CI scans",
       "phase": 11,
-      "status": "pending",
+      "status": "in_progress",
       "needs": [],
-      "evidence": ""
+      "evidence": "Dependency index and project inventory fall back to latest default-branch CI scan when no snapshot; e2e covers /dependencies ecosystem filter and project Packages tab. Pending dedicated dbtest."
     },
     {
       "id": "T-05",
@@ -284,11 +284,11 @@
       "id": "T-28",
       "title": "Public site and docs",
       "phase": 15,
-      "status": "pending",
+      "status": "in_progress",
       "needs": [
         "T-20"
       ],
-      "evidence": ""
+      "evidence": "Landing page ported to apps/web/public/welcome.html served at /welcome with updated parcelot commands. Searchable docs still pending."
     },
     {
       "id": "R-01",
