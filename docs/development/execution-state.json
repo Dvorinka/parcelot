@@ -173,11 +173,11 @@
       "id": "T-29",
       "title": "Projects",
       "phase": 13,
-      "status": "pending",
+      "status": "completed",
       "needs": [
         "T-01"
       ],
-      "evidence": ""
+      "evidence": "Projects tiles already show one tile per repository with MiniMap copy of its own map and coral pn-go best-next-upgrade block; refined parcel.tsx MiniMap to the 160x100 squarify box with calc() 2px gaps matching the prototype thumb. Playwright e2e/projects.spec.ts 10/10 passed: 1440/390 ink/paper tile maps with no overflow/page errors, coral rgb(255,90,80) block, filter tabs Narrow tiles, search filter + clear, tile navigates to project detail, calm knight empty state, keyboard focus. Screenshots in .cache/t29-after; typecheck/oxlint/oxfmt/vite build clean."
     },
     {
       "id": "T-18",

@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Added
+- Projects tiles now carry a wider 160x100 thumb of each repository's own
+  map with 2px parcel gaps and the coral block for its best next upgrade, plus
+  end-to-end coverage for the tile grid, filters, search and keyboard focus.
 - Project detail now leads with the repository's own zoomed board beside
   the latest scan verdict (status, branch, coverage, critical/high counts and
   policy). Tabs are Fixes, Packages, Scans, Automation and Settings; Fixes
