@@ -56,7 +56,8 @@ type DependencyIndexFilter struct {
 
 func validDependencyIndexEcosystem(v string) bool {
 	switch strings.ToLower(strings.TrimSpace(v)) {
-	case "", "npm", "golang", "pypi", "cargo", "maven", "gem", "composer":
+	case "", "npm", "golang", "pypi", "cargo", "maven", "gem", "composer",
+		"nuget", "pub", "docker", "githubactions", "terraform":
 		return true
 	default:
 		return false

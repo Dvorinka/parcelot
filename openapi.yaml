@@ -606,7 +606,7 @@ paths:
       operationId: dependencyIndex
       description: Cross-project package blast-radius index derived only from each project's latest inventory snapshot and enriched with active vulnerability counts.
       parameters:
-        - { name: ecosystem, in: query, schema: { type: string, enum: [npm, golang, pypi, cargo, maven, gem, composer] } }
+        - { name: ecosystem, in: query, schema: { type: string, enum: [npm, golang, pypi, cargo, maven, gem, composer, nuget, pub, docker, githubactions, terraform] } }
         - { name: project_id, in: query, schema: { type: string, format: uuid } }
         - { name: relationship, in: query, schema: { type: string, enum: [direct, transitive, unknown] } }
         - { name: q, in: query, schema: { type: string, maxLength: 200 } }
@@ -3240,7 +3240,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         org_id: { type: string, format: uuid }
-        ecosystem: { type: string, enum: [npm, golang, pypi, cargo] }
+        ecosystem: { type: string, enum: [npm, golang, pypi, cargo, maven, gem, composer, nuget, pub, docker, githubactions, terraform] }
         namespace: { type: string }
         name: { type: string }
         version: { type: string }

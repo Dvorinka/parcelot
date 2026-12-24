@@ -3575,7 +3575,7 @@ export interface components {
             /** Format: uuid */
             org_id: string;
             /** @enum {string} */
-            ecosystem: "npm" | "golang" | "pypi" | "cargo";
+            ecosystem: "npm" | "golang" | "pypi" | "cargo" | "maven" | "gem" | "composer" | "nuget" | "pub" | "docker" | "githubactions" | "terraform";
             namespace: string;
             name: string;
             version: string;
@@ -9237,7 +9237,7 @@ export interface operations {
     dependencyIndex: {
         parameters: {
             query?: {
-                ecosystem?: "npm" | "golang" | "pypi" | "cargo" | "maven" | "gem" | "composer";
+                ecosystem?: "npm" | "golang" | "pypi" | "cargo" | "maven" | "gem" | "composer" | "nuget" | "pub" | "docker" | "githubactions" | "terraform";
                 project_id?: string;
                 relationship?: "direct" | "transitive" | "unknown";
                 q?: string;

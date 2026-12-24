@@ -81,11 +81,18 @@ func parseGemfileLock(content []byte) (Result, error) {
 	}
 
 	dedup := map[string]ParsedDependency{}
+	locators := map[string]bool{}
 	for _, sp := range specs {
 		canon := sp.name + "@" + sp.version
 		if _, exists := dedup[canon]; exists {
 			continue
 		}
+		// Platforms may lock different versions of one gem; locators must stay unique.
+		locator := sp.name
+		if locators[locator] {
+			locator = canon
+		}
+		locators[locator] = true
 		rel := RelationshipTransitive
 		req, isDirect := directReqs[sp.name]
 		if isDirect {
@@ -99,7 +106,7 @@ func parseGemfileLock(content []byte) (Result, error) {
 			Relationship:    rel,
 			Scope:           ScopeRuntime,
 			Requirement:     req,
-			Locator:         sp.name,
+			Locator:         locator,
 			Evidence:        stringMap("format", "gemfile-lock"),
 		}
 	}
@@ -107,14 +114,11 @@ func parseGemfileLock(content []byte) (Result, error) {
 	return result, nil
 }
 
+// stripGemPlatform follows Bundler's lockfile grammar: everything after the
+// first hyphen is the platform ("1.16.2-x86_64-linux", "1.8.1-x64-mingw32").
 func stripGemPlatform(raw string) string {
-	// e.g. "1.16.2-x86_64-linux" -> "1.16.2", "1.16.2-arm64-darwin" -> "1.16.2"
-	for _, plat := range []string{"-x86_64-", "-aarch64-", "-arm64-", "-x86-", "-universal-", "-java", "-mswin", "-mingw"} {
-		if idx := strings.Index(raw, plat); idx > 0 {
-			return raw[:idx]
-		}
-	}
-	return raw
+	version, _, _ := strings.Cut(raw, "-")
+	return version
 }
 
 type composerLockFile struct {

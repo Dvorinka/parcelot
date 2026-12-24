@@ -103,11 +103,11 @@ func EcosystemDisplayName(ecosystemOrPURL string) string {
 }
 
 // OSVEcosystemSupported reports whether OSV indexes advisories for the
-// ecosystem. Container images, Terraform providers, and Pub packages are
-// discovered and emitted in SBOMs but are not queried as OSV ecosystems.
+// ecosystem. Container images and Terraform providers are discovered and
+// emitted in SBOMs but are not OSV ecosystems.
 func OSVEcosystemSupported(ecosystemOrPURL string) bool {
 	switch NormalizeEcosystemName(ecosystemOrPURL) {
-	case "terraform", "docker", "pub":
+	case "terraform", "docker":
 		return false
 	default:
 		return true

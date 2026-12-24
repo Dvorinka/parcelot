@@ -256,8 +256,6 @@ export function VulnerabilitiesPage() {
 			onGroupedOpened: () => setSelectedGroups({}),
 		});
 
-	if (projects.isLoading) return <PageLoading />;
-
 	const header = (actions?: React.ReactNode, desc?: React.ReactNode) => (
 		<PageHeader
 			title="Vulnerabilities"
@@ -265,25 +263,6 @@ export function VulnerabilitiesPage() {
 			actions={actions}
 		/>
 	);
-	if (list.length === 0) {
-		return (
-			<>
-				{header()}
-				<Card>
-					<EmptyState
-						title="No repositories imported"
-						hint="Findings belong to scans of imported repositories."
-						action={
-							<ButtonLink to="/integrations" variant="primary">
-								Open integrations
-							</ButtonLink>
-						}
-					/>
-				</Card>
-			</>
-		);
-	}
-
 	const csvParams = new URLSearchParams({ format: "csv" });
 	appendSharedFilterParams(csvParams);
 	if (viewMode === "findings" && findingSortBy !== "risk") {
@@ -528,6 +507,26 @@ export function VulnerabilitiesPage() {
 		inspectedGroup,
 		inspectedAdvisory,
 	]);
+
+	if (projects.isLoading) return <PageLoading />;
+	if (list.length === 0) {
+		return (
+			<>
+				{header()}
+				<Card>
+					<EmptyState
+						title="No repositories imported"
+						hint="Findings belong to scans of imported repositories."
+						action={
+							<ButtonLink to="/integrations" variant="primary">
+								Open integrations
+							</ButtonLink>
+						}
+					/>
+				</Card>
+			</>
+		);
+	}
 
 	return (
 		<>
