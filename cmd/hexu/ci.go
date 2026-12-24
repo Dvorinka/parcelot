@@ -78,6 +78,7 @@ func runCIScan(args []string) error {
 	cfgPath := fs.String("config", "", "path to .hexu.yml policy config")
 	vexPath := fs.String("vex", "", "path to OpenVEX JSON suppressions file")
 	baselinePath := fs.String("baseline", "", "path to previous Parcelot JSON report or SARIF baseline")
+	incrementalPath := fs.String("incremental", "", "path to prior Parcelot JSON report for incremental rescan: unchanged files reuse prior results")
 	onlyNew := fs.Bool("only-new", false, "report and gate only findings absent from baseline")
 	sarifOut := fs.String("sarif", "", "write SARIF 2.1.0 report to file")
 	sbomOut := fs.String("sbom", "", "write SBOM JSON to file")
@@ -119,6 +120,20 @@ func runCIScan(args []string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 
+	// Load prior report for incremental rescan when requested.
+	var priorReport *ciscan.Report
+	if path := strings.TrimSpace(*incrementalPath); path != "" {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return fmt.Errorf("read incremental prior report %s: %w", path, err)
+		}
+		var prior ciscan.Report
+		if err := json.Unmarshal(raw, &prior); err != nil {
+			return fmt.Errorf("parse incremental prior report %s: %w", path, err)
+		}
+		priorReport = &prior
+	}
+
 	report, err := ciscan.ScanDirectory(ctx, ciscan.Options{
 		Root:          absTarget,
 		ConfigPath:    *cfgPath,
@@ -135,9 +150,23 @@ func runCIScan(args []string) error {
 		Provider:      meta.Provider,
 		Branch:        meta.Branch,
 		CommitSHA:     meta.CommitSHA,
+		PriorReport:   priorReport,
 	})
 	if err != nil {
 		return err
+	}
+
+	if report.Incremental != nil {
+		if report.Incremental.FallbackReason != "" {
+			fmt.Fprintf(os.Stderr, "Parcelot: incremental rescan unavailable (%s); ran full scan\n", report.Incremental.FallbackReason)
+		} else {
+			fmt.Fprintf(os.Stderr, "Parcelot: incremental rescan reused %d/%d workspaces (%d files reused, %d rescanned)\n",
+				report.Incremental.ReusedWorkspaces,
+				report.Incremental.ReusedWorkspaces+report.Incremental.RescannedWorkspaces,
+				report.Incremental.ReusedFiles,
+				report.Incremental.RescannedFiles,
+			)
+		}
 	}
 
 	shouldUpload := *upload || fileCfg.Upload
@@ -296,7 +325,7 @@ func runCIScan(args []string) error {
 
 func takesFlagValue(flagName string) bool {
 	switch flagName {
-	case "--osv-url", "--fail-on", "--config", "--vex", "--baseline", "--sarif", "--sbom", "--sbom-format",
+	case "--osv-url", "--fail-on", "--config", "--vex", "--baseline", "--incremental", "--sarif", "--sbom", "--sbom-format",
 		"--json", "--markdown", "--url", "--token", "--profile", "--repo", "--project-id", "--provider",
 		"--branch", "--commit":
 		return true

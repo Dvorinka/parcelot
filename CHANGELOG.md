@@ -4,6 +4,11 @@
 ## Unreleased
 
 ### Added
+- Incremental monorepo scans: `parcelot ci scan --incremental prior.json`
+  records per-file SHA-256 digests in reports and reuses prior packages and
+  parser warnings for unchanged dependency files/workspaces, rescans changed
+  workspaces, and proves identical normalized results to a full scan on the
+  pinned real-world corpus before and after a lockfile change.
 - Where it runs: Docker Compose and Kubernetes configuration files are parsed
   during inventory into deployments and environments (production, staging,
   development, unknown) and linked to resolved registry image digests by

@@ -264,11 +264,11 @@
       "id": "T-26",
       "title": "Incremental monorepo scans",
       "phase": 15,
-      "status": "pending",
+      "status": "completed",
       "needs": [
         "T-20"
       ],
-      "evidence": ""
+      "evidence": "Added internal/ciscan incremental rescans: reports record additive file_digests and file_warnings; `hexu ci scan --incremental prior.json` reuses prior parsed packages and warnings for unchanged dependency files, rescans changed/new/deleted files and workspaces, reuses Maven POM output only when the complete POM set is unchanged, and reruns graph scopes, authoritative filtering, OSV, VEX, baseline and gate over the merged set. Unusable prior reports or --only-new fall back to a full scan and explain why. scripts/verify-parser-corpus now builds a monorepo from all 22 pinned corpus cases: unchanged incremental rescan reused 30 files/workspaces with 0 rescanned and matched the full report; after changing nuget-trivy packages.lock.json, 29 files and workspaces were reused, 1 workspace rescanned, and the report matched a full scan of the changed tree (identical_to_full=true). go test ./internal/ciscan ./cmd/hexu passed including unchanged/changed/overlap counts/empty manifest/Maven POM/fallback/offline/new/deleted tests; python3 scripts/verify-parser-corpus --offline passed 22/22 cases plus incremental proof."
     },
     {
       "id": "T-27",

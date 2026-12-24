@@ -93,6 +93,32 @@ module directory, never below the module's `go`/`toolchain` minimum; without
 a Go toolchain on `PATH` the scan warns instead of guessing. `--offline`
 sets `GOTOOLCHAIN=local`.
 
+### Incremental monorepo rescans
+
+Save a full report and reuse unchanged workspaces on the next scan:
+
+```sh
+parcelot ci scan . --json prior.json --offline
+parcelot ci scan . --incremental prior.json --json next.json --offline
+```
+
+Reports record a SHA-256 `file_digests` map and `file_warnings`. With
+`--incremental prior.json`, a dependency file whose content digest matches the
+prior report is not parsed again: its prior packages and parser warnings are
+reused for the same source path. Changed, new, deleted and previously failed
+files are rescanned; Maven POMs are reused only when the complete POM set is
+unchanged because resolution crosses modules. All post-walk processing, graph
+scopes, authoritative file filtering, OSV queries, VEX/baseline filtering and
+the gate rerun over the merged set, so incremental reports match a full scan.
+Secret and misconfiguration rules still inspect every eligible file.
+
+The additive `incremental` block reports `reused_files`, `rescanned_files`,
+`reused_workspaces` and `rescanned_workspaces`; a workspace counts as rescanned
+if any of its dependency files changed. An unusable prior report (wrong schema,
+no digests, or combined with `--only-new`) falls back to a full scan and names
+the reason. `scripts/verify-parser-corpus` proves unchanged and changed-workspace
+incremental rescans equal full scans across the pinned real-world corpus.
+
 ## Connected CI Scan (`--upload`)
 
 ```sh

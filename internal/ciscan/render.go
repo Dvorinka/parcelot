@@ -133,6 +133,12 @@ type Options struct {
 	GovulncheckPath string
 	// GovulncheckData optionally supplies govulncheck JSON in memory.
 	GovulncheckData []byte
+	// PriorReport optionally supplies a previous scan report for incremental
+	// rescans. When set and usable, dependency files whose SHA-256
+	// content digest matches the prior report reuse prior packages and
+	// findings instead of re-parsing and re-querying OSV. Falls back to a
+	// full scan when the prior report is missing, corrupt, or incompatible.
+	PriorReport *Report
 }
 
 // SeveritySummary aggregates active severity counts across vulnerabilities,
@@ -221,6 +227,27 @@ type Report struct {
 	Coverage      Coverage      `json:"coverage"`
 	Summary       ReportSummary `json:"summary"`
 	Gate          GateResult    `json:"gate"`
+	// FileDigests records the SHA-256 content digest of every recognized
+	// dependency file read during the scan, keyed by repository-relative
+	// path. Additive: older consumers ignore it. Enables incremental
+	// rescan by detecting which workspaces changed since a prior scan.
+	FileDigests map[string]string `json:"file_digests,omitempty"`
+	// FileWarnings records parser warnings per dependency file, keyed by
+	// repository-relative path. Additive: older consumers ignore it. Enables
+	// incremental rescan to reproduce prior warnings for reused files.
+	FileWarnings map[string][]string `json:"file_warnings,omitempty"`
+	// Incremental describes how this scan reused prior results. Nil for a
+	// full scan; set when PriorReport was supplied and usable.
+	Incremental *IncrementalInfo `json:"incremental,omitempty"`
+}
+
+// IncrementalInfo records how an incremental scan reused prior results.
+type IncrementalInfo struct {
+	ReusedWorkspaces    int    `json:"reused_workspaces"`
+	RescannedWorkspaces int    `json:"rescanned_workspaces"`
+	ReusedFiles         int    `json:"reused_files"`
+	RescannedFiles      int    `json:"rescanned_files"`
+	FallbackReason      string `json:"fallback_reason,omitempty"`
 }
 
 var supportedDependencyFiles = map[string]string{
@@ -428,6 +455,68 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 	var secretObs []Observation
 	var misconfigObs []Observation
 
+	// Incremental rescan state. When opts.PriorReport is usable,
+	// dependency files whose SHA-256 digest matches the prior report skip
+	// re-parsing and reuse prior packages for the same source path. All
+	// post-walk processing (POM resolution, graph scopes, dedup, authoritative
+	// filtering, OSV, VEX, baseline, gate) re-runs on the merged set exactly
+	// as in a full scan, so incremental and full scans produce identical
+	// normalized results.
+	fileDigests := map[string]string{}
+	fileWarnings := map[string][]string{}
+	var incrementalInfo *IncrementalInfo
+	priorPackagesByPath := map[string][]Package{}
+	priorManifestSet := map[string]bool{}
+	incrementalActive := false
+	if opts.PriorReport != nil {
+		prior := opts.PriorReport
+		switch {
+		case prior.Schema != "hexu.ciscan.v1":
+			incrementalInfo = &IncrementalInfo{FallbackReason: "prior report schema is not hexu.ciscan.v1"}
+		case len(prior.FileDigests) == 0:
+			incrementalInfo = &IncrementalInfo{FallbackReason: "prior report has no file digests"}
+		case opts.OnlyNew:
+			incrementalInfo = &IncrementalInfo{FallbackReason: "incremental rescan is not supported with only-new baseline filtering"}
+		default:
+			incrementalActive = true
+			incrementalInfo = &IncrementalInfo{}
+			for _, p := range prior.Packages {
+				priorPackagesByPath[p.SourcePath] = append(priorPackagesByPath[p.SourcePath], p)
+			}
+			for _, rel := range prior.Manifests {
+				priorManifestSet[rel] = true
+			}
+		}
+	}
+	type workspaceIncrementalStats struct {
+		reusedFiles    int
+		rescannedFiles int
+	}
+	workspaceStats := map[string]*workspaceIncrementalStats{}
+	markIncrementalFile := func(rel string, reused bool) {
+		if !incrementalActive {
+			return
+		}
+		dir := workspaceDir(rel)
+		st := workspaceStats[dir]
+		if st == nil {
+			st = &workspaceIncrementalStats{}
+			workspaceStats[dir] = st
+		}
+		if reused {
+			st.reusedFiles++
+			incrementalInfo.ReusedFiles++
+		} else {
+			st.rescannedFiles++
+			incrementalInfo.RescannedFiles++
+		}
+	}
+	priorSuccessful := func(rel string, digest string) bool {
+		return incrementalActive &&
+			priorManifestSet[rel] &&
+			opts.PriorReport.FileDigests[rel] == digest
+	}
+
 	err = filepath.WalkDir(absRoot, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			warnings = append(warnings, walkErr.Error())
@@ -480,6 +569,7 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 		}
 		if recognized {
 			report.Coverage.FilesRead++
+			fileDigests[rel] = computeFileDigest(raw)
 		}
 		if secretEligible && bytes.IndexByte(raw, 0) < 0 {
 			secretObs = append(secretObs, secretObservationsForFile(rel, raw, cfg)...)
@@ -503,6 +593,30 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 			pomFiles[rel] = raw
 			return nil
 		}
+		// Incremental rescan: when the prior report recorded the same
+		// content digest for this exact file, skip re-parsing and reuse the
+		// prior packages and parser warnings for this source path. Cross-file
+		// concerns (go.mod detection, graph scope inputs, JS lockfile
+		// preference) are still collected above so post-walk processing sees
+		// identical inputs.
+		if incrementalActive {
+			if priorSuccessful(rel, fileDigests[rel]) {
+				pkgs = append(pkgs, priorPackagesByPath[rel]...)
+				manifests = append(manifests, rel)
+				if priorWarns, hasWarns := opts.PriorReport.FileWarnings[rel]; hasWarns {
+					warnings = append(warnings, priorWarns...)
+					fileWarnings[rel] = priorWarns
+				}
+				markIncrementalFile(rel, true)
+				if strings.EqualFold(d.Name(), "go.mod") {
+					goModules = append(goModules, goModule{
+						rel: rel, dir: filepath.Dir(path), sourceType: sourceType, minimum: deps.GoModToolchainMinimum(raw),
+					})
+				}
+				return nil
+			}
+			markIncrementalFile(rel, false)
+		}
 		parsed, err := deps.Parse(rel, raw)
 		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("parse %s: %v", rel, err))
@@ -516,6 +630,9 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 		}
 		manifests = append(manifests, rel)
 		warnings = append(warnings, parsed.Warnings...)
+		if len(parsed.Warnings) > 0 {
+			fileWarnings[rel] = parsed.Warnings
+		}
 		if strings.EqualFold(d.Name(), "go.mod") {
 			goModules = append(goModules, goModule{
 				rel: rel, dir: filepath.Dir(path), sourceType: sourceType, minimum: deps.GoModToolchainMinimum(raw),
@@ -550,43 +667,81 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 		return Report{}, err
 	}
 	if len(pomFiles) > 0 {
-		pomResults, pomErrs := deps.ResolvePOMFiles(pomFiles)
 		pomPaths := make([]string, 0, len(pomFiles))
 		for rel := range pomFiles {
 			pomPaths = append(pomPaths, rel)
 		}
 		sort.Strings(pomPaths)
-		for _, rel := range pomPaths {
-			if parseErr := pomErrs[rel]; parseErr != nil {
-				warnings = append(warnings, fmt.Sprintf("parse %s: %v", rel, parseErr))
-				report.Coverage.Failed = append(report.Coverage.Failed, CoverageFile{Path: rel, Kind: "manifest", Reason: parseErr.Error()})
-				continue
+		// Maven resolution is cross-file (parents and modules can live in
+		// different directories), so reuse prior resolved POM output only when
+		// the complete POM file set and every POM digest match the prior run.
+		// If any POM changed, added, deleted or failed before, resolve all.
+		pomReuse := incrementalActive && len(pomPaths) > 0
+		if pomReuse {
+			priorPOMs := 0
+			for rel := range opts.PriorReport.FileDigests {
+				if strings.EqualFold(filepath.Base(rel), "pom.xml") {
+					priorPOMs++
+				}
 			}
-			parsed := pomResults[rel]
-			manifests = append(manifests, rel)
-			warnings = append(warnings, parsed.Warnings...)
-			for _, dep := range parsed.Dependencies {
-				fullName := dep.Name
-				if dep.Namespace != "" {
-					fullName = dep.Namespace + "/" + dep.Name
+			if priorPOMs != len(pomPaths) {
+				pomReuse = false
+			}
+			for _, rel := range pomPaths {
+				if !priorSuccessful(rel, fileDigests[rel]) {
+					pomReuse = false
+					break
 				}
-				var groups []string
-				if dep.Scope != "" {
-					groups = []string{dep.Scope}
+			}
+		}
+		if pomReuse {
+			for _, rel := range pomPaths {
+				manifests = append(manifests, rel)
+				pkgs = append(pkgs, priorPackagesByPath[rel]...)
+				if priorWarns, hasWarns := opts.PriorReport.FileWarnings[rel]; hasWarns {
+					warnings = append(warnings, priorWarns...)
+					fileWarnings[rel] = priorWarns
 				}
-				ecosystem := dep.Ecosystem
-				if ecosystem == "" {
-					ecosystem = EcosystemFromPURL(dep.PURL)
+				markIncrementalFile(rel, true)
+			}
+		} else {
+			pomResults, pomErrs := deps.ResolvePOMFiles(pomFiles)
+			for _, rel := range pomPaths {
+				markIncrementalFile(rel, false)
+				if parseErr := pomErrs[rel]; parseErr != nil {
+					warnings = append(warnings, fmt.Sprintf("parse %s: %v", rel, parseErr))
+					report.Coverage.Failed = append(report.Coverage.Failed, CoverageFile{Path: rel, Kind: "manifest", Reason: parseErr.Error()})
+					continue
 				}
-				pkgs = append(pkgs, Package{
-					Ecosystem:        NormalizeEcosystemName(ecosystem),
-					Name:             fullName,
-					Version:          dep.Version,
-					PURL:             dep.PURL,
-					SourcePath:       rel,
-					SourceType:       "manifest",
-					DependencyGroups: groups,
-				})
+				parsed := pomResults[rel]
+				manifests = append(manifests, rel)
+				warnings = append(warnings, parsed.Warnings...)
+				if len(parsed.Warnings) > 0 {
+					fileWarnings[rel] = parsed.Warnings
+				}
+				for _, dep := range parsed.Dependencies {
+					fullName := dep.Name
+					if dep.Namespace != "" {
+						fullName = dep.Namespace + "/" + dep.Name
+					}
+					var groups []string
+					if dep.Scope != "" {
+						groups = []string{dep.Scope}
+					}
+					ecosystem := dep.Ecosystem
+					if ecosystem == "" {
+						ecosystem = EcosystemFromPURL(dep.PURL)
+					}
+					pkgs = append(pkgs, Package{
+						Ecosystem:        NormalizeEcosystemName(ecosystem),
+						Name:             fullName,
+						Version:          dep.Version,
+						PURL:             dep.PURL,
+						SourcePath:       rel,
+						SourceType:       "manifest",
+						DependencyGroups: groups,
+					})
+				}
 			}
 		}
 	}
@@ -824,6 +979,25 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 	}
 	if !report.Gate.Passed {
 		report.Gate.ExitCode = 2
+	}
+	if len(fileDigests) > 0 {
+		report.FileDigests = fileDigests
+	}
+	if len(fileWarnings) > 0 {
+		report.FileWarnings = fileWarnings
+	}
+	if incrementalInfo != nil {
+		if incrementalActive {
+			for _, st := range workspaceStats {
+				switch {
+				case st.rescannedFiles > 0:
+					incrementalInfo.RescannedWorkspaces++
+				case st.reusedFiles > 0:
+					incrementalInfo.ReusedWorkspaces++
+				}
+			}
+		}
+		report.Incremental = incrementalInfo
 	}
 	return report, nil
 }
