@@ -43,7 +43,12 @@ for spec in \
   dir="$work/${repo##*/}"
   [ -d "$dir" ] || fetch_repo "$repo" "$tag" "$dir"
   # --branch main: only default-branch scans count toward posture.
-  (cd "$dir" && PARCELOT_TOKEN="$token" "$OLDPWD/bin/parcelot" ci scan . --quiet --upload --branch main \
+  # Clear GitHub Actions metadata so each fixture repo gets its own
+  # idempotency key and commit instead of reusing the workflow run's values.
+  (cd "$dir" && env -u GITHUB_ACTIONS -u GITHUB_REPOSITORY -u GITHUB_REF \
+    -u GITHUB_REF_NAME -u GITHUB_SHA -u GITHUB_RUN_ID -u GITHUB_RUN_ATTEMPT \
+    -u GITHUB_SERVER_URL -u GITHUB_BASE_REF -u GITHUB_HEAD_REF \
+    PARCELOT_TOKEN="$token" "$OLDPWD/bin/parcelot" ci scan . --quiet --upload --branch main \
     --commit "$commit" --url "$url" --token "$token" --repo "$repo" --provider github --step-summary=false >/dev/null 2>&1) &&
     echo "seeded $repo@$tag" || echo "FAILED $repo@$tag" >&2
 done
