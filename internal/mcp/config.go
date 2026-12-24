@@ -69,10 +69,10 @@ func defaultConfigPath() string {
 	return filepath.Join(home, ".config", "hexu", "config.json")
 }
 
-// LoadConfig reads HEXU_SERVER, HEXU_API_TOKEN, and optional HEXU_MCP_ENABLE_WRITE first.
+// LoadConfig reads PARCELOT_SERVER, PARCELOT_API_TOKEN, and optional PARCELOT_MCP_ENABLE_WRITE first (legacy HEXU_* fallback).
 // If server/token are absent, it falls back to a mode-0600 JSON config in either
-// {"server":"...","token":"...","enable_write":false} or the `hexu connect` /
-// `hexu login` CLI profile format ({"current_profile":"...","profiles":{...},"url":"...","token":"..."}).
+// {"server":"...","token":"...","enable_write":false} or the `parcelot connect` /
+// `parcelot login` CLI profile format ({"current_profile":"...","profiles":{...},"url":"...","token":"..."}).
 func LoadConfig() (Config, error) {
 	cfg := Config{
 		Server:      strings.TrimRight(strings.TrimSpace(getenv("HEXU_SERVER")), "/"),
@@ -90,7 +90,7 @@ func LoadConfig() (Config, error) {
 			return Config{}, err
 		}
 		if !found && explicit {
-			return Config{}, fmt.Errorf("HEXU_MCP_CONFIG does not exist")
+			return Config{}, fmt.Errorf("PARCELOT_MCP_CONFIG (legacy HEXU_MCP_CONFIG) does not exist")
 		}
 		if found {
 			profile := strings.TrimSpace(getenv("HEXU_PROFILE"))
@@ -180,14 +180,14 @@ func readFileConfig(path string) (fileConfig, bool, error) {
 
 func validateConfig(cfg Config) error {
 	if cfg.Server == "" {
-		return fmt.Errorf("the Parcelot API server is required via HEXU_SERVER or mode-0600 config")
+		return fmt.Errorf("the Parcelot API server is required via PARCELOT_SERVER (or legacy HEXU_SERVER) or mode-0600 config")
 	}
 	u, err := url.Parse(cfg.Server)
 	if err != nil || !u.IsAbs() || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.RawQuery != "" || u.Fragment != "" || strings.Contains(cfg.Server, "\x00") {
 		return fmt.Errorf("the Parcelot API server must be an absolute http or https URL without credentials, query, or fragment")
 	}
 	if cfg.Token == "" {
-		return fmt.Errorf("the Parcelot API bearer token is required via HEXU_API_TOKEN or mode-0600 config")
+		return fmt.Errorf("the Parcelot API bearer token is required via PARCELOT_API_TOKEN (or legacy HEXU_API_TOKEN) or mode-0600 config")
 	}
 	if strings.IndexFunc(cfg.Token, func(r rune) bool { return r <= ' ' || r == 0x7f }) >= 0 {
 		return fmt.Errorf("the Parcelot API bearer token contains whitespace or control characters")

@@ -362,7 +362,7 @@ _, approved = call(
 )
 _, polled = call("POST", "/api/v1/auth/device/poll", json_body={"device_code": dev_start["device_code"]}, expected=(200,))
 device_token = polled["token"]
-assert device_token.startswith("hexu_")
+assert device_token.startswith("parcelot_")
 CLEANUP["tokens"].append(polled["token_id"])
 call("POST", "/api/v1/auth/device/poll", json_body={"device_code": dev_start["device_code"]}, expected=(410,))
 

@@ -65,7 +65,7 @@ func TestInitializeNegotiatesCurrentProtocol(t *testing.T) {
 		t.Fatalf("tools capability missing: %#v", result)
 	}
 	serverInfo, ok := result["serverInfo"].(map[string]any)
-	if !ok || serverInfo["name"] != "hexu-mcp" {
+	if !ok || serverInfo["name"] != "parcelot-mcp" {
 		t.Fatalf("serverInfo incorrect: %#v", result)
 	}
 }

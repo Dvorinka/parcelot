@@ -212,7 +212,7 @@ Start only when phases 11-14 are complete.
 
 ---
 
-## Phase 16 - Parity follow-ups (v2.1.0)
+## Phase 16 - Parity follow-ups (shipped in v2.0.0)
 
 Close the parity gaps found while finishing phases 11-15.
 
@@ -258,6 +258,24 @@ integrated branch.
 - **Done when:** the parser-corpus workflow is green on the final branch commit
   and the run is recorded in the ledger.
 
+### T-34 Parcelot rebrand and compatibility identifiers
+Finish the rebrand across code, CLI/MCP metadata, UI copy, scripts and release
+artifacts while keeping existing deployments working through one major version.
+- Prefer `PARCELOT_*` environment variables with `HEXU_*` fallback; emit
+  `parcelot_*` API/worker/SCIM tokens while accepting legacy `hexu_*`; read
+  `.parcelot.yml` before `.hexu.yml`; accept `@parcelot` GitHub commands with
+  legacy `@hexu`.
+- **Done when:** user-facing text and new identifiers say Parcelot, legacy
+  identifiers in the compatibility matrix still work, and affected tests pass.
+
+### T-35 Documentation and deployment rebrand sweep
+Bring README, AGENTS.md, all non-archive docs, OpenAPI descriptions, Compose,
+Helm and Dockerfiles onto the Parcelot name and `2.0.0` version.
+- Document every intentionally preserved compatibility identifier in R-01 and
+  keep deployment env vars/version sources consistent with `scripts/check-version`.
+- **Done when:** docs/deployment grep is clean outside intentional exceptions,
+  and `./scripts/verify` passes.
+
 ---
 
 ## Needs the owner
@@ -277,21 +295,39 @@ accepted on the wire. `.parcelot.yml` is now the preferred CI config file with
 `.hexu.yml` as fallback. User-facing docs, README, `.env.example`, and web UI
 strings say Parcelot.
 
+**T-35 progress (this branch):** README, AGENTS.md, CONTRIBUTING.md, all
+non-archive docs, OpenAPI descriptions, UI copy, Compose, Helm templates/values
+and Dockerfiles now say Parcelot and carry build `2.0.0`; compatibility notes
+and fallbacks are documented throughout.
+
 **Intentional compatibility exceptions (do not rename):**
 - Stored contract ids (`hexu.*.v1`): `hexu.update.v1`, `hexu.agent.v1`,
   `hexu.ciscan.v1`, `hexu.scan.observations.v1`, `hexu.report.project.v1`, etc.
-- Rule ids (`HEXU-*`)
+- Rule ids (`HEXU-*`) and parser contract `hexu-dependency-parser/5`
 - Applied migrations (`0001`..`0059`)
 - `cmd/hexu*` directory names
-- Database identifiers (database name, user, table/column names)
-- HTTP header `X-HEXU-Artifact-SHA256`
+- Database identifiers (database name `hexu`, user, table/column names)
+- HTTP headers (`X-HEXU-Artifact-SHA256`, `X-Hexu-*` request/response headers)
+  and S3 object metadata keys (`X-Amz-Meta-Hexu-Sha256`, `X-Amz-Meta-Hexu-Kind`)
 - Cookie names (`hexu_session`, `hexu_saml_state`, `hexu_scim_*`)
+- Legacy token prefixes (`hexu_*`, `hexu_scanworker_*`, `hexu_updateworker_*`,
+  `hexu_agentworker_*`, `hexu_scim_*`) and the `hxd_` device-code prefix
 - Gin context keys (`hexu.user`, `hexu.agent_worker`, etc.)
 - MCP tool names (`hexu_*`) - old callers must keep working
 - localStorage keys (`hexu-theme`, `hexu-rail`, `hexu-onboarding-dismissed`)
-- Default dev credentials (`admin@hexu.local` / `hexu-admin-password`)
-- Helm chart directory `deployments/helm/hexu/`
-- Docker Compose service/container names
+- Default dev credentials and org (`admin@hexu.local`, `hexu-admin-password`, org `hexu`)
+- Helm chart directory/template helpers `deployments/helm/hexu/` and
+  Compose container, volume, network and service names
+- Prometheus metric names (`hexu_*`), the `hexu_jobs` `LISTEN`/`NOTIFY`
+  channel, `hexu_event` fields, `hexu.notification.v1` payload contracts and
+  SIEM syslog app name `hexu-audit`
+- GitHub automation branch prefixes `hexu/security/` and `hexu/deps/`,
+  `hexu/security-scan` commit-status contexts, and `<!-- hexu:pr-key:... -->`
+  / `<!-- hexu:issue-key:... -->` markers (existing branches/PRs keep working)
+- CLI/MCP config and cache paths (`~/.config/hexu*`, `~/.cache/hexu*`)
+- GitHub workflow/check names (`hexu-scan.yml`, `hexu-scan`), the `hexu-ci`
+  scan-engine identifier recorded in CI reports, and SBOM metadata properties
+  (`hexu:*`), deterministic serial namespaces and `hexu-scan-*` filenames
 
 Still open (compatibility window): production migration with backup/rollback,
 MCP tool name aliases, Helm chart rename. In separate PRs:

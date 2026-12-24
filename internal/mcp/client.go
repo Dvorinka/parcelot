@@ -56,7 +56,7 @@ func (c *Client) doJSON(ctx context.Context, method, path string, query url.Valu
 		req.Header.Set("Content-Type", "application/json")
 	}
 	req.Header.Set("Authorization", "Bearer "+c.token)
-	req.Header.Set("User-Agent", "hexu-mcp/"+serverVersion)
+	req.Header.Set("User-Agent", "parcelot-mcp/"+serverVersion)
 	res, err := c.http.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("the Parcelot API request failed: %s", c.redact(err.Error()))

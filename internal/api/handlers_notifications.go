@@ -647,7 +647,7 @@ func (s *Server) performNotificationDelivery(ctx context.Context, job store.Job)
 		return record("permanent_failure", nil, "build request: "+err.Error(), "failed", nil)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "HEXU-Notifications/1")
+	req.Header.Set("User-Agent", "Parcelot-Notifications/1")
 	req.Header.Set("X-Hexu-Event", delivery.EventType)
 	req.Header.Set("X-Hexu-Delivery", delivery.ID.String())
 	if dest.PayloadMode == notifications.ModePagerDuty {

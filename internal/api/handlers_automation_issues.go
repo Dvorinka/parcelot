@@ -194,12 +194,19 @@ func (s *Server) executeOpenSecurityIssue(
 		}
 	}
 	if existingNumber == 0 {
-		if openIssues, listErr := forge.listIssues(ctx, "hexu", "open"); listErr == nil {
-			marker := fmt.Sprintf("<!-- hexu:issue-key:%s -->", dedupKey)
-			for _, iss := range openIssues {
-				if strings.Contains(iss.Body, marker) {
-					existingNumber = iss.Number
-					break
+		// New automation labels use parcelot; old issues keep the legacy hexu
+		// label, so search both before opening a duplicate.
+		marker := fmt.Sprintf("<!-- hexu:issue-key:%s -->", dedupKey)
+		for _, label := range []string{"parcelot", "hexu"} {
+			if existingNumber != 0 {
+				break
+			}
+			if openIssues, listErr := forge.listIssues(ctx, label, "open"); listErr == nil {
+				for _, iss := range openIssues {
+					if strings.Contains(iss.Body, marker) {
+						existingNumber = iss.Number
+						break
+					}
 				}
 			}
 		}

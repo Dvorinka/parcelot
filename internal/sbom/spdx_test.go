@@ -63,7 +63,7 @@ func TestSPDXDeterminismAndDedupe(t *testing.T) {
 	if !strings.HasPrefix(doc.DocumentNamespace, "https://hexu.local/spdx/") {
 		t.Fatalf("invalid SPDX namespace: %q", doc.DocumentNamespace)
 	}
-	if !slices.Equal(doc.CreationInfo.Creators, []string{"Tool: HEXU-" + buildinfo.Current().Version, "Tool: osv-scanner-2.3.1"}) {
+	if !slices.Equal(doc.CreationInfo.Creators, []string{"Tool: Parcelot-" + buildinfo.Current().Version, "Tool: osv-scanner-2.3.1"}) {
 		t.Fatalf("unexpected creators: %v", doc.CreationInfo.Creators)
 	}
 	if len(doc.Packages) != 2 || len(doc.DocumentDescribes) != 2 || len(doc.Relationships) != 2 {

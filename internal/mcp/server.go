@@ -238,7 +238,7 @@ func (s *Server) handleInitialize(id json.RawMessage, raw json.RawMessage) *rpcR
 	if requestedProtocol == protocolVersion {
 		negotiatedProtocol = requestedProtocol
 	}
-	instructions := "Parcelot exposes read-only tools backed by the authenticated Parcelot HTTP API. Write tools are disabled unless HEXU_MCP_ENABLE_WRITE=true and backed by an explicit agent:write token scope; approvals stay operator-only."
+	instructions := "Parcelot exposes read-only tools backed by the authenticated Parcelot HTTP API. Write tools are disabled unless PARCELOT_MCP_ENABLE_WRITE=true (legacy HEXU_MCP_ENABLE_WRITE accepted) and backed by an explicit agent:write token scope; approvals stay operator-only."
 	if s.enableWrite {
 		instructions = "Parcelot exposes read-only tools plus opt-in scoped agent proposal/cancellation tools backed by the authenticated Parcelot HTTP API (requires agent:write API token scope; human approval remains outside MCP)."
 	}
@@ -248,7 +248,7 @@ func (s *Server) handleInitialize(id json.RawMessage, raw json.RawMessage) *rpcR
 			"tools": map[string]any{"listChanged": false},
 		},
 		"serverInfo": map[string]any{
-			"name":    "hexu-mcp",
+			"name":    "parcelot-mcp",
 			"version": serverVersion,
 		},
 		"instructions": instructions,

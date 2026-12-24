@@ -40,7 +40,7 @@ spec:
             - name: {{ $k }}
               value: {{ $v | quote }}
             {{- end }}
-            - name: HEXU_AGENT_WORKER_TOKEN
+            - name: PARCELOT_AGENT_WORKER_TOKEN
               valueFrom:
                 secretKeyRef:
                   {{- if .Values.agentWorker.tokenExistingSecret }}
@@ -48,7 +48,7 @@ spec:
                   key: {{ .Values.agentWorker.tokenExistingSecretKey }}
                   {{- else }}
                   name: {{ include "hexu.secretName" . }}
-                  key: HEXU_AGENT_WORKER_TOKEN
+                  key: PARCELOT_AGENT_WORKER_TOKEN
                   {{- end }}
                   optional: true
           {{- range .Values.agentWorker.extraEnv }}

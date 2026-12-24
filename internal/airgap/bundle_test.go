@@ -196,7 +196,7 @@ func TestHelmChartSanity(t *testing.T) {
 	if err != nil {
 		t.Skipf("helm chart not present: %v", err)
 	}
-	for _, want := range []string{"name: hexu", "version: 1.0.0", "appVersion:"} {
+	for _, want := range []string{"name: hexu", "version: 2.0.0", "appVersion:", `appVersion: "2.0.0"`} {
 		if !strings.Contains(string(chart), want) {
 			t.Errorf("Chart.yaml missing %q", want)
 		}
@@ -205,7 +205,7 @@ func TestHelmChartSanity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"HEXU_DATABASE_URL", "HEXU_PUBLIC_URL", "HEXU_SECRET_KEY", "HEXU_SCAN_WORKER_", "HEXU_UPDATE_WORKER_ALLOW_APPLY", "HEXU_AGENT_WORKER_ALLOW_APPLY"} {
+	for _, want := range []string{"PARCELOT_DATABASE_URL", "PARCELOT_PUBLIC_URL", "PARCELOT_SECRET_KEY", "PARCELOT_SCAN_WORKER_", "PARCELOT_UPDATE_WORKER_ALLOW_APPLY", "PARCELOT_AGENT_WORKER_ALLOW_APPLY"} {
 		if !strings.Contains(string(values), want) {
 			t.Errorf("values.yaml missing %q", want)
 		}

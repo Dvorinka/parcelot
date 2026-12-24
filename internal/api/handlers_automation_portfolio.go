@@ -33,7 +33,7 @@ func sanitizeGitBranchSegment(raw string) string {
 
 // automationSuppressed reports findings Parcelot must not open fix PRs or
 // issues for: resolved by assessment, or deferred by a time-boxed `affected`
-// decision such as `@hexu ignore` (expired assessments never reach here).
+// decision such as `@parcelot ignore` (legacy `@hexu ignore`; expired assessments never reach here).
 func automationSuppressed(f store.PortfolioFinding) bool {
 	switch f.AssessmentState {
 	case "not_affected", "fixed":

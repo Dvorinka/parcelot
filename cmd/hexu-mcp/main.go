@@ -1,4 +1,4 @@
-// hexu-mcp is the official read-only Parcelot Model Context Protocol server.
+// parcelot-mcp is the official read-only Parcelot Model Context Protocol server.
 package main
 
 import (
@@ -11,7 +11,7 @@ import (
 
 func main() {
 	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, "hexu-mcp:", err)
+		fmt.Fprintln(os.Stderr, "parcelot-mcp:", err)
 		os.Exit(1)
 	}
 }

@@ -284,8 +284,8 @@ func classifyIgnoredGitHubWebhook(event string, body []byte, appSlug string) (bo
 		default:
 			return true, "commenter does not have repository maintainer association"
 		}
-		if parseHexuPRCommand(commentEvent.Comment.Body, appSlug) == "" {
-			return true, "comment does not contain a supported @hexu command"
+		if parseParcelotPRCommand(commentEvent.Comment.Body, appSlug) == "" {
+			return true, "comment does not contain a supported @parcelot command"
 		}
 		return false, ""
 	default:
@@ -693,9 +693,9 @@ func (s *Server) processIssuesEvent(ctx context.Context, orgID uuid.UUID, body [
 	return "processed", fmt.Sprintf("issue #%d status synchronized to %s", it.ExternalNumber, nextStatus)
 }
 
-func parseHexuPRCommand(commentBody, appSlug string) string {
-	prefixes := []string{"@hexu"}
-	if slug := strings.ToLower(strings.TrimSpace(appSlug)); slug != "" && slug != "hexu" {
+func parseParcelotPRCommand(commentBody, appSlug string) string {
+	prefixes := []string{"@parcelot", "@hexu"}
+	if slug := strings.ToLower(strings.TrimSpace(appSlug)); slug != "" && slug != "parcelot" && slug != "hexu" {
 		prefixes = append(prefixes, "@"+slug, "@"+slug+"[bot]")
 	}
 	for _, rawLine := range strings.Split(commentBody, "\n") {
@@ -768,9 +768,9 @@ func (s *Server) processIssueCommentEvent(ctx context.Context, orgID uuid.UUID, 
 			appSlug = appRow.Slug
 		}
 	}
-	cmd := parseHexuPRCommand(event.Comment.Body, appSlug)
+	cmd := parseParcelotPRCommand(event.Comment.Body, appSlug)
 	if cmd == "" {
-		return "ignored", "comment does not contain a supported @hexu command"
+		return "ignored", "comment does not contain a supported @parcelot command"
 	}
 
 	project, err := s.Store.ProjectByRepo(ctx, orgID, "github", event.Repository.FullName)
@@ -803,13 +803,13 @@ func (s *Server) processIssueCommentEvent(ctx context.Context, orgID uuid.UUID, 
 	}
 	if role < required {
 		_ = ghClient.CreateIssueComment(ctx, owner, repo, it.ExternalNumber,
-			fmt.Sprintf("@%s `@hexu %s` requires %s access to this repository.", senderLogin, cmd, requiredName))
+			fmt.Sprintf("@%s `@parcelot %s` requires %s access to this repository.", senderLogin, cmd, requiredName))
 		return "ignored", fmt.Sprintf("@%s lacks %s permission for %s", senderLogin, requiredName, cmd)
 	}
 	return s.executePRCommand(ctx, orgID, project, it, ghClient, owner, repo, cmd, senderLogin)
 }
 
-// hexuIgnoreDeferral is how long `@hexu ignore` suppresses fix PRs before the
+// hexuIgnoreDeferral is how long `@parcelot ignore` (or legacy `@hexu ignore`) suppresses fix PRs before the
 // findings resurface for a fresh decision.
 const hexuIgnoreDeferral = 90 * 24 * time.Hour
 
@@ -880,7 +880,7 @@ func (s *Server) executePRCommand(
 		// Ignoring a fix is a risk decision, not evidence of non-exploitability:
 		// record it as a time-boxed OpenVEX `affected` deferral, never `not_affected`.
 		expires := now.Add(hexuIgnoreDeferral)
-		detail := fmt.Sprintf("Fix deferred via `@hexu ignore` on GitHub PR #%d by @%s", it.ExternalNumber, senderLogin)
+		detail := fmt.Sprintf("Fix deferred via `@parcelot ignore` on GitHub PR #%d by @%s", it.ExternalNumber, senderLogin)
 		action := fmt.Sprintf("Risk accepted by @%s; Parcelot suppresses automated fix PRs for this finding until %s.", senderLogin, expires.Format("2006-01-02"))
 		for _, f := range findings {
 			if !fpSet[f.Fingerprint] && (!strings.EqualFold(f.PackageName, it.PackageName) || !vulnSet[f.VulnerabilityID]) {

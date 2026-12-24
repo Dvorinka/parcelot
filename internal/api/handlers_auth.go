@@ -126,7 +126,7 @@ func (s *Server) cliToken(c *gin.Context) {
 	}
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
-		name = "hexu-cli"
+		name = "parcelot-cli"
 	}
 	if len(name) > 120 {
 		name = name[:120]

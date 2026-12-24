@@ -33,13 +33,13 @@ func TestEffectiveDisclosure(t *testing.T) {
 }
 
 func TestAutomationLabelsConfidential(t *testing.T) {
-	base := []string{"hexu", "security", "dependencies", "team-api", "Severity:High", "KEV"}
+	base := []string{"parcelot", "security", "dependencies", "team-api", "Severity:High", "KEV"}
 	got := automationLabels(base, "CRITICAL", true, true)
-	want := []string{"hexu", "dependencies", "team-api"}
+	want := []string{"parcelot", "dependencies", "team-api"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("confidential labels = %v, want %v", got, want)
 	}
-	full := automationLabels([]string{"hexu", "security"}, "CRITICAL", true, false)
+	full := automationLabels([]string{"parcelot", "security"}, "CRITICAL", true, false)
 	if !slices.Contains(full, "severity:critical") || !slices.Contains(full, "kev") {
 		t.Fatalf("public labels lost severity or KEV: %v", full)
 	}

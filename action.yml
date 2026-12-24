@@ -74,7 +74,7 @@ inputs:
     required: false
     default: "false"
   version:
-    description: "Parcelot release tag to download (for example v1.0.3). Defaults to the action ref when it is a v* tag, otherwise latest"
+    description: "Parcelot release tag to download (for example v2.0.0). Defaults to the action ref when it is a v* tag, otherwise latest"
     required: false
     default: ""
 
@@ -151,8 +151,8 @@ runs:
         INPUT_OFFLINE: ${{ inputs.offline }}
         INPUT_OSV_URL: ${{ inputs.osv-url }}
         INPUT_UPLOAD: ${{ inputs.upload }}
-        HEXU_URL: ${{ inputs.url }}
-        HEXU_TOKEN: ${{ inputs.token }}
+        PARCELOT_URL: ${{ inputs.url }}
+        PARCELOT_TOKEN: ${{ inputs.token }}
         INPUT_REPO: ${{ inputs.repo }}
         INPUT_PROJECT_ID: ${{ inputs.project-id }}
         INPUT_VEX: ${{ inputs.vex }}

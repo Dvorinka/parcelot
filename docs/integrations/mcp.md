@@ -44,7 +44,7 @@ server-side `last_used_at` audit metadata. The server requires:
 
 Environment variables take precedence. If either value is absent, `parcelot-mcp`
 reads `{"server":"...","token":"..."}` from `PARCELOT_MCP_CONFIG`, or from
-`~/.config/parcelot/config.json` when unset. The file must not be readable by
+`~/.config/hexu/config.json` (compatibility default path, R-01) when unset. The file must not be readable by
 group or others (mode `0600`); insecure permissions, malformed JSON, and
 unknown fields are fatal startup errors. `parcelot-mcp` never writes the token
 to stdout/stderr and redacts exact token occurrences in upstream responses.

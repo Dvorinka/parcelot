@@ -183,7 +183,7 @@ _, reg = call(
 )
 worker_token = reg["token"]
 cleanup["worker"] = reg["worker"]["id"]
-assert worker_token.startswith("hexu_agentworker_"), worker_token[:24]
+assert worker_token.startswith("parcelot_agentworker_"), worker_token[:24]
 
 init_frame = {
     "jsonrpc": "2.0",

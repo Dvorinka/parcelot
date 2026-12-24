@@ -73,8 +73,9 @@ project and feed Phase 8 PR gating comments.
 Bulk risk acceptances (`0025`) separate requester from approver: members
 propose (with reason, scope = finding set, expiry), admins approve/reject,
 and approval atomically materializes OpenVEX `affected` assessments.
-Requesters cannot self-approve; admins can revoke. `@hexu ignore` records
-a 90-day `affected` acceptance, never a false `not_affected` claim.
+Requesters cannot self-approve; admins can revoke. `@parcelot ignore` (legacy
+`@hexu ignore` accepted) records a 90-day `affected` acceptance, never a false
+`not_affected` claim.
 
 ## Audit Log export
 

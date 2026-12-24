@@ -40,7 +40,7 @@ spec:
             - name: {{ $k }}
               value: {{ $v | quote }}
             {{- end }}
-            - name: HEXU_UPDATE_WORKER_TOKEN
+            - name: PARCELOT_UPDATE_WORKER_TOKEN
               valueFrom:
                 secretKeyRef:
                   {{- if .Values.updateWorker.tokenExistingSecret }}
@@ -48,7 +48,7 @@ spec:
                   key: {{ .Values.updateWorker.tokenExistingSecretKey }}
                   {{- else }}
                   name: {{ include "hexu.secretName" . }}
-                  key: HEXU_UPDATE_WORKER_TOKEN
+                  key: PARCELOT_UPDATE_WORKER_TOKEN
                   {{- end }}
                   optional: true
           {{- range .Values.updateWorker.extraEnv }}

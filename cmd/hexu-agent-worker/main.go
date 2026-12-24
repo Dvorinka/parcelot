@@ -1,4 +1,4 @@
-// hexu-agent-worker is the standalone isolated remediation agent runner.
+// parcelot-agent-worker is the standalone isolated remediation agent runner.
 package main
 
 import (
@@ -13,7 +13,7 @@ import (
 )
 
 func main() {
-	logger := log.New(os.Stderr, "hexu-agent-worker: ", log.LstdFlags|log.LUTC)
+	logger := log.New(os.Stderr, "parcelot-agent-worker: ", log.LstdFlags|log.LUTC)
 	cfg, err := agentworker.LoadConfig()
 	if err != nil {
 		logger.Fatalf("configuration error: %v", err)

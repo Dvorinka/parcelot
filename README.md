@@ -23,6 +23,8 @@
 | Database identifiers | `hexu` | (same) | Intentionally unchanged |
 | MCP tool names | `hexu_*` | (same) | Old callers keep working; new aliases tracked in R-01 |
 
+The full list of intentionally preserved identifiers (headers, cookies, metrics, `NOTIFY` channels, notification payload contracts, automation branch prefixes, config/cache paths, Helm/Compose names and workflow checks) is in [roadmap R-01](docs/product/roadmap.md).
+
 Parcelot is an open-source, self-hosted dependency-intelligence and software
 supply-chain security control plane. It inventories repository dependency files
 across multiple forges, executes pinned scanners in isolated workers,
@@ -161,7 +163,8 @@ Or run standalone CI scanning directly without running the server:
 
 ```sh
 go run ./cmd/hexu ci scan . --fail-on high --sarif parcelot.sarif --sbom parcelot.cdx.json
-go run ./cmd/hexu connect --url http://localhost:18080```
+go run ./cmd/hexu connect --url http://localhost:18080
+```
 
 ## Deployment
 

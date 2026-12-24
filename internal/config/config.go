@@ -163,7 +163,7 @@ func Load() (*Config, error) {
 		JobLeaseTTL:               2 * time.Minute,
 		SchedulerLeaseTTL:         15 * time.Second,
 		WorkerStaleAfter:          90 * time.Second,
-		OTELServiceName:           env("OTEL_SERVICE_NAME", "hexu-api"),
+		OTELServiceName:           env("OTEL_SERVICE_NAME", "parcelot-api"),
 		OTELEndpoint:              env("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
 		OTELTracesEndpoint:        env("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", ""),
 		OTELProtocol:              strings.ToLower(strings.TrimSpace(env("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf"))),
@@ -306,7 +306,7 @@ func loadOSVMirrorSettings(cfg *Config) error {
 func defaultInstanceID() string {
 	host, err := os.Hostname()
 	if err != nil {
-		host = "hexu"
+		host = "parcelot"
 	}
 	cleaned := make([]byte, 0, len(host))
 	for i := 0; i < len(host); i++ {
@@ -317,7 +317,7 @@ func defaultInstanceID() string {
 	}
 	prefix := strings.Trim(string(cleaned), "._-")
 	if prefix == "" {
-		prefix = "hexu"
+		prefix = "parcelot"
 	}
 	if len(prefix) > 64 {
 		prefix = prefix[:64]

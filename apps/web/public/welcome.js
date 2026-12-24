@@ -880,7 +880,7 @@ const DATA = {
 		["One repository", "parcelot ci scan . --fail-on high"],
 		[
 			"Your editor",
-			"HEXU_SERVER=http://localhost:18080 \\\n  HEXU_API_TOKEN=<your read token> parcelot-mcp",
+			"PARCELOT_SERVER=http://localhost:18080 \\\n  PARCELOT_API_TOKEN=<your read token> parcelot-mcp",
 		],
 	];
 	let ci = 0;

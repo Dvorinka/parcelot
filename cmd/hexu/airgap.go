@@ -12,7 +12,7 @@ import (
 func runAirgap(args []string) error {
 	if len(args) == 0 {
 		airgapUsage()
-		return fmt.Errorf("usage: hexu airgap <keygen|export|verify|import>")
+		return fmt.Errorf("usage: parcelot airgap <keygen|export|verify|import>")
 	}
 	switch args[0] {
 	case "keygen":
@@ -34,10 +34,10 @@ func runAirgap(args []string) error {
 
 func airgapUsage() {
 	fmt.Fprint(os.Stderr, `Usage:
-  hexu airgap keygen --out-dir <dir> [--force]
-  hexu airgap export --source <dir> --out <bundle.tar.gz> --private-key <key.pem>
-  hexu airgap verify --bundle <bundle.tar.gz> --public-key <key.pem>
-  hexu airgap import --bundle <bundle.tar.gz> --public-key <key.pem> --dest <dir>
+  parcelot airgap keygen --out-dir <dir> [--force]
+  parcelot airgap export --source <dir> --out <bundle.tar.gz> --private-key <key.pem>
+  parcelot airgap verify --bundle <bundle.tar.gz> --public-key <key.pem>
+  parcelot airgap import --bundle <bundle.tar.gz> --public-key <key.pem> --dest <dir>
 `)
 }
 

@@ -1,4 +1,4 @@
-// hexu-api runs the Parcelot control plane and internal job worker.
+// parcelot-api runs the Parcelot control plane and internal job worker.
 package main
 
 import (
@@ -26,7 +26,7 @@ import (
 
 func main() {
 	if err := run(); err != nil {
-		_, _ = os.Stderr.WriteString("hexu-api: " + err.Error() + "\n")
+		_, _ = os.Stderr.WriteString("parcelot-api: " + err.Error() + "\n")
 		os.Exit(1)
 	}
 }
@@ -170,7 +170,7 @@ func run() error {
 		defer cancel()
 		_ = httpServer.Shutdown(shutdownCtx)
 	}()
-	log.Info("hexu api listening",
+	log.Info("parcelot api listening",
 		zap.String("addr", cfg.HTTPAddr),
 		zap.String("instance_id", cfg.InstanceID),
 		zap.String("region", cfg.Region),

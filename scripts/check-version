@@ -18,9 +18,17 @@ web_version="$(jq -r '.version // empty' apps/web/package.json)"
 [ "$web_version" = "$buildinfo_version" ] ||
   fail "apps/web/package.json version '$web_version' != '$buildinfo_version'"
 
-dockerfile_version="$(sed -n 's/^ARG HEXU_VERSION=\([^[:space:]]*\)$/\1/p' deployments/api.Dockerfile | head -n1)"
+dockerfile_version="$(sed -n 's/.*HEXU_VERSION:-\([^}]*\)}}".*/\1/p' deployments/api.Dockerfile | head -n1)"
+[ -n "$dockerfile_version" ] || fail "could not read Dockerfile version fallback from deployments/api.Dockerfile"
+dockerfile_preferred="$(sed -n 's/^ARG PARCELOT_VERSION=\([^[:space:]]*\)$/\1/p' deployments/api.Dockerfile | head -n1)"
+if [ -n "$dockerfile_preferred" ] && [ "$dockerfile_preferred" != "$buildinfo_version" ]; then
+  fail "deployments/api.Dockerfile PARCELOT_VERSION '$dockerfile_preferred' != '$buildinfo_version'"
+fi
+dockerfile_legacy="$(sed -n 's/^ARG HEXU_VERSION=\([^[:space:]]*\)$/\1/p' deployments/api.Dockerfile | head -n1)"
+[ -z "$dockerfile_legacy" ] || [ "$dockerfile_legacy" = "$buildinfo_version" ] ||
+  fail "deployments/api.Dockerfile HEXU_VERSION '$dockerfile_legacy' != '$buildinfo_version'"
 [ "$dockerfile_version" = "$buildinfo_version" ] ||
-  fail "deployments/api.Dockerfile HEXU_VERSION '$dockerfile_version' != '$buildinfo_version'"
+  fail "deployments/api.Dockerfile fallback version '$dockerfile_version' != '$buildinfo_version'"
 
 helm_version="$(sed -n 's/^appVersion:[[:space:]]*"\{0,1\}\([^"]*\)"\{0,1\}[[:space:]]*$/\1/p' deployments/helm/hexu/Chart.yaml | head -n1)"
 [ "$helm_version" = "$buildinfo_version" ] ||

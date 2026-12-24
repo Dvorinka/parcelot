@@ -1,4 +1,4 @@
-// Command hexu provides the official dual-mode CLI for standalone CI/CD
+// Command parcelot provides the official dual-mode CLI for standalone CI/CD
 // scanning and connected Parcelot control-plane operations.
 package main
 
@@ -93,8 +93,8 @@ func run(args []string) error {
 				"parcelot": map[string]any{
 					"command": "parcelot-mcp",
 					"env": map[string]string{
-						"HEXU_SERVER":    cl.base,
-						"HEXU_API_TOKEN": "${HEXU_TOKEN}",
+						"PARCELOT_SERVER":    cl.base,
+						"PARCELOT_API_TOKEN": "${PARCELOT_TOKEN}",
 					},
 				},
 			},
@@ -124,7 +124,7 @@ func usage() {
 
 Usage:
   parcelot ci scan [path] [flags]      Scan manifests, OSV vulns, secrets, Dockerfile/Actions/K8s (standalone or --upload)
-  parcelot connect [flags]             Authorize CLI via browser device flow, --token, --token-file, or HEXU_TOKEN
+  parcelot connect [flags]             Authorize CLI via browser device flow, --token, --token-file, or PARCELOT_TOKEN (legacy HEXU_TOKEN)
   parcelot github-app <subcmd>         Manage registered GitHub Apps (status, connect, reconcile, sync, disconnect)
   parcelot login [--url u] [--email e] [--profile p]
                                    Exchange password for an API token
@@ -194,7 +194,7 @@ func login(args []string) error {
 }
 
 func env(key, def string) string {
-	if v := os.Getenv(key); v != "" {
+	if v, ok := lookupEnv(key); ok {
 		return v
 	}
 	return def

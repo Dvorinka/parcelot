@@ -97,7 +97,7 @@ func (s *Server) startCLIDeviceAuth(c *gin.Context) {
 	}
 	clientName := strings.TrimSpace(req.ClientName)
 	if clientName == "" {
-		clientName = "hexu-cli"
+		clientName = "parcelot-cli"
 	}
 	if len(clientName) > 80 {
 		clientName = clientName[:80]

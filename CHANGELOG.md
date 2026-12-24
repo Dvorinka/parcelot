@@ -1,9 +1,23 @@
 # Changelog
 
 
-## Unreleased
+## v2.0.0 (2026-12-24)
 
 ### Added
+- Production queue context: deployment environments extracted from Compose and
+  Kubernetes configuration now project onto findings and package groups
+  (`environments` + `production`), so the Vulnerabilities API and UI can filter
+  by production/staging/development/unknown and sort production first.
+- Parcelot rebrand across docs, UI copy, OpenAPI descriptions, CLI/MCP
+  metadata and deployment guidance. `PARCELOT_*` environment variables are
+  preferred with legacy `HEXU_*` fallback; new API, worker and SCIM tokens use
+  `parcelot_` prefixes while legacy `hexu_*` tokens remain valid until expiry;
+  `.parcelot.yml` is preferred with `.hexu.yml` fallback. Compatibility
+  identifiers (stored `hexu.*.v1` contracts, `HEXU-*` rule ids, `cmd/hexu*`
+  paths, cookies, MCP tool names, applied migrations, `X-Hexu-*` headers,
+  Prometheus `hexu_*` metrics, `NOTIFY hexu_jobs`, notification payload
+  contracts, `hexu/security/` / `hexu/deps/` branch prefixes, SBOM metadata
+  namespaces and Helm/Compose names) stay valid.
 - Upgrade confidence facts: `GET /api/v1/upgrade-confidence` returns semver
   distance, cached public-registry target release age (fetched boundedly on
   miss) and same-upgrade PR/merge evidence from other tracked repositories,

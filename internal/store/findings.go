@@ -780,7 +780,7 @@ type PortfolioFinding struct {
 	SourceKeys         []string  `json:"source_keys"`
 	AssessmentState    string    `json:"assessment_state"`
 	// AssessmentExpiresAt is set when the active assessment is time-boxed,
-	// e.g. an `@hexu ignore` deferral.
+	// e.g. a `@parcelot ignore` (legacy `@hexu ignore`) deferral.
 	AssessmentExpiresAt *time.Time `json:"assessment_expires_at,omitempty"`
 	OpenPRURL           string     `json:"open_pr_url"`
 	OpenPRNumber        int        `json:"open_pr_number"`

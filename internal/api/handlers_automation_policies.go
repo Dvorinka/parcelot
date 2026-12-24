@@ -136,7 +136,7 @@ func parseAutomationPolicyInput(c *gin.Context) (parsedAutomationPolicy, bool) {
 		}
 	}
 	if len(cleanLabels) == 0 {
-		cleanLabels = []string{"hexu", "security", "dependencies"}
+		cleanLabels = []string{"parcelot", "security", "dependencies"}
 	}
 	disclosure := strings.ToLower(strings.TrimSpace(req.Disclosure))
 	if disclosure == "" {

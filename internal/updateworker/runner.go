@@ -38,7 +38,7 @@ type Runner struct {
 // NewRunner constructs an isolated update worker runtime.
 func NewRunner(cfg Config, logger *log.Logger) *Runner {
 	if logger == nil {
-		logger = log.New(os.Stderr, "hexu-update-worker: ", log.LstdFlags|log.LUTC)
+		logger = log.New(os.Stderr, "parcelot-update-worker: ", log.LstdFlags|log.LUTC)
 	}
 	return &Runner{
 		cfg:    cfg,

@@ -36,9 +36,9 @@ Instead of embedding Renovate inside `parcelot-api`, operators who opt into auto
 | --- | --- | --- |
 | `PARCELOT_UPDATE_WORKER_SERVER` | `http://localhost:18080` | Control-plane base URL |
 | `PARCELOT_UPDATE_WORKER_TOKEN` | _(or mode-0600 JSON config)_ | `parcelot_updateworker_...` bearer token |
-| `PARCELOT_UPDATE_WORKER_CONFIG` | `~/.config/parcelot-update-worker/config.json` | Optional mode-0600 JSON `{"server","token"}` |
+| `PARCELOT_UPDATE_WORKER_CONFIG` | `~/.config/hexu-update-worker/config.json` (compatibility path, R-01) | Optional mode-0600 JSON `{"server","token"}` |
 | `PARCELOT_UPDATE_WORKER_RENOVATE` | `renovate` | Path/name of external Renovate binary |
-| `PARCELOT_UPDATE_WORKER_WORK_DIR` | `~/.cache/parcelot-update-worker` | Disposable workspace parent directory |
+| `PARCELOT_UPDATE_WORKER_WORK_DIR` | `~/.cache/hexu-update-worker` (compatibility path, R-01) | Disposable workspace parent directory |
 | `PARCELOT_UPDATE_WORKER_POLL_INTERVAL` | `5s` | Idle poll interval (`1s`..`60s`) |
 | `PARCELOT_UPDATE_WORKER_ONCE` | `false` | Claim/execute at most one run then exit |
 | `PARCELOT_UPDATE_WORKER_ALLOW_APPLY` | `false` | Opt-in gate required to accept `apply` runs |

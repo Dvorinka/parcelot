@@ -8,6 +8,6 @@ data:
   {{- range $k, $v := .Values.api.env }}
   {{ $k }}: {{ $v | quote }}
   {{- end }}
-  HEXU_SCAN_WORKER_SERVER: {{ .Values.scanWorker.env.HEXU_SCAN_WORKER_SERVER | quote }}
-  HEXU_UPDATE_WORKER_SERVER: {{ .Values.updateWorker.env.HEXU_UPDATE_WORKER_SERVER | quote }}
-  HEXU_AGENT_WORKER_SERVER: {{ .Values.agentWorker.env.HEXU_AGENT_WORKER_SERVER | quote }}
+  PARCELOT_SCAN_WORKER_SERVER: {{ .Values.scanWorker.env.PARCELOT_SCAN_WORKER_SERVER | quote }}
+  PARCELOT_UPDATE_WORKER_SERVER: {{ .Values.updateWorker.env.PARCELOT_UPDATE_WORKER_SERVER | quote }}
+  PARCELOT_AGENT_WORKER_SERVER: {{ .Values.agentWorker.env.PARCELOT_AGENT_WORKER_SERVER | quote }}

@@ -300,7 +300,7 @@ func tools() []toolDefinition {
 		},
 		{
 			name: "hexu_list_automation_items", title: "List GitHub automation PRs and issues",
-			description: "Read HEXU-managed GitHub security pull requests and advisory tracking issues.",
+			description: "Read Parcelot-managed GitHub security pull requests and advisory tracking issues.",
 			arguments: []argumentSpec{
 				optionalUUIDArgument("project_id", "Optional project UUID filter."),
 				{name: "kind", description: "Optional kind filter (pull_request or issue).", kind: stringArgument},

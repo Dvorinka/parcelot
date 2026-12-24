@@ -199,7 +199,7 @@ func pagerDutyDedupKey(eventType string, scan *ScanContext, occurredAt time.Time
 // the handler injects it before sending (see handlers_notifications.go).
 func BuildPagerDutyPayload(eventType, severity string, scan *ScanContext, destinationName string, occurredAt time.Time, routingKey string) ([]byte, error) {
 	title, detail := alertTitleDetail(eventType, severity, scan, destinationName, occurredAt)
-	source := "hexu"
+	source := "parcelot"
 	if scan != nil && scan.RepoFullName != "" {
 		source = scan.RepoFullName
 	}
@@ -323,7 +323,7 @@ func buildAdapterPayload(mode, eventType, severity string, scan *ScanContext, de
 		if scan != nil && scan.RepoFullName != "" {
 			project = scan.RepoFullName
 		}
-		labels := []string{"hexu", eventType}
+		labels := []string{"parcelot", eventType}
 		return json.Marshal(map[string]any{
 			"title":       title,
 			"description": detail,
@@ -339,7 +339,7 @@ func buildAdapterPayload(mode, eventType, severity string, scan *ScanContext, de
 		if scan != nil {
 			project = scan.RepoFullName
 		}
-		labels := []string{"hexu", "hexu-" + strings.ReplaceAll(eventType, ".", "-")}
+		labels := []string{"parcelot", "parcelot-" + strings.ReplaceAll(eventType, ".", "-")}
 		return json.Marshal(map[string]any{
 			"fields": map[string]any{
 				"summary": title,

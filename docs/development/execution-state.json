@@ -2,7 +2,7 @@
   "schema": 2,
   "updated_at": "2026-12-24",
   "product": "Parcelot",
-  "build_version": "1.0.3",
+  "build_version": "2.0.0",
   "migrations": "0001..0059",
   "statuses": [
     "pending",
@@ -95,7 +95,7 @@
       "phase": 12,
       "status": "completed",
       "needs": [],
-      "evidence": "scripts/check-version (called from scripts/verify) checks buildinfo Version + fallback, apps/web package version, api.Dockerfile HEXU_VERSION, Helm appVersion, production Compose default tags, README build/schema status against the newest migration, and Node 24 parity across workflows and Dockerfile. Mutation proof: changing each source alone (buildinfo, package, Dockerfile version/node, Helm, compose, README build/schema, workflow node, adding migration 0057) fails; baseline passes. shellcheck/actionlint and full static verify pass."
+      "evidence": "scripts/check-version (called from scripts/verify) checks buildinfo Version + fallback, apps/web package version, api.Dockerfile PARCELOT_VERSION preferred / HEXU_VERSION fallback, Helm appVersion, production Compose default tags, README build/schema status against the newest migration, and Node 24 parity across workflows and Dockerfile. Version 2.0.0 across buildinfo, package.json, api.Dockerfile, Helm Chart.yaml, production Compose tags, README and execution-state; static verify passes with versions consistent: build 2.0.0, schema 0001..0059, node 24."
     },
     {
       "id": "T-11",
@@ -294,11 +294,11 @@
       "id": "T-30",
       "title": "Production queue context",
       "phase": 16,
-      "status": "pending",
+      "status": "completed",
       "needs": [
         "T-25"
       ],
-      "evidence": ""
+      "evidence": "Deployment environments now project onto portfolio findings and package groups (`environments` array + `production` bool), with summary environment counts. Added `environment` filter (production/staging/development/unknown) and `sort=environment` production-first ordering across findings, package groups and advisories in store/API/OpenAPI/generated client, CSV columns, vulnerabilities FilterBar menu with environment chips and sort options, and package/advisory drawer tags. Tests: new isolated dbtests TestPortfolioFindingEnvironmentsDB and TestPortfolioFindingsEnvironmentParamsDB; web typecheck/lint/build; Playwright e2e/vulnerabilities-environment.spec.ts at 1440/390 ink/paper covering filter menu/options, chips, remove, sort and combined params with no overflow/page errors."
     },
     {
       "id": "T-31",
@@ -331,12 +331,30 @@
       "evidence": "GitHub Actions parser-corpus workflow is green on d26e524 (run 51646525007) and on e9d9b22/dfdc9f1/b40a237. scripts/verify-parser-corpus runs all 22 pinned corpus cases plus the incremental monorepo proof: unchanged workspace rescan reused 30 files with 0 rescanned, changed nuget-trivy workspace rescanned 1 workspace while reusing 29 files, and both incremental reports matched full scans (identical_to_full=true). Local --offline run also passed 22/22 with incremental proof."
     },
     {
+      "id": "T-34",
+      "title": "Parcelot rebrand and compatibility identifiers",
+      "phase": 16,
+      "status": "completed",
+      "needs": [],
+      "evidence": "PARCELOT_* environment variables are read first with legacy HEXU_* fallback across internal/config, worker configs, CLI and MCP; new API, scan/update/agent worker and SCIM tokens use parcelot_* prefixes while legacy hexu_* prefixes remain accepted until expiry; .parcelot.yml is preferred with .hexu.yml fallback; @parcelot GitHub PR/issue commands are accepted with @hexu legacy; default automation labels, Sentry/telemetry metadata, CLI/MCP user agents and deployment env vars say Parcelot. Intentional compatibility identifiers stay unchanged: stored hexu.*.v1 contracts, HEXU-* rule ids, hexu-dependency-parser/5, cmd/hexu* directories, applied migrations, DB identifiers, X-Hexu-*/X-HEXU-* headers, S3 X-Amz-Meta-Hexu-* metadata, hexu_* cookies/token prefixes (plus legacy hxd_ device-code prefix), Gin context keys, MCP hexu_* tool names, localStorage keys, default dev credentials, Helm chart dir/helpers, Compose container/volume/network names, Prometheus hexu_* metrics, NOTIFY hexu_jobs, hexu_event/hexu.notification.v1 payload fields, automation hexu/security/ and hexu/deps/ branch prefixes, hexu/security-scan commit contexts, hexu:pr-key/hexu:issue-key markers, ~/.config/hexu* / ~/.cache/hexu* paths, SIEM app name hexu-audit, hexu-scan workflow/check names and the hexu-ci scan-engine id, and SBOM hexu:* properties/serial namespaces/filenames. Go tests across affected packages pass. `go test ./...`, `go vet`, parser-corpus and full Playwright suite green."
+    },
+    {
+      "id": "T-35",
+      "title": "Documentation and deployment rebrand sweep",
+      "phase": 16,
+      "status": "completed",
+      "needs": [
+        "T-34"
+      ],
+      "evidence": "README, AGENTS.md, CONTRIBUTING.md, all non-archive docs/*.md, OpenAPI descriptions and UI copy rebranded to Parcelot and build/schema status 2.0.0 / 0001..0059; compatibility matrix documents legacy names. Deployment Compose, Helm templates/values and Dockerfiles use PARCELOT_* env vars with HEXU_* fallbacks, guard image/workdir paths for compatibility, and carry version 2.0.0; release-images workflow passes PARCELOT_* and HEXU_* build args; version consistency script verifies Dockerfile/Helm/Compose/README/web/buildinfo. Final gates on this tree: `./scripts/verify` static passed (gofmt/oxfmt, OpenAPI client freshness, check-version 2.0.0/schema 0001..0059/node 24, shellcheck, actionlint, golangci-lint, go test ./..., go vet, 7-binary build, web typecheck/lint/build); isolated dbtest on fresh `hexu_dbtest_release2` passed (store 224s, api 102s); parser corpus passed online 22/22 plus incremental proof; full Playwright suite passed on a fresh seeded e2e DB (106 passed, 4 skipped) at 1440/390 ink/paper; `docker compose config` verified for PARCELOT_* and legacy HEXU_* env inputs."
+    },
+    {
       "id": "R-01",
       "title": "Rename the technical identifiers",
       "phase": null,
       "status": "blocked_user",
       "needs": [],
-      "evidence": ""
+      "evidence": "T-34/T-35 completed on refresh/parcelot: Parcelot naming, PARCELOT_* env vars with HEXU_* fallback, parcelot_* token prefixes with legacy hexu_* acceptance, .parcelot.yml with .hexu.yml fallback, @parcelot commands with @hexu legacy, and full README/docs/UI/OpenAPI/deployment sweep to build 2.0.0. Intentional compatibility exceptions (unchanged until the compatibility window closes): stored hexu.*.v1 contracts, HEXU-* rule ids, hexu-dependency-parser/5, cmd/hexu* dirs, applied migrations 0001..0059, DB names/user/schema, X-Hexu-*/X-HEXU-* headers, S3 X-Amz-Meta-Hexu-* metadata, hexu_* cookies/token prefixes (plus legacy hxd_ device-code prefix), Gin context keys, MCP hexu_* tool names, localStorage keys, default dev credentials and org, Helm chart dir/helpers, Compose container/volume/network names, Prometheus hexu_* metric names, NOTIFY/hexu_jobs, hexu_event/hexu.notification.v1 payload fields, SIEM syslog app name hexu-audit, automation hexu/security/ and hexu/deps/ branch prefixes, hexu/security-scan commit contexts, hexu:pr-key/hexu:issue-key markers, ~/.config/hexu* / ~/.cache/hexu* paths, hexu-scan workflow/check names and hexu-ci scan-engine id, and SBOM hexu:* properties/serial namespaces/filenames. Still open: production migration with backup and rollback, MCP tool name aliases, and Helm chart rename; tracked in roadmap R-01."
     },
     {
       "id": "R-02",

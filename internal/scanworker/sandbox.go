@@ -111,13 +111,17 @@ func resolveSandboxPath(configured string) (string, error) {
 		}
 		return configured, nil
 	}
+	// Release binaries ship as parcelot-sandbox; hexu-sandbox remains a
+	// compatibility alias for one major version.
 	if exe, err := os.Executable(); err == nil {
-		sibling := filepath.Join(filepath.Dir(exe), "hexu-sandbox")
-		if info, statErr := os.Stat(sibling); statErr == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0 {
-			return sibling, nil
+		for _, name := range []string{"parcelot-sandbox", "hexu-sandbox"} {
+			sibling := filepath.Join(filepath.Dir(exe), name)
+			if info, statErr := os.Stat(sibling); statErr == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0 {
+				return sibling, nil
+			}
 		}
 	}
-	sandbox, err := lookPathAny("hexu-sandbox")
+	sandbox, err := lookPathAny("parcelot-sandbox", "hexu-sandbox")
 	if err != nil {
 		return "", fmt.Errorf("sandbox supervisor unavailable: %w", err)
 	}

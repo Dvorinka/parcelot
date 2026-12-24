@@ -1199,7 +1199,7 @@ func TestDependabotParityWebhooksCommandsAutoCloseAndPortfolioPolicyDB(t *testin
 	}
 	drainOrgJobs(t, ctx, st, srv, owner.OrgID)
 
-	// 2. Quick scan automatically opens PR #31 (with @hexu commands footer) and digest Issue #32.
+	// 2. Quick scan automatically opens PR #31 (with @parcelot commands footer) and digest Issue #32.
 	if err := srv.performProjectQuickScan(ctx, owner.OrgID, project.ID, owner.ID, uuid.Nil); err != nil {
 		t.Fatalf("first performProjectQuickScan: %v", err)
 	}
@@ -1210,10 +1210,10 @@ func TestDependabotParityWebhooksCommandsAutoCloseAndPortfolioPolicyDB(t *testin
 		mu.Unlock()
 		t.Fatalf("expected PR #31 and Issue #32 opened, got items=%+v", items)
 	}
-	if !strings.Contains(pr31.body, "@hexu rebase") || !strings.Contains(pr31.body, "@hexu close") || !strings.Contains(pr31.body, "@hexu ignore") {
+	if !strings.Contains(pr31.body, "@parcelot rebase") || !strings.Contains(pr31.body, "@parcelot close") || !strings.Contains(pr31.body, "@parcelot ignore") {
 		prBody := pr31.body
 		mu.Unlock()
-		t.Fatalf("expected PR body to document @hexu commands, got:\n%s", prBody)
+		t.Fatalf("expected PR body to document @parcelot commands, got:\n%s", prBody)
 	}
 	mu.Unlock()
 

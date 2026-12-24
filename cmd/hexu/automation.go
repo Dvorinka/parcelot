@@ -77,7 +77,7 @@ func runQuickScanCLI(args []string) error {
 		return postAuthedJSON("/api/v1/scans/quick-all", map[string]any{})
 	}
 	if fs.NArg() < 1 {
-		return fmt.Errorf("usage: hexu quick-scan <project-id> | --all")
+		return fmt.Errorf("usage: parcelot quick-scan <project-id> | --all")
 	}
 	projectID := strings.TrimSpace(fs.Arg(0))
 	return postAuthedJSON("/api/v1/projects/"+url.PathEscape(projectID)+"/scans/quick", nil)
@@ -114,13 +114,13 @@ func runAutomationCLI(args []string) error {
 
 func automationUsage() {
 	fmt.Print(`Usage:
-  hexu automation items [--project id] [--kind pull_request|issue] [--status open|merged|closed] [--limit N]
-  hexu automation sync [--project id]
-  hexu automation open-pr --project id (--package name --source path | --group-ecosystem eco) [--ecosystem eco] [--target ver]
-  hexu automation open-issue --project id [--mode package|digest] [--package name] [--ecosystem eco] [--source path] [--min-severity sev]
-  hexu automation reconcile (--project id | --all)
-  hexu automation policies
-  hexu automation apply-policy (--project id | --all) [--auto-pr=true|false] [--auto-issue=true|false] [--min-severity sev] [--kev-only] [--grouping package|ecosystem] [--max-open-prs N] [--labels a,b] [--disclosure auto|confidential|public]
+  parcelot automation items [--project id] [--kind pull_request|issue] [--status open|merged|closed] [--limit N]
+  parcelot automation sync [--project id]
+  parcelot automation open-pr --project id (--package name --source path | --group-ecosystem eco) [--ecosystem eco] [--target ver]
+  parcelot automation open-issue --project id [--mode package|digest] [--package name] [--ecosystem eco] [--source path] [--min-severity sev]
+  parcelot automation reconcile (--project id | --all)
+  parcelot automation policies
+  parcelot automation apply-policy (--project id | --all) [--auto-pr=true|false] [--auto-issue=true|false] [--min-severity sev] [--kev-only] [--grouping package|ecosystem] [--max-open-prs N] [--labels a,b] [--disclosure auto|confidential|public]
 `)
 }
 
@@ -243,7 +243,7 @@ func runAutomationApplyPolicyCLI(args []string) error {
 	kevOnly := fs.Bool("kev-only", false, "limit automation to CISA KEV vulnerabilities")
 	grouping := fs.String("grouping", "package", "PR grouping mode (package, ecosystem, or all)")
 	maxOpenPRs := fs.Int("max-open-prs", 5, "maximum open Parcelot security PRs per repository (1-25)")
-	labels := fs.String("labels", "security,hexu", "comma-separated GitHub labels")
+	labels := fs.String("labels", "security,parcelot", "comma-separated GitHub labels")
 	disclosure := fs.String("disclosure", "auto", "vulnerability detail written to GitHub (auto, confidential, public); auto is confidential for public repositories")
 	if err := fs.Parse(args); err != nil {
 		return err

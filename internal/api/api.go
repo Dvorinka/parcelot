@@ -136,7 +136,7 @@ func (s *Server) activeTracer() *telemetry.Tracer {
 	if tr := s.tracer.Load(); tr != nil {
 		return tr
 	}
-	return telemetry.NewDisabled("hexu-api", buildinfo.Current().Version, "development")
+	return telemetry.NewDisabled("parcelot-api", buildinfo.Current().Version, "development")
 }
 
 func (s *Server) buildRouter() *gin.Engine {
@@ -441,7 +441,7 @@ func (s *Server) internalError(c *gin.Context, err error) {
 }
 
 func (s *Server) health(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"ok": true, "service": "hexu", "started_at": s.Started})
+	c.JSON(http.StatusOK, gin.H{"ok": true, "service": "parcelot", "started_at": s.Started})
 }
 
 func (s *Server) ready(c *gin.Context) {

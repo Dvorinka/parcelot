@@ -31,7 +31,7 @@ type Runner struct {
 // NewRunner constructs an isolated remediation agent worker runtime.
 func NewRunner(cfg Config, logger *log.Logger) (*Runner, error) {
 	if logger == nil {
-		logger = log.New(os.Stderr, "hexu-agent-worker: ", log.LstdFlags|log.LUTC)
+		logger = log.New(os.Stderr, "parcelot-agent-worker: ", log.LstdFlags|log.LUTC)
 	}
 	provider, err := NewProvider(cfg)
 	if err != nil {

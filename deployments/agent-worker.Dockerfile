@@ -13,5 +13,5 @@ RUN apk add --no-cache ca-certificates tzdata git && \
     mkdir -p /var/lib/hexu/work && chown -R hexu:hexu /var/lib/hexu
 USER hexu
 COPY --from=builder --chmod=0755 /out/hexu-agent-worker /usr/local/bin/hexu-agent-worker
-ENV HEXU_AGENT_WORKER_WORK_DIR=/var/lib/hexu/work HEXU_AGENT_WORKER_ALLOW_APPLY=false
+ENV PARCELOT_AGENT_WORKER_WORK_DIR=/var/lib/hexu/work PARCELOT_AGENT_WORKER_ALLOW_APPLY=false
 ENTRYPOINT ["/usr/local/bin/hexu-agent-worker"]

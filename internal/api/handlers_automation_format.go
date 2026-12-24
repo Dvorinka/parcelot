@@ -119,7 +119,7 @@ func buildAutomationLabels(base []string, maxSev string, hasKEV bool) []string {
 	for _, l := range base {
 		add(l)
 	}
-	add("hexu")
+	add("parcelot")
 	add(severityLabelName(maxSev))
 	if hasKEV {
 		add("kev")
@@ -129,7 +129,8 @@ func buildAutomationLabels(base []string, maxSev string, hasKEV bool) []string {
 
 func ensureRepositoryLabels(ctx context.Context, client *github.Client, owner, repo string, labels []string) {
 	colors := map[string]string{
-		"hexu":              "0c0c0d",
+		"parcelot":          "0c0c0d",
+		"hexu":              "0c0c0d", // legacy label for existing PRs/issues
 		"security":          "b60205",
 		"dependencies":      "0366d6",
 		"kev":               "d93f0b",
@@ -203,9 +204,9 @@ func appendPRCommandsFooter(b *strings.Builder) {
 <summary>Parcelot commands and options</summary>
 
 You can trigger Parcelot actions by commenting on this PR (repository write access required):
-- ` + "`@hexu rebase`" + ` will rebase/recreate this PR against the base branch
-- ` + "`@hexu close`" + ` will close this PR and delete the branch
-- ` + "`@hexu ignore`" + ` (maintain access) will defer the tracked advisories for 90 days as OpenVEX ` + "`affected`" + ` (risk accepted) and close this PR
+- ` + "`@parcelot rebase`" + ` will rebase/recreate this PR against the base branch
+- ` + "`@parcelot close`" + ` will close this PR and delete the branch
+- ` + "`@parcelot ignore`" + ` (maintain access) will defer the tracked advisories for 90 days as OpenVEX ` + "`affected`" + ` (risk accepted) and close this PR
 
 </details>
 `)

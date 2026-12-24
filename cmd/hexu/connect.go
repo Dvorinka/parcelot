@@ -96,9 +96,9 @@ func runConnect(args []string) error {
 	if clientName == "" {
 		host, _ := os.Hostname()
 		if host != "" {
-			clientName = "hexu-cli@" + host
+			clientName = "parcelot-cli@" + host
 		} else {
-			clientName = "hexu-cli"
+			clientName = "parcelot-cli"
 		}
 	}
 

@@ -66,8 +66,9 @@ after a resolving scan.
   Administrators can trigger cleanup on demand from the Jobs page or via
   `POST /api/v1/jobs/cleanup`.
 
-PR comments `@hexu rebase`, `@hexu close`, and `@hexu ignore` drive the same
-lifecycle from GitHub, gated on the commenter's repository role.
+PR comments `@parcelot rebase`, `@parcelot close`, and `@parcelot ignore`
+(legacy `@hexu ...` commands are still accepted) drive the same lifecycle
+from GitHub, gated on the commenter's repository role.
 
 ## Disclosure
 

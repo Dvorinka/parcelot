@@ -541,7 +541,7 @@ func TestLockfileRegenFixtureDraftPR(t *testing.T) {
 			if strings.Join(gotFiles, ",") != strings.Join(wantFiles, ",") {
 				t.Fatalf("changed files = %v, want %v", gotFiles, wantFiles)
 			}
-			if msg := fixtureBareGit(t, bare, "log", "--format=%s", "-1", tc.wantBranch); msg != "hexu: lockfile-regen security fix" {
+			if msg := fixtureBareGit(t, bare, "log", "--format=%s", "-1", tc.wantBranch); msg != "parcelot: lockfile-regen security fix" {
 				t.Fatalf("commit message = %q", msg)
 			}
 			if lock := fixtureBareGit(t, bare, "show", tc.wantBranch+":"+tc.lockName); !strings.Contains(lock, tc.lockNew) {
@@ -563,7 +563,7 @@ func TestLockfileRegenFixtureDraftPR(t *testing.T) {
 			if prReq.Auth != "Bearer fixture-token" {
 				t.Fatalf("PR request auth = %q", prReq.Auth)
 			}
-			if prReq.Body["title"] != "hexu: lockfile-regen security fix" {
+			if prReq.Body["title"] != "parcelot: lockfile-regen security fix" {
 				t.Fatalf("PR title = %v", prReq.Body["title"])
 			}
 			if prReq.Body["head"] != tc.wantBranch || prReq.Body["base"] != "main" {

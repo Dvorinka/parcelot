@@ -75,7 +75,7 @@ func automationLabels(base []string, maxSev string, hasKEV, confidential bool) [
 	}
 	out := make([]string, 0, len(kept)+2)
 	seen := map[string]bool{}
-	for _, l := range append(kept, "hexu", "dependencies") {
+	for _, l := range append(kept, "parcelot", "dependencies") {
 		key := strings.ToLower(strings.TrimSpace(l))
 		if key != "" && !seen[key] {
 			seen[key] = true
@@ -130,15 +130,15 @@ func hexuProjectLink(publicURL string, project store.Project) string {
 
 func appendConfidentialFooter(b *strings.Builder, publicURL string, project store.Project) {
 	if link := hexuProjectLink(publicURL, project); link != "" {
-		fmt.Fprintf(b, "\nHEXU records why this update was opened: %s (sign-in required).\n", link)
+		fmt.Fprintf(b, "\nParcelot records why this update was opened: %s (sign-in required).\n", link)
 	}
 	b.WriteString(`
 <details>
 <summary>Parcelot commands</summary>
 
-- ` + "`@hexu rebase`" + ` recreates this PR against the base branch
-- ` + "`@hexu close`" + ` closes this PR and deletes the branch
-- ` + "`@hexu ignore`" + ` dismisses this update in Parcelot and closes this PR
+- ` + "`@parcelot rebase`" + ` recreates this PR against the base branch
+- ` + "`@parcelot close`" + ` closes this PR and deletes the branch
+- ` + "`@parcelot ignore`" + ` dismisses this update in Parcelot and closes this PR
 
 </details>
 

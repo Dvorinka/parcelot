@@ -57,8 +57,9 @@ approval URL (`/cli-auth?code=...`), waits for an interactive browser
 session to approve scopes at `/api/v1/auth/device/approve` (rejecting
 non-interactive API tokens), performs single-use AES-GCM token pickup at
 `/api/v1/auth/device/poll`, verifies `/api/v1/auth/me`, and saves the named
-profile under `~/.config/parcelot/config.json` (mode `0600`). For automated
-environments use `PARCELOT_URL`/`PARCELOT_TOKEN` (legacy `PARCELOT_URL`/`PARCELOT_TOKEN`) (or `--url`/`--token` flags).
+profile under `~/.config/hexu/config.json` (compatibility default path, R-01;
+mode `0600`). For automated environments use `PARCELOT_URL`/`PARCELOT_TOKEN`
+(legacy `HEXU_URL`/`HEXU_TOKEN` accepted) or `--url`/`--token` flags.
 
 ## Standalone CI Scan
 
@@ -180,7 +181,7 @@ offline: false
 ```yaml
 parcelot_scan:
   image:
-    name: hexu-ci:latest
+    name: parcelot-ci:latest
     entrypoint: [""]
   script:
     - parcelot ci scan . --fail-on high --json parcelot-report.json --sbom parcelot.cdx.json

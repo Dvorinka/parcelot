@@ -2416,7 +2416,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Settings and per-ecosystem sync state of the opt-in local OSV mirror (HEXU_OSV_MIRROR_ECOSYSTEMS). The mirror holds public advisory data shared by every organisation. */
+        /** @description Settings and per-ecosystem sync state of the opt-in local OSV mirror (PARCELOT_OSV_MIRROR_ECOSYSTEMS, legacy HEXU_OSV_MIRROR_ECOSYSTEMS). The mirror holds public advisory data shared by every organisation. */
         get: operations["getOSVMirrorStatus"];
         put?: never;
         post?: never;
@@ -6731,7 +6731,7 @@ export interface components {
             assessment_state: string;
             /**
              * Format: date-time
-             * @description Set when the active assessment is time-boxed, such as an @hexu ignore deferral.
+             * @description Set when the active assessment is time-boxed, such as an @parcelot ignore deferral.
              */
             assessment_expires_at?: string;
             open_pr_url: string;

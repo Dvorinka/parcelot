@@ -77,7 +77,7 @@ export function captureSentryEvent(event: SentryEvent): void {
 	const headers: Record<string, string> = { "Content-Type": "application/x-sentry-envelope" };
 	if (publicKey) {
 		headers["X-Sentry-Auth"] =
-			`Sentry sentry_version=7, sentry_key=${publicKey}, sentry_client=hexu-web/1`;
+			`Sentry sentry_version=7, sentry_key=${publicKey}, sentry_client=parcelot-web/1`;
 	}
 	void fetch(parsed.envelopeUrl, { method: "POST", body, headers, keepalive: true }).catch(
 		() => undefined,

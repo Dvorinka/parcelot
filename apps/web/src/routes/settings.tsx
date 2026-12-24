@@ -1138,8 +1138,8 @@ export function SettingsPage() {
 								<div className="pad stack-sm">
 									<p className="note">
 										Exposes <strong>37 read-only tools</strong> by default. Opt-in write automation
-										adds <code>parcelot_queue_agent_task</code> and{" "}
-										<code>parcelot_cancel_agent_task</code> (39 tools total) when combined with an{" "}
+										adds <code>hexu_queue_agent_task</code> and <code>hexu_cancel_agent_task</code>{" "}
+										(39 tools total, compatibility tool names) when combined with an{" "}
 										<code>agent:write</code> token; human approvals remain exclusive to the
 										interactive web UI.
 									</p>

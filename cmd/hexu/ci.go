@@ -48,7 +48,7 @@ type ciUploadResponse struct {
 
 func runCI(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: hexu ci scan [path] [flags]")
+		return fmt.Errorf("usage: parcelot ci scan [path] [flags]")
 	}
 	sub := args[0]
 	if sub != "scan" {
@@ -58,7 +58,7 @@ func runCI(args []string) error {
 }
 
 func runCIScan(args []string) error {
-	// Support passing path either before or after flags (`hexu ci scan . --offline` or `hexu ci scan --offline .`).
+	// Support passing path either before or after flags (`parcelot ci scan . --offline` or `parcelot ci scan --offline .`).
 	pathArg := "."
 	var flagArgs []string
 	for i := 0; i < len(args); i++ {
@@ -173,7 +173,7 @@ func runCIScan(args []string) error {
 	if shouldUpload {
 		cl := resolveClient(*profileFlag, *urlFlag, *tokenFlag)
 		if cl.token == "" {
-			return fmt.Errorf("--upload requires Parcelot authentication; pass --token / set HEXU_TOKEN or run `hexu connect --url %s`", cl.base)
+			return fmt.Errorf("--upload requires Parcelot authentication; pass --token / set PARCELOT_TOKEN (legacy HEXU_TOKEN) or run `parcelot connect --url %s`", cl.base)
 		}
 		scanTypes := []string{}
 		if !*noVulns {
@@ -441,7 +441,7 @@ func detectCIMetadata(root, repoOverride, providerOverride, branchOverride, comm
 		meta.CommitSHA = strings.TrimSpace(commitOverride)
 	}
 	if meta.CISource == "" {
-		meta.CISource = "hexu-cli"
+		meta.CISource = "parcelot-cli"
 	}
 	// Note: parse unused json import check isn't needed if json used below? Wait: keep json only if needed.
 	_ = json.Valid
