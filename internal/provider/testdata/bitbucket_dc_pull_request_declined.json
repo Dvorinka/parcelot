@@ -1,0 +1,24 @@
+{
+  "id": 11,
+  "version": 1,
+  "title": "fix go.mod",
+  "description": "bumps vulnerable dependency",
+  "state": "DECLINED",
+  "open": false,
+  "closed": true,
+  "fromRef": {
+    "id": "refs/heads/hexu/security/app",
+    "displayId": "hexu/security/app"
+  },
+  "toRef": {
+    "id": "refs/heads/main",
+    "displayId": "main"
+  },
+  "links": {
+    "self": [
+      {
+        "href": "https://bitbucket.example.com/rest/api/1.0/projects/PRJ/repos/app/pull-requests/11"
+      }
+    ]
+  }
+}

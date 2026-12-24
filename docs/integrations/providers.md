@@ -75,20 +75,26 @@ destinations; inbound forge webhooks are signature-verified.
 
 ## Bitbucket Cloud / Data Center
 
-1. Cloud: app password or OAuth consumer with repository read scopes.
-   Data Center: HTTP access token.
+1. Cloud: app password or OAuth consumer with repository read/write, pull
+   request write, and issue write scopes (issue scope only if Parcelot should
+   open tracking issues). Data Center: HTTP access token with repository write
+   and pull request write permissions.
 2. Webhook: `https://<your-hexu>/api/v1/webhooks/bitbucket`
    (repo:push and related events).
-3. Read/sync/inventory/archive only - Bitbucket is a read-only provider:
-   automation write attempts return typed
-   `409 provider_write_unsupported`.
+3. Writes: fix PRs, comments, commit statuses and branch cleanup. Cloud also
+   opens and updates issue-tracker issues; Data Center has no built-in issue
+   tracker, so issue writes return typed `409 provider_write_unsupported`.
 
 ## Azure DevOps
 
-1. PAT with Code (read) scope (and Build read if you annotate builds).
+1. PAT with Code (read, write) and Pull Request Contribute scopes (plus Build
+   read if you annotate builds).
 2. Webhook: `https://<your-hexu>/api/v1/webhooks/azuredevops`
    (code pushed events).
-3. Read-only provider (same `409` rule for writes).
+3. Writes: fix PRs (branch refs, file pushes, comments, PR updates/abandon)
+   and commit statuses. Azure DevOps Git repositories have no built-in issue
+   tracker (work items are a separate service), so issue writes return typed
+   `409 provider_write_unsupported`.
 
 ## Generic Git
 
@@ -119,11 +125,13 @@ For container-image digest resolution and scan queueing
    `<image>@sha256:<digest>` with the image host in `AllowedEgress`. Floating
    tags are never scanned as-is.
 
-Update/write parity: forges with a `WriteClient` (GitHub App/PAT, GitLab,
-Gitea, Forgejo) support fix PRs, issues, comments, commit statuses, and native
-Check Runs (GitHub natively; GitLab/Gitea/Forgejo as commit statuses).
-Bitbucket, Azure DevOps, and generic git remain read-only
-(`409 provider_write_unsupported` on write attempts).
+Update/write parity: forges with write clients (GitHub App/PAT, GitLab,
+Gitea/Forgejo, Bitbucket Cloud/Data Center, Azure DevOps) support fix PRs,
+comments, and commit statuses; issues are supported on GitHub, GitLab,
+Gitea/Forgejo and Bitbucket Cloud. Native Check Runs are GitHub-only;
+GitLab, Gitea/Forgejo, Bitbucket and Azure DevOps receive commit statuses
+instead. Generic git remains read-only (`409 provider_write_unsupported` on
+write attempts).
 
 ## Troubleshooting
 
@@ -134,5 +142,6 @@ Bitbucket, Azure DevOps, and generic git remain read-only
 - **Webhooks not arriving**: check `hexu_list_webhook_deliveries` /
   `/integrations` delivery log; verify signature secret matches, and
   that `HEXU_PUBLIC_URL` is publicly reachable.
-- **Write `409 provider_write_unsupported`**: expected on Bitbucket,
-  Azure DevOps, and generic git - use a write-capable forge for fix PRs.
+- **Write `409 provider_write_unsupported`**: expected for generic git and for
+  issue creation on Bitbucket Data Center and Azure DevOps, which have no
+  in-repo issue tracker. PR, comment and commit-status writes work on both.

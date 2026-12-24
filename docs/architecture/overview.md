@@ -62,8 +62,10 @@ blob ingestion, and full-repo archive scans for GitHub App, GitHub PAT,
 GitLab, Gitea, Forgejo, Bitbucket, Azure DevOps, and generic git.
 `WriteClient` surfaces (`ChangeRequestWriter`, `IssueWriter`,
 `CommitStatusWriter`, `FileContentReader`) are implemented by GitHub,
-GitLab, and Gitea/Forgejo clients; Bitbucket, Azure DevOps, and generic
-git return typed `409 provider_write_unsupported`. OCI v2 registries use
+GitLab, Gitea/Forgejo, Bitbucket, and Azure DevOps clients; generic git
+returns typed `409 provider_write_unsupported`. Bitbucket Data Center and
+Azure DevOps have no in-repo issue tracker, so their issue writes return
+the same typed error. OCI v2 registries use
 the dedicated `OCIClient` (`GET /v2/` ping, Bearer challenge, digest
 resolution). Manual/sync inventory resolves the default-branch head;
 push-driven inventory resolves the immutable pushed `after` commit.

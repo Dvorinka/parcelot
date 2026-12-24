@@ -4,6 +4,12 @@
 ## Unreleased
 
 ### Added
+- Bitbucket Cloud/Data Center and Azure DevOps connections now support
+  automated writes: fix pull requests (branch creation, file commits, PR
+  create/update/close, comments, branch deletion) and commit status / policy
+  gate publishing (as commit statuses). Bitbucket Cloud also supports tracking
+  issues; hosts without an issue tracker (Bitbucket Data Center, Azure DevOps)
+  return `409 provider_write_unsupported` for issue writes.
 - Projects tiles now carry a wider 160x100 thumb of each repository's own
   map with 2px parcel gaps and the coral block for its best next upgrade, plus
   end-to-end coverage for the tile grid, filters, search and keyboard focus.

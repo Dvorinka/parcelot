@@ -7,9 +7,10 @@ import (
 	"strings"
 )
 
-// ErrWriteUnsupported is returned by read-only providers (Bitbucket, Azure
-// DevOps, generic git) when automation asks them to write. API handlers map
-// it to a typed 409 provider_write_unsupported response.
+// ErrWriteUnsupported is returned when a provider (or a host without an
+// in-repo issue tracker, such as Bitbucket Data Center or Azure DevOps) cannot
+// perform the requested write, and by generic git for every write. API
+// handlers map it to a typed 409 provider_write_unsupported response.
 var ErrWriteUnsupported = errors.New("provider_write_unsupported")
 
 // IsWriteUnsupported reports whether err carries ErrWriteUnsupported.

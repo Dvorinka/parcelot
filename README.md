@@ -61,8 +61,8 @@ gaps and the plan are in the [roadmap](docs/product/roadmap.md).
 | GitLab | yes | `POST /api/v1/webhooks/gitlab` | yes | PAT/OAuth, self-hosted base URL |
 | Gitea | yes | `POST /api/v1/webhooks/gitea` | yes | PAT/OAuth |
 | Forgejo | yes | `POST /api/v1/webhooks/forgejo` | yes | Gitea-compatible client |
-| Bitbucket Cloud/Data Center | yes | `POST /api/v1/webhooks/bitbucket` | no (`409 provider_write_unsupported`) | Read-only |
-| Azure DevOps | yes | `POST /api/v1/webhooks/azuredevops` | no | Read-only |
+| Bitbucket Cloud/Data Center | yes | `POST /api/v1/webhooks/bitbucket` | yes | Cloud: branches, commits, PRs, issues, comments, commit statuses; Data Center: branches, file commits, PRs, comments, commit statuses (no issue tracker) |
+| Azure DevOps | yes | `POST /api/v1/webhooks/azuredevops` | yes | Branches, pushes, PRs, comments, commit statuses (no issue tracker) |
 | Generic Git | yes | n/a | no | HTTPS git with optional username/token |
 | OCI v2 registries | registry connections | n/a | n/a | Digest resolution (`GET /v2/`, Bearer challenge) for container-image scan queueing |
 

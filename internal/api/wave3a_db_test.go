@@ -18,7 +18,6 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/dvorinka/parcelot/internal/config"
-	"github.com/dvorinka/parcelot/internal/provider"
 	"github.com/dvorinka/parcelot/internal/secrets"
 	"github.com/dvorinka/parcelot/internal/store"
 )
@@ -61,6 +60,7 @@ func TestWave3AMultiForgeConnectionsRegistriesAndWritesDB(t *testing.T) {
 	defer ghPATMock.Close()
 
 	// --- Bitbucket Data Center mock ---
+	var bbStatusState string
 	bbMock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		p := r.URL.Path
@@ -73,6 +73,11 @@ func TestWave3AMultiForgeConnectionsRegistriesAndWritesDB(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{"id": 21, "slug": "app", "defaultBranch": "main", "project": map[string]any{"key": "PRJ"}})
 		case strings.HasPrefix(p, "/rest/api/1.0/projects/PRJ/repos/app/branches/"):
 			_ = json.NewEncoder(w).Encode(map[string]any{"latestCommit": commitSHA})
+		case strings.HasSuffix(p, "/builds") && r.Method == http.MethodPost:
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			bbStatusState, _ = body["state"].(string)
+			_ = json.NewEncoder(w).Encode(map[string]any{"key": body["key"], "state": bbStatusState})
 		case strings.HasPrefix(p, "/rest/api/1.0/projects/PRJ/repos/app/commits/"):
 			_ = json.NewEncoder(w).Encode(map[string]any{"id": commitSHA})
 		case strings.HasPrefix(p, "/rest/api/1.0/projects/PRJ/repos/app/files"):
@@ -86,6 +91,7 @@ func TestWave3AMultiForgeConnectionsRegistriesAndWritesDB(t *testing.T) {
 	defer bbMock.Close()
 
 	// --- Azure DevOps mock ---
+	var azStatusState string
 	azMock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		p := r.URL.Path
@@ -98,6 +104,11 @@ func TestWave3AMultiForgeConnectionsRegistriesAndWritesDB(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{"id": "r1", "name": "app", "defaultBranch": "refs/heads/main", "remoteUrl": "https://dev.azure.com/acme/Web/_git/app", "project": map[string]any{"name": "Web"}})
 		case strings.HasPrefix(p, "/acme/Web/_apis/git/repositories/app/refs"):
 			_ = json.NewEncoder(w).Encode(map[string]any{"value": []map[string]any{{"objectId": commitSHA}}})
+		case strings.HasSuffix(p, "/statuses") && r.Method == http.MethodPost:
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			azStatusState, _ = body["state"].(string)
+			_ = json.NewEncoder(w).Encode(map[string]any{"state": azStatusState})
 		case strings.HasPrefix(p, "/acme/Web/_apis/git/repositories/app/commits/"):
 			_ = json.NewEncoder(w).Encode(map[string]any{"commitId": commitSHA})
 		case strings.HasPrefix(p, "/acme/Web/_apis/git/repositories/app/items"):
@@ -251,24 +262,33 @@ func TestWave3AMultiForgeConnectionsRegistriesAndWritesDB(t *testing.T) {
 	}
 	drainOrgJobs(t, ctx, st, srv, owner.OrgID)
 
-	// 6. Read-only provider write attempt -> typed 409.
+	// 6. Bitbucket Data Center is write-capable: the request reaches policy
+	// validation instead of short-circuiting with provider_write_unsupported.
 	rec := doJSONRequest(srv, http.MethodPost, "/api/v1/projects/"+bbProject.ID.String()+"/automation/open-pr", map[string]any{
 		"package_name": "example.com/x", "source_path": "go.mod",
 	}, nil, cookie)
-	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "provider_write_unsupported") {
-		t.Fatalf("bitbucket open-pr = %d, want 409 provider_write_unsupported: %s", rec.Code, rec.Body.String())
+	if rec.Code == http.StatusConflict && strings.Contains(rec.Body.String(), "provider_write_unsupported") {
+		t.Fatalf("bitbucket open-pr still reports provider_write_unsupported: %d %s", rec.Code, rec.Body.String())
 	}
 
-	// 7. Commit status publishing: GitLab succeeds, Bitbucket is typed-unsupported.
+	// 7. Commit status publishing succeeds for GitLab, Bitbucket DC and Azure DevOps.
 	if err := srv.PublishCommitStatusForScan(ctx, owner.OrgID, glProject.ID, commitSHA, "success", "scan clean", "https://hexu.example/scan/1"); err != nil {
 		t.Fatalf("PublishCommitStatusForScan(gitlab): %v", err)
 	}
 	if glStatusState != "success" {
 		t.Fatalf("gitlab status state = %q", glStatusState)
 	}
-	err = srv.PublishCommitStatusForScan(ctx, owner.OrgID, bbProject.ID, commitSHA, "success", "x", "https://hexu.example/scan/1")
-	if !provider.IsWriteUnsupported(err) {
-		t.Fatalf("PublishCommitStatusForScan(bitbucket) err = %v, want write-unsupported", err)
+	if err := srv.PublishCommitStatusForScan(ctx, owner.OrgID, bbProject.ID, commitSHA, "success", "x", "https://hexu.example/scan/1"); err != nil {
+		t.Fatalf("PublishCommitStatusForScan(bitbucket): %v", err)
+	}
+	if bbStatusState != "SUCCESSFUL" {
+		t.Fatalf("bitbucket status state = %q", bbStatusState)
+	}
+	if err := srv.PublishCommitStatusForScan(ctx, owner.OrgID, azProject.ID, commitSHA, "failure", "x", "https://hexu.example/scan/1"); err != nil {
+		t.Fatalf("PublishCommitStatusForScan(azuredevops): %v", err)
+	}
+	if azStatusState != "failed" {
+		t.Fatalf("azuredevops status state = %q", azStatusState)
 	}
 
 	// 8. Registry connection lifecycle + digest-addressed container scan.

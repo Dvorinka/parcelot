@@ -218,9 +218,9 @@
       "id": "T-21",
       "title": "Bitbucket and Azure DevOps writes",
       "phase": 14,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "Both hosts are now write-capable. internal/provider/bitbucket_write.go implements Bitbucket Cloud and Data Center branches/file commits, PR create/update/get/close/comment, branch delete and commit status/check-run fallback; Cloud adds issue list/get/create/update/comment and Data Center returns ErrWriteUnsupported for issues. internal/provider/azuredevops_write.go implements branch refs/pushes, PR create/update/abandon, comment threads, commit status/check-run fallback, branch delete and GetFileContent; Azure issues return ErrWriteUnsupported. WriteSupportedProvider includes Bitbucket and Azure DevOps; README and provider docs updated. Recorded-fixture tests (internal/provider/testdata + provider_write_bitbucket_azure_test.go) cover Cloud/DC/Azure PR, issue and commit-status flows, and wave3a dbtest publishes Bitbucket DC and Azure statuses. ./scripts/verify static passed; just backend-dbtest green (store 27.169s, api 49.587s)."
     },
     {
       "id": "T-22",

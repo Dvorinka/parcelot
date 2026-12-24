@@ -1,0 +1,12 @@
+{
+  "pullRequestId": 5,
+  "title": "fix go.mod",
+  "description": "bumps vulnerable dependency",
+  "status": "abandoned",
+  "sourceRefName": "refs/heads/hexu/security/app",
+  "targetRefName": "refs/heads/main",
+  "url": "https://dev.azure.com/acme/Web/_apis/git/repositories/app/pullRequests/5",
+  "lastMergeSourceCommit": {
+    "commitId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+  }
+}

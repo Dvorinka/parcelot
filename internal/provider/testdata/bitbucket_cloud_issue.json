@@ -1,0 +1,14 @@
+{
+  "type": "issue",
+  "id": 42,
+  "title": "Security finding in go.mod",
+  "content": {
+    "raw": "bumps vulnerable dependency"
+  },
+  "state": "open",
+  "links": {
+    "html": {
+      "href": "https://bitbucket.org/acme/app/issues/42"
+    }
+  }
+}

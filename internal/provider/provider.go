@@ -90,9 +90,12 @@ func ValidTokenProvider(p string) bool {
 
 // WriteSupportedProvider reports whether p can receive forge writes
 // (change requests, issues, commit statuses) through Parcelot automation.
+// Bitbucket Data Center and Azure DevOps lack an in-repo issue tracker, so
+// issue operations on those hosts still return ErrWriteUnsupported.
 func WriteSupportedProvider(p string) bool {
 	switch p {
-	case ProviderGitHub, ProviderGitHubPAT, ProviderGitLab, ProviderGitea, ProviderForgejo:
+	case ProviderGitHub, ProviderGitHubPAT, ProviderGitLab, ProviderGitea, ProviderForgejo,
+		ProviderBitbucket, ProviderAzureDevOps:
 		return true
 	default:
 		return false

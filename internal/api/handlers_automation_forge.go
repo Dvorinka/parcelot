@@ -58,9 +58,10 @@ func (s *Server) projectGitHubClient(ctx context.Context, orgID uuid.UUID, proje
 	return ghClient, owner, repo, nil
 }
 
-// forgeAutomationClient unifies GitHub App, GitHub PAT, GitLab, Gitea, and
-// Forgejo behind the provider write interfaces. Read-only providers
-// (Bitbucket, Azure DevOps, generic git) resolve to ErrWriteUnsupported.
+// forgeAutomationClient unifies GitHub App, GitHub PAT, GitLab, Gitea,
+// Forgejo, Bitbucket, and Azure DevOps behind the provider write interfaces.
+// Generic git and unsupported per-host operations (Bitbucket Data Center and
+// Azure DevOps issues) resolve to ErrWriteUnsupported.
 type forgeAutomationClient struct {
 	gh           *github.Client
 	client       provider.RepoClient

@@ -1,0 +1,22 @@
+{
+  "type": "pullrequest",
+  "id": 7,
+  "title": "fix go.mod",
+  "description": "bumps vulnerable dependency",
+  "state": "OPEN",
+  "links": {
+    "html": {
+      "href": "https://bitbucket.org/acme/app/pull-requests/7"
+    }
+  },
+  "source": {
+    "branch": {
+      "name": "hexu/security/app"
+    }
+  },
+  "destination": {
+    "branch": {
+      "name": "main"
+    }
+  }
+}

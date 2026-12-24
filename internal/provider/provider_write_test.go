@@ -625,15 +625,15 @@ func TestGiteaNamespaceMembershipRequired(t *testing.T) {
 }
 
 func TestProviderWriteCapabilityMatrix(t *testing.T) {
-	for _, p := range []string{ProviderGitHub, ProviderGitHubPAT, ProviderGitLab, ProviderGitea, ProviderForgejo} {
+	for _, p := range []string{ProviderGitHub, ProviderGitHubPAT, ProviderGitLab, ProviderGitea, ProviderForgejo, ProviderBitbucket, ProviderAzureDevOps} {
 		if !WriteSupportedProvider(p) {
 			t.Fatalf("%s should be write-supported", p)
 		}
 	}
+	if WriteSupportedProvider(ProviderGit) {
+		t.Fatal("generic git should remain read-only")
+	}
 	for _, p := range []string{ProviderBitbucket, ProviderAzureDevOps, ProviderGit} {
-		if WriteSupportedProvider(p) {
-			t.Fatalf("%s should be read-only for now", p)
-		}
 		if !ValidTokenProvider(p) || !SupportedProvider(p) {
 			t.Fatalf("%s should be a supported token provider", p)
 		}
