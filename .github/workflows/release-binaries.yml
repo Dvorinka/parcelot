@@ -62,8 +62,11 @@ jobs:
           if [ "${{ matrix.goos }}" = "linux" ]; then
             go build -trimpath -ldflags "$ldflags" -o "$stage/parcelot-sandbox" ./cmd/hexu-sandbox
           fi
-          cp LICENSE "$stage/LICENSE"
-          tar -C "$stage" -czf "dist/parcelot_${{ matrix.goos }}_${{ matrix.goarch }}.tar.gz" .
+          files=(LICENSE parcelot parcelot-api parcelot-scan-worker parcelot-update-worker parcelot-agent-worker parcelot-mcp)
+          if [ "${{ matrix.goos }}" = "linux" ]; then
+            files+=(parcelot-sandbox)
+          fi
+          tar -C "$stage" -czf "dist/parcelot_${{ matrix.goos }}_${{ matrix.goarch }}.tar.gz" "${files[@]}"
           ls -lh "dist/parcelot_${{ matrix.goos }}_${{ matrix.goarch }}.tar.gz"
       - uses: actions/upload-artifact@v4
         with:

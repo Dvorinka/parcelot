@@ -58,7 +58,11 @@ if [ "${PARCELOT_INSTALL_ALL:-0}" = "1" ]; then
   tar -xzf "${workdir}/${asset}" -C "$install_dir"
   echo "Installed Parcelot binaries into ${install_dir}"
 else
-  tar -xzf "${workdir}/${asset}" -C "$install_dir" parcelot
+  member="parcelot"
+  if tar -tzf "${workdir}/${asset}" | grep -qx './parcelot'; then
+    member="./parcelot"
+  fi
+  tar -xzf "${workdir}/${asset}" -C "$install_dir" "$member"
   chmod 0755 "${install_dir}/parcelot"
   echo "Installed ${install_dir}/parcelot"
   case ":${PATH}:" in

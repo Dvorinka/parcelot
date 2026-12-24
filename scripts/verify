@@ -124,12 +124,15 @@ trivy_db="$(scripts/ensure-trivy-db 2>.cache/ensure-trivy-db.log)" || {
   tail -20 .cache/ensure-trivy-db.log >&2 || true
   exit 1
 }
-docker compose -f deployments/docker-compose.yml up -d postgres >/dev/null
+docker compose -f deployments/docker-compose.yml up -d --wait --wait-timeout 90 postgres >/dev/null
 postgres_ready=''
 for _ in $(seq 1 60); do
-  if docker exec hexu-postgres pg_isready -U hexu -d hexu >/dev/null 2>&1; then
-    postgres_ready=1
-    break
+  if docker exec hexu-postgres psql -U hexu -d hexu -Atc 'select 1' >/dev/null 2>&1; then
+    sleep 2
+    if docker exec hexu-postgres psql -U hexu -d hexu -Atc 'select 1' >/dev/null 2>&1; then
+      postgres_ready=1
+      break
+    fi
   fi
   sleep 1
 done
