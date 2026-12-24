@@ -31,10 +31,3 @@ func workspaceDir(rel string) string {
 	}
 	return dir
 }
-
-// incrementalWorkspaceStats tracks dependency files reused or rescanned in
-// one workspace directory for IncrementalInfo workspace counts.
-type incrementalWorkspaceStats struct {
-	reusedFiles    int
-	rescannedFiles int
-}
