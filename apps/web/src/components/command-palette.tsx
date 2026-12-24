@@ -143,6 +143,8 @@ export function CommandPalette({
 	const [query, setQuery] = useState("");
 	const [cursor, setCursor] = useState(0);
 	const inputRef = useRef<HTMLInputElement>(null);
+	const dialogRef = useRef<HTMLDivElement>(null);
+	const restoreFocusRef = useRef<HTMLElement | null>(null);
 
 	const projects = useQuery({
 		queryKey: ["projects"],
@@ -154,10 +156,46 @@ export function CommandPalette({
 		if (!open) return;
 		setQuery("");
 		setCursor(0);
+		restoreFocusRef.current = document.activeElement as HTMLElement | null;
 		const timer = window.setTimeout(() => {
 			inputRef.current?.focus();
 		}, 10);
-		return () => window.clearTimeout(timer);
+
+		const dialog = dialogRef.current;
+		const onKey = (e: globalThis.KeyboardEvent) => {
+			if (e.key !== "Tab" || !dialog) return;
+			const focusableEls = Array.from(
+				dialog.querySelectorAll<HTMLElement>(
+					'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+				),
+			).filter((el) => el.offsetParent !== null || el === document.activeElement);
+			if (focusableEls.length === 0) return;
+			const first = focusableEls[0]!;
+			const last = focusableEls[focusableEls.length - 1]!;
+			const active = document.activeElement as HTMLElement | null;
+			if (e.shiftKey) {
+				if (active === first || !dialog.contains(active)) {
+					e.preventDefault();
+					last.focus();
+				}
+			} else {
+				if (active === last || !dialog.contains(active)) {
+					e.preventDefault();
+					first.focus();
+				}
+			}
+		};
+		window.addEventListener("keydown", onKey, true);
+
+		return () => {
+			window.clearTimeout(timer);
+			window.removeEventListener("keydown", onKey, true);
+			const restore = restoreFocusRef.current;
+			if (restore && typeof restore.focus === "function") {
+				restore.focus();
+			}
+			restoreFocusRef.current = null;
+		};
 	}, [open]);
 
 	const allItems = useMemo<CommandItem[]>(() => {
@@ -242,6 +280,7 @@ export function CommandPalette({
 				role="dialog"
 				aria-modal="true"
 				aria-label="Command palette"
+				ref={dialogRef}
 				onMouseDown={(e) => e.stopPropagation()}
 				onKeyDown={onKeyDown}
 			>

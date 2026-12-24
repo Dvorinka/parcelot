@@ -533,7 +533,8 @@ export function ProjectDetailPage() {
 									},
 									{
 										key: "action",
-										label: "",
+										label: "Action",
+										hideLabel: true,
 										nowrap: true,
 										render: (g) =>
 											g.suggested_version ? (

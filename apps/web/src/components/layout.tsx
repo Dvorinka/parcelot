@@ -233,7 +233,7 @@ export function Layout() {
 				<button
 					type="button"
 					className="rail-search"
-					aria-label="Search routes and repositories"
+					title="Search routes and repositories"
 					onClick={() => setPaletteOpen(true)}
 				>
 					<Search size={13.5} strokeWidth={1.8} aria-hidden="true" />
@@ -313,7 +313,6 @@ export function Layout() {
 						<button
 							type="button"
 							className="cmdk-trigger topbar-cmdk"
-							aria-label="Open command palette"
 							title="Command palette (Ctrl+K / Cmd+K)"
 							onClick={() => setPaletteOpen(true)}
 						>

@@ -435,6 +435,7 @@ export function ScanStory({ scan, runs }: { scan: StoryScan; runs: StoryRun[] })
 	const steps = [read, unread, found, changed];
 	return (
 		<section className="pn-parcel scan-story" aria-label="Scan story" data-testid="scan-story">
+			<h2 className="sr-only">Scan story</h2>
 			<div className="pn-story">
 				{steps.map((step, i) => (
 					<StepRow key={i} step={step} last={i === steps.length - 1} />

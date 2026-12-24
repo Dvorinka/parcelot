@@ -345,7 +345,7 @@ const DATA = {
 		const w = Math.max(1.5, c.w - g),
 			h = Math.max(1.5, c.h - g),
 			l = label(c.p, w, h);
-		return `<button class="cell w${c.p.w} ${cls}" data-id="${c.p.id}" aria-label="${esc(c.p.n)}, ${c.p.c} advisories" style="left:${c.x + g / 2}px;top:${c.y + g / 2}px;width:${w}px;height:${h}px;${l ? "" : "padding:0"}">${extra || l}</button>`;
+		return `<button class="cell w${c.p.w} ${cls}" data-id="${c.p.id}" title="${esc(c.p.n)}, ${c.p.c} advisories" style="left:${c.x + g / 2}px;top:${c.y + g / 2}px;width:${w}px;height:${h}px;${l ? "" : "padding:0"}">${extra || l}</button>`;
 	};
 
 	/* ---- hero: knight pieces become packages ---- */
@@ -991,6 +991,7 @@ const DATA = {
 		kicker.textContent = next.kicker;
 		title.textContent = next.title;
 		copy.textContent = next.copy;
+		frame.setAttribute("aria-label", `Enlarge screenshot: ${next.url}`);
 		for (const tab of tabs) {
 			const active = tab.dataset.shot === key;
 			tab.setAttribute("aria-selected", active ? "true" : "false");

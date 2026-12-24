@@ -229,7 +229,7 @@ export function renderMarkdown(
 			}
 			if (index < lines.length) index++;
 			const cls = language ? ` class="language-${escapeHtml(language)}"` : "";
-			html.push(`<pre><code${cls}>${escapeHtml(code.join("\n"))}</code></pre>`);
+			html.push(`<pre tabindex="0"><code${cls}>${escapeHtml(code.join("\n"))}</code></pre>`);
 			continue;
 		}
 		const heading = line.match(/^(#{1,6})\s+(.+)$/);
@@ -275,7 +275,7 @@ export function renderMarkdown(
 				)
 				.join("");
 			html.push(
-				`<div class="docs-table-wrap"><table><thead><tr>${headHtml}</tr></thead><tbody>${bodyHtml}</tbody></table></div>`,
+				`<div class="docs-table-wrap" tabindex="0"><table><thead><tr>${headHtml}</tr></thead><tbody>${bodyHtml}</tbody></table></div>`,
 			);
 			continue;
 		}

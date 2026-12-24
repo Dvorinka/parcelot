@@ -664,7 +664,6 @@ function Cell({
 			aria-pressed={current}
 			tabIndex={current && box ? 0 : -1}
 			title={label}
-			aria-label={status ? `${label}, ${status.toLowerCase()}` : label}
 			// Without a box the block keeps its last place and fades out there.
 			style={box && { left: box.x + 2, top: box.y + 2, width: w, height: h }}
 			onClick={onPick}
