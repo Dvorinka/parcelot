@@ -284,11 +284,11 @@
       "id": "T-28",
       "title": "Public site and docs",
       "phase": 15,
-      "status": "in_progress",
+      "status": "completed",
       "needs": [
         "T-20"
       ],
-      "evidence": "Landing page ported to apps/web/public/welcome.html served at /welcome with updated parcelot commands. Searchable docs still pending."
+      "evidence": "welcome.html at /welcome loads its interactive knight/plan/files/offline JS from external welcome.js (fixes CSP blocking inline scripts, verified in browser); added real seeded screenshots apps/web/public/screens/{board,project,scan}.jpg served at /screens via API route, with interactive tabs and lightbox. Added public /docs React route bundling repo markdown + README with offline client-side search, categories, TOC, pager, theme toggle and keyboard focus. e2e public.spec.ts 4 passed at 1440/390; manual Playwright checks showed 0 overflow and 0 page/console errors at 1440/390 ink/paper, search 'SAML' returns 2 articles and opens enterprise doc; tsc/oxlint/vite build clean."
     },
     {
       "id": "R-01",

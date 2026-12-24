@@ -4,6 +4,13 @@
 ## Unreleased
 
 ### Added
+- The public site now shows an interactive gallery of real screenshots captured
+  from the seeded database (overview board, project detail, scan evidence) with
+  keyboard tabs and a lightbox preview, and its scripts load from external
+  `welcome.js` so the control-plane CSP allows the knight, plan, file lookup and
+  offline interactions. `/docs` is a public offline-searchable documentation
+  browser over the repository markdown with category navigation, article table
+  of contents, previous/next links, theme toggle and `/` search focus.
 - `scripts/check-version` runs inside `scripts/verify` and fails when the build
   version, README schema ceiling, production Compose tags or Node runtime pin
   drift across buildinfo, the web package, Dockerfile, Helm chart, workflows
