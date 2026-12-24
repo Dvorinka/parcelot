@@ -34,6 +34,10 @@
   states: publish a policy gate from the project verdict card, disable a scan
   worker from Jobs fleet, capture a posture snapshot from the overview trends
   card, and save/enable/disable project scan schedules.
+- Lockfile regeneration now opens draft pull requests and is proven end to
+  end against real fixture git repositories and a fixture forge for Bundler,
+  Composer, NuGet and Pub; manager failures leave no PR and forge rejection
+  fails without a merged branch.
 - Lockfile regeneration now covers Bundler (`bundle lock --update`),
   Composer (`composer update --with-dependencies --no-install --no-scripts`),
   NuGet (`dotnet restore --force-evaluate`) and Pub (`dart pub upgrade`),

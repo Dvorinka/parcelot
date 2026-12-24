@@ -314,11 +314,11 @@
       "id": "T-32",
       "title": "Fixture draft-PR proof for lockfile regeneration",
       "phase": 16,
-      "status": "pending",
+      "status": "completed",
       "needs": [
         "T-20"
       ],
-      "evidence": ""
+      "evidence": "Lockfile-regen now opens draft PRs (`draft: true` in GitHub PR payload) and runs the real plan+apply path end to end against fixture git repositories plus an httptest GitHub forge for Bundler, Composer, NuGet and Pub. Fixture tests assert exact manager argv, script-blocking env, no HEXU_* env leak, real clone/branch/commit/push and PR title/body/head/base/draft with main untouched; manager failure leaves no PR/branch and forge rejection records retryable pr_open_failed. docs/operations/workers.md lists all supported manager commands and the github.com-only apply limitation. `go test ./internal/updateworker ./internal/remediation` and go vet passed."
     },
     {
       "id": "T-33",
