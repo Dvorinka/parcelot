@@ -52,7 +52,6 @@ jobs:
             "parcelot:./cmd/hexu" \
             "parcelot-api:./cmd/hexu-api" \
             "parcelot-scan-worker:./cmd/hexu-scan-worker" \
-            "parcelot-sandbox:./cmd/hexu-sandbox" \
             "parcelot-update-worker:./cmd/hexu-update-worker" \
             "parcelot-agent-worker:./cmd/hexu-agent-worker" \
             "parcelot-mcp:./cmd/hexu-mcp"; do
@@ -60,6 +59,9 @@ jobs:
             pkg="${spec#*:}"
             go build -trimpath -ldflags "$ldflags" -o "$stage/$name" "$pkg"
           done
+          if [ "${{ matrix.goos }}" = "linux" ]; then
+            go build -trimpath -ldflags "$ldflags" -o "$stage/parcelot-sandbox" ./cmd/hexu-sandbox
+          fi
           cp LICENSE "$stage/LICENSE"
           tar -C "$stage" -czf "dist/parcelot_${{ matrix.goos }}_${{ matrix.goarch }}.tar.gz" .
           ls -lh "dist/parcelot_${{ matrix.goos }}_${{ matrix.goarch }}.tar.gz"
