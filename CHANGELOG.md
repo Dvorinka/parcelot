@@ -13,6 +13,12 @@
 - Agent documentation rebuilt around one task queue; old plans are in `docs/archive/`.
 
 ### Fixed
+- The real-world parser corpus (`scripts/verify-parser-corpus`, weekly CI) now
+  checks commit-pinned, SHA-256-verified lockfiles across all nine package
+  ecosystems. Yarn Classic `@npm:` aliases resolve the real package, NuGet
+  `packages.lock.json` accepts the standard `resolved` field across multiple
+  target frameworks, and Maven resolves parent properties,
+  `dependencyManagement` and multi-module POMs together.
 - Corrupt or unreadable dependency files now carry structured coverage in
   `hexu.ciscan.v1` and CI uploads; an incomplete lockfile fails the gate (unless
   `allow_incomplete: true` in `.hexu.yml`) and is shown as incomplete instead of

@@ -1,0 +1,400 @@
+{
+  "schema": "hexu.parser-corpus.v1",
+  "description": "Commit-pinned, SHA-256-checked real-world lockfiles for every Parcelot package ecosystem. expected_packages are checked-in expected counts; minimum findings are verified against live OSV in the weekly workflow.",
+  "ecosystems": [
+    "npm",
+    "golang",
+    "pypi",
+    "cargo",
+    "gem",
+    "composer",
+    "maven",
+    "nuget",
+    "pub"
+  ],
+  "cases": [
+    {
+      "id": "go-gin",
+      "ecosystem": "golang",
+      "repository": "gin-gonic/gin",
+      "revision": "84d927b8ad57ed9e1cda240b41fa2eed55066103",
+      "format": "go.mod + go.sum",
+      "files": [
+        {
+          "path": "go.mod",
+          "sha256": "3f6f0cd067a8f904c27c1ae0fe905a73d1d7d73a7755af8877e4e78711e33cd2"
+        },
+        {
+          "path": "go.sum",
+          "sha256": "8d08973933afd0ae93554293b49415aa52f77c9bf5b3deb54c179591a8b3cd4a"
+        }
+      ],
+      "expected_packages": 9,
+      "min_findings": 0
+    },
+    {
+      "id": "go-kit",
+      "ecosystem": "golang",
+      "repository": "go-kit/kit",
+      "revision": "cc938d52e0cdf4c811ab203f428fcd06f9d9a148",
+      "format": "go.mod + go.sum",
+      "files": [
+        {
+          "path": "go.mod",
+          "sha256": "7e62081d7936dae7a46b4e45b073b4bf65f8f5bba6aecb7b257ea3d009059ac7"
+        },
+        {
+          "path": "go.sum",
+          "sha256": "dd3a5bd8d25defdc8df05266eaaf82f5c92d60a978f4073e9635d1ba0440922e"
+        }
+      ],
+      "expected_packages": 56,
+      "min_findings": 1
+    },
+    {
+      "id": "npm-nodegoat",
+      "ecosystem": "npm",
+      "repository": "OWASP/NodeGoat",
+      "revision": "c5cb68a7084e4ae7dcc60e6a98768720a81841e8",
+      "format": "package-lock.json",
+      "files": [
+        {
+          "path": "package-lock.json",
+          "sha256": "b9ed49893a9d3bcf6fe567cd38fe8168850591e0018f19d3bb0d1f80a4c2eecc"
+        }
+      ],
+      "expected_packages": 1090,
+      "min_findings": 1
+    },
+    {
+      "id": "npm-react-yarn",
+      "ecosystem": "npm",
+      "repository": "facebook/react",
+      "revision": "599f5cd016e136d27f191af4312be13d20284397",
+      "format": "yarn.lock v1 classic with npm aliases",
+      "files": [
+        {
+          "path": "yarn.lock",
+          "sha256": "a2697bf14e3dd28fd1b0836ec88facd1618c24161c67bec589b338bfe69f1ec5"
+        }
+      ],
+      "expected_packages": 2043,
+      "min_findings": 1,
+      "features": [
+        "yarn-classic-aliases"
+      ]
+    },
+    {
+      "id": "pypi-pipenv",
+      "ecosystem": "pypi",
+      "repository": "pypa/pipenv",
+      "revision": "b9406c43e767c246e37682b00f4dc9ee5ba3e1a7",
+      "format": "Pipfile.lock",
+      "files": [
+        {
+          "path": "Pipfile.lock",
+          "sha256": "ed208dafaa835131c36c7b82e2bd5a55241947e7f259bbffcb714cf20d9c5d36"
+        }
+      ],
+      "expected_packages": 85,
+      "min_findings": 1
+    },
+    {
+      "id": "pypi-poetry",
+      "ecosystem": "pypi",
+      "repository": "python-poetry/poetry",
+      "revision": "46bf7fd3d1797b75ad9b07adc280039d93414e07",
+      "format": "poetry.lock",
+      "files": [
+        {
+          "path": "poetry.lock",
+          "sha256": "02eb11bdd793e5a6bce6c0389dbba1972f32e4baef9349a1b081b0a2ad999741"
+        }
+      ],
+      "expected_packages": 91,
+      "min_findings": 1
+    },
+    {
+      "id": "cargo-ripgrep",
+      "ecosystem": "cargo",
+      "repository": "BurntSushi/ripgrep",
+      "revision": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f",
+      "format": "Cargo.lock",
+      "files": [
+        {
+          "path": "Cargo.lock",
+          "sha256": "4216c9689e2f80812a51abde30731dbbf5f36d404fda3945bb50f10973336361"
+        }
+      ],
+      "expected_packages": 54,
+      "min_findings": 1
+    },
+    {
+      "id": "cargo-bat",
+      "ecosystem": "cargo",
+      "repository": "sharkdp/bat",
+      "revision": "b8a18d3ebb5b29162c346b74174239ea077f0796",
+      "format": "Cargo.lock",
+      "files": [
+        {
+          "path": "Cargo.lock",
+          "sha256": "67fe16575090e48871b9e7d5cdc16c4a92baca11d1cb678e6ade7b604cc13795"
+        }
+      ],
+      "expected_packages": 146,
+      "min_findings": 1
+    },
+    {
+      "id": "gem-mastodon",
+      "ecosystem": "gem",
+      "repository": "mastodon/mastodon",
+      "revision": "83d3e7733da892f5ad94ed2b8757db11250fbe6a",
+      "format": "Bundler Gemfile.lock",
+      "files": [
+        {
+          "path": "Gemfile.lock",
+          "sha256": "792b5401d1a9186d92569d4346f269c36118afaf9e2b9d514303cc813d9ad641"
+        }
+      ],
+      "expected_packages": 265,
+      "min_findings": 1
+    },
+    {
+      "id": "gem-fastlane",
+      "ecosystem": "gem",
+      "repository": "fastlane/fastlane",
+      "revision": "8c92fd131147e4516e3a176826f04e97fdc8cd09",
+      "format": "Bundler Gemfile.lock",
+      "files": [
+        {
+          "path": "Gemfile.lock",
+          "sha256": "22d5bef0fd315be80730d9cadb65c2f5cf3bc5aaa68322f4d18a4d133b2128a4"
+        }
+      ],
+      "expected_packages": 152,
+      "min_findings": 0
+    },
+    {
+      "id": "gem-discourse",
+      "ecosystem": "gem",
+      "repository": "discourse/discourse",
+      "revision": "9c018c89469e445a1bf101d0ab77079b67a05089",
+      "format": "Bundler multi-platform Gemfile.lock",
+      "files": [
+        {
+          "path": "Gemfile.lock",
+          "sha256": "79f5a22e1a8e9168f997eef03c1527d9d7653b7e70e9e51f35fcee8087e3646c"
+        }
+      ],
+      "expected_packages": 293,
+      "min_findings": 0,
+      "features": [
+        "bundler-multi-platform"
+      ]
+    },
+    {
+      "id": "composer-bookstack",
+      "ecosystem": "composer",
+      "repository": "BookStackApp/BookStack",
+      "revision": "ecd56917e79a2832eaa7c35ab070de29769406c3",
+      "format": "composer.lock",
+      "files": [
+        {
+          "path": "composer.lock",
+          "sha256": "a0ba33c4da037d468070e7369ea4f0dd94644212efe1fb1981bb35e4399a7cc9"
+        }
+      ],
+      "expected_packages": 137,
+      "min_findings": 1
+    },
+    {
+      "id": "composer-pterodactyl",
+      "ecosystem": "composer",
+      "repository": "pterodactyl/panel",
+      "revision": "58c16e706d3eb98ce28963b6e12243b0e8fc6ddb",
+      "format": "composer.lock",
+      "files": [
+        {
+          "path": "composer.lock",
+          "sha256": "855c9db647b85c984e1fd59f1f40919b832eb080606d295cc960e95f9158e75d"
+        }
+      ],
+      "expected_packages": 120,
+      "min_findings": 1
+    },
+    {
+      "id": "maven-maven-core",
+      "ecosystem": "maven",
+      "repository": "apache/maven",
+      "revision": "4c87b05d9aedce574290d1acc98575ed5eb6cd39",
+      "format": "multi-module Maven reactor (root + module pom.xml files)",
+      "files": [
+        {
+          "path": "pom.xml",
+          "sha256": "269c02d679ebef1cb11204c42f734aab2b296f705589137236449d71fd711fdb"
+        },
+        {
+          "path": "maven-model/pom.xml",
+          "sha256": "7f111057d8808703320c13a68f928e4b5bee97eb2452d57868c9bf763704b975"
+        },
+        {
+          "path": "maven-core/pom.xml",
+          "sha256": "897f31d207355be9c809165ca561a5bfabc712bbd783d9428da0216abc2acbdd"
+        },
+        {
+          "path": "maven-artifact/pom.xml",
+          "sha256": "60eddadcb9d340c84ebbe65600fcea5881aaab2389a11577977c588aa453e7ec"
+        },
+        {
+          "path": "maven-settings/pom.xml",
+          "sha256": "0e6e9610ff96bbed2f69a8872f111381565e8536c6dfe2b36504bfba4c2a4d4a"
+        },
+        {
+          "path": "maven-plugin-api/pom.xml",
+          "sha256": "6d2c339f3eebf85e2c243e1fdc5169f2ebd62d15a903a17835a6c56c7f1d07eb"
+        }
+      ],
+      "expected_packages": 37,
+      "min_findings": 1,
+      "features": [
+        "maven-multi-module"
+      ]
+    },
+    {
+      "id": "maven-jsoup",
+      "ecosystem": "maven",
+      "repository": "jhy/jsoup",
+      "revision": "c5964172763e1495786ad584c368ac3346d0ca8c",
+      "format": "Maven pom.xml",
+      "files": [
+        {
+          "path": "pom.xml",
+          "sha256": "3331fe48f4f5f98cc8c30d73fa6b7bd2696a96839753b314dcfa304badfe7fb8"
+        }
+      ],
+      "expected_packages": 5,
+      "min_findings": 1
+    },
+    {
+      "id": "maven-jenkins",
+      "ecosystem": "maven",
+      "repository": "jenkinsci/jenkins",
+      "revision": "e6dabb2440d2e51156068c6ea129a0e31b49111e",
+      "format": "multi-module Maven pom.xml files",
+      "files": [
+        {
+          "path": "pom.xml",
+          "sha256": "5404cf1e1841afe3dcd0d2c240efc43f326f79b45e3af940e9c2254ef7afdfcb"
+        },
+        {
+          "path": "core/pom.xml",
+          "sha256": "b77b1ea1e6d51bbda62270c23aa9139dcd5a09644487be2e05c7466c8fec8ad0"
+        },
+        {
+          "path": "war/pom.xml",
+          "sha256": "79e80e7a20af7dddc039051712069949b96fda6467fccc37de659ac2c30ad6e8"
+        },
+        {
+          "path": "bom/pom.xml",
+          "sha256": "1a56b86e425b8857f08e13236d05261451f1f9191a50ee632c76feee9e4a9648"
+        }
+      ],
+      "expected_packages": 27,
+      "min_findings": 1
+    },
+    {
+      "id": "pub-gallery",
+      "ecosystem": "pub",
+      "repository": "flutter/gallery",
+      "revision": "d12640d4b08ee6e706fd8c64a83fba0620c9aa8d",
+      "format": "pubspec.lock",
+      "files": [
+        {
+          "path": "pubspec.lock",
+          "sha256": "ac0a435bb723efdc4edd99361bbea924203d52703ab68506753575f3440c825d"
+        }
+      ],
+      "expected_packages": 98,
+      "min_findings": 0
+    },
+    {
+      "id": "pub-flutter",
+      "ecosystem": "pub",
+      "repository": "flutter/flutter",
+      "revision": "7cdce6072827c4f15dc1eb0e4477b6e7d80e21ce",
+      "format": "pubspec.lock",
+      "files": [
+        {
+          "path": "pubspec.lock",
+          "sha256": "e4f756f5b4a9df8f81ea2e05d415555fb3ee8dc7472656a093b39ed02d82ab4c"
+        }
+      ],
+      "expected_packages": 172,
+      "min_findings": 0
+    },
+    {
+      "id": "pub-localsend",
+      "ecosystem": "pub",
+      "repository": "localsend/localsend",
+      "revision": "983eb5c28b8adce04e6995661709c5b43c19da9d",
+      "format": "pubspec.lock",
+      "files": [
+        {
+          "path": "pubspec.lock",
+          "sha256": "35c230378ecde9e9af9e1ba8064e95110b8a551f427a1cecbc439ff9cf3f648c"
+        }
+      ],
+      "expected_packages": 169,
+      "min_findings": 1
+    },
+    {
+      "id": "nuget-hangfire",
+      "ecosystem": "nuget",
+      "repository": "HangfireIO/Hangfire",
+      "revision": "01f457f5d4e69a8f96cd52d1ae69347375428303",
+      "format": "NuGet packages.lock.json with multiple target frameworks",
+      "files": [
+        {
+          "path": "src/Hangfire.Core/packages.lock.json",
+          "sha256": "fe859b5af75381e1a3ee0d315ecac16282659c70f88b73e9dd85ac05180c54ec"
+        }
+      ],
+      "expected_packages": 90,
+      "min_findings": 1,
+      "features": [
+        "nuget-multiple-target-frameworks"
+      ]
+    },
+    {
+      "id": "nuget-raweb",
+      "ecosystem": "nuget",
+      "repository": "kimmknight/raweb",
+      "revision": "82d30f15a51ea97308d15add854d4c33035181c6",
+      "format": "NuGet packages.lock.json",
+      "files": [
+        {
+          "path": "dotnet/RAWeb.Server/packages.lock.json",
+          "sha256": "7ff048673730eace7ae6479bba7f9d7b5aeae5144a5c86f9b563067694225849"
+        }
+      ],
+      "expected_packages": 14,
+      "min_findings": 0
+    },
+    {
+      "id": "nuget-trivy",
+      "ecosystem": "nuget",
+      "repository": "aquasecurity/trivy",
+      "revision": "f698ead619065499739c2ee71d6dd648e958ff37",
+      "format": "NuGet packages.lock.json",
+      "files": [
+        {
+          "path": "packages.lock.json",
+          "sha256": "e5109b7a9d57eddf8a99a8b370b60c562cff92907c088a90a4b0f731807b3718",
+          "source_path": "integration/testdata/fixtures/repo/nuget/packages.lock.json"
+        }
+      ],
+      "expected_packages": 2,
+      "min_findings": 1
+    }
+  ]
+}

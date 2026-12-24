@@ -176,9 +176,7 @@ func parseYarnClassicLock(content []byte) (Result, error) {
 				firstSelector = firstSelector[:comma]
 			}
 			firstSelector = strings.Trim(strings.TrimSpace(firstSelector), `"'`)
-			if at := strings.LastIndex(firstSelector, "@"); at > 0 {
-				curName = strings.TrimSpace(firstSelector[:at])
-			}
+			curName = yarnClassicPackageName(firstSelector)
 			continue
 		}
 		if !isIndented {
@@ -203,6 +201,24 @@ func parseYarnClassicLock(content []byte) (Result, error) {
 	}
 	result.Dependencies = sortYarnDeps(dedup)
 	return result, nil
+}
+
+// yarnClassicPackageName resolves the real package name from a Yarn v1
+// selector, including npm aliases (`alias@npm:actual@^1.0.0`). Alias stanzas
+// install the real package, so its PURL and advisories use the real name.
+func yarnClassicPackageName(selector string) string {
+	selector = strings.Trim(strings.TrimSpace(selector), `"'`)
+	if idx := strings.Index(selector, "@npm:"); idx > 0 {
+		rest := selector[idx+len("@npm:"):]
+		if at := strings.LastIndex(rest, "@"); at > 0 {
+			return strings.TrimSpace(rest[:at])
+		}
+		return ""
+	}
+	if at := strings.LastIndex(selector, "@"); at > 0 {
+		return strings.TrimSpace(selector[:at])
+	}
+	return ""
 }
 
 func unquoteYarnValue(raw string) string {

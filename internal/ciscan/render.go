@@ -414,6 +414,7 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 	var warnings []string
 	var pkgs []Package
 	var goModules []goModule
+	pomFiles := map[string][]byte{}
 	jsPreferredByDir := map[string]string{}
 	// yarn.lock and Cargo.lock record no dependency scope; keep them and their
 	// manifests so the lockfile graph can derive one after the walk.
@@ -497,6 +498,10 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 		if deps.IsGraphScopeInput(rel) {
 			graphFiles[rel] = raw
 		}
+		if strings.EqualFold(filepath.Base(rel), "pom.xml") {
+			pomFiles[rel] = raw
+			return nil
+		}
 		parsed, err := deps.Parse(rel, raw)
 		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("parse %s: %v", rel, err))
@@ -542,6 +547,47 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 	})
 	if err != nil {
 		return Report{}, err
+	}
+	if len(pomFiles) > 0 {
+		pomResults, pomErrs := deps.ResolvePOMFiles(pomFiles)
+		pomPaths := make([]string, 0, len(pomFiles))
+		for rel := range pomFiles {
+			pomPaths = append(pomPaths, rel)
+		}
+		sort.Strings(pomPaths)
+		for _, rel := range pomPaths {
+			if parseErr := pomErrs[rel]; parseErr != nil {
+				warnings = append(warnings, fmt.Sprintf("parse %s: %v", rel, parseErr))
+				report.Coverage.Failed = append(report.Coverage.Failed, CoverageFile{Path: rel, Kind: "manifest", Reason: parseErr.Error()})
+				continue
+			}
+			parsed := pomResults[rel]
+			manifests = append(manifests, rel)
+			warnings = append(warnings, parsed.Warnings...)
+			for _, dep := range parsed.Dependencies {
+				fullName := dep.Name
+				if dep.Namespace != "" {
+					fullName = dep.Namespace + "/" + dep.Name
+				}
+				var groups []string
+				if dep.Scope != "" {
+					groups = []string{dep.Scope}
+				}
+				ecosystem := dep.Ecosystem
+				if ecosystem == "" {
+					ecosystem = EcosystemFromPURL(dep.PURL)
+				}
+				pkgs = append(pkgs, Package{
+					Ecosystem:        NormalizeEcosystemName(ecosystem),
+					Name:             fullName,
+					Version:          dep.Version,
+					PURL:             dep.PURL,
+					SourcePath:       rel,
+					SourceType:       "manifest",
+					DependencyGroups: groups,
+				})
+			}
+		}
 	}
 	if opts.ScanVulns && len(goModules) > 0 {
 		lookup := opts.GoVersion

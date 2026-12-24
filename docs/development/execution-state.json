@@ -31,11 +31,11 @@
       "id": "T-03",
       "title": "Real-world parser corpus",
       "phase": 11,
-      "status": "pending",
+      "status": "completed",
       "needs": [
         "T-02"
       ],
-      "evidence": ""
+      "evidence": "scripts/verify-parser-corpus + scripts/parser-corpus.json (22 commit-pinned SHA-256 cases across 9 ecosystems, >=2 projects each, all ecosystems have vulnerable fixtures); weekly/workflow_dispatch/PR .github/workflows/parser-corpus.yml + just parser-corpus; fixed Yarn Classic @npm aliases (TestParseYarnClassicAliasResolvesRealPackage), NuGet lock `resolved` field + multi-framework (TestParseNuGetLockSupportsResolvedAndMultiFrameworks), Maven parent dependencyManagement/properties/multi-module resolution (TestResolvePOMFilesInheritsDependencyManagement, ciscan resolves POMs together); online corpus 22/22 pass (e.g. mastodon 263 findings, maven 7, nuget-hangfire 6, localsend 3, react-yarn 164); ./scripts/verify passed after fixing two pre-existing lint issues."
     },
     {
       "id": "T-04",

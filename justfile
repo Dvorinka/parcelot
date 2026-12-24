@@ -40,6 +40,11 @@ web-test:
 web-e2e:
 	cd apps/web && pnpm exec playwright test
 
+parser-corpus:
+	mkdir -p bin .cache/go-tmp
+	GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -o bin/parcelot ./cmd/hexu
+	python3 scripts/verify-parser-corpus
+
 test: backend-test web-test
 
 compose-up:

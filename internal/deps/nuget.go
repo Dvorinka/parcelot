@@ -18,6 +18,7 @@ func parseNuGetLockJSON(content []byte) (Result, error) {
 		Version      int `json:"version"`
 		Dependencies map[string]map[string]struct {
 			Type            string `json:"type"`
+			Resolved        string `json:"resolved"`
 			ResolvedVersion string `json:"resolvedVersion"`
 			ContentHash     string `json:"contentHash"`
 		} `json:"dependencies"`
@@ -43,7 +44,10 @@ func parseNuGetLockJSON(content []byte) (Result, error) {
 		sort.Strings(names)
 		for _, name := range names {
 			entry := lock.Dependencies[fw][name]
-			version := strings.TrimSpace(entry.ResolvedVersion)
+			version := strings.TrimSpace(entry.Resolved)
+			if version == "" {
+				version = strings.TrimSpace(entry.ResolvedVersion)
+			}
 			if name == "" || version == "" {
 				addWarning(&result.Warnings, "skipped packages.lock.json entry without a pinned resolved version")
 				continue
