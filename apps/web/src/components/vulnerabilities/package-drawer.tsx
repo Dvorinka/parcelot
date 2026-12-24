@@ -1156,13 +1156,13 @@ export function TriagePresets({
 	);
 }
 
-const SEVERITY_PILLS: { key: string; label: string; color: string }[] = [
-	{ key: "", label: "All", color: "var(--text-3)" },
-	{ key: "CRITICAL", label: "Critical", color: "var(--sev-critical)" },
-	{ key: "HIGH", label: "High", color: "var(--sev-high)" },
-	{ key: "MEDIUM", label: "Medium", color: "var(--sev-medium)" },
-	{ key: "LOW", label: "Low", color: "var(--sev-low)" },
-	{ key: "UNKNOWN", label: "Unknown", color: "var(--sev-unknown)" },
+const SEVERITY_PILLS: { key: string; label: string; tone?: 1 | 2 | 3 | 4 }[] = [
+	{ key: "", label: "All" },
+	{ key: "CRITICAL", label: "Critical", tone: 4 },
+	{ key: "HIGH", label: "High", tone: 3 },
+	{ key: "MEDIUM", label: "Medium", tone: 2 },
+	{ key: "LOW", label: "Low", tone: 1 },
+	{ key: "UNKNOWN", label: "Unknown", tone: 1 },
 ];
 
 export function SeverityPills({
@@ -1175,22 +1175,20 @@ export function SeverityPills({
 	onSelect: (key: string) => void;
 }) {
 	return (
-		<div className="tab-strip" role="group" aria-label="Filter by severity">
+		<div className="pn-key pn-single" role="group" aria-label="Filter by severity">
 			{SEVERITY_PILLS.map((pill) => {
 				const cnt = severityCount(pill.key);
+				const active = severityFilter === pill.key;
 				return (
 					<button
 						key={pill.key || "all"}
 						type="button"
-						className="tab-btn"
-						aria-pressed={severityFilter === pill.key}
-						onClick={() => onSelect(pill.key)}
+						aria-pressed={active}
+						onClick={() => onSelect(pill.key === severityFilter ? "" : pill.key)}
 					>
-						{pill.key !== "" && (
-							<span className="sev-dot" style={{ background: pill.color }} aria-hidden="true" />
-						)}
+						{pill.tone && <i className={`sw pn-t${pill.tone}`} aria-hidden="true" />}
 						<span>{pill.label}</span>
-						{cnt !== undefined && <span className="tab-count">{cnt.toLocaleString()}</span>}
+						{cnt !== undefined && <span className="pn-n">{cnt.toLocaleString()}</span>}
 					</button>
 				);
 			})}

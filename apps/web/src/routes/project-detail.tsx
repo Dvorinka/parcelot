@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ExternalLink, RefreshCw, ShieldCheck } from "lucide-react";
 import { api, APIError, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { compactVersion, fileSize, shortSHA } from "../lib/format";
+import { compactVersion, fileSize, scanTypeLabel, shortSHA, targetRef } from "../lib/format";
 import { useDebouncedValue } from "../lib/hooks";
 import { ecosystemLabel } from "../components/telemetry";
 import {
@@ -20,8 +20,6 @@ import {
 	PageLoading,
 	Pager,
 	Segmented,
-	Stat,
-	Stats,
 	StatusTag,
 	Table,
 	Tag,
@@ -31,6 +29,9 @@ import { DependencyDiffPanel } from "../components/dependency-diff";
 import { DependencyGraphPanel } from "../components/dependency-graph";
 import { ProjectScanPanel } from "../components/project-scan";
 import { ProjectAutomationPanel } from "../components/automation-panel";
+import { Knight } from "../components/brand";
+import { MiniMap, Tabs as ParcelTabs } from "../components/parcel";
+import type { PackageGroup } from "../components/board";
 
 type Projects = ResponseOf<"/projects", "get">;
 type PolicyEvaluations = ResponseOf<"/projects/{id}/policy/evaluations", "get">;
@@ -39,6 +40,8 @@ type SupplyChainSignal = SupplyChainResponse["signals"][number];
 type Inventory = ResponseOf<"/projects/{id}/inventory", "get">;
 type Dependency = Inventory["dependencies"][number];
 type Entry = Inventory["entries"][number];
+type PackagesResponse = ResponseOf<"/findings/packages", "get">;
+type ScansResponse = ResponseOf<"/scan-requests", "get">;
 type ProjectTab = "overview" | "dependencies" | "files" | "automation";
 
 const DEP_PAGE_OPTIONS = [25, 50, 100];
@@ -72,6 +75,22 @@ export function ProjectDetailPage() {
 	const projectsQuery = useQuery({
 		queryKey: ["projects"],
 		queryFn: () => api.get<Projects>("/projects"),
+	});
+	const packagesQuery = useQuery({
+		queryKey: ["project-packages", projectID],
+		queryFn: () =>
+			api.get<PackagesResponse>(
+				`/findings/packages?project_id=${encodeURIComponent(projectID)}&sort=impact&limit=200`,
+			),
+		enabled: projectID.length > 0,
+		refetchInterval: 30000,
+	});
+	const scansQuery = useQuery({
+		queryKey: ["project-scans", projectID],
+		queryFn: () =>
+			api.get<ScansResponse>(`/scan-requests?project_id=${encodeURIComponent(projectID)}&limit=5`),
+		enabled: projectID.length > 0,
+		refetchInterval: 30000,
 	});
 	const [depView, setDepView] = useState<"list" | "graph">("list");
 	const policyQuery = useQuery({
@@ -211,30 +230,44 @@ export function ProjectDetailPage() {
 		);
 	});
 	const na = <span className="muted">—</span>;
+	const projectGroups: PackageGroup[] = packagesQuery.data?.packages ?? [];
+	const pkgSummary = packagesQuery.data?.summary;
+	const latestScan =
+		(scansQuery.data?.scan_requests ?? []).find((x) => x.status === "succeeded") ??
+		scansQuery.data?.scan_requests?.[0];
+	const nextGroup = [...projectGroups].sort(
+		(a, b) =>
+			Number(b.kev_exploited) - Number(a.kev_exploited) || b.fixable_count - a.fixable_count,
+	)[0];
 	return (
 		<>
 			<PageHeader
 				crumbs={[{ to: "/projects", label: "Projects" }]}
-				title={project.repo_full_name}
-				meta={
+				title={(() => {
+					const sum = packagesQuery.data?.summary;
+					const pkgs = packagesQuery.data?.packages ?? [];
+					if (sum && sum.total > 0) {
+						return `${sum.total.toLocaleString()} advisories across ${pkgs.length.toLocaleString()} packages. ${(sum.fixable ?? 0).toLocaleString()} have a fixed version.`;
+					}
+					if (snapshot)
+						return `${project.repo_full_name}: ${(snapshot.lockfile_count + snapshot.manifest_count).toLocaleString()} dependency files read, no known advisories.`;
+					return project.repo_full_name;
+				})()}
+				desc={
 					<>
-						<StatusTag status={project.status} />
-						{project.archived && <Tag tone="warn">archived</Tag>}
-						<span>
-							{project.provider} · <code>{project.default_branch}</code> ·{" "}
-							{project.private ? "private" : "public"}
-						</span>
+						{project.repo_full_name} · {project.provider} · <code>{project.default_branch}</code>
+						{project.archived && " · archived"}
 					</>
 				}
 				actions={
 					<div className="projects-toolbar">
-						<Segmented<ProjectTab>
+						<ParcelTabs<ProjectTab>
 							label="Project workspace sections"
 							value={activeTab}
 							onChange={setActiveTab}
 							options={[
-								{ id: "overview", label: "Overview" },
-								{ id: "dependencies", label: "Dependencies", count: dependencyCounts?.total },
+								{ id: "overview", label: "Fixes" },
+								{ id: "dependencies", label: "Packages", count: dependencyCounts?.total },
 								{ id: "files", label: "Input files", count: entries.length },
 								{ id: "automation", label: "Automation" },
 							]}
@@ -246,28 +279,148 @@ export function ProjectDetailPage() {
 					</div>
 				}
 			/>
-			<Stats label="Inventory summary">
-				<Stat label="Tree entries" value={snapshot ? snapshot.entry_count : na} />
-				<Stat label="Manifests" value={snapshot ? snapshot.manifest_count : na} />
-				<Stat label="Lockfiles" value={snapshot ? snapshot.lockfile_count : na} />
-				<Stat
-					label="Blobs fetched"
-					value={ingestionCounts ? ingestionCounts.fetched : na}
-					hint={
-						ingestionCounts && faults > 0
-							? `${ingestionCounts.skipped} skipped · ${ingestionCounts.errors} errors`
-							: undefined
-					}
-					tone={faults > 0 ? "warn" : undefined}
-				/>
-				<Stat
-					label="Dependencies"
-					value={dependencyCounts ? dependencyCounts.total : na}
-					hint="normalized rows"
-				/>
-			</Stats>
 			{activeTab === "overview" && (
 				<>
+					<div className="pn-grid pn-split">
+						{projectGroups.length > 0 ? (
+							<Link
+								to={`/vulnerabilities?project=${encodeURIComponent(projectID)}`}
+								className="pn-parcel"
+								style={{ display: "flex", flexDirection: "column", gap: 12, padding: 12 }}
+							>
+								<div style={{ height: 300, position: "relative" }}>
+									<MiniMap groups={projectGroups} hot={nextGroup?.package_name} />
+								</div>
+								<div
+									style={{
+										padding: "0 8px 6px",
+										display: "flex",
+										justifyContent: "space-between",
+										gap: 12,
+										flexWrap: "wrap",
+									}}
+								>
+									<span>
+										<b style={{ fontSize: 18 }}>
+											{nextGroup ? nextGroup.package_name : "All packages"}
+										</b>
+										{nextGroup && (
+											<span className="pn-muted">
+												{" "}
+												clears {nextGroup.fixable_count} of {nextGroup.finding_count} advisories
+											</span>
+										)}
+									</span>
+									<span className="pn-link">
+										{pkgSummary?.total ?? projectGroups.length} advisories · open in Vulnerabilities
+									</span>
+								</div>
+							</Link>
+						) : (
+							<div
+								className="pn-parcel"
+								style={{ display: "grid", placeItems: "center", minHeight: 320 }}
+							>
+								<div style={{ textAlign: "center" }}>
+									<Knight size={140} calm />
+									<p className="pn-muted" style={{ marginTop: 8 }}>
+										{packagesQuery.isLoading
+											? "Loading this repository's map…"
+											: "No vulnerable packages found in this repository."}
+									</p>
+								</div>
+							</div>
+						)}
+						<section className="pn-parcel">
+							<h2>Latest scan</h2>
+							<dl className="pn-dl" style={{ marginTop: 8 }}>
+								<div>
+									<dt>Last scan</dt>
+									<dd>
+										{latestScan ? (
+											<>
+												{scanTypeLabel(latestScan.scan_type)} ·{" "}
+												<StatusTag status={latestScan.status} />
+											</>
+										) : (
+											"No scan recorded"
+										)}
+									</dd>
+								</div>
+								<div>
+									<dt>Commit or ref</dt>
+									<dd className="pn-mono">
+										{snapshot?.commit_sha
+											? shortSHA(snapshot.commit_sha, 8)
+											: latestScan
+												? targetRef(latestScan.target)
+												: project.default_branch}
+									</dd>
+								</div>
+								<div>
+									<dt>Vulnerable packages</dt>
+									<dd className="pn-num">{projectGroups.length.toLocaleString()}</dd>
+								</div>
+								<div>
+									<dt>Advisories</dt>
+									<dd className="pn-num">
+										{(pkgSummary?.total ?? 0).toLocaleString()}
+										<span className="pn-muted">
+											{" "}
+											· {(pkgSummary?.fixable ?? 0).toLocaleString()} fixable
+										</span>
+									</dd>
+								</div>
+								<div>
+									<dt>Critical / High</dt>
+									<dd className="pn-num">
+										{pkgSummary
+											? `${pkgSummary.critical.toLocaleString()} / ${pkgSummary.high.toLocaleString()}`
+											: na}
+									</dd>
+								</div>
+								<div>
+									<dt>Coverage</dt>
+									<dd>
+										{faults > 0
+											? `Partial · ${faults} file${faults === 1 ? "" : "s"} failed`
+											: snapshot
+												? "Full inventory read"
+												: latestScan?.status === "succeeded"
+													? "Read from the latest upload"
+													: "Not read yet"}
+									</dd>
+								</div>
+								<div>
+									<dt>Policy</dt>
+									<dd>
+										{policyQuery.data?.evaluations[0] ? (
+											<StatusTag
+												status={policyQuery.data.evaluations[0].verdict}
+												label={policyQuery.data.evaluations[0].verdict}
+											/>
+										) : (
+											"Not evaluated"
+										)}
+									</dd>
+								</div>
+							</dl>
+							<div className="pn-actions" style={{ marginTop: 14 }}>
+								{nextGroup && (
+									<ButtonLink
+										to={`/vulnerabilities?project=${encodeURIComponent(projectID)}&q=${encodeURIComponent(nextGroup.package_name)}`}
+										variant="primary"
+										size="sm"
+									>
+										Fix {nextGroup.package_name}
+									</ButtonLink>
+								)}
+								<ButtonLink to={`/updates?project=${encodeURIComponent(projectID)}`} size="sm">
+									Updates
+								</ButtonLink>
+							</div>
+						</section>
+					</div>
 					{(policyQuery.data?.evaluations ?? []).length > 0 &&
 						(() => {
 							const ev = policyQuery.data!.evaluations[0];

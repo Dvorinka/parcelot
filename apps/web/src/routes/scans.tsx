@@ -17,8 +17,6 @@ import {
 	PageHeader,
 	PageLoading,
 	Pager,
-	Stat,
-	Stats,
 	StatusTag,
 	Table,
 	Tag,
@@ -92,6 +90,7 @@ export function ScansPage() {
 	const debouncedSearch = useDebouncedValue(search.trim(), 220);
 	const [pageSize, setPageSize] = useState(25);
 	const [offset, setOffset] = useState(0);
+	const [selectedId, setSelectedId] = useState("");
 	const { data, isLoading } = useQuery({
 		queryKey: ["scans", filter, projectFilter, scanType, debouncedSearch, pageSize, offset],
 		queryFn: () => {
@@ -129,8 +128,16 @@ export function ScansPage() {
 	return (
 		<>
 			<PageHeader
-				title="Scans"
-				desc="Dependency, SBOM, secret, configuration, and container image scan history."
+				title={
+					totalAll === 0
+						? "No scans yet."
+						: `${totalAll.toLocaleString()} scans recorded${failedCount > 0 ? `, ${failedCount.toLocaleString()} failed.` : ", nothing failed."}`
+				}
+				desc={
+					active > 0
+						? `${active.toLocaleString()} running or queued, ${queuedCount.toLocaleString()} waiting for a worker. Pick a scan to see what it read and what it found.`
+						: "Dependency, SBOM, secret, configuration and container scans. Pick one to see what it read and what it found."
+				}
 				actions={
 					<ButtonLink to="/projects" variant="primary" size="sm">
 						Choose project
@@ -138,22 +145,11 @@ export function ScansPage() {
 				}
 			/>
 			<WorkerNotice />
-			<Stats label="Scan summary">
-				<Stat
-					label="Active"
-					value={active}
-					hint={`${queuedCount} queued`}
-					tone={active > 0 ? "live" : undefined}
-				/>
-				<Stat label="Succeeded" value={succeededCount} />
-				<Stat label="Failed" value={failedCount} tone={failedCount > 0 ? "err" : undefined} />
-				<Stat label="Cancelled" value={cancelledCount} />
-			</Stats>
 			<Card
-				title="Scan requests"
+				title="Scan history"
 				sub={
 					total === totalAll
-						? `${totalAll.toLocaleString()} total`
+						? `${totalAll.toLocaleString()} total · ${succeededCount.toLocaleString()} succeeded`
 						: `${total.toLocaleString()} matching of ${totalAll.toLocaleString()}`
 				}
 				actions={
@@ -276,70 +272,125 @@ export function ScansPage() {
 				{(totalAll > 0 || anyFilter) && scans.length === 0 && (
 					<EmptyState title="No scans match the active filter" />
 				)}
-				{scans.length > 0 && (
-					<Table<Scan>
-						rows={scans}
-						rowKey={(s) => s.id}
-						minWidth={0}
-						columns={[
-							{
-								key: "project",
-								label: "Project",
-								primary: true,
-								render: (s) => (
-									<>
-										<Link className="link" to={`/scans/${s.id}`}>
-											{names.get(s.project_id) ?? shortSHA(s.project_id, 8)}
-										</Link>
-										<div className="cell-sub mono">scan {shortSHA(s.id, 8)}</div>
-									</>
-								),
-							},
-							{
-								key: "type",
-								label: "Type",
-								nowrap: true,
-								render: (s) => <span>{scanTypeText(s.scan_type)}</span>,
-							},
-							{
-								key: "status",
-								label: "Status",
-								nowrap: true,
-								render: (s) => <StatusTag status={s.status} />,
-							},
-							{
-								key: "target",
-								label: "Target",
-								render: (s) => (
-									<code title={str(s.target.reference)}>
-										{containerTargetLabel(s.target) ?? targetRef(s.target)}
-									</code>
-								),
-							},
-							{
-								key: "engine",
-								label: "Engine",
-								render: (s) => (
-									<code>
-										{str(s.engine.name)} {str(s.engine.version)}
-									</code>
-								),
-							},
-							{
-								key: "pool",
-								label: "Pool",
-								nowrap: true,
-								render: (s) => <span className="muted mono">{s.worker_pool}</span>,
-							},
-							{
-								key: "updated",
-								label: "Updated",
-								nowrap: true,
-								render: (s) => <Time value={s.updated_at} />,
-							},
-						]}
-					/>
-				)}
+				{scans.length > 0 &&
+					(() => {
+						const first = scans[0];
+						if (!first) return null;
+						const selected = scans.find((x) => x.id === selectedId) ?? first;
+						const selectedProject =
+							names.get(selected.project_id) ?? shortSHA(selected.project_id, 8);
+						return (
+							<div className="pn-grid pn-split-rev">
+								<div className="pn-parcel pn-flush">
+									<div className="pn-list">
+										{scans.map((scan) => {
+											const projectName =
+												names.get(scan.project_id) ?? shortSHA(scan.project_id, 8);
+											const isSelected = scan.id === selected.id;
+											return (
+												<button
+													key={scan.id}
+													type="button"
+													className={`pn-row${isSelected ? " pn-hot" : " pn-hover"}`}
+													style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}
+													aria-pressed={isSelected}
+													onClick={() => setSelectedId(scan.id)}
+												>
+													<span style={{ minWidth: 0 }}>
+														<b>{projectName}</b>
+														<small>
+															{scanTypeText(scan.scan_type)} · <Time value={scan.updated_at} />
+														</small>
+													</span>
+													<span
+														className="pn-right"
+														style={{ display: "grid", gap: 4, justifyItems: "end" }}
+													>
+														<StatusTag status={scan.status} />
+														<span className="pn-mono" style={{ fontSize: 12 }}>
+															{shortSHA(scan.id, 6)}
+														</span>
+													</span>
+												</button>
+											);
+										})}
+									</div>
+								</div>
+								<section className="pn-parcel" aria-live="polite">
+									<div
+										style={{
+											display: "flex",
+											flexWrap: "wrap",
+											gap: 12,
+											justifyContent: "space-between",
+											alignItems: "flex-start",
+										}}
+									>
+										<div>
+											<h2 className="pn-mid">{selectedProject}</h2>
+											<p className="pn-muted">
+												{scanTypeText(selected.scan_type)} · <StatusTag status={selected.status} />
+											</p>
+										</div>
+										<ButtonLink to={`/scans/${selected.id}`} size="sm" variant="primary">
+											Open scan
+										</ButtonLink>
+									</div>
+									<div className="pn-story" style={{ marginTop: 20 }}>
+										<i />
+										<div>
+											<h3>Asked to {scanTypeText(selected.scan_type).toLowerCase()}</h3>
+											<p>
+												Target{" "}
+												<code>
+													{containerTargetLabel(selected.target) ?? targetRef(selected.target)}
+												</code>{" "}
+												on{" "}
+												<code>
+													{str(selected.engine.name, "engine")} {str(selected.engine.version, "")}
+												</code>
+												.
+											</p>
+										</div>
+										<i className={selected.status === "failed" ? "pn-f" : ""} />
+										<div>
+											<h3>
+												{selected.status === "succeeded"
+													? "Finished cleanly"
+													: selected.status === "failed"
+														? "Scan failed"
+														: selected.status === "cancelled"
+															? "Scan cancelled"
+															: selected.status === "running"
+																? "Scanning now"
+																: "Waiting for a worker"}
+											</h3>
+											<p>
+												Pool <code>{selected.worker_pool}</code>. Priority {selected.priority}, up
+												to {selected.max_attempts} attempt{selected.max_attempts === 1 ? "" : "s"}.
+											</p>
+										</div>
+										<i />
+										<div>
+											<h3>What it read and found</h3>
+											<p>
+												Open the scan to see packages read, anything that could not be parsed, and
+												the advisories matched. The full evidence stays with the scan.
+											</p>
+										</div>
+										<i />
+										<div>
+											<h3>Timing</h3>
+											<p>
+												Created <Time value={selected.created_at} />, updated{" "}
+												<Time value={selected.updated_at} />.
+											</p>
+										</div>
+									</div>
+								</section>
+							</div>
+						);
+					})()}{" "}
 			</Card>
 		</>
 	);

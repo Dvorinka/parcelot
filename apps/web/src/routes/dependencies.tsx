@@ -4,9 +4,9 @@ import { Link } from "react-router-dom";
 import { Boxes } from "lucide-react";
 import { api, type ResponseOf } from "../lib/api";
 import { compactVersion } from "../lib/format";
+import { BlastRadiusBar, ecosystemLabel } from "../components/telemetry";
 import { useDebouncedValue } from "../lib/hooks";
 import { Severity } from "../components/findings";
-import { BlastRadiusBar, EcosystemSpectrum, ecosystemLabel } from "../components/telemetry";
 import {
 	Button,
 	Card,
@@ -126,26 +126,52 @@ export function DependenciesPage() {
 	return (
 		<>
 			<PageHeader
-				title="Dependencies"
-				desc="Package usage and vulnerability blast radius across repositories."
-				meta={
-					summary && (
-						<span className="muted text-[13px] num">
-							{summary.total_packages.toLocaleString()} unique versions
-							{summary.vulnerable_packages > 0
-								? ` · ${summary.vulnerable_packages.toLocaleString()} vulnerable`
-								: ""}
-						</span>
-					)
+				title={
+					summary
+						? `${summary.total_packages.toLocaleString()} package versions in use${summary.vulnerable_packages > 0 ? `, ${summary.vulnerable_packages.toLocaleString()} vulnerable.` : ", none vulnerable."}`
+						: "Dependencies"
 				}
+				desc="Each block is an ecosystem, sized by the packages in it. Pick one to narrow the index. Rows carry the exact version, blast radius and known advisories."
 			/>
 
+			{ecoItems.length > 0 && (
+				<div className="pn-blocks" role="group" aria-label="Filter by ecosystem">
+					{[...ecoItems]
+						.sort((a, b) => b.count - a.count)
+						.map((eco, i) => {
+							const totalEco = ecoItems.reduce((n, e) => n + e.count, 0) || 1;
+							const active = ecosystem === eco.ecosystem;
+							const tone = eco.vulnerable > 0 ? 4 : i < 3 ? 3 : 1;
+							return (
+								<button
+									key={eco.ecosystem}
+									type="button"
+									className={`pn-block pn-t${tone}${active ? "" : ecosystem ? " pn-dim" : ""}`}
+									aria-pressed={active}
+									style={{ flex: `${Math.max(6, (eco.count / totalEco) * 100)} 1 0` }}
+									title={`${ecosystemLabel(eco.ecosystem)}: ${eco.count.toLocaleString()} packages${eco.vulnerable ? `, ${eco.vulnerable} vulnerable` : ""}`}
+									onClick={() => {
+										setOffset(0);
+										setEcosystem(active ? "" : eco.ecosystem);
+									}}
+								>
+									<b>{eco.count / totalEco > 0.05 ? ecosystemLabel(eco.ecosystem) : ""}</b>
+									<span className="pn-num">
+										{eco.count.toLocaleString()}
+										{eco.vulnerable > 0 ? ` · ${eco.vulnerable} vuln` : ""}
+									</span>
+								</button>
+							);
+						})}
+				</div>
+			)}
+
 			<Card
-				title="Package index"
+				title={ecosystem ? `${ecosystemLabel(ecosystem)} packages` : "Package index"}
 				sub={
 					ecosystem
-						? `${ecosystemLabel(ecosystem)} · ${total.toLocaleString()} packages`
-						: `${total.toLocaleString()} matching packages`
+						? `${total.toLocaleString()} matching · every package in this ecosystem appears below`
+						: `${total.toLocaleString()} matching packages across ${projectList.length || 0} repositories`
 				}
 				actions={
 					<Pager
@@ -302,18 +328,6 @@ export function DependenciesPage() {
 						)}
 					</div>
 				</div>
-
-				{ecoItems.length > 0 && (
-					<EcosystemSpectrum
-						items={ecoItems}
-						active={ecosystem || undefined}
-						unitLabel="packages"
-						onSelect={(eco) => {
-							setOffset(0);
-							setEcosystem(eco);
-						}}
-					/>
-				)}
 
 				{query.isError ? (
 					<EmptyState

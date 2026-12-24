@@ -15,8 +15,6 @@ import {
 	Notice,
 	PageHeader,
 	PageLoading,
-	Stat,
-	Stats,
 	Table,
 	Tag,
 	Time,
@@ -273,8 +271,6 @@ export function AgentsPage() {
 		["queued", "running", "approved"].includes(t.status),
 	).length;
 	const proposedCount = tasks.filter((t) => t.status === "proposed").length;
-	const prOpenedCount = tasks.filter((t) => t.status === "pr_opened").length;
-	const onlineWorkers = workers.filter((w) => w.status === "online").length;
 
 	const detailTask = detailQuery.data?.agent_task;
 	const detailRuns = detailQuery.data?.runs ?? [];
@@ -307,30 +303,118 @@ export function AgentsPage() {
 	return (
 		<>
 			<PageHeader
-				title="Remediation agents"
-				desc="Approval-gated remediation tasks and isolated agent workers."
+				title={
+					proposedCount > 0
+						? `${proposedCount} agent proposal${proposedCount === 1 ? "" : "s"} wait${proposedCount === 1 ? "s" : ""} for your decision.`
+						: activeCount > 0
+							? "An agent is working on a change."
+							: "No agent changes are waiting."
+				}
+				desc="Agents work on a sealed copy of the repository. They can propose a change. Only you can apply it."
 			/>
 
-			<Stats label="Agent summary">
-				<Stat label="Active" value={activeCount} tone={activeCount > 0 ? "live" : undefined} />
-				<Stat
-					label="Awaiting approval"
-					value={proposedCount}
-					tone={proposedCount > 0 ? "warn" : undefined}
-				/>
-				<Stat
-					label="PRs opened"
-					value={prOpenedCount}
-					tone={prOpenedCount > 0 ? "ok" : undefined}
-				/>
-				<Stat
-					label="Workers online"
-					value={`${onlineWorkers}/${workers.length}`}
-					tone={onlineWorkers > 0 ? "ok" : undefined}
-				/>
-			</Stats>
-
 			{feedback && <Notice tone={feedback.tone}>{feedback.message}</Notice>}
+
+			{tasks
+				.filter((t) => t.status === "proposed")
+				.map((t, i) => {
+					const change = t.proposal_payload?.changes[0];
+					const diffLines = (change?.diff || "").split("\n").filter(Boolean).slice(0, 10);
+					const repo = projectNames.get(t.project_id) ?? shortSHA(t.project_id, 8);
+					return (
+						<section key={t.id} className="pn-parcel">
+							<div
+								style={{
+									display: "flex",
+									flexWrap: "wrap",
+									gap: 14,
+									justifyContent: "space-between",
+									alignItems: "flex-start",
+								}}
+							>
+								<div style={{ flex: "1 1 300px" }}>
+									<h2 className="pn-mid">{t.title}</h2>
+									<p className="pn-muted" style={{ marginTop: 4 }}>
+										{repo} · {t.provider} · {t.proposal_payload?.changes.length ?? 0} file
+										{(t.proposal_payload?.changes.length ?? 0) === 1 ? "" : "s"} changed
+										{t.proposal_payload?.summary ? ` · ${t.proposal_payload.summary}` : ""}
+									</p>
+								</div>
+								<div className="pn-actions">
+									<Button
+										size="sm"
+										variant="ghost"
+										onClick={() => setInspectedTaskID(inspectedTaskID === t.id ? null : t.id)}
+									>
+										Inspect
+									</Button>
+									<Button disabled={rejectTask.isPending} onClick={() => rejectTask.mutate(t.id)}>
+										Reject
+									</Button>
+									<Button
+										variant={i === 0 ? "primary" : "default"}
+										className={i === 0 ? "btn-next" : ""}
+										disabled={approveTask.isPending || !t.proposal_digest}
+										onClick={() =>
+											approveTask.mutate({ id: t.id, proposalDigest: t.proposal_digest })
+										}
+									>
+										Approve apply
+									</Button>
+								</div>
+							</div>
+							<ol className="pn-steps" style={{ marginTop: 14 }}>
+								<li>
+									<b>Read</b>
+									<span>
+										Repository snapshot at <code>{shortSHA(t.commit_sha, 8)}</code>
+									</span>
+								</li>
+								<li>
+									<b>Plan</b>
+									<span>
+										{t.objective.slice(0, 90)}
+										{t.objective.length > 90 ? "…" : ""}
+									</span>
+								</li>
+								<li>
+									<b>Change</b>
+									<span>
+										{t.proposal_payload?.changes.length ?? 0} file
+										{(t.proposal_payload?.changes.length ?? 0) === 1 ? "" : "s"} in the proposal
+									</span>
+								</li>
+								<li>
+									<b>Seal</b>
+									<span className="pn-mono">digest {shortSHA(t.proposal_digest, 10)}</span>
+								</li>
+								<li className="pn-hot">
+									<b>Waiting for you</b>
+									<span>Approve opens a draft pull request. Reject discards it.</span>
+								</li>
+							</ol>
+							{diffLines.length > 0 && (
+								<div className="pn-diff">
+									<div className="pn-muted">{change?.path}</div>
+									{diffLines.map((line, idx) => (
+										<div
+											key={idx}
+											className={
+												line.startsWith("+")
+													? "pn-add"
+													: line.startsWith("-")
+														? "pn-del"
+														: undefined
+											}
+										>
+											{line}
+										</div>
+									))}
+								</div>
+							)}
+						</section>
+					);
+				})}
 
 			<div className="grid-2">
 				<Card

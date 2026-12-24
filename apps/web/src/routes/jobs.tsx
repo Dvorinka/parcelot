@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { APIError, api, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -16,8 +16,6 @@ import {
 	PageLoading,
 	Pager,
 	Segmented,
-	Stat,
-	Stats,
 	StatusTag,
 	Table,
 	Tag,
@@ -54,6 +52,7 @@ export function JobsPage() {
 	const debouncedJobSearch = useDebouncedValue(jobSearch.trim(), 220);
 	const [pageSize, setPageSize] = useState(25);
 	const [offset, setOffset] = useState(0);
+	const [selectedJobId, setSelectedJobId] = useState("");
 
 	const { data, isLoading } = useQuery({
 		queryKey: ["jobs", statusFilter, jobType, debouncedJobSearch, pageSize, offset],
@@ -136,8 +135,18 @@ export function JobsPage() {
 	return (
 		<>
 			<PageHeader
-				title="Jobs"
-				desc="Control-plane background queue and worker fleet status."
+				title={
+					failedCount > 0
+						? `${failedCount} job${failedCount === 1 ? "" : "s"} failed. The rest are fine.`
+						: activeJobs > 0
+							? `${activeJobs} job${activeJobs === 1 ? "" : "s"} running now.`
+							: "Everything is running."
+				}
+				desc={
+					failedCount > 0
+						? "Failed work is listed first below with its error. Retry it, or open the type filter to narrow the queue."
+						: `${queuedCount.toLocaleString()} queued, ${runningCount.toLocaleString()} running, ${succeededCount.toLocaleString()} finished. Jobs below are the latest ${jobs.length}.`
+				}
 				actions={
 					<Segmented<"queue" | "telemetry">
 						label="Jobs view sections"
@@ -150,12 +159,18 @@ export function JobsPage() {
 					/>
 				}
 			/>
-			<Stats label="Queue summary">
-				<Stat label="Queued" value={queuedCount} tone={queuedCount > 0 ? "live" : undefined} />
-				<Stat label="Running" value={runningCount} tone={runningCount > 0 ? "live" : undefined} />
-				<Stat label="Failed" value={failedCount} tone={failedCount > 0 ? "err" : undefined} />
-				<Stat label="Succeeded" value={succeededCount} />
-			</Stats>
+
+			{tab === "queue" && jobs.length > 0 && (
+				<JobLanes
+					jobs={jobs}
+					queued={queuedCount}
+					running={runningCount}
+					failed={failedCount}
+					succeeded={succeededCount}
+					selectedId={selectedJobId}
+					onSelect={setSelectedJobId}
+				/>
+			)}
 
 			{tab === "telemetry" && obs && (
 				<Card
@@ -670,5 +685,147 @@ export function JobsPage() {
 				</Card>
 			)}
 		</>
+	);
+}
+
+type JobLane = { name: string; jobs: Job[] };
+
+function laneFor(job: Job): string {
+	const t = job.type.toLowerCase();
+	if (t.includes("scan") || t.includes("inventory") || t.includes("parse")) return "Scan";
+	if (t.includes("update") || t.includes("renovate")) return "Update";
+	if (t.includes("agent")) return "Agent";
+	return "Control";
+}
+
+function JobLanes({
+	jobs,
+	queued,
+	running,
+	failed,
+	succeeded,
+	selectedId,
+	onSelect,
+}: {
+	jobs: Job[];
+	queued: number;
+	running: number;
+	failed: number;
+	succeeded: number;
+	selectedId: string;
+	onSelect: (id: string) => void;
+}) {
+	const windows = useMemo(() => {
+		const ends = jobs.map((j) =>
+			Date.parse(j.completed_at || j.updated_at || j.started_at || j.created_at),
+		);
+		const now = Math.max(Date.now(), ...ends.filter((n) => Number.isFinite(n)));
+		const start = now - 60 * 60 * 1000;
+		const lanes: JobLane[] = ["Control", "Scan", "Update", "Agent"].map((name) => ({
+			name,
+			jobs: jobs.filter((j) => laneFor(j) === name),
+		}));
+		return { start, now, lanes: lanes.filter((l) => l.jobs.length > 0) };
+	}, [jobs]);
+	const span = Math.max(1, windows.now - windows.start);
+	const selected =
+		jobs.find((j) => j.id === selectedId) ?? jobs.find((j) => j.status === "failed") ?? jobs[0];
+	if (!selected) return null;
+	return (
+		<div className="pn">
+			<section className="pn-parcel">
+				<div className="pn-lanes-wrap">
+					<div className="pn-axis" aria-hidden="true">
+						{["60 min ago", "45", "30", "15", "Now"].map((t) => (
+							<span key={t}>{t}</span>
+						))}
+					</div>
+					{windows.lanes.map((lane) => (
+						<div
+							className="pn-lane"
+							key={lane.name}
+							style={{ gridTemplateColumns: "82px minmax(560px, 1fr)" }}
+						>
+							<b>{lane.name}</b>
+							<div>
+								{lane.jobs.map((j) => {
+									const startMs = Date.parse(j.started_at || j.created_at);
+									const endMs = Date.parse(j.completed_at || j.updated_at);
+									const left = Math.max(0, Math.min(100, ((startMs - windows.start) / span) * 100));
+									const right = Math.max(
+										left + 3,
+										Math.min(100, ((endMs - windows.start) / span) * 100),
+									);
+									const isActive = j.status === "running" || j.status === "queued";
+									const cls = j.status === "failed" ? "pn-bad" : isActive ? "pn-run" : "";
+									return (
+										<button
+											key={j.id}
+											type="button"
+											className={cls}
+											aria-pressed={j.id === selected.id}
+											aria-label={`${j.type}: ${j.status}`}
+											title={`${j.type} · ${j.status}`}
+											style={{ left: `${left}%`, width: `${Math.min(right - left, 100 - left)}%` }}
+											onClick={() => onSelect(j.id)}
+										>
+											<span>{j.type.replaceAll("_", " ")}</span>
+										</button>
+									);
+								})}
+							</div>
+						</div>
+					))}
+				</div>
+			</section>
+			<div className="pn-grid pn-split">
+				<section
+					className={`pn-parcel${selected.status === "failed" ? " pn-coral" : ""}`}
+					aria-live="polite"
+				>
+					<h2 className="pn-mid">{selected.type.replaceAll("_", " ")}</h2>
+					<p
+						className={selected.status === "failed" ? "" : "pn-muted"}
+						style={{ margin: "6px 0 14px" }}
+					>
+						{selected.error
+							? selected.error
+							: `Status ${selected.status} · attempt ${selected.attempts} of ${selected.max_attempts} · updated ${new Date(selected.updated_at).toLocaleString()}`}
+					</p>
+					<div className="pn-actions">
+						<Button
+							size="sm"
+							variant={selected.status === "failed" ? "primary" : "default"}
+							onClick={() => {
+								navigator.clipboard?.writeText(selected.id).catch(() => {});
+							}}
+						>
+							Copy job ID
+						</Button>
+					</div>
+				</section>
+				<section className="pn-parcel">
+					<h2>Queue</h2>
+					<dl className="pn-dl" style={{ marginTop: 8 }}>
+						<div>
+							<dt>Queued</dt>
+							<dd className="pn-num">{queued.toLocaleString()}</dd>
+						</div>
+						<div>
+							<dt>Running</dt>
+							<dd className="pn-num">{running.toLocaleString()}</dd>
+						</div>
+						<div>
+							<dt>Failed</dt>
+							<dd className="pn-num">{failed.toLocaleString()}</dd>
+						</div>
+						<div>
+							<dt>Finished</dt>
+							<dd className="pn-num">{succeeded.toLocaleString()}</dd>
+						</div>
+					</dl>
+				</section>
+			</div>
+		</div>
 	);
 }

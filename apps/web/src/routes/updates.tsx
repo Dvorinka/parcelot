@@ -6,6 +6,7 @@ import { api, APIError, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { shortSHA } from "../lib/format";
 import { PortfolioAutomationCard } from "../components/automation-panel";
+import { Tabs as ParcelTabs } from "../components/parcel";
 import {
 	Button,
 	ButtonLink,
@@ -16,9 +17,6 @@ import {
 	Notice,
 	PageHeader,
 	PageLoading,
-	Segmented,
-	Stat,
-	Stats,
 	StatusTag,
 	Table,
 	Tag,
@@ -460,7 +458,6 @@ export function UpdatesPage() {
 	const credentialGrants = grantsQuery.data?.credential_grants ?? [];
 	const proposedCount = requests.filter((r) => r.status === "proposed").length;
 	const prOpenedCount = requests.filter((r) => r.status === "pr_opened").length;
-	const onlineWorkersCount = workers.filter((w) => w.status === "online").length;
 	const savedSchedule = scheduleQuery.data?.update_schedule ?? null;
 	const shownInterval = scheduleIntervalChoice ?? savedSchedule?.interval_seconds ?? 86400;
 	const shownGrouping: GroupingPolicy =
@@ -476,10 +473,18 @@ export function UpdatesPage() {
 	return (
 		<>
 			<PageHeader
-				title="Updates"
-				desc="Automated security pull requests, update plans, and schedules."
+				title={
+					proposedCount > 0
+						? `${proposedCount} update${proposedCount === 1 ? "" : "s"} wait${proposedCount === 1 ? "s" : ""} for you.`
+						: "Nothing is waiting for you."
+				}
+				desc={
+					proposedCount > 0
+						? "Read the change, then approve it. Nothing is written to a repository until you say so."
+						: `${prOpenedCount.toLocaleString()} pull request${prOpenedCount === 1 ? "" : "s"} opened from Parcelot updates. Plan a fix from any vulnerability to add work here.`
+				}
 				actions={
-					<Segmented<"requests" | "planning" | "workers">
+					<ParcelTabs<"requests" | "planning" | "workers">
 						label="Updates workspace tabs"
 						value={activeTab}
 						onChange={setActiveTab}
@@ -494,25 +499,110 @@ export function UpdatesPage() {
 
 			{actionFeedback && <Notice tone={actionFeedback.tone}>{actionFeedback.message}</Notice>}
 
-			<Stats label="Update orchestration summary">
-				<Stat label="Update requests" value={requests.length} />
-				<Stat
-					label="Awaiting approval"
-					value={proposedCount}
-					tone={proposedCount > 0 ? "warn" : undefined}
-				/>
-				<Stat
-					label="PRs opened"
-					value={prOpenedCount}
-					tone={prOpenedCount > 0 ? "ok" : undefined}
-				/>
-				<Stat
-					label="Online workers"
-					value={onlineWorkersCount}
-					tone={onlineWorkersCount > 0 ? "ok" : undefined}
-					hint={`${workers.length} registered`}
-				/>
-			</Stats>
+			{activeTab === "requests" && proposedCount > 0 && (
+				<div className="pn">
+					{requests
+						.filter((r) => r.status === "proposed")
+						.map((r, i) => {
+							const candidates = r.plan_payload?.candidates ?? [];
+							const diffLines = (r.plan_diff || "").split("\n").filter(Boolean).slice(0, 8);
+							const repo = projectNames.get(r.project_id) ?? shortSHA(r.project_id, 8);
+							return (
+								<section key={r.id} className="pn-parcel">
+									<div
+										style={{
+											display: "flex",
+											flexWrap: "wrap",
+											gap: 14,
+											justifyContent: "space-between",
+											alignItems: "flex-start",
+										}}
+									>
+										<div style={{ flex: "1 1 300px" }}>
+											<h2 className="pn-mid">
+												{candidates.length === 1
+													? `${candidates[0]?.package_name} ${candidates[0]?.from_version} to ${candidates[0]?.to_version}`
+													: `${candidates.length || "A"} update${candidates.length === 1 ? "" : "s"} ready`}
+											</h2>
+											<p className="pn-muted" style={{ marginTop: 4 }}>
+												{repo} ·{" "}
+												{r.engine_name === "lockfile-regen" ? "MIT lockfile-regen" : "Renovate"} ·
+												commit <code>{shortSHA(r.commit_sha, 8)}</code>
+												{candidates.length > 1
+													? ` · ${candidates
+															.slice(0, 4)
+															.map((c) => c.package_name)
+															.join(
+																", ",
+															)}${candidates.length > 4 ? ` +${candidates.length - 4}` : ""}`
+													: ""}
+											</p>
+										</div>
+										<div className="pn-actions">
+											<Button
+												disabled={rejectRequest.isPending || approveRequest.isPending}
+												onClick={() => rejectRequest.mutate(r.id)}
+											>
+												Reject
+											</Button>
+											<Button
+												variant={i === 0 ? "primary" : "default"}
+												className={i === 0 ? "btn-next" : ""}
+												disabled={approveRequest.isPending || !r.plan_digest}
+												onClick={() =>
+													approveRequest.mutate({ id: r.id, planDigest: r.plan_digest })
+												}
+											>
+												Approve apply
+											</Button>
+											<Button
+												size="sm"
+												variant="ghost"
+												onClick={() =>
+													setInspectedRequestID(inspectedRequestID === r.id ? null : r.id)
+												}
+											>
+												Runs
+											</Button>
+										</div>
+									</div>
+									{diffLines.length > 0 ? (
+										<div className="pn-diff">
+											{diffLines.map((line, idx) => (
+												<div
+													key={idx}
+													className={
+														line.startsWith("+")
+															? "pn-add"
+															: line.startsWith("-")
+																? "pn-del"
+																: undefined
+													}
+												>
+													{line}
+												</div>
+											))}
+										</div>
+									) : candidates.length > 0 ? (
+										<div className="pn-diff">
+											{candidates.slice(0, 5).map((c, idx) => (
+												<div key={idx}>
+													<div>{c.package_name}</div>
+													<div className="pn-del">
+														- {c.package_name} {c.from_version}
+													</div>
+													<div className="pn-add">
+														+ {c.package_name} {c.to_version}
+													</div>
+												</div>
+											))}
+										</div>
+									) : null}
+								</section>
+							);
+						})}
+				</div>
+			)}
 
 			{activeTab === "requests" && <PortfolioAutomationCard />}
 

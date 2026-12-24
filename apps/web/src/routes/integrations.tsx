@@ -261,14 +261,15 @@ export function IntegrationsPage() {
 			? sortedConnections
 			: sortedConnections.filter((c) => c.status !== "disconnected");
 	const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:18080";
-	const connectCmd = `hexu connect --url ${origin}`;
-	const standaloneCmd = "hexu ci scan . --fail-on high --sarif hexu.sarif --sbom hexu.cdx.json";
-	const ghaSnippet = `- uses: Dvorinka/hexu@main\n  with:\n    upload: "true"\n    url: \${{ vars.HEXU_URL }}\n    token: \${{ secrets.HEXU_TOKEN }}\n    fail-on: "high"`;
+	const connectCmd = `parcelot connect --url ${origin}`;
+	const standaloneCmd =
+		"parcelot ci scan . --fail-on high --sarif parcelot.sarif --sbom parcelot.cdx.json";
+	const ghaSnippet = `- uses: Dvorinka/parcelot@main\n  with:\n    upload: "true"\n    url: \${{ vars.HEXU_URL }}\n    token: \${{ secrets.HEXU_TOKEN }}\n    fail-on: "high"`;
 	const cliCard = (
 		<Card title="CI/CD & CLI Quick-Connect" sub="Serverless or connected">
 			<div className="pad stack-sm">
 				<p className="note">
-					Run <code>hexu ci scan</code> standalone in any pipeline with zero infrastructure, or
+					Run <code>parcelot ci scan</code> standalone in any pipeline with zero infrastructure, or
 					connect the CLI via browser device auth to stream CI results, SARIF/SBOM evidence, and
 					OpenVEX policy gates into this dashboard.
 				</p>
@@ -364,7 +365,7 @@ export function IntegrationsPage() {
 											<div className="cell-sub">
 												Opens security PRs, verified commits, and issues under{" "}
 												<code className="mono">@{a.slug}[bot]</code> and accepts{" "}
-												<code className="mono">@hexu</code> PR comment commands when{" "}
+												<code className="mono">@parcelot</code> PR comment commands when{" "}
 												<code className="mono">pull_request</code>,{" "}
 												<code className="mono">issues</code>, and{" "}
 												<code className="mono">issue_comment</code> events are enabled.
@@ -627,7 +628,7 @@ export function IntegrationsPage() {
 										{missingEvents.length > 0 && (
 											<div className="cell-sub wrap">
 												Webhook events <code className="mono">{missingEvents.join(", ")}</code> are
-												not subscribed yet for instant <code className="mono">@hexu</code> PR
+												not subscribed yet for instant <code className="mono">@parcelot</code> PR
 												commands (15m background sync remains active)
 												{permsURL ? (
 													<>
@@ -699,8 +700,8 @@ export function IntegrationsPage() {
 	return (
 		<>
 			<PageHeader
-				title="Integrations"
-				desc="GitHub, GitLab, Gitea, Forgejo, Bitbucket, Azure DevOps, generic Git, OCI registries, and CI/CD connections."
+				title="Connect what you run."
+				desc="GitHub, GitLab, Gitea, Forgejo, Bitbucket, Azure DevOps, generic Git, OCI registries and CI/CD. Connections stay on your server; keys never reach the browser."
 			/>
 			{connectedParam && (
 				<Notice tone="ok">

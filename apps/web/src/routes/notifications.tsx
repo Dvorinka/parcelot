@@ -11,8 +11,6 @@ import {
 	Notice,
 	PageHeader,
 	PageLoading,
-	Stat,
-	Stats,
 	StatusTag,
 	Table,
 	Time,
@@ -228,19 +226,13 @@ export function NotificationsPage() {
 	return (
 		<>
 			<PageHeader
-				title="Notifications"
-				desc="Signed JSON, Slack, email, PagerDuty, Discord, Teams, Linear, and Jira alert destinations and delivery rules."
+				title={
+					destinationRows.length === 0
+						? "Who should hear about what?"
+						: `${destinationRows.length} destination${destinationRows.length === 1 ? "" : "s"}, ${ruleRows.length} rule${ruleRows.length === 1 ? "" : "s"}${failedDeliveries > 0 ? `, ${failedDeliveries} failed deliver${failedDeliveries === 1 ? "y" : "ies"}.` : ", every delivery healthy."}`
+				}
+				desc="Each rule is one sentence. Signed JSON, Slack, email, PagerDuty, Discord, Teams, Linear and Jira stay on your server until a rule matches."
 			/>
-			<Stats label="Notification summary">
-				<Stat label="Destinations" value={destinationRows.length} />
-				<Stat label="Rules" value={ruleRows.length} />
-				<Stat label="Recent deliveries" value={deliveryRows.length} />
-				<Stat
-					label="Failed deliveries"
-					value={failedDeliveries}
-					tone={failedDeliveries > 0 ? "err" : undefined}
-				/>
-			</Stats>
 			{issuedSecret && (
 				<Notice tone="warn">
 					<div className="stack-sm">
@@ -414,7 +406,7 @@ export function NotificationsPage() {
 								<Input
 									value={smtpFrom}
 									onChange={(e) => setSmtpFrom(e.target.value)}
-									placeholder="hexu@example.com"
+									placeholder="parcelot@example.com"
 									aria-label="From email"
 									type="email"
 									spellCheck={false}
