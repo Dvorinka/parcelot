@@ -661,8 +661,20 @@ export function ProjectDetailPage() {
 					/>
 					<div className="grid-2">
 						<Card
-							title="Latest inventory snapshot"
-							sub={snapshot ? "Observed repository tree" : "Not ingested yet"}
+							title={
+								snapshot
+									? "Latest inventory snapshot"
+									: entries.length > 0
+										? "Scan input files"
+										: "Latest inventory snapshot"
+							}
+							sub={
+								snapshot
+									? "Observed repository tree"
+									: entries.length > 0
+										? "Derived from the latest CI upload"
+										: "Not ingested yet"
+							}
 						>
 							{snapshot ? (
 								<div className="pad">
@@ -693,8 +705,16 @@ export function ProjectDetailPage() {
 								</div>
 							) : (
 								<EmptyState
-									title="No inventory snapshot yet"
-									hint="Parcelot creates one after repository synchronization. Inventory reads repository metadata only; no package-manager or repository code runs in the API."
+									title={
+										entries.length > 0
+											? "Shown from the latest CI upload"
+											: "No inventory snapshot yet"
+									}
+									hint={
+										entries.length > 0
+											? "This project has no repository snapshot. Files and packages below come from its latest default-branch CI scan. Connect a provider to get the full repository tree."
+											: "Parcelot creates one after repository synchronization. Inventory reads repository metadata only; no package-manager or repository code runs in the API."
+									}
 									action={<ButtonLink to="/integrations">Open integrations</ButtonLink>}
 								/>
 							)}
@@ -762,7 +782,7 @@ export function ProjectDetailPage() {
 						/>
 					}
 				>
-					{!inventoryError && (snapshot || depFiltersActive) && (
+					{!inventoryError && (snapshot || dependencies.length > 0 || depFiltersActive) && (
 						<div className="card-toolbar">
 							<div className="toolbar-row">
 								<Input
@@ -978,7 +998,7 @@ export function ProjectDetailPage() {
 							}
 						/>
 					)}
-					{!inventoryError && !snapshot && (
+					{!inventoryError && !snapshot && dependencies.length === 0 && (
 						<EmptyState
 							title="Dependency parsing pending"
 							hint="Rows appear after inventory, blob ingestion and parsing complete."
@@ -1114,7 +1134,7 @@ export function ProjectDetailPage() {
 							hint="Clear the filter input to view all discovered files."
 						/>
 					)}
-					{!inventoryError && entries.length === 0 && snapshot && (
+					{!inventoryError && entries.length === 0 && (
 						<EmptyState
 							title="No scan input files detected"
 							hint="The latest tree snapshot is real, but contains no known dependency or supported configuration inputs. Unsupported files are not invented."

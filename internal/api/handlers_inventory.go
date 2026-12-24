@@ -64,6 +64,15 @@ func (s *Server) projectInventory(c *gin.Context) {
 	}
 	snapshot, err := s.Store.LatestRepositorySnapshot(c.Request.Context(), user.OrgID, projectID)
 	if errors.Is(err, store.ErrNotFound) {
+		fallback, fbErr := s.Store.ScanInventoryFallback(c.Request.Context(), user.OrgID, projectID)
+		if fbErr == nil {
+			s.respondScanInventoryFallback(c, user.OrgID, projectID, fallback, depFilter)
+			return
+		}
+		if !errors.Is(fbErr, store.ErrNotFound) {
+			s.internalError(c, fbErr)
+			return
+		}
 		c.JSON(http.StatusOK, gin.H{
 			"project_id": projectID,
 			"snapshot":   nil,
@@ -413,4 +422,92 @@ func (s *Server) performProjectInventoryForce(ctx context.Context, orgID, projec
 		return fmt.Errorf("enqueue push scan evaluation: %w", err)
 	}
 	return nil
+}
+
+// respondScanInventoryFallback serves a read-only inventory derived from a CI
+// upload for projects without a repository snapshot.
+func (s *Server) respondScanInventoryFallback(c *gin.Context, orgID, projectID uuid.UUID, fb store.ScanInventoryFallback, filter store.SnapshotDependenciesFilter) {
+	entries := fb.Entries
+	ingestions := fb.Ingestions
+	manifests, lockfiles := 0, 0
+	for _, e := range entries {
+		if e.FileKind == "lockfile" {
+			lockfiles++
+		} else {
+			manifests++
+		}
+	}
+	counts := map[string]int{
+		"total": 0, "direct": 0, "transitive": 0, "unknown": 0,
+		"npm": 0, "golang": 0, "pypi": 0, "cargo": 0,
+		"maven": 0, "gem": 0, "composer": 0,
+	}
+	fileCounts := map[uuid.UUID]int{}
+	fileIDByIngestion := map[uuid.UUID]uuid.UUID{}
+	for _, ing := range ingestions {
+		fileIDByIngestion[ing.ID] = ing.FileEntryID
+	}
+	filtered := make([]store.DependencyOccurrence, 0, len(fb.Dependencies))
+	query := strings.ToLower(filter.Query)
+	ecosystem := strings.ToLower(strings.TrimSpace(filter.Ecosystem))
+	for _, d := range fb.Dependencies {
+		counts["total"]++
+		counts[d.Package.Ecosystem]++
+		counts["unknown"]++
+		fileCounts[d.ManifestIngestionID]++
+		if ecosystem != "" && strings.ToLower(d.Package.Ecosystem) != ecosystem {
+			continue
+		}
+		if filter.Relationship != "" && d.Relationship != filter.Relationship {
+			continue
+		}
+		if filter.FileEntryID != nil && d.FileEntryID != *filter.FileEntryID {
+			continue
+		}
+		if query != "" {
+			hay := strings.ToLower(d.Package.Name + " " + d.Package.Namespace + " " + d.Package.PURL + " " + d.Package.Version + " " + d.ResolvedVersion)
+			if !strings.Contains(hay, query) {
+				continue
+			}
+		}
+		filtered = append(filtered, d)
+	}
+	total := len(filtered)
+	start := filter.Offset
+	if start > total {
+		start = total
+	}
+	end := start + filter.Limit
+	if end > total {
+		end = total
+	}
+	page := filtered[start:end]
+	if page == nil {
+		page = []store.DependencyOccurrence{}
+	}
+	fbCounts := map[string]int{}
+	for id, n := range fileCounts {
+		fbCounts[id.String()] = n
+	}
+	parsedFiles := len(entries)
+	c.JSON(http.StatusOK, gin.H{
+		"project_id": projectID,
+		"snapshot":   nil,
+		"source":     "ci_scan",
+		"counts": map[string]int{
+			"entries":   len(entries),
+			"manifests": manifests,
+			"lockfiles": lockfiles,
+		},
+		"entries":    entries,
+		"ingestions": ingestions,
+		"ingestion_counts": gin.H{
+			"total": len(entries), "pending": 0, "fetched": parsedFiles, "skipped": 0, "errors": 0,
+			"parse_queued": 0, "parse_deferred": 0, "parse_parsed": parsedFiles, "parse_unsupported": 0, "parse_errors": 0,
+		},
+		"dependencies":           page,
+		"dependency_counts":      counts,
+		"dependency_file_counts": fbCounts,
+		"dependency_page":        gin.H{"limit": filter.Limit, "offset": filter.Offset, "total": total},
+	})
 }
