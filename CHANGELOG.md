@@ -9,11 +9,17 @@
   miss) and same-upgrade PR/merge evidence from other tracked repositories,
   with unknown values shown explicitly. The repository board inspector and
   Updates inbox candidate list display these facts without an invented score.
+- Confidence-facts follow-up: release-age lookups now cover Pub (`pub.dev`
+  `versions[].published`) and Maven Central (Search Maven timestamps) alongside
+  the other registries, with fake-transport tests and live endpoint checks.
+  Playwright `confidence-facts.spec.ts` verifies ConfidenceFacts on the board
+  inspector and Updates inbox at 1440/390 in ink/paper, including explicit
+  unknown-release and no-merged/PR-opened wording.
 - Incremental monorepo scans: `parcelot ci scan --incremental prior.json`
   records per-file SHA-256 digests in reports and reuses prior packages and
   parser warnings for unchanged dependency files/workspaces, rescans changed
   workspaces, and proves identical normalized results to a full scan on the
-  pinned real-world corpus before and after a lockfile change.
+  pinned real-world corpus before and after a lockfile change. Parser-corpus CI workflow run 51646525007 is green on d26e524 and the integrated T-26 commits.
 - Where it runs: Docker Compose and Kubernetes configuration files are parsed
   during inventory into deployments and environments (production, staging,
   development, unknown) and linked to resolved registry image digests by

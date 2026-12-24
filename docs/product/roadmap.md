@@ -212,6 +212,54 @@ Start only when phases 11-14 are complete.
 
 ---
 
+## Phase 16 - Parity follow-ups (v2.1.0)
+
+Close the parity gaps found while finishing phases 11-15.
+
+### T-30 Production queue context
+Extend T-25 from registry digests into the vulnerability queue: propagate the
+linked deployment environment onto findings so "is this in production?" can
+sort and filter the queue itself.
+- Project deployment environments onto `/findings`, `/findings/packages` and
+  `/findings/advisories` (or the relevant finding rows), add an environment
+  filter and production-first sort in the API, OpenAPI and generated client.
+- Add FilterBar/UI controls and seeded Playwright coverage at 1440/390
+  ink/paper.
+- **Done when:** a finding linked to a production deployment is identifiable,
+  filters by environment, and sorts ahead of unknown/development findings in
+  API and UI evidence.
+
+### T-31 Confidence facts follow-ups
+Close the T-27 follow-ups: Pub release age from the pub.dev package API,
+Maven release age when a stable safe API is feasible (otherwise document the
+gap honestly), and browser visual/e2e checks for ConfidenceFacts.
+- Fetch Pub release timestamps from `https://pub.dev/api/packages/<name>`
+  (`versions[].published`) with fake-transport tests; evaluate Maven Central's
+  public timestamp API and document any unsupported registry explicitly.
+- Browser-test ConfidenceFacts on the board inspector and Updates inbox
+  candidate list at 1440/390 in ink/paper, including unknown release/version
+  and no-merged wording.
+- **Done when:** Pub and Maven coverage or honest documentation are recorded,
+  browser checks pass at all four theme/width combinations, and T-27
+  ledger/CHANGELOG evidence is updated.
+
+### T-32 Fixture draft-PR proof for lockfile regeneration
+T-20's worker tests mock the command runner rather than exercising the full
+lockfile-regen path against a fixture repository.
+- Add an isolated fixture git repository plus test forge HTTP server that runs
+  the real lockfile-regen prepare/PR path for Bundler, Composer, NuGet and Pub,
+  asserting exact argv/env, branch/PR creation and that failures open no PR.
+- **Done when:** the fixture test drives the real `runLockfileRegen` path end
+  to end and passes in CI.
+
+### T-33 Parser corpus and incremental verification
+Verify the real-world parser corpus and T-26 incremental monorepo proof on the
+integrated branch.
+- **Done when:** the parser-corpus workflow is green on the final branch commit
+  and the run is recorded in the ledger.
+
+---
+
 ## Needs the owner
 
 ### R-01 Rename the technical identifiers

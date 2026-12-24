@@ -268,7 +268,7 @@
       "needs": [
         "T-20"
       ],
-      "evidence": "Added internal/ciscan incremental rescans: reports record additive file_digests and file_warnings; `hexu ci scan --incremental prior.json` reuses prior parsed packages and warnings for unchanged dependency files, rescans changed/new/deleted files and workspaces, reuses Maven POM output only when the complete POM set is unchanged, and reruns graph scopes, authoritative filtering, OSV, VEX, baseline and gate over the merged set. Unusable prior reports or --only-new fall back to a full scan and explain why. scripts/verify-parser-corpus now builds a monorepo from all 22 pinned corpus cases: unchanged incremental rescan reused 30 files/workspaces with 0 rescanned and matched the full report; after changing nuget-trivy packages.lock.json, 29 files and workspaces were reused, 1 workspace rescanned, and the report matched a full scan of the changed tree (identical_to_full=true). go test ./internal/ciscan ./cmd/hexu passed including unchanged/changed/overlap counts/empty manifest/Maven POM/fallback/offline/new/deleted tests; python3 scripts/verify-parser-corpus --offline passed 22/22 cases plus incremental proof."
+      "evidence": "Added internal/ciscan incremental rescans: reports record additive file_digests and file_warnings; `hexu ci scan --incremental prior.json` reuses prior parsed packages and warnings for unchanged dependency files, rescans changed/new/deleted files and workspaces, reuses Maven POM output only when the complete POM set is unchanged, and reruns graph scopes, authoritative filtering, OSV, VEX, baseline and gate over the merged set. Unusable prior reports or --only-new fall back to a full scan and explain why. scripts/verify-parser-corpus now builds a monorepo from all 22 pinned corpus cases: unchanged incremental rescan reused 30 files/workspaces with 0 rescanned and matched the full report; after changing nuget-trivy packages.lock.json, 29 files and workspaces were reused, 1 workspace rescanned, and the report matched a full scan of the changed tree (identical_to_full=true). go test ./internal/ciscan ./cmd/hexu passed including unchanged/changed/overlap counts/empty manifest/Maven POM/fallback/offline/new/deleted tests; python3 scripts/verify-parser-corpus --offline passed 22/22 cases plus incremental proof. GitHub Actions parser-corpus workflow is green on d26e524 (run 51646525007) and on e9d9b22/dfdc9f1/b40a237, including the incremental monorepo proof."
     },
     {
       "id": "T-27",
@@ -278,7 +278,7 @@
       "needs": [
         "T-20"
       ],
-      "evidence": "Added internal/upgradeconfidence semver distance (major/minor/patch/none/downgrade/unknown with numeric distance, pre-1.0 minor-as-major) and bounded credential-free public registry release timestamps for npm/pnpm/yarn/bun, PyPI/uv/Poetry/PDM, Go proxy (case-encoded module paths), Cargo, RubyGems/Bundler, Composer/Packagist (slash-preserving), NuGet, Pub/Dart and Maven Central, with fake-transport unit tests covering paths/queries, response cap, unsupported ecosystems and misses. Migration 0059 adds package_release_meta cache; GET /api/v1/upgrade-confidence returns semver_distance, cached release_age (one bounded HTTPS fetch on miss) and other_repositories evidence from visible update_requests pr_opened (target_patches or Renovate plan candidates) and merged github_automation_items pull_request records, excluding the current project and labeling PR open as not merged (facts only, no invented score). OpenAPI + generated TS client updated; shared ConfidenceFacts component appears in the board inspector and Updates inbox candidate list with explicit unknown version/release and no-merged wording. Tests: go test ./internal/upgradeconfidence ./internal/store; targeted dbtest TestUpgradeConfidenceFacts*/TestReleaseInfoCacheRoundTrip/TestFindOtherRepositories*/TestGetUpgradeConfidenceDB passed; full just backend-dbtest passed (store 19.840s, api 65.871s); ./scripts/verify static passed; web typecheck/lint/build passed; custom Playwright check at 1440/390 ink/paper showed confidence facts visible with no overflow/page errors and e2e/updates-agents.spec.ts 15 passed."
+      "evidence": "Added internal/upgradeconfidence semver distance (major/minor/patch/none/downgrade/unknown with numeric distance, pre-1.0 minor-as-major) and bounded credential-free public registry release timestamps for npm/pnpm/yarn/bun, PyPI/uv/Poetry/PDM, Go proxy (case-encoded module paths), Cargo, RubyGems/Bundler, Composer/Packagist (slash-preserving), NuGet, Pub/Dart via pub.dev versions[].published and Maven Central via Search Maven, with fake-transport unit tests covering paths/queries, response cap, unsupported ecosystems and misses; live Pub and Maven endpoints returned real timestamps. Migration 0059 adds package_release_meta cache; GET /api/v1/upgrade-confidence returns semver_distance, cached release_age (one bounded HTTPS fetch on miss) and other_repositories evidence from visible update_requests pr_opened (target_patches or Renovate plan candidates) and merged github_automation_items pull_request records, excluding the current project and labeling PR open as not merged (facts only, no invented score). OpenAPI + generated TS client updated; shared ConfidenceFacts component appears in the board inspector and Updates inbox candidate list with explicit unknown version/release and no-merged wording. Tests: go test ./internal/upgradeconfidence ./internal/store; targeted dbtest TestUpgradeConfidenceFacts*/TestReleaseInfoCacheRoundTrip/TestFindOtherRepositories*/TestGetUpgradeConfidenceDB passed; full just backend-dbtest passed (store 19.840s, api 65.871s); ./scripts/verify static passed; web typecheck/lint/build passed; Playwright e2e confidence-facts.spec.ts (4 passed) plus updates-agents.spec.ts (15 passed) cover board inspector and Updates inbox facts at 1440/390 ink/paper with no overflow or page errors."
     },
     {
       "id": "T-28",
@@ -289,6 +289,46 @@
         "T-20"
       ],
       "evidence": "welcome.html at /welcome loads its interactive knight/plan/files/offline JS from external welcome.js (fixes CSP blocking inline scripts, verified in browser); added real seeded screenshots apps/web/public/screens/{board,project,scan}.jpg served at /screens via API route, with interactive tabs and lightbox. Added public /docs React route bundling repo markdown + README with offline client-side search, categories, TOC, pager, theme toggle and keyboard focus. e2e public.spec.ts 4 passed at 1440/390; manual Playwright checks showed 0 overflow and 0 page/console errors at 1440/390 ink/paper, search 'SAML' returns 2 articles and opens enterprise doc; tsc/oxlint/vite build clean."
+    },
+    {
+      "id": "T-30",
+      "title": "Production queue context",
+      "phase": 16,
+      "status": "pending",
+      "needs": [
+        "T-25"
+      ],
+      "evidence": ""
+    },
+    {
+      "id": "T-31",
+      "title": "Confidence facts follow-ups",
+      "phase": 16,
+      "status": "completed",
+      "needs": [
+        "T-27"
+      ],
+      "evidence": "Added Pub release-age lookup from pub.dev api/packages/<name> versions[].published and Maven Central search timestamp lookup with fake-transport unit tests (real endpoints returned 2024-07-16T20:09:47Z for http@1.2.2 and epoch timestamp for guice@4.2.3). Documented supported registries in docs/integrations/upgrade-confidence.md; unknown/unsupported still explicit null. Added e2e/confidence-facts.spec.ts covering ConfidenceFacts on the board inspector and Updates inbox candidate list at 1440/390 ink/paper with mocked public facts, including explicit unknown release/version and no-merged plus PR-opened-not-merged states. Verified go test ./internal/upgradeconfidence ./internal/store ./internal/api; Playwright e2e/confidence-facts.spec.ts 4 passed and e2e/updates-agents.spec.ts 15 passed (19 total) with no overflow/page errors; ./scripts/verify static passed. Updated T-27 ledger evidence and CHANGELOG."
+    },
+    {
+      "id": "T-32",
+      "title": "Fixture draft-PR proof for lockfile regeneration",
+      "phase": 16,
+      "status": "pending",
+      "needs": [
+        "T-20"
+      ],
+      "evidence": ""
+    },
+    {
+      "id": "T-33",
+      "title": "Parser corpus and incremental verification",
+      "phase": 16,
+      "status": "completed",
+      "needs": [
+        "T-26"
+      ],
+      "evidence": "GitHub Actions parser-corpus workflow is green on d26e524 (run 51646525007) and on e9d9b22/dfdc9f1/b40a237. scripts/verify-parser-corpus runs all 22 pinned corpus cases plus the incremental monorepo proof: unchanged workspace rescan reused 30 files with 0 rescanned, changed nuget-trivy workspace rescanned 1 workspace while reusing 29 files, and both incremental reports matched full scans (identical_to_full=true). Local --offline run also passed 22/22 with incremental proof."
     },
     {
       "id": "R-01",
