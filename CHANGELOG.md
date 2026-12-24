@@ -4,6 +4,11 @@
 ## Unreleased
 
 ### Added
+- Upgrade confidence facts: `GET /api/v1/upgrade-confidence` returns semver
+  distance, cached public-registry target release age (fetched boundedly on
+  miss) and same-upgrade PR/merge evidence from other tracked repositories,
+  with unknown values shown explicitly. The repository board inspector and
+  Updates inbox candidate list display these facts without an invented score.
 - Incremental monorepo scans: `parcelot ci scan --incremental prior.json`
   records per-file SHA-256 digests in reports and reuses prior packages and
   parser warnings for unchanged dependency files/workspaces, rescans changed

@@ -2877,6 +2877,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/upgrade-confidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Factual upgrade-confidence signals for one package upgrade: semver distance, target release age (registry timestamp, cached), and whether the same upgrade has a PR opened or merged in another tracked repository. Facts only; unknown fields stay null/empty. */
+        get: operations["getUpgradeConfidence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/credential-grants": {
         parameters: {
             query?: never;
@@ -4852,6 +4869,51 @@ export interface components {
             package_name: string;
             target_version: string;
             source_path: string;
+        };
+        SemverDistance: {
+            /** @enum {string} */
+            update_type: "major" | "minor" | "patch" | "none" | "downgrade" | "unknown";
+            from_version: string;
+            to_version: string;
+            from_major: number;
+            from_minor: number;
+            from_patch: number;
+            to_major: number;
+            to_minor: number;
+            to_patch: number;
+            majors_behind: number;
+            minors_behind: number;
+            patches_behind: number;
+            parseable: boolean;
+        };
+        ReleaseInfo: {
+            ecosystem: string;
+            package_name: string;
+            version: string;
+            /** Format: date-time */
+            released_at: string | null;
+            source: string;
+        };
+        OtherRepositoryRecord: {
+            /** Format: uuid */
+            project_id: string;
+            repo_full_name: string;
+            /** @enum {string} */
+            status: "pr_opened" | "merged";
+            pr_url: string;
+            /** Format: date-time */
+            recorded_at: string | null;
+            /** @enum {string} */
+            source: "update_requests" | "github_automation_items";
+        };
+        UpgradeConfidenceFacts: {
+            ecosystem: string;
+            package_name: string;
+            from_version: string;
+            to_version: string;
+            semver_distance: components["schemas"]["SemverDistance"];
+            release_age: components["schemas"]["ReleaseInfo"] | null;
+            other_repositories: components["schemas"]["OtherRepositoryRecord"][];
         };
         UpdatePlanArtifact: {
             /** @enum {string} */
@@ -15521,6 +15583,43 @@ export interface operations {
             };
             /** @description Update request cannot be cancelled in its current state */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getUpgradeConfidence: {
+        parameters: {
+            query: {
+                ecosystem: string;
+                package_name: string;
+                from_version: string;
+                to_version: string;
+                exclude_project_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Upgrade confidence facts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        facts: components["schemas"]["UpgradeConfidenceFacts"];
+                    };
+                };
+            };
+            /** @description Missing or invalid query parameters */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -270,6 +270,7 @@ func (s *Server) buildRouter() *gin.Engine {
 		authed.GET("/update-workers", s.listUpdateWorkers)
 		authed.GET("/update-requests", s.listUpdateRequests)
 		authed.GET("/update-requests/:id", s.getUpdateRequest)
+		authed.GET("/upgrade-confidence", s.getUpgradeConfidence)
 		authed.GET("/agent-workers", s.listAgentWorkers)
 		authed.GET("/agent-tasks", s.listAgentTasks)
 		authed.GET("/agent-tasks/:id", s.getAgentTask)

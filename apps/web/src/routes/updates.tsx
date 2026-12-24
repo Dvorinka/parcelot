@@ -6,6 +6,7 @@ import { api, APIError, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { shortSHA } from "../lib/format";
 import { PortfolioAutomationCard } from "../components/automation-panel";
+import { ConfidenceFacts } from "../components/confidence-facts";
 import { Tabs as ParcelTabs, stateWords } from "../components/parcel";
 import {
 	Button,
@@ -644,6 +645,24 @@ export function UpdatesPage() {
 												))}
 											</div>
 										) : null}
+										{candidates.length > 0 && (
+											<div className="stack-xs" data-testid={`inbox-update-facts-${r.id}`}>
+												{candidates.slice(0, 3).map((c, idx) => (
+													<div key={idx}>
+														<code className="mono text-[11.5px]">
+															{c.package_name} {c.from_version} to {c.to_version}
+														</code>
+														<ConfidenceFacts
+															ecosystem={c.ecosystem}
+															packageName={c.package_name}
+															fromVersion={c.from_version}
+															toVersion={c.to_version}
+															excludeProjectID={r.project_id}
+														/>
+													</div>
+												))}
+											</div>
+										)}
 									</section>
 								);
 							})}

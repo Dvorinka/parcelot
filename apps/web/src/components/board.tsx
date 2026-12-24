@@ -5,6 +5,7 @@ import { api, APIError, type ResponseOf } from "../lib/api";
 import { compactVersion, incompleteScanLabel } from "../lib/format";
 import { squarify, type Box } from "../lib/treemap";
 import { Knight } from "./brand";
+import { ConfidenceFacts } from "./confidence-facts";
 import { Button, Notice } from "./ui";
 
 type PackagesResponse = ResponseOf<"/findings/packages", "get">;
@@ -773,6 +774,15 @@ function Inspector({ g, children }: { g: PackageGroup; children: ReactNode }) {
 					</b>
 				</div>
 			</div>
+			{size !== "none" && g.suggested_version && (
+				<ConfidenceFacts
+					ecosystem={g.ecosystem}
+					packageName={g.package_name}
+					fromVersion={g.package_version}
+					toVersion={g.suggested_version}
+					excludeProjectID={g.project_id}
+				/>
+			)}
 			<div>
 				<div className="bd-count">
 					<strong>{size === "none" ? g.finding_count : g.fixable_count}</strong>

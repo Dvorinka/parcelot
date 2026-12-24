@@ -3,7 +3,7 @@
   "updated_at": "2026-12-24",
   "product": "Parcelot",
   "build_version": "1.0.3",
-  "migrations": "0001..0055",
+  "migrations": "0001..0059",
   "statuses": [
     "pending",
     "in_progress",
@@ -274,11 +274,11 @@
       "id": "T-27",
       "title": "Upgrade confidence",
       "phase": 15,
-      "status": "pending",
+      "status": "completed",
       "needs": [
         "T-20"
       ],
-      "evidence": ""
+      "evidence": "Added internal/upgradeconfidence semver distance (major/minor/patch/none/downgrade/unknown with numeric distance, pre-1.0 minor-as-major) and bounded credential-free public registry release timestamps for npm/pnpm/yarn/bun, PyPI/uv/Poetry/PDM, Go proxy (case-encoded module paths), Cargo, RubyGems/Bundler, Composer/Packagist (slash-preserving), NuGet, Pub/Dart and Maven Central, with fake-transport unit tests covering paths/queries, response cap, unsupported ecosystems and misses. Migration 0059 adds package_release_meta cache; GET /api/v1/upgrade-confidence returns semver_distance, cached release_age (one bounded HTTPS fetch on miss) and other_repositories evidence from visible update_requests pr_opened (target_patches or Renovate plan candidates) and merged github_automation_items pull_request records, excluding the current project and labeling PR open as not merged (facts only, no invented score). OpenAPI + generated TS client updated; shared ConfidenceFacts component appears in the board inspector and Updates inbox candidate list with explicit unknown version/release and no-merged wording. Tests: go test ./internal/upgradeconfidence ./internal/store; targeted dbtest TestUpgradeConfidenceFacts*/TestReleaseInfoCacheRoundTrip/TestFindOtherRepositories*/TestGetUpgradeConfidenceDB passed; full just backend-dbtest passed (store 19.840s, api 65.871s); ./scripts/verify static passed; web typecheck/lint/build passed; custom Playwright check at 1440/390 ink/paper showed confidence facts visible with no overflow/page errors and e2e/updates-agents.spec.ts 15 passed."
     },
     {
       "id": "T-28",

@@ -2696,6 +2696,19 @@ paths:
         '200': { description: Update request cancelled, content: { application/json: { schema: { type: object, required: [update_request], properties: { update_request: { $ref: '#/components/schemas/UpdateRequest' } } } } } }
         '404': { description: Update request not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '409': { description: Update request cannot be cancelled in its current state, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /upgrade-confidence:
+    get:
+      operationId: getUpgradeConfidence
+      description: 'Factual upgrade-confidence signals for one package upgrade: semver distance, target release age (registry timestamp, cached), and whether the same upgrade has a PR opened or merged in another tracked repository. Facts only; unknown fields stay null/empty.'
+      parameters:
+        - { name: ecosystem, in: query, required: true, schema: { type: string, maxLength: 64 } }
+        - { name: package_name, in: query, required: true, schema: { type: string, maxLength: 256 } }
+        - { name: from_version, in: query, required: true, schema: { type: string, maxLength: 128 } }
+        - { name: to_version, in: query, required: true, schema: { type: string, maxLength: 128 } }
+        - { name: exclude_project_id, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Upgrade confidence facts, content: { application/json: { schema: { type: object, required: [facts], properties: { facts: { $ref: '#/components/schemas/UpgradeConfidenceFacts' } } } } } }
+        '400': { description: Missing or invalid query parameters, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /credential-grants:
     get:
       operationId: listCredentialGrants
@@ -4435,6 +4448,53 @@ components:
         package_name: { type: string }
         target_version: { type: string }
         source_path: { type: string }
+    SemverDistance:
+      type: object
+      required: [update_type, from_version, to_version, from_major, from_minor, from_patch, to_major, to_minor, to_patch, majors_behind, minors_behind, patches_behind, parseable]
+      properties:
+        update_type: { type: string, enum: [major, minor, patch, none, downgrade, unknown] }
+        from_version: { type: string }
+        to_version: { type: string }
+        from_major: { type: integer }
+        from_minor: { type: integer }
+        from_patch: { type: integer }
+        to_major: { type: integer }
+        to_minor: { type: integer }
+        to_patch: { type: integer }
+        majors_behind: { type: integer }
+        minors_behind: { type: integer }
+        patches_behind: { type: integer }
+        parseable: { type: boolean }
+    ReleaseInfo:
+      type: object
+      required: [ecosystem, package_name, version, released_at, source]
+      properties:
+        ecosystem: { type: string }
+        package_name: { type: string }
+        version: { type: string }
+        released_at: { type: string, format: date-time, nullable: true }
+        source: { type: string }
+    OtherRepositoryRecord:
+      type: object
+      required: [project_id, repo_full_name, status, pr_url, recorded_at, source]
+      properties:
+        project_id: { type: string, format: uuid }
+        repo_full_name: { type: string }
+        status: { type: string, enum: [pr_opened, merged] }
+        pr_url: { type: string }
+        recorded_at: { type: string, format: date-time, nullable: true }
+        source: { type: string, enum: [update_requests, github_automation_items] }
+    UpgradeConfidenceFacts:
+      type: object
+      required: [ecosystem, package_name, from_version, to_version, semver_distance, release_age, other_repositories]
+      properties:
+        ecosystem: { type: string }
+        package_name: { type: string }
+        from_version: { type: string }
+        to_version: { type: string }
+        semver_distance: { $ref: '#/components/schemas/SemverDistance' }
+        release_age: { allOf: [{ $ref: '#/components/schemas/ReleaseInfo' }], nullable: true }
+        other_repositories: { type: array, items: { $ref: '#/components/schemas/OtherRepositoryRecord' } }
     UpdatePlanArtifact:
       type: object
       required: [schema, candidates]
