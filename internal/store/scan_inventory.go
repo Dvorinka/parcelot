@@ -90,14 +90,13 @@ func (s *Store) ScanInventoryFallback(ctx context.Context, orgID, projectID uuid
 			path = "unknown"
 		}
 		entryID := fallbackUUID(evidence.ScanRunID.String() + ":file:" + path)
-		entry, ok := entriesByPath[path]
-		if !ok {
+		if _, ok := entriesByPath[path]; !ok {
 			kind := "manifest"
 			lowerSource := strings.ToLower(p.SourceType)
 			if strings.Contains(lowerSource, "lock") {
 				kind = "lockfile"
 			}
-			entry = RepositoryFileEntry{
+			entry := RepositoryFileEntry{
 				ID:         entryID,
 				SnapshotID: evidence.ScanRunID,
 				Path:       path,
