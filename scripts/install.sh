@@ -59,7 +59,7 @@ if [ "${PARCELOT_INSTALL_ALL:-0}" = "1" ]; then
   echo "Installed Parcelot binaries into ${install_dir}"
 else
   member="parcelot"
-  if tar -tzf "${workdir}/${asset}" | grep -qx './parcelot'; then
+  if tar -tzf "${workdir}/${asset}" | grep -x './parcelot' >/dev/null; then
     member="./parcelot"
   fi
   tar -xzf "${workdir}/${asset}" -C "$install_dir" "$member"

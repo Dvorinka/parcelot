@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   publish:
-    if: ${{ !contains(github.ref_name, '-') }}
+    if: ${{ !contains(github.ref_name, '-') && !contains(github.ref_name, '+') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:

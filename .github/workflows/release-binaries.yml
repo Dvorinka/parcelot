@@ -44,6 +44,7 @@ jobs:
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
+          version="${version%%+*}"
           build_time="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           ldflags="-s -w -X github.com/dvorinka/parcelot/internal/buildinfo.Version=${version} -X github.com/dvorinka/parcelot/internal/buildinfo.Commit=${GITHUB_SHA} -X github.com/dvorinka/parcelot/internal/buildinfo.BuildTime=${build_time}"
           stage="dist/parcelot_${{ matrix.goos }}_${{ matrix.goarch }}"
@@ -102,6 +103,7 @@ jobs:
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
+          version="${version%%+*}"
           gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
             gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
               --title "Parcelot ${version}" --generate-notes

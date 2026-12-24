@@ -136,7 +136,7 @@ runs:
           if [ "$actual" != "$expected" ]; then echo "checksum mismatch for ${asset}" >&2; exit 1; fi
         fi
         member="parcelot"
-        if tar -tzf "${RUNNER_TEMP}/${asset}" | grep -qx './parcelot'; then
+        if tar -tzf "${RUNNER_TEMP}/${asset}" | grep -x './parcelot' >/dev/null; then
           member="./parcelot"
         fi
         tar -xzf "${RUNNER_TEMP}/${asset}" -C "${RUNNER_TEMP}/parcelot-bin" "$member"
