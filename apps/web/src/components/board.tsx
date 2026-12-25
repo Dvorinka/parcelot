@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { api, APIError, type ResponseOf } from "../lib/api";
+import { api, APIError, apiErrorMessage, type ResponseOf } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import { compactVersion, incompleteScanLabel } from "../lib/format";
 import { squarify, type Box } from "../lib/treemap";
 import { Knight } from "./brand";
@@ -13,6 +14,8 @@ export type PackageGroup = PackagesResponse["packages"][number];
 type OpenPRResponse = ResponseOf<"/projects/{id}/automation/open-pr", "post">;
 type OpenIssueResponse = ResponseOf<"/projects/{id}/automation/open-issue", "post">;
 type SecurityFixResponse = ResponseOf<"/projects/{id}/updates/security-fix", "post">;
+type BoardPlanResponse = ResponseOf<"/board/plan", "get">;
+type BoardPlanItem = BoardPlanResponse["items"][number];
 
 type Lens = "severity" | "effort" | "scope" | "shared";
 type Effort = "patch" | "minor" | "major" | "none";
@@ -44,6 +47,22 @@ const SCOPE_LABEL: Record<string, string> = {
 	development: "Used in development only",
 };
 const PLAN_SIZE = 10;
+
+function planItem(g: PackageGroup): BoardPlanItem | null {
+	if (g.vulnerability_ids.length === 0) return null;
+	const target = route(g);
+	return {
+		key: g.key,
+		project_id: g.project_id,
+		package_name: g.package_name,
+		package_version: g.package_version,
+		ecosystem: g.ecosystem,
+		source_path: g.source_path,
+		suggested_version: g.suggested_version,
+		vulnerability_ids: g.vulnerability_ids.slice(0, 200),
+		...(target ? { target_route: target } : {}),
+	};
+}
 
 const advisories = (n: number) => `${n.toLocaleString()} ${n === 1 ? "advisory" : "advisories"}`;
 
@@ -130,7 +149,7 @@ async function submitFix(g: PackageGroup): Promise<Result> {
 		if (route(g) === "pr") {
 			const res = await api.post<OpenPRResponse>(`${base}/automation/open-pr`, {
 				...body,
-				vulnerability_ids: g.vulnerability_ids,
+				vulnerability_ids: g.vulnerability_ids.slice(0, 200),
 			});
 			return {
 				key: g.key,
@@ -256,6 +275,8 @@ export function Board({
 	incomplete?: { files: number; projects: number };
 }) {
 	const qc = useQueryClient();
+	const { user } = useAuth();
+	const canPersistPlan = canAdmin && (user?.role === "owner" || user?.role === "admin");
 	const [mapRef, width] = useWidth();
 	const spotlightRef = useRef<HTMLInputElement>(null);
 	const [lens, setLens] = useState<Lens>("severity");
@@ -264,11 +285,24 @@ export function Board({
 	const [spotlight, setSpotlight] = useState("");
 	const [previewAfter, setPreviewAfter] = useState(false);
 	const [hidden, setHidden] = useState<ReadonlySet<number>>(new Set());
-	// ponytail: the plan lives for this visit; store it per user if people build it over days.
 	const [plan, setPlan] = useState<string[]>([]);
+	const planRef = useRef<string[]>([]);
+	const [staleNotice, setStaleNotice] = useState<string | null>(null);
+	const [planError, setPlanError] = useState<string | null>(null);
+	const seededPlanRef = useRef(false);
+	const saveChainRef = useRef<Promise<void>>(Promise.resolve());
 	const [sent, setSent] = useState<ReadonlySet<string>>(new Set());
 	const [progress, setProgress] = useState<number | null>(null);
 	const [results, setResults] = useState<Result[]>([]);
+
+	const planQuery = useQuery({
+		queryKey: ["board-plan"],
+		queryFn: () => api.get<BoardPlanResponse>("/board/plan"),
+		enabled: canPersistPlan,
+		staleTime: Infinity,
+		refetchOnWindowFocus: false,
+		retry: 0,
+	});
 
 	useEffect(() => {
 		if (plan.length === 0 && previewAfter) setPreviewAfter(false);
@@ -317,6 +351,31 @@ export function Board({
 		return matched;
 	}, [groups, spotlightQuery]);
 	const byKey = useMemo(() => new Map(groups.map((g) => [g.key, g])), [groups]);
+
+	useEffect(() => {
+		if (!canPersistPlan || !planQuery.data || seededPlanRef.current) return;
+		seededPlanRef.current = true;
+		const saved = planQuery.data.items;
+		const seen = new Set<string>();
+		const valid: string[] = [];
+		for (const item of saved) {
+			if (byKey.has(item.key) && !seen.has(item.key)) {
+				valid.push(item.key);
+				seen.add(item.key);
+			}
+		}
+		const stale = saved.length - valid.length;
+		if (stale > 0) {
+			setStaleNotice(
+				`${stale} saved plan ${stale === 1 ? "item no longer matches" : "items no longer match"} current findings. ${stale === 1 ? "It" : "They"} will be dropped on the next save.`,
+			);
+		}
+		if (planRef.current.length === 0 && valid.length > 0) {
+			planRef.current = valid;
+			setPlan(valid);
+		}
+	}, [canPersistPlan, planQuery.data, byKey]);
+
 	const ranked = useMemo(() => groups.filter(fixable).sort(byImpact), [groups]);
 	const handled = (g: PackageGroup) => g.open_pr_url !== "" || sent.has(g.key);
 	const open = ranked.filter(
@@ -341,8 +400,37 @@ export function Board({
 		setFocus(id);
 		setSelected("");
 	};
-	const add = (keys: string[]) => setPlan((p) => [...new Set([...p, ...keys])]);
-	const drop = (key: string) => setPlan((p) => p.filter((k) => k !== key));
+	const persistPlan = (nextKeys: string[]) => {
+		if (!canPersistPlan) return;
+		const items = nextKeys
+			.map((key) => byKey.get(key))
+			.map((g) => (g ? planItem(g) : null))
+			.filter((item): item is BoardPlanItem => item !== null);
+		setPlanError(null);
+		saveChainRef.current = saveChainRef.current
+			.then(async () => {
+				try {
+					if (items.length === 0) {
+						await api.delete<BoardPlanResponse>("/board/plan");
+					} else {
+						await api.put<BoardPlanResponse>("/board/plan", { items });
+					}
+					setStaleNotice(null);
+					void qc.invalidateQueries({ queryKey: ["board-plan"] });
+				} catch (err) {
+					setPlanError(apiErrorMessage(err, "Could not save your board plan."));
+				}
+			})
+			.catch(() => {});
+	};
+	const applyPlan = (next: string[]) => {
+		const unique = [...new Set(next)];
+		planRef.current = unique;
+		setPlan(unique);
+		persistPlan(unique);
+	};
+	const add = (keys: string[]) => applyPlan([...planRef.current, ...keys]);
+	const drop = (key: string) => applyPlan(planRef.current.filter((k) => k !== key));
 
 	const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
 		if (e.key === "Escape" && focus) return zoom("");
@@ -367,7 +455,9 @@ export function Board({
 		}
 		const ok = done.filter((r) => r.ok).map((r) => r.key);
 		setSent((s) => new Set([...s, ...ok]));
-		setPlan((p) => p.filter((key) => !ok.includes(key)));
+		if (ok.length > 0) {
+			applyPlan(planRef.current.filter((key) => !ok.includes(key)));
+		}
 		setResults(done);
 		setProgress(null);
 		void qc.invalidateQueries({ queryKey: ["portfolio-packages"] });
@@ -386,7 +476,7 @@ export function Board({
 					package_name: g.package_name,
 					ecosystem: g.ecosystem,
 					source_path: g.source_path,
-					vulnerability_ids: g.vulnerability_ids,
+					vulnerability_ids: g.vulnerability_ids.slice(0, 200),
 				},
 			);
 			const text = `${res.updated ? "Updated" : "Opened"} issue #${res.item.external_number} for ${g.package_name}.`;
@@ -667,6 +757,12 @@ export function Board({
 								the most.
 							</>
 						)}
+						{!canPersistPlan && (
+							<span className="muted">
+								{" "}
+								Saving plans requires an admin session; this plan stays local to this visit.
+							</span>
+						)}
 					</p>
 					<div className="bd-dock-actions">
 						{planned.length > 0 && (
@@ -678,7 +774,7 @@ export function Board({
 								>
 									{previewAfter ? "Exit preview" : "Preview after plan"}
 								</Button>
-								<Button disabled={busy} onClick={() => setPlan([])}>
+								<Button disabled={busy} onClick={() => applyPlan([])}>
 									Clear
 								</Button>
 							</>
@@ -710,6 +806,16 @@ export function Board({
 						)}
 					</div>
 				</div>
+			</div>
+
+			<div aria-live="polite" className="bd-plan-notices">
+				{staleNotice && <Notice tone="warn">{staleNotice}</Notice>}
+				{planError && <Notice tone="err">{planError}</Notice>}
+				{planQuery.isError && (
+					<Notice tone="warn">
+						{apiErrorMessage(planQuery.error, "Could not load your saved board plan.")}
+					</Notice>
+				)}
 			</div>
 
 			<div aria-live="polite">

@@ -1,49 +1,38 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { api, type ResponseOf } from "../../lib/api";
+import { api } from "../../lib/api";
+import { useAuth } from "../../lib/auth";
 import { Button, Card, EmptyState, Notice, Tag } from "../ui";
+import {
+	CONTROL_LABELS,
+	CONTROL_TONE,
+	groupByLayer,
+	isInside,
+	layerLabel,
+	type AutonomyItem,
+	type AutonomyResponse,
+	type ControlFilter,
+} from "./autonomy-model";
+import { AutonomyDiagram } from "./autonomy-diagram";
+import { AirgapCard, OsvMirrorCard } from "./autonomy-sovereignty";
 
-type AutonomyResponse = ResponseOf<"/system/autonomy", "get">;
-type AutonomyItem = AutonomyResponse["components"][number];
-type ControlFilter = "all" | "inside" | "external";
-
-const CONTROL_LABELS: Record<AutonomyItem["control"], string> = {
-	self_hosted: "Self-hosted",
-	hybrid_cached: "Hybrid cached",
-	external_default: "External default",
-	external_opt_in: "Opt-in external",
-};
-
-const CONTROL_TONE: Record<AutonomyItem["control"], "ok" | "live" | "warn" | "outline"> = {
-	self_hosted: "ok",
-	hybrid_cached: "live",
-	external_default: "warn",
-	external_opt_in: "outline",
-};
-
-const LAYER_LABELS: Record<string, string> = {
-	frontend: "Frontend",
-	control_plane: "Control plane",
-	database: "Database",
-	intelligence: "Intelligence",
-	registries: "Registries",
-	forges: "Forges",
-	workers: "Workers",
-	observability: "Observability",
-};
-
-function isInside(item: AutonomyItem): boolean {
-	return item.control === "self_hosted" || item.control === "hybrid_cached";
-}
-
-function ComponentParcel({ item, highlight }: { item: AutonomyItem; highlight?: boolean }) {
+function ComponentParcel({
+	item,
+	highlight,
+	selected,
+}: {
+	item: AutonomyItem;
+	highlight?: boolean;
+	selected?: boolean;
+}) {
 	return (
 		<div
-			className={`pn-parcel autonomy-node${highlight ? " autonomy-node-next" : ""}`}
+			className={`pn-parcel autonomy-node${highlight ? " autonomy-node-next" : ""}${selected ? " autonomy-node-selected" : ""}`}
 			data-testid={`autonomy-item-${item.id}`}
 			data-control={item.control}
 			data-active={item.active ? "true" : "false"}
+			data-selected={selected ? "true" : undefined}
 		>
 			<div className="autonomy-node-head">
 				<b>{item.name}</b>
@@ -52,7 +41,7 @@ function ComponentParcel({ item, highlight }: { item: AutonomyItem; highlight?: 
 				</Tag>
 			</div>
 			<div className="autonomy-node-meta">
-				<span>{LAYER_LABELS[item.layer] ?? item.layer}</span>
+				<span>{layerLabel(item.layer)}</span>
 				{item.target && <code className="pn-mono">{item.target}</code>}
 			</div>
 			<p className="autonomy-node-detail">{item.detail}</p>
@@ -69,8 +58,11 @@ function ComponentParcel({ item, highlight }: { item: AutonomyItem; highlight?: 
 }
 
 export function AutonomyPanel() {
+	const { user } = useAuth();
+	const canAdmin = user?.role === "owner" || user?.role === "admin";
 	const [layerFilter, setLayerFilter] = useState("all");
 	const [controlFilter, setControlFilter] = useState<ControlFilter>("all");
+	const [selectedId, setSelectedId] = useState<string | null>(null);
 
 	const query = useQuery({
 		queryKey: ["system-autonomy"],
@@ -79,6 +71,7 @@ export function AutonomyPanel() {
 
 	const items = query.data?.components ?? [];
 	const summary = query.data?.summary;
+	const offlineMode = Boolean(query.data?.offline_mode || summary?.offline_mode);
 
 	const layers = useMemo(() => {
 		const seen = new Set<string>();
@@ -97,6 +90,8 @@ export function AutonomyPanel() {
 
 	const insideItems = filtered.filter(isInside);
 	const externalItems = filtered.filter((item) => !isInside(item));
+	const insideLayers = groupByLayer(insideItems).length;
+	const selectedItem = selectedId ? (items.find((item) => item.id === selectedId) ?? null) : null;
 	const nextAction = summary?.next_action ?? "";
 
 	if (query.isError) {
@@ -136,6 +131,18 @@ export function AutonomyPanel() {
 							{summary.external_active_count} active external, and{" "}
 							{summary.external_optional_inactive_count} optional external integrations inactive.
 						</p>
+						<div className="autonomy-hero-chips">
+							<span data-testid="autonomy-offline-state" data-offline-mode={String(offlineMode)}>
+								<Tag tone={offlineMode ? "ok" : "outline"}>
+									{offlineMode ? "Sovereign offline mode active" : "Offline mode off"}
+								</Tag>
+							</span>
+							<span className="muted text-[12.5px]">
+								{offlineMode
+									? "Public outbound HTTP(S) is blocked; only local mirrors and air-gap imports reach upstream advisories."
+									: "Outbound access is permitted by the current egress policy."}
+							</span>
+						</div>
 					</div>
 					<div className="autonomy-hero-actions">
 						<Link
@@ -192,26 +199,119 @@ export function AutonomyPanel() {
 				)}
 			</section>
 
+			<section
+				className="pn-parcel autonomy-diagram-card"
+				aria-labelledby="autonomy-diagram-heading"
+			>
+				<div className="autonomy-diagram-head">
+					<div>
+						<h3 id="autonomy-diagram-heading">Live boundary flow</h3>
+						<p className="muted text-[12.5px]">
+							Filtered inventory: {insideItems.length} inside Parcelot across {insideLayers}{" "}
+							{insideLayers === 1 ? "layer" : "layers"}, and {externalItems.length} at the external
+							boundary. Select any node with a click or Enter to read its detail; layer and boundary
+							filters update the component list below.
+						</p>
+					</div>
+					<Button size="sm" disabled={!selectedId} onClick={() => setSelectedId(null)}>
+						Clear selection
+					</Button>
+				</div>
+				<AutonomyDiagram items={filtered} selectedId={selectedId} onSelect={setSelectedId} />
+				{selectedItem && (
+					<div className="autonomy-selected" data-testid="autonomy-selected-node">
+						<div className="row-actions">
+							<b>{selectedItem.name}</b>
+							<Tag tone={selectedItem.active ? CONTROL_TONE[selectedItem.control] : "outline"}>
+								{selectedItem.active ? CONTROL_LABELS[selectedItem.control] : "Inactive"}
+							</Tag>
+							<Tag tone="outline">{layerLabel(selectedItem.layer)}</Tag>
+							<Tag tone="outline">
+								{isInside(selectedItem) ? "Inside Parcelot" : "External boundary"}
+							</Tag>
+						</div>
+						<p className="autonomy-node-detail">{selectedItem.detail}</p>
+						<p className="autonomy-node-sub">
+							<b>Offline:</b> {selectedItem.offline_fallback}
+						</p>
+						{selectedItem.target && (
+							<p className="autonomy-node-sub">
+								<b>Target:</b> <code className="pn-mono">{selectedItem.target}</code>
+							</p>
+						)}
+						{selectedItem.remediation_hint && (
+							<p className="autonomy-node-sub">
+								<b>Next step:</b> {selectedItem.remediation_hint}
+							</p>
+						)}
+						<div className="row-actions">
+							<Button
+								size="sm"
+								onClick={() => {
+									setLayerFilter(selectedItem.layer);
+									setControlFilter("all");
+								}}
+							>
+								Filter list to this layer
+							</Button>
+							<Button
+								size="sm"
+								onClick={() => {
+									setControlFilter(isInside(selectedItem) ? "inside" : "external");
+									setLayerFilter("all");
+								}}
+							>
+								Filter list to this boundary
+							</Button>
+						</div>
+					</div>
+				)}
+				<p className="cell-sub" data-testid="autonomy-diagram-summary">
+					Boundary diagram text equivalent:{" "}
+					{[...groupByLayer(filtered)]
+						.map(
+							(group) =>
+								`${group.label} ${group.items.length} (${group.items
+									.map(
+										(item) =>
+											`${item.name}: ${CONTROL_LABELS[item.control]}, ${item.active ? "active" : "inactive"}`,
+									)
+									.join("; ")})`,
+						)
+						.join(" | ") || "no components in this filter"}
+					.
+				</p>
+			</section>
+
 			<div className="autonomy-filters" role="group" aria-label="Filter autonomy map">
 				<div className="pn-lens" role="group" aria-label="Boundary filter">
 					<button
 						type="button"
 						aria-pressed={controlFilter === "all"}
-						onClick={() => setControlFilter("all")}
+						onClick={() => {
+							setControlFilter("all");
+							setSelectedId(null);
+						}}
 					>
 						All ({items.length})
 					</button>
 					<button
 						type="button"
 						aria-pressed={controlFilter === "inside"}
-						onClick={() => setControlFilter("inside")}
+						onClick={() => {
+							setControlFilter("inside");
+							setSelectedId(null);
+						}}
 					>
 						Inside Parcelot
 					</button>
 					<button
 						type="button"
 						aria-pressed={controlFilter === "external"}
-						onClick={() => setControlFilter("external")}
+						onClick={() => {
+							setControlFilter("external");
+							setSelectedId(null);
+						}}
 					>
 						External boundary
 					</button>
@@ -221,7 +321,10 @@ export function AutonomyPanel() {
 						type="button"
 						className={`facet-chip${layerFilter === "all" ? " is-active" : ""}`}
 						aria-pressed={layerFilter === "all"}
-						onClick={() => setLayerFilter("all")}
+						onClick={() => {
+							setLayerFilter("all");
+							setSelectedId(null);
+						}}
 					>
 						All layers
 					</button>
@@ -231,9 +334,12 @@ export function AutonomyPanel() {
 							type="button"
 							className={`facet-chip${layerFilter === layer ? " is-active" : ""}`}
 							aria-pressed={layerFilter === layer}
-							onClick={() => setLayerFilter(layerFilter === layer ? "all" : layer)}
+							onClick={() => {
+								setLayerFilter(layerFilter === layer ? "all" : layer);
+								setSelectedId(null);
+							}}
 						>
-							{LAYER_LABELS[layer] ?? layer}
+							{layerLabel(layer)}
 						</button>
 					))}
 				</div>
@@ -249,6 +355,7 @@ export function AutonomyPanel() {
 							onClick={() => {
 								setLayerFilter("all");
 								setControlFilter("all");
+								setSelectedId(null);
 							}}
 						>
 							Reset filters
@@ -266,7 +373,9 @@ export function AutonomyPanel() {
 							{insideItems.length === 0 ? (
 								<div className="pn-parcel muted">No self-hosted components in this filter.</div>
 							) : (
-								insideItems.map((item) => <ComponentParcel key={item.id} item={item} />)
+								insideItems.map((item) => (
+									<ComponentParcel key={item.id} item={item} selected={selectedId === item.id} />
+								))
 							)}
 						</div>
 					</section>
@@ -285,6 +394,7 @@ export function AutonomyPanel() {
 										key={item.id}
 										item={item}
 										highlight={item.active && item.control === "external_default"}
+										selected={selectedId === item.id}
 									/>
 								))
 							)}
@@ -292,6 +402,9 @@ export function AutonomyPanel() {
 					</section>
 				</div>
 			)}
+
+			<OsvMirrorCard canAdmin={canAdmin} offlineMode={offlineMode} />
+			<AirgapCard canAdmin={canAdmin} />
 		</div>
 	);
 }

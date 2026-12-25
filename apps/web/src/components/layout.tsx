@@ -9,6 +9,7 @@ import { Glyph, type GlyphName } from "./glyph";
 import { loadCommandPalette, preloadCommandPalette, preloadRoute } from "../lib/routes-loader";
 const CommandPalette = lazy(loadCommandPalette);
 import { useTheme } from "./ui";
+import { ShortcutSheet } from "./shortcut-sheet";
 
 type NavItem = {
 	to: string;
@@ -59,6 +60,7 @@ export function Layout() {
 	const [theme, toggleTheme] = useTheme();
 	const [menuOpen, setMenuOpen] = useState(false);
 	const [paletteOpen, setPaletteOpen] = useState(false);
+	const [shortcutsOpen, setShortcutsOpen] = useState(false);
 	const [collapsed, setCollapsed] = useState(readCollapsed);
 
 	useEffect(() => {
@@ -106,12 +108,27 @@ export function Layout() {
 	useEffect(() => {
 		const onGlobalKey = (e: KeyboardEvent) => {
 			if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+				if (document.querySelector('[data-testid="shortcut-sheet"]')) return;
 				e.preventDefault();
 				setPaletteOpen((open) => !open);
 			}
 			if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
 				e.preventDefault();
 				setCollapsed((c) => !c);
+			}
+			if (e.key === "?" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+				if (e.defaultPrevented) return;
+				const inField = (node: EventTarget | null) => {
+					if (!(node instanceof HTMLElement)) return false;
+					if (node.isContentEditable) return true;
+					return Boolean(
+						node.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]'),
+					);
+				};
+				if (inField(e.target) || inField(document.activeElement)) return;
+				if (document.querySelector('[role="dialog"], .drawer-layer, .cmdk-backdrop')) return;
+				e.preventDefault();
+				setShortcutsOpen(true);
 			}
 		};
 		window.addEventListener("keydown", onGlobalKey);
@@ -355,6 +372,7 @@ export function Layout() {
 					/>
 				</Suspense>
 			)}
+			<ShortcutSheet open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
 		</div>
 	);
 }

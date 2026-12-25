@@ -1,0 +1,100 @@
+/* VEX / triage assessment control */
+
+.assess {
+	min-width: 150px;
+}
+.assess > summary {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 9px;
+	border: 1px solid var(--line);
+	border-radius: var(--r-sm);
+	background: var(--surface);
+	list-style: none;
+	cursor: pointer;
+	transition: border-color 140ms var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+	.assess > summary:hover {
+		border-color: var(--line-2);
+	}
+}
+.assess > summary::-webkit-details-marker {
+	display: none;
+}
+.assess-form {
+	display: grid;
+	gap: 10px;
+	width: min(360px, 84vw);
+	margin-top: 8px;
+	padding: 12px;
+	border: 1px solid var(--line);
+	border-radius: var(--r-sm);
+	background: var(--surface-2);
+}
+.assess-form label {
+	display: grid;
+	gap: 4px;
+	color: var(--text-2);
+	font-size: 12px;
+	font-weight: 500;
+}
+textarea.input {
+	resize: vertical;
+	min-height: 72px;
+}
+
+.schedule-box {
+	border-top: 1px solid var(--line);
+	padding-top: 14px;
+	display: grid;
+	gap: 10px;
+}
+.schedule-box .section-label {
+	padding: 0;
+	border-top: 0;
+}
+.schedule-state,
+.schedule-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+}
+.schedule-actions select {
+	width: auto;
+	max-width: 100%;
+	min-height: 30px;
+}
+.schedule-actions .check {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--text-2);
+	font-size: 12.5px;
+}
+.schedule-actions .check input {
+	accent-color: var(--accent);
+}
+
+.disclosure-summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 2px 0;
+	color: var(--text-2);
+	font-size: 13px;
+	font-weight: 500;
+	list-style: none;
+	cursor: pointer;
+}
+.disclosure-summary::-webkit-details-marker {
+	display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+	.disclosure-summary:hover {
+		color: var(--text);
+	}
+}

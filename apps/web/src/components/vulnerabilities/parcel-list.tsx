@@ -5,6 +5,7 @@ import { Severity } from "../findings";
 import { compactVersion } from "../../lib/format";
 import type { PackageGroup } from "./package-drawer";
 import { sevLevel } from "../parcel";
+import { InlineFindingActions } from "./inline-actions";
 
 function byImpact(a: PackageGroup, b: PackageGroup) {
 	return (
@@ -192,43 +193,128 @@ export function GroupedParcelList({
 }
 
 /** "One at a time": a card deck over the filtered packages (prototype triage). */
+const DECK_STORAGE_KEY = "parcelot-triage-deck-v1";
+
+type DeckState = {
+	skipped: string[];
+	decided: number;
+	pos: number;
+};
+
+function emptyDeck(): DeckState {
+	return { skipped: [], decided: 0, pos: 0 };
+}
+
+function readDeckState(): DeckState {
+	try {
+		const raw = localStorage.getItem(DECK_STORAGE_KEY);
+		if (!raw) return emptyDeck();
+		const parsed: unknown = JSON.parse(raw);
+		if (!parsed || typeof parsed !== "object") return emptyDeck();
+		const record = parsed as { skipped?: unknown; decided?: unknown; pos?: unknown };
+		const skipped = Array.isArray(record.skipped)
+			? [...new Set(record.skipped.filter((value): value is string => typeof value === "string"))]
+			: [];
+		const decided =
+			typeof record.decided === "number" && Number.isFinite(record.decided) && record.decided >= 0
+				? Math.floor(record.decided)
+				: 0;
+		const pos =
+			typeof record.pos === "number" && Number.isFinite(record.pos) && record.pos >= 0
+				? Math.floor(record.pos)
+				: 0;
+		return { skipped, decided, pos };
+	} catch {
+		return emptyDeck();
+	}
+}
+
+function writeDeckState(state: DeckState) {
+	try {
+		if (state.skipped.length === 0 && state.decided === 0 && state.pos === 0) {
+			localStorage.removeItem(DECK_STORAGE_KEY);
+		} else {
+			localStorage.setItem(DECK_STORAGE_KEY, JSON.stringify(state));
+		}
+	} catch {
+		// Storage unavailable: the deck still works for this visit.
+	}
+}
+
+function clearDeckState() {
+	try {
+		localStorage.removeItem(DECK_STORAGE_KEY);
+	} catch {
+		// Storage unavailable.
+	}
+}
+
 export function TriageDeck({
 	groups,
 	canAdmin,
 	onInspect,
 	onOpenPR,
+	onChanged,
 }: {
 	groups: PackageGroup[];
 	canAdmin: boolean;
 	onInspect: (g: PackageGroup) => void;
 	onOpenPR: (g: PackageGroup) => void;
+	onChanged: () => void;
 }) {
 	const queue = useMemo(
 		() => groups.filter((g) => g.suggested_version && !g.open_pr_url).sort(byImpact),
 		[groups],
 	);
-	const [skipStack, setSkipStack] = useState<string[]>([]);
-	const [decidedCount, setDecidedCount] = useState(0);
-	const [pos, setPos] = useState(0);
+	const [deck, setDeck] = useState<DeckState>(readDeckState);
+	const skipStack = deck.skipped;
+	const decidedCount = deck.decided;
+	const pos = deck.pos;
 	const skippedSet = useMemo(() => new Set(skipStack), [skipStack]);
 	const open = queue.filter((g) => !skippedSet.has(g.key));
 	const current = open[pos % Math.max(open.length, 1)];
+
+	useEffect(() => {
+		writeDeckState(deck);
+	}, [deck]);
+
+	useEffect(() => {
+		if (groups.length === 0) return;
+		const queueKeys = new Set(queue.map((g) => g.key));
+		setDeck((prev) => {
+			const filtered = prev.skipped.filter(
+				(key, index) => queueKeys.has(key) && prev.skipped.indexOf(key) === index,
+			);
+			const openCount = Math.max(1, queue.length - filtered.length);
+			const clampedPos = Math.min(prev.pos, openCount - 1);
+			if (filtered.length === prev.skipped.length && clampedPos === prev.pos) return prev;
+			return { ...prev, skipped: filtered, pos: Math.max(0, clampedPos) };
+		});
+	}, [groups.length, queue]);
+
 	const skip = (g: PackageGroup) => {
-		setSkipStack((stack) => (stack.includes(g.key) ? stack : [...stack, g.key]));
+		setDeck((prev) =>
+			prev.skipped.includes(g.key) ? prev : { ...prev, skipped: [...prev.skipped, g.key] },
+		);
 	};
 	const undoSkip = () => {
-		setSkipStack((stack) => {
-			if (stack.length === 0) return stack;
-			const restoredKey = stack[stack.length - 1]!;
-			const nextStack = stack.slice(0, -1);
+		setDeck((prev) => {
+			if (prev.skipped.length === 0) return prev;
+			const restoredKey = prev.skipped[prev.skipped.length - 1]!;
+			const nextStack = prev.skipped.slice(0, -1);
 			const nextSkipped = new Set(nextStack);
 			const nextOpen = queue.filter((g) => !nextSkipped.has(g.key));
 			const idx = nextOpen.findIndex((g) => g.key === restoredKey);
-			setPos(idx >= 0 ? idx : 0);
-			return nextStack;
+			return { ...prev, skipped: nextStack, pos: idx >= 0 ? idx : 0 };
 		});
 	};
-	const next = () => setPos((p) => p + 1);
+	const next = () => setDeck((prev) => ({ ...prev, pos: prev.pos + 1 }));
+	const bumpDecided = () => setDeck((prev) => ({ ...prev, decided: prev.decided + 1 }));
+	const resetDeck = () => {
+		clearDeckState();
+		setDeck(emptyDeck());
+	};
+
 	const totalDeck = Math.max(1, queue.length);
 	const decidedPct = (Math.min(decidedCount, totalDeck) / totalDeck) * 100;
 	const skippedPct = (skipStack.length / totalDeck) * 100;
@@ -238,6 +324,7 @@ export function TriageDeck({
 			if (e.metaKey || e.ctrlKey || e.altKey) return;
 			const target = e.target as HTMLElement | null;
 			if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+			if (document.querySelector('[role="dialog"], .drawer-layer, .cmdk-backdrop')) return;
 			const key = e.key.toLowerCase();
 			if (key === "z" && skipStack.length > 0) {
 				e.preventDefault();
@@ -254,7 +341,7 @@ export function TriageDeck({
 			} else if (key === "r" && canAdmin) {
 				e.preventDefault();
 				onOpenPR(current);
-				setDecidedCount((c) => c + 1);
+				bumpDecided();
 				next();
 			}
 		};
@@ -297,13 +384,16 @@ export function TriageDeck({
 					<div className="pn-empty">
 						<h2>Nothing left in the deck</h2>
 						<p>Every package with a fix has been reviewed or skipped for now.</p>
-						{skipStack.length > 0 && (
-							<div style={{ marginTop: 12 }}>
+						<div className="row-actions" style={{ marginTop: 12 }}>
+							{skipStack.length > 0 && (
 								<Button size="sm" onClick={undoSkip}>
 									<kbd>Z</kbd> Undo last skip
 								</Button>
-							</div>
-						)}
+							)}
+							<Button size="sm" variant="ghost" onClick={resetDeck}>
+								Start the deck over
+							</Button>
+						</div>
 					</div>
 				</div>
 			</div>
@@ -362,7 +452,7 @@ export function TriageDeck({
 										variant="primary"
 										onClick={() => {
 											onOpenPR(current);
-											setDecidedCount((c) => c + 1);
+											bumpDecided();
 											next();
 										}}
 									>
@@ -377,6 +467,20 @@ export function TriageDeck({
 								>
 									<kbd>S</kbd> Skip
 								</Button>
+							</div>
+							<div className="triage-inline-actions">
+								<InlineFindingActions
+									key={current.key}
+									projectId={current.project_id}
+									packageName={current.package_name}
+									items={current.vulnerability_ids.map((vulnerabilityId) => ({
+										vulnerability_id: vulnerabilityId,
+										package_purl: current.package_purl,
+										source_path: current.source_path,
+									}))}
+									canAdmin={canAdmin}
+									onChanged={onChanged}
+								/>
 							</div>
 						</div>
 					</div>
@@ -400,16 +504,7 @@ export function TriageDeck({
 							<dd>{skipStack.length.toLocaleString()}</dd>
 						</div>
 					</dl>
-					<Button
-						size="sm"
-						variant="ghost"
-						className="pn-push"
-						onClick={() => {
-							setSkipStack([]);
-							setDecidedCount(0);
-							setPos(0);
-						}}
-					>
+					<Button size="sm" variant="ghost" className="pn-push" onClick={resetDeck}>
 						Start the deck over
 					</Button>
 				</aside>

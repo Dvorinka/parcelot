@@ -18,6 +18,7 @@ import {
 	Tag,
 } from "../ui";
 import { assessmentTone, JUSTIFICATIONS, type Assessment } from "./risk-acceptances";
+import { InlineFindingActions } from "./inline-actions";
 
 export type PortfolioFindingsResponse = ResponseOf<"/findings", "get">;
 export type PortfolioFinding = PortfolioFindingsResponse["findings"][number];
@@ -349,6 +350,28 @@ export function PackageInspectorDrawer({
 								: ""}
 						</Notice>
 					)}
+
+					<div className="drawer-inline-actions">
+						<InlineFindingActions
+							projectId={pkg.project_id}
+							packageName={pkg.package_name}
+							items={
+								advisories.length > 0
+									? advisories.map((finding) => ({
+											vulnerability_id: finding.vulnerability_id,
+											package_purl: finding.package_purl,
+											source_path: finding.source_path,
+										}))
+									: pkg.vulnerability_ids.map((vulnerabilityId) => ({
+											vulnerability_id: vulnerabilityId,
+											package_purl: pkg.package_purl,
+											source_path: pkg.source_path,
+										}))
+							}
+							canAdmin={canAdmin}
+							onChanged={onSaved}
+						/>
+					</div>
 
 					<div className="section-label">
 						Persisted advisories ({advisoriesQuery.isLoading ? "loading…" : advisories.length})
@@ -1171,7 +1194,7 @@ export function TriagePresets({
 							<kbd>/</kbd> search
 						</span>
 						<span>
-							<kbd>?</kbd> toggle this help
+							<kbd>?</kbd> keyboard shortcuts
 						</span>
 					</span>
 				</Notice>

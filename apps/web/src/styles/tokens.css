@@ -1,0 +1,150 @@
+@font-face {
+	font-family: "IBM Plex Mono";
+	font-style: normal;
+	font-display: swap;
+	font-weight: 400;
+	src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
+	unicode-range:
+		U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+		U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: "IBM Plex Mono";
+	font-style: normal;
+	font-display: swap;
+	font-weight: 500;
+	src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+	unicode-range:
+		U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+		U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: "IBM Plex Mono";
+	font-style: normal;
+	font-display: swap;
+	font-weight: 600;
+	src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff2") format("woff2");
+	unicode-range:
+		U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+		U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/*
+ * Parcelot design tokens. Spec: docs/product/visual-system.md.
+ * ink = charcoal (default), paper = light grey. Both are greys plus one coral.
+ * Coral marks the one next action. Severity is contrast, never hue.
+ */
+
+:root,
+[data-theme="paper"] {
+	color-scheme: light;
+	--bg: #d8dadf;
+	--surface: #f4f5f6;
+	--surface-2: #e3e5e9;
+	--surface-3: #d3d6db;
+	--surface-elev: #f4f5f6;
+	--surface-well: #e9ebee;
+	--line: rgb(28 30 34 / 0.12);
+	--line-2: rgb(28 30 34 / 0.24);
+	--text: #1c1e22;
+	--text-2: #4a4f59;
+	--text-3: #575c66;
+	--accent: #1c1e22;
+	--accent-soft: rgb(28 30 34 / 0.08);
+	--signal: #4a4f59;
+	--signal-soft: rgb(28 30 34 / 0.08);
+	--primary: #1c1e22;
+	--primary-hover: #32363d;
+	--primary-ink: #edeef0;
+	--ok: #1c1e22;
+	--ok-soft: rgb(28 30 34 / 0.08);
+	--warn: #4a4f59;
+	--warn-soft: rgb(28 30 34 / 0.08);
+	--err: #b8261d;
+	--err-soft: rgb(255 90 80 / 0.16);
+	--live: #4a4f59;
+	--live-soft: rgb(28 30 34 / 0.08);
+	--sev-critical: #1c1e22;
+	--sev-high: #4a4f59;
+	--sev-high-soft: rgb(28 30 34 / 0.08);
+	--sev-medium: #6a6f7a;
+	--sev-low: #b4b8c0;
+	--sev-unknown: #b4b8c0;
+	--on-critical: #edeef0;
+	--on-high: #edeef0;
+	--on-medium: #ffffff;
+	--on-low: #1c1e22;
+	--invert: #1c1e22;
+	--invert-2: #32363d;
+	--on-invert: #edeef0;
+	--on-invert-2: #a9adb6;
+	--shadow-md: 0 14px 40px -12px rgb(28 30 34 / 0.35);
+	--topbar: #d8dadf;
+}
+
+[data-theme="ink"] {
+	color-scheme: dark;
+	--bg: #1c1e22;
+	--surface: #26292f;
+	--surface-2: #32363d;
+	--surface-3: #3a3e46;
+	--surface-elev: #26292f;
+	--surface-well: #212429;
+	--line: rgb(237 238 240 / 0.12);
+	--line-2: rgb(237 238 240 / 0.22);
+	--text: #edeef0;
+	--text-2: #c3c6cd;
+	--text-3: #a9adb6;
+	--accent: #edeef0;
+	--accent-soft: rgb(237 238 240 / 0.1);
+	--signal: #b4b8c0;
+	--signal-soft: rgb(237 238 240 / 0.1);
+	--primary: #edeef0;
+	--primary-hover: #d3d6db;
+	--primary-ink: #1c1e22;
+	--ok: #edeef0;
+	--ok-soft: rgb(237 238 240 / 0.1);
+	--warn: #c3c6cd;
+	--warn-soft: rgb(237 238 240 / 0.1);
+	--err: #ff7f77;
+	--err-soft: rgb(255 90 80 / 0.16);
+	--live: #c3c6cd;
+	--live-soft: rgb(237 238 240 / 0.1);
+	--sev-critical: #edeef0;
+	--sev-high: #b4b8c0;
+	--sev-high-soft: rgb(237 238 240 / 0.1);
+	--sev-medium: #8a8f99;
+	--sev-low: #565b65;
+	--sev-unknown: #565b65;
+	--on-critical: #1c1e22;
+	--on-high: #1c1e22;
+	--on-medium: #1c1e22;
+	--on-low: #edeef0;
+	--invert: #edeef0;
+	--invert-2: #d3d6db;
+	--on-invert: #1c1e22;
+	--on-invert-2: #565b65;
+	--shadow-md: 0 20px 48px -14px rgb(0 0 0 / 0.7);
+	--topbar: #1c1e22;
+}
+
+:root {
+	--font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+	--font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
+	--coral: #ff5a50;
+	--coral-hover: #ff7168;
+	--on-coral: #1c1e22;
+	--edge-light: inset 0 0 0 transparent;
+	--shadow-sm: none;
+	--shadow-hover: none;
+	--r-sm: 2px;
+	--r: 3px;
+	--gap: 6px;
+	--max: 1440px;
+	--gutter: 24px;
+	--ease: cubic-bezier(0.23, 1, 0.32, 1);
+	--ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+	--ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--coral);
+}

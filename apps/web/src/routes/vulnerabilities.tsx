@@ -459,9 +459,6 @@ export function VulnerabilitiesPage() {
 			} else if (e.key === "/") {
 				e.preventDefault();
 				document.getElementById("vuln-search")?.focus();
-			} else if (e.key === "?") {
-				e.preventDefault();
-				setShowKeysHelp((v) => !v);
 			} else if (e.key === "Enter") {
 				const row =
 					viewMode === "grouped"
@@ -610,7 +607,7 @@ export function VulnerabilitiesPage() {
 									<kbd>/</kbd> search
 								</span>
 								<span>
-									<kbd>?</kbd> toggle this help
+									<kbd>?</kbd> keyboard shortcuts
 								</span>
 							</span>
 						</Notice>
@@ -642,6 +639,7 @@ export function VulnerabilitiesPage() {
 					canAdmin={canAdmin}
 					onInspect={(g) => setInspectedGroup(g)}
 					onOpenPR={(g) => openPR.mutate(g)}
+					onChanged={invalidateAll}
 				/>
 			) : (
 				<Card

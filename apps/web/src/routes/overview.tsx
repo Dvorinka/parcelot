@@ -7,6 +7,7 @@ import { compactVersion, incompleteScanLabel, scanTypeLabel, shortSHA } from "..
 import { Severity } from "../components/findings";
 import { Board, BoardEmpty } from "../components/board";
 import { FirstRunFlow } from "../components/first-run";
+import { PostureTimeTravel } from "../components/posture-time-travel";
 import {
 	EPSSMeter,
 	PostureTrendChart,
@@ -174,6 +175,8 @@ export function OverviewPage() {
 
 	const matches = (intelMatchesData?.matches ?? []).slice(0, 5);
 	const matchTotal = intelMatchesData?.summary?.total ?? matches.length;
+	const runtimeKev = bootstrap.data?.runtime_kev;
+	const runtimeKevRows = (runtimeKev?.findings ?? []).slice(0, 5);
 	const groups = packagesData?.packages ?? [];
 
 	const fleetPools = fleetData?.fleet.pools ?? [];
@@ -362,6 +365,78 @@ export function OverviewPage() {
 					</Card>
 
 					<Card
+						title="Runtime-live KEV"
+						sub="Running container workloads matched to exploited advisories"
+						testId="runtime-kev-card"
+					>
+						{runtimeKev ? (
+							<>
+								<div className="runtime-kev-summary muted num">
+									{runtimeKev.summary.workloads.toLocaleString()} workloads ·{" "}
+									{runtimeKev.summary.matched_digests.toLocaleString()} matched digests ·{" "}
+									{runtimeKev.summary.kev_findings.toLocaleString()} KEV{" "}
+									{runtimeKev.summary.kev_findings === 1 ? "finding" : "findings"}
+								</div>
+								{runtimeKevRows.length === 0 ? (
+									<div className="list-empty">
+										{runtimeKev.summary.workloads === 0
+											? "No live workloads synced yet. Sync cluster workloads to correlate running digests with KEV advisories."
+											: `${runtimeKev.summary.workloads.toLocaleString()} live ${runtimeKev.summary.workloads === 1 ? "workload" : "workloads"} synced, no runtime-live KEV findings.`}
+									</div>
+								) : (
+									<ul className="list">
+										{runtimeKevRows.map((f) => (
+											<li
+												className="list-row"
+												key={`${f.workload_id}-${f.scan_finding_id}-${f.vulnerability_id}`}
+											>
+												<div className="list-main">
+													<div className="list-title row-actions">
+														<Link
+															className="link mono"
+															to={`/vulnerabilities?q=${encodeURIComponent(f.vulnerability_id)}`}
+														>
+															{f.vulnerability_id}
+														</Link>
+														<Tag tone="err">KEV</Tag>
+													</div>
+													<div className="list-sub">
+														<code>{f.workload}</code> · {f.cluster}
+														{f.namespace ? ` / ${f.namespace}` : ""} · {f.package_name}@
+														{compactVersion(f.package_version)}
+														{f.project_id && (
+															<>
+																{" · "}
+																<Link className="link" to={`/projects/${f.project_id}`}>
+																	{f.project_name || shortSHA(f.project_id, 8)}
+																</Link>
+															</>
+														)}
+													</div>
+												</div>
+												<div className="list-end">
+													<Severity value={f.severity} />
+												</div>
+											</li>
+										))}
+									</ul>
+								)}
+								{(runtimeKev.truncated ||
+									(runtimeKev.summary.kev_findings ?? 0) > runtimeKevRows.length) &&
+									runtimeKevRows.length > 0 && (
+										<div className="list-empty">
+											Showing {runtimeKevRows.length} of{" "}
+											{runtimeKev.summary.kev_findings.toLocaleString()} runtime-live KEV{" "}
+											{runtimeKev.summary.kev_findings === 1 ? "finding" : "findings"}.
+										</div>
+									)}
+							</>
+						) : (
+							<div className="list-empty">Runtime-live KEV data could not be loaded.</div>
+						)}
+					</Card>
+
+					<Card
 						title="Recent activity"
 						actions={
 							<Segmented<"scans" | "jobs">
@@ -481,6 +556,7 @@ export function OverviewPage() {
 						) : (
 							<>
 								<PostureTrendChart snapshots={trendsData?.snapshots ?? []} />
+								<PostureTimeTravel snapshots={trendsData?.snapshots ?? []} />
 								{trendsData?.summary && (
 									<p className="cell-sub" style={{ marginTop: 8 }}>
 										<span className="num">
