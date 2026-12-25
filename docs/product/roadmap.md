@@ -182,7 +182,7 @@ webhooks). Reference/evidence: `docs/development/execution-state.json`.
   build green, and open one PR against `main` that states it contains #82, #83
   and #84. Done when `go test ./...`, `go vet ./...` and `go build` pass on the
   merged head and the PR is open (not draft).
-- [ ] **P18-02 Re-run the full local gate and PR CI.** `./scripts/verify` and the
+- [x] **P18-02 Re-run the full local gate and PR CI.** `./scripts/verify` and the
   runtime gate pass; every check on the PR head is green except Mira's known
   service failure, which is reported honestly. Done when the check list on the
   final head shows no unexplained red.

@@ -448,9 +448,9 @@
       "id": "P18-02",
       "title": "Re-run the full local gate and PR CI",
       "phase": 18,
-      "status": "in_progress",
+      "status": "completed",
       "needs": [],
-      "evidence": "Local 2026-12-25: ./scripts/verify passed, go test ./... and go test -v ./... passed, full -race -tags=dbtest ./internal/store ./internal/api passed on parcelot_v21_test, 12 sandbox probes passed with 0 skips, Playwright full suite 135 tests with 7 Chromium-updated visual baselines, verify_agents/intelligence/cluster-sync live proofs passed. PR CI result to be recorded on final head."
+      "evidence": "Local 2026-12-25: ./scripts/verify passed on final head, go test ./... and go test -v ./... passed, full -race -tags=dbtest ./internal/store ./internal/api passed on fresh parcelot_v21_test (store 65.1s, api 62.0s), sandbox probes 12 top-level + 5 subtests passed with 0 skips, full Playwright E2E 135 tests passed on head 805f162 in CI Chromium. PR #85 checks on 805f162: verify, dbtest, e2e, runtime-verify, parser-corpus, parcelot-scan, security all pass; only Mira fails with known service error and @mira-tdvorak review-rest was commented once."
     },
     {
       "id": "P18-03",
