@@ -85,7 +85,7 @@ func runCIScan(args []string) error {
 	sbomFormat := fs.String("sbom-format", "cyclonedx", "SBOM format (cyclonedx|spdx)")
 	jsonOut := fs.String("json", "", "write canonical JSON scan report to file")
 	mdOut := fs.String("markdown", "", "write Markdown summary to file")
-	stepSummary := fs.Bool("step-summary", true, "append Markdown summary to $GITHUB_STEP_SUMMARY or $KERN_STEP_SUMMARY when set")
+	stepSummary := fs.Bool("step-summary", true, "append Markdown summary to $GITHUB_STEP_SUMMARY or $PARCELOT_CI_STEP_SUMMARY when set")
 	noVulns := fs.Bool("no-vulns", false, "disable dependency vulnerability scanning")
 	noSecrets := fs.Bool("no-secrets", false, "disable secret detection")
 	noMisconfig := fs.Bool("no-misconfig", false, "disable Dockerfile/Actions/Kubernetes misconfiguration rules")
@@ -292,13 +292,17 @@ func runCIScan(args []string) error {
 		}
 	}
 	if *stepSummary {
-		for _, envKey := range []string{"GITHUB_STEP_SUMMARY", "KERN_STEP_SUMMARY"} {
-			if target := strings.TrimSpace(os.Getenv(envKey)); target != "" {
-				f, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
-				if err == nil {
-					_, _ = f.WriteString(md + "\n")
-					_ = f.Close()
-				}
+		written := map[string]bool{}
+		for _, envKey := range []string{"GITHUB_STEP_SUMMARY", "PARCELOT_CI_STEP_SUMMARY"} {
+			target := strings.TrimSpace(os.Getenv(envKey))
+			if target == "" || written[target] {
+				continue
+			}
+			written[target] = true
+			f, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+			if err == nil {
+				_, _ = f.WriteString(md + "\n")
+				_ = f.Close()
 			}
 		}
 	}
@@ -388,14 +392,6 @@ func detectCIMetadata(root, repoOverride, providerOverride, branchOverride, comm
 				meta.PRNumber, _ = strconv.Atoi(parts[2])
 			}
 		}
-	case os.Getenv("KERN_CI") != "" || os.Getenv("KERN_RUN_ID") != "":
-		meta.CISource = "kern"
-		meta.RepoFullName = envOr("KERN_REPOSITORY", os.Getenv("GITHUB_REPOSITORY"))
-		meta.Branch = os.Getenv("KERN_BRANCH")
-		meta.CommitSHA = os.Getenv("KERN_SHA")
-		if runID := os.Getenv("KERN_RUN_ID"); runID != "" {
-			meta.IdempotencyKey = "kern-" + runID
-		}
 	case os.Getenv("GITLAB_CI") == "true":
 		meta.CISource = "gitlab-ci"
 		meta.Provider = "gitlab"
@@ -408,6 +404,8 @@ func detectCIMetadata(root, repoOverride, providerOverride, branchOverride, comm
 			meta.IdempotencyKey = "gitlab-" + pid
 		}
 	}
+
+	applyParcelotCIContract(&meta)
 
 	if meta.CommitSHA == "" {
 		meta.CommitSHA = gitCommand(root, "rev-parse", "HEAD")
@@ -453,9 +451,47 @@ func detectCIMetadata(root, repoOverride, providerOverride, branchOverride, comm
 	if meta.CISource == "" {
 		meta.CISource = "parcelot-cli"
 	}
-	// Note: parse unused json import check isn't needed if json used below? Wait: keep json only if needed.
-	_ = json.Valid
 	return meta
+}
+
+// applyParcelotCIContract fills CI metadata from Parcelot-owned PARCELOT_CI_*
+// environment variables. Detection still runs first, and explicit CLI flags
+// still override these values.
+func applyParcelotCIContract(meta *ciMetadata) {
+	source := strings.TrimSpace(os.Getenv("PARCELOT_CI_SOURCE"))
+	repo := strings.TrimSpace(os.Getenv("PARCELOT_CI_REPOSITORY"))
+	branch := strings.TrimSpace(os.Getenv("PARCELOT_CI_BRANCH"))
+	commit := strings.TrimSpace(os.Getenv("PARCELOT_CI_COMMIT_SHA"))
+	runID := strings.TrimSpace(os.Getenv("PARCELOT_CI_RUN_ID"))
+	runURL := strings.TrimSpace(os.Getenv("PARCELOT_CI_RUN_URL"))
+	prRaw := strings.TrimSpace(os.Getenv("PARCELOT_CI_PR_NUMBER"))
+
+	if source != "" {
+		meta.CISource = source
+	}
+	if repo != "" {
+		meta.RepoFullName = repo
+	}
+	if branch != "" {
+		meta.Branch = branch
+	}
+	if commit != "" {
+		meta.CommitSHA = commit
+	}
+	if runID != "" {
+		meta.IdempotencyKey = "parcelot-ci-" + runID
+	}
+	if runURL != "" {
+		meta.RunURL = runURL
+	}
+	if prRaw != "" {
+		if n, err := strconv.Atoi(prRaw); err == nil && n >= 0 {
+			meta.PRNumber = n
+		}
+	}
+	if meta.CISource == "" && (repo != "" || branch != "" || commit != "" || runID != "" || runURL != "" || prRaw != "") {
+		meta.CISource = "parcelot-ci"
+	}
 }
 
 func envOr(key, fallback string) string {
