@@ -1,5 +1,61 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Live Autonomy & External Dependency Map across every surface: secret-free
+  `GET /api/v1/system/autonomy`, Settings -> Autonomy & boundaries tab,
+  `parcelot autonomy [--json]` CLI command, read-only MCP tool
+  `parcelot_get_autonomy_status` (now 53 tools total, 46 read-only), and
+  `docs/architecture/external-dependencies.md`.
+- Migration `0061_performance_indexes.sql` adding 8 composite, partial, and
+  covering indexes for findings, packages, intelligence matches, assessments,
+  automation items, jobs, and snapshots.
+- Batched `GET /api/v1/board/bootstrap?trend_days=30` endpoint executing all 8
+  Overview reads concurrently with `Server-Timing: app;dur=<ms>` headers.
+- Board Shared-risk 4th lens, inline `/` Spotlight filter without treemap
+  reflow, and "Preview after plan" what-if simulator toggle.
+- Command Palette live vulnerable package and CVE/GHSA search, Autonomy and
+  Documentation routes, quick actions (triage deck, copy CLI scan command,
+  capture posture snapshot, toggle sidebar rail), and persisted recent jumps.
+- Dependencies version consolidation parcel with highest clean target, lagging
+  repository count, and ecosystem-specific copyable upgrade command.
+- Triage Deck progress parcel bar (decided/skipped/remaining counts) and
+  `Z` undo-last-skip shortcut (`?triage=1` direct link support).
+- Playwright coverage in `apps/web/e2e/autonomy-and-board.spec.ts` and
+  Phase 17 continuation roadmap (`T-36`..`T-42`).
+
+### Changed
+- Optimized backend/DB hot paths: lock-free session/token auth in
+  `accounts.go`, single-query `Store.Counts`, 5m read-first posture-trend
+  cache, scoped CTEs and concurrent queries in `reports.go`, `findings.go`,
+  and `dependency_index.go` (embedded `versions_json`).
+- Parallelized `ciscan` OSV client (`osvBatchWorkers=4`, `osvFetchWorkers=12`)
+  and 4-worker file/secret/misconfig scanner (`juice-shop --offline`: 23.39 s
+  -> 0.83 s, `-96.4%`).
+- Switched Overview to single `/board/bootstrap` request with TanStack Query
+  cache seeding (317.26 ms / 8 requests -> 53.55 ms / 1 request, `-83.1%`),
+  lazy-chunked `/docs` (`286.16 KB` -> `22.17 KB`, `-92.3%`), split
+  `vendor-react` / `vendor-query` chunks, dropped legacy `.woff` IBM Plex Mono
+  files (`39.51 KB` -> `0 B`), and added hover/focus route chunk preloading.
+- Tightened CSP (`font-src 'self' data:;`), removed dead `boneyard-js`, fixed
+  N+1 `EffectiveProjectPermission` loop in `visibleRedactedJobs`, consolidated
+  `apiErrorMessage`, and bounded parallel Go builds in `justfile`.
+
+### Fixed
+- Set `TMPDIR=$PWD/.cache/tmp` in `justfile` and `scripts/verify` to avoid
+  `/tmp` tmpfs quota failures.
+- Fixed doubled regexes in `apps/web/src/lib/sentry.ts` and
+  `internal/telemetry/sentry.go`, fallback user initial `"H"` -> `"P"`, and
+  3 `oxlint` warnings in `apps/web/public/welcome.js`.
+- Fixed `cmd/parcelot/autonomy.go` ignoring `--url`, `--token`, and `--profile`
+  flags.
+- Fixed `FirstRunFlow` targeting an unscanned repository without snapshot or
+  upload evidence when clicking "Quick OSV Scan again".
+- Fixed a pre-existing unclosed block comment in `apps/web/src/index.css`
+  (`/* Quantitative Meters {`) that hid 227 lines of styles (`.facet-chip`,
+  `.spectrum-*`, `.projects-toolbar`) and fixed invisible `<Severity>` badges
+  on the inverted Triage Deck card.
 
 ## v2.0.1 (2026-12-24)
 

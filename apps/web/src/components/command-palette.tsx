@@ -475,8 +475,8 @@ export function CommandPalette({
 							setCursor(0);
 							setStatus("");
 						}}
-						placeholder="Jump to route, package, CVE, repository, or action..."
-						aria-label="Search routes, packages, advisories, repositories, and actions"
+						placeholder="Jump to route, repository, or action…"
+						aria-label="Search routes, repositories, and actions"
 						spellCheck={false}
 					/>
 					<kbd className="cmdk-kbd">Esc</kbd>

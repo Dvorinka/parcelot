@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "updated_at": "2026-12-24",
+  "updated_at": "2026-12-25",
   "product": "Parcelot",
   "build_version": "2.0.1",
   "migrations": "0001..0061",
@@ -369,6 +369,62 @@
       "title": "Name clearance",
       "phase": null,
       "status": "blocked_user",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "T-36",
+      "title": "True zero-external-call sovereign mode",
+      "phase": 17,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "T-37",
+      "title": "Server-persisted Board remediation plans and sprawl PR sweeps",
+      "phase": 17,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "T-38",
+      "title": "Backend and DB latency round 2 (sub-15ms, ETag, streaming exports)",
+      "phase": 17,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "T-39",
+      "title": "Private registry mirror overrides and malicious install-script gates",
+      "phase": 17,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "T-40",
+      "title": "Live cluster workload discovery ingest and runtime-live KEV correlation",
+      "phase": 17,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "T-41",
+      "title": "Frontend craft elevation (SVG boundary map, CSS modularization, time-travel, shortcuts)",
+      "phase": 17,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "T-42",
+      "title": "Shortcut debt elimination, dev-seed reliability, and zero-skip runtime verification",
+      "phase": 17,
+      "status": "pending",
       "needs": [],
       "evidence": ""
     }

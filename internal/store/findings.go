@@ -1333,12 +1333,12 @@ func (s *Store) PortfolioFindings(ctx context.Context, orgID uuid.UUID, filter P
 
 	built := s.buildPortfolioFindingsCTE(ctx, orgID, filter, true, true)
 	var (
-		summary   PortfolioFindingsSummary
-		out       = []PortfolioFinding{}
-		sumErr    error
-		pageErr   error
-		ownerErr  error
-		wg        sync.WaitGroup
+		summary  PortfolioFindingsSummary
+		out      = []PortfolioFinding{}
+		sumErr   error
+		pageErr  error
+		ownerErr error
+		wg       sync.WaitGroup
 	)
 	wg.Add(2)
 

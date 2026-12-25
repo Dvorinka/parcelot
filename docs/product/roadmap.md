@@ -44,6 +44,56 @@ are complete and verified on `main`:
 - **Public site and docs:** Interactive `/welcome` landing page with live
   seeded screenshot gallery and offline-searchable `/docs` reader with inline
   showcase figures.
+- **Autonomy, performance, and console polish:** Migration `0061` (8 composite
+  and partial indexes), lock-free session/token auth, single-query
+  `Store.Counts`, 5m posture-trend cache, parallel CTEs and
+  `GET /api/v1/board/bootstrap` (overview 317.26 ms / 8 requests -> 53.55 ms /
+  1 request, `-83.1%`), parallel CLI scanner (`juice-shop --offline` 23.39 s ->
+  0.83 s, `-96.4%`), lazy-chunked `/docs` (`286.16 KB` -> `22.17 KB`, `-92.3%`),
+  WOFF2-only IBM Plex Mono (0 B legacy `.woff`), tightened CSP, dead
+  `boneyard-js` removed, live Autonomy & External Dependency Map
+  (`GET /api/v1/system/autonomy`, Settings tab, `parcelot autonomy`, MCP
+  `parcelot_get_autonomy_status`, `docs/architecture/external-dependencies.md`),
+  Board Shared-risk lens / Spotlight `/` / after-plan simulator, Command Palette
+  live package & CVE search + recent jumps + quick actions, Dependencies version
+  consolidation parcel, Triage Deck progress bar + `Z` undo skip, and fixed a
+  pre-existing unclosed CSS comment that had hidden 227 lines of styles
+  (`.facet-chip`, `.spectrum-*`, `.projects-toolbar`) plus inverted triage
+  `<Severity>` contrast.
+
+## Phase 17 - Deep Autonomy, Speed, Craft & Sovereignty (Next Wave)
+
+Planned continuation wave (`T-36`..`T-42`) tracked in
+[execution-state.json](../development/execution-state.json):
+
+- **T-36 True zero-external-call sovereign mode:** Add
+  `PARCELOT_OFFLINE_MODE=true` hard egress guard across API/CLI/workers,
+  one-click OSV mirror bootstrap in Settings -> Autonomy & boundaries, and
+  Ed25519-signed air-gap bundle export/import UI.
+- **T-37 Server-persisted Board plans and sprawl sweeps:** Persist Board
+  remediation plans per user/org (migration `0062`), survive reloads and
+  sessions, and add one-click multi-repository dependency consolidation PR
+  sweeps directly from the Dependencies drawer.
+- **T-38 Backend and DB latency round 2:** Push `/dependency-packages` and
+  `/board/bootstrap` under 15 ms p50, add ETag / `304 Not Modified` on hot
+  read endpoints, and stream large CSV, SBOM, and SARIF exports.
+- **T-39 Private registry mirrors and supply-chain gates:** Support private
+  registry overrides for upgrade-confidence release age
+  (`PARCELOT_NPM_REGISTRY_URL` and sibling vars), add malicious install-script
+  behavioral gates in `ciscan`, and automate `supplychain/signals.go` refresh.
+- **T-40 Live cluster workload discovery:** Add
+  `POST /api/v1/deployments/cluster-sync` to correlate running container digests
+  from Kubernetes/Compose runtimes with runtime-live KEVs on the Board.
+- **T-41 Frontend craft elevation:** Replace the static autonomy summary layout
+  with an interactive SVG boundary flow diagram, split the 6,200-line
+  `index.css` into maintainable modules, add a Board posture time-travel
+  comparison slider, keyboard cheat-sheet (`?`), persistent Triage Deck state
+  with inline VEX/risk-acceptance actions, and refresh `/welcome` screenshots.
+- **T-42 Shortcut elimination and zero-skip verification:** Complete the
+  inventory dispatch `force` flag (`handlers_inventory.go:301`), clean up the
+  `lockfile_regen.go:58` sandbox readiness protocol, fix `psf/requests` seeding
+  reliability in `scripts/dev-seed`, reach zero-skip Playwright E2E with visual
+  regression baselines, and keep `./scripts/verify --runtime` green.
 
 ## Open future directions
 

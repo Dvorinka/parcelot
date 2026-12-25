@@ -348,7 +348,11 @@ export function TriageDeck({
 							</p>
 							<div
 								className="pn-keyhint"
-								style={{ gridTemplateColumns: "repeat(3, minmax(0,1fr))", display: "grid", gap: 6 }}
+								style={{
+									gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
+									display: "grid",
+									gap: 6,
+								}}
 							>
 								<Button onClick={() => onInspect(current)}>
 									<kbd>A</kbd> Inspect

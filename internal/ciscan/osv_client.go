@@ -216,7 +216,10 @@ func QueryOSVBatch(ctx context.Context, client *http.Client, baseURL string, pkg
 						return
 					}
 					if int64(len(body)) > maxOSVResponseBytes {
-						errOnce.Do(func() { batchErr = fmt.Errorf("OSV querybatch response exceeds %d bytes", maxOSVResponseBytes); cancelBatch() })
+						errOnce.Do(func() {
+							batchErr = fmt.Errorf("OSV querybatch response exceeds %d bytes", maxOSVResponseBytes)
+							cancelBatch()
+						})
 						return
 					}
 					if resp.StatusCode < 200 || resp.StatusCode >= 300 {
@@ -232,7 +235,10 @@ func QueryOSVBatch(ctx context.Context, client *http.Client, baseURL string, pkg
 					// Fail closed: a partial/truncated page must never read as a
 					// clean (unaffected) answer for the missing queries.
 					if len(decoded.Results) != len(queries) {
-						errOnce.Do(func() { batchErr = fmt.Errorf("OSV querybatch returned %d results for %d queries", len(decoded.Results), len(queries)); cancelBatch() })
+						errOnce.Do(func() {
+							batchErr = fmt.Errorf("OSV querybatch returned %d results for %d queries", len(decoded.Results), len(queries))
+							cancelBatch()
+						})
 						return
 					}
 					nextPending := make([]pendingPage, 0)
@@ -242,7 +248,10 @@ func QueryOSVBatch(ctx context.Context, client *http.Client, baseURL string, pkg
 						if res.NextPageToken != "" {
 							pageCounts[idx]++
 							if pageCounts[idx] > maxOSVPagesPerQuery {
-								errOnce.Do(func() { batchErr = fmt.Errorf("OSV querybatch page token chain for %s exceeds %d pages", uniquePkgs[idx].PURL, maxOSVPagesPerQuery); cancelBatch() })
+								errOnce.Do(func() {
+									batchErr = fmt.Errorf("OSV querybatch page token chain for %s exceeds %d pages", uniquePkgs[idx].PURL, maxOSVPagesPerQuery)
+									cancelBatch()
+								})
 								return
 							}
 							nextPending = append(nextPending, pendingPage{idx: idx, token: res.NextPageToken})

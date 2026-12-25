@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"net/http"
 	"os"
@@ -30,19 +31,21 @@ type autonomyResponse struct {
 }
 
 func runAutonomyCLI(args []string) error {
-	asJSON := false
-	for _, a := range args {
-		if a == "--json" {
-			asJSON = true
-		}
+	fs := flag.NewFlagSet("autonomy", flag.ContinueOnError)
+	asJSON := fs.Bool("json", false, "output raw JSON")
+	profileFlag := fs.String("profile", "", "config profile name")
+	urlFlag := fs.String("url", "", "control-plane base URL")
+	tokenFlag := fs.String("token", "", "API token override")
+	if err := fs.Parse(args); err != nil {
+		return err
 	}
-	cl := resolveClient("", "", "")
+	cl := resolveClient(*profileFlag, *urlFlag, *tokenFlag)
 	var resp autonomyResponse
 	_, body, err := cl.doJSON(context.Background(), http.MethodGet, "/api/v1/system/autonomy", nil, true, &resp)
 	if err != nil {
 		return err
 	}
-	if asJSON {
+	if *asJSON {
 		fmt.Println(string(body))
 		return nil
 	}

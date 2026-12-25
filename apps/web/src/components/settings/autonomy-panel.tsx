@@ -138,7 +138,10 @@ export function AutonomyPanel() {
 						</p>
 					</div>
 					<div className="autonomy-hero-actions">
-						<Link className="btn btn-sm btn-next" to="/docs?doc=docs%2Farchitecture%2Fexternal-dependencies.md">
+						<Link
+							className="btn btn-sm btn-next"
+							to="/docs?doc=docs%2Farchitecture%2Fexternal-dependencies.md"
+						>
 							Read architecture map
 						</Link>
 						<Button size="sm" onClick={() => void query.refetch()}>
