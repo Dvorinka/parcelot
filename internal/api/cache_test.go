@@ -10,6 +10,21 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+func TestEtagForJSONIgnoresGeneratedAtAndPreservesEscapedContent(t *testing.T) {
+	a := etagForJSON([]byte(`{"portfolio":{"generated_at":"2026-12-25T00:00:00Z"},"summary":"stamp"}`))
+	b := etagForJSON([]byte(`{"portfolio":{"generated_at":"2026-12-25T00:00:01Z"},"summary":"stamp"}`))
+	if a != b {
+		t.Fatalf("etag changed with generated_at: %s != %s", a, b)
+	}
+	c := etagForJSON([]byte(`{"portfolio":{"generated_at":"2026-12-25T00:00:00Z"},"summary":"escaped \"generated_at\": inside"}`))
+	if c == a {
+		t.Fatal("etag ignored substantive escaped string change")
+	}
+	if got := etagForJSON([]byte(`{"summary":"escaped \"generated_at\": inside"}`)); got == "" {
+		t.Fatal("missing etag for payload containing escaped key text")
+	}
+}
+
 func TestWriteJSONETagReturns304OnMatchingETag(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	rec := httptest.NewRecorder()

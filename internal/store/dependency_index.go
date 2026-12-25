@@ -157,18 +157,17 @@ func (s *Store) buildDependencyIndexQuery(ctx context.Context, orgID uuid.UUID, 
 			WHERE e.org_id=$1 AND e.scan_type='dependency-vulnerabilities' AND e.on_default_branch
 			ORDER BY e.project_id, e.finished_at DESC, e.created_at DESC
 		), kev_by_finding AS (
-			SELECT m.scan_finding_id, bool_or(i.kev_exploited) AS kev_exploited
-			FROM intelligence_matches m
+			SELECT DISTINCT m.scan_finding_id
+			FROM intelligence_items i
+			JOIN intelligence_matches m ON m.intelligence_item_id=i.id AND m.org_id=$1
 			JOIN scan_findings sf ON sf.id=m.scan_finding_id AND sf.org_id=$1
 			JOIN latest_vuln lv ON lv.scan_run_id=sf.scan_run_id
-			JOIN intelligence_items i ON i.id=m.intelligence_item_id
-			WHERE m.org_id=$1
-			GROUP BY m.scan_finding_id
+			WHERE i.org_id=$1 AND i.kev_exploited
 		), vuln_by_purl AS (
 			SELECT f.package_purl,
 				COUNT(DISTINCT f.vulnerability_id)::int AS vuln_count,
 				max(CASE upper(f.severity) WHEN 'CRITICAL' THEN 5 WHEN 'HIGH' THEN 4 WHEN 'MEDIUM' THEN 3 WHEN 'MODERATE' THEN 3 WHEN 'LOW' THEN 2 ELSE 1 END)::int AS max_sev_rank,
-				bool_or(COALESCE(kf.kev_exploited, false)) AS kev_exploited
+				bool_or(kf.scan_finding_id IS NOT NULL) AS kev_exploited
 			FROM scan_findings f
 			JOIN latest_vuln lv ON lv.scan_run_id = f.scan_run_id
 			LEFT JOIN kev_by_finding kf ON kf.scan_finding_id = f.id
@@ -277,18 +276,17 @@ func (s *Store) buildDependencyPackagesBase(ctx context.Context, orgID uuid.UUID
 			WHERE e.org_id=$1 AND e.scan_type='dependency-vulnerabilities' AND e.on_default_branch
 			ORDER BY e.project_id, e.finished_at DESC, e.created_at DESC
 		), kev_by_finding AS (
-			SELECT m.scan_finding_id, bool_or(i.kev_exploited) AS kev_exploited
-			FROM intelligence_matches m
+			SELECT DISTINCT m.scan_finding_id
+			FROM intelligence_items i
+			JOIN intelligence_matches m ON m.intelligence_item_id=i.id AND m.org_id=$1
 			JOIN scan_findings sf ON sf.id=m.scan_finding_id AND sf.org_id=$1
 			JOIN latest_vuln lv ON lv.scan_run_id=sf.scan_run_id
-			JOIN intelligence_items i ON i.id=m.intelligence_item_id
-			WHERE m.org_id=$1
-			GROUP BY m.scan_finding_id
+			WHERE i.org_id=$1 AND i.kev_exploited
 		), vuln_by_purl AS (
 			SELECT f.package_purl,
 				COUNT(DISTINCT f.vulnerability_id)::int AS vuln_count,
 				max(CASE upper(f.severity) WHEN 'CRITICAL' THEN 5 WHEN 'HIGH' THEN 4 WHEN 'MEDIUM' THEN 3 WHEN 'MODERATE' THEN 3 WHEN 'LOW' THEN 2 ELSE 1 END)::int AS max_sev_rank,
-				bool_or(COALESCE(kf.kev_exploited, false)) AS kev_exploited
+				bool_or(kf.scan_finding_id IS NOT NULL) AS kev_exploited
 			FROM scan_findings f
 			JOIN latest_vuln lv ON lv.scan_run_id = f.scan_run_id
 			LEFT JOIN kev_by_finding kf ON kf.scan_finding_id = f.id
@@ -303,14 +301,12 @@ func (s *Store) buildDependencyPackagesBase(ctx context.Context, orgID uuid.UUID
 			  AND NOT EXISTS (SELECT 1 FROM latest_snap ls WHERE ls.project_id=e.project_id)
 			ORDER BY e.project_id, e.finished_at DESC, e.created_at DESC
 		), scan_pkg_agg AS (
-			SELECT (array_agg(sp.id ORDER BY sp.id))[1] AS id, sp.org_id, ` + normalizedEcosystemSQLExpr("sp.ecosystem") + ` AS ecosystem,
+			SELECT (array_agg(sp.id))[1] AS id, sp.org_id, ` + normalizedEcosystemSQLExpr("sp.ecosystem") + ` AS ecosystem,
 				''::text AS namespace, sp.name, sp.version, sp.purl,
 				min(sl.created_at) AS created_at, max(sl.finished_at) AS updated_at,
-				count(DISTINCT sl.project_id)::int AS project_count,
 				count(*)::int AS occurrences,
 				0::int AS direct_count, 0::int AS transitive_count,
 				array_agg(DISTINCT sl.project_id) AS project_ids,
-				jsonb_agg(DISTINCT jsonb_build_object('id', sl.project_id, 'name', sl.repo_full_name)) AS projects_json,
 				max(sl.finished_at) AS last_updated_at
 			FROM scan_latest sl
 			JOIN scan_packages sp ON sp.scan_run_id=sl.scan_run_id AND sp.org_id=$1
@@ -319,12 +315,10 @@ func (s *Store) buildDependencyPackagesBase(ctx context.Context, orgID uuid.UUID
 		), pkg_agg AS (
 			SELECT p.id, p.org_id, ` + normalizedEcosystemSQLExpr("p.ecosystem") + ` AS ecosystem,
 				p.namespace, p.name, p.version, p.purl, p.created_at, p.updated_at,
-				count(DISTINCT o.project_id)::int AS project_count,
 				count(*)::int AS occurrences,
 				count(*) FILTER (WHERE o.relationship='direct')::int AS direct_count,
 				count(*) FILTER (WHERE o.relationship='transitive')::int AS transitive_count,
 				array_agg(DISTINCT o.project_id) AS project_ids,
-				jsonb_agg(DISTINCT jsonb_build_object('id', pr.id, 'name', pr.repo_full_name)) AS projects_json,
 				max(o.updated_at) AS last_updated_at
 			FROM dependency_occurrences o
 			JOIN latest_snap latest ON latest.id=o.snapshot_id AND latest.project_id=o.project_id
@@ -334,10 +328,11 @@ func (s *Store) buildDependencyPackagesBase(ctx context.Context, orgID uuid.UUID
 			GROUP BY p.id, p.org_id, ` + normalizedEcosystemSQLExpr("p.ecosystem") + `, p.namespace, p.name, p.version, p.purl, p.created_at, p.updated_at
 			UNION ALL
 			SELECT id, org_id, ecosystem, namespace, name, version, purl, created_at, updated_at,
-				project_count, occurrences, direct_count, transitive_count, project_ids, projects_json, last_updated_at
+				occurrences, direct_count, transitive_count, project_ids, last_updated_at
 			FROM scan_pkg_agg
 		), enriched AS (
 			SELECT a.*,
+				cardinality(a.project_ids)::int AS project_count,
 				COALESCE(v.vuln_count, 0)::int AS vuln_count,
 				COALESCE(v.max_sev_rank, 0)::int AS max_sev_rank,
 				COALESCE(v.kev_exploited, false) AS kev_exploited
@@ -648,7 +643,11 @@ func (s *Store) DependencyPackagesFiltered(ctx context.Context, orgID uuid.UUID,
 				'occurrences', f.occurrences,
 				'direct_count', f.direct_count,
 				'transitive_count', f.transitive_count,
-				'projects_json', f.projects_json,
+				'projects_json', COALESCE((
+					SELECT jsonb_agg(jsonb_build_object('id', pr.id, 'name', pr.repo_full_name) ORDER BY pr.repo_full_name, pr.id)
+					FROM projects pr
+					WHERE pr.org_id=$1 AND pr.id = ANY(f.project_ids)
+				), '[]'::jsonb),
 				'vuln_count', f.vuln_count,
 				'max_sev_rank', f.max_sev_rank,
 				'kev_exploited', f.kev_exploited,

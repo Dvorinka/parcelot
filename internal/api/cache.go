@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/csv"
 	"encoding/hex"
@@ -47,34 +48,58 @@ func etagMatches(header, etag string) bool {
 	return false
 }
 
-// stripVolatileETagFields removes response metadata that changes on every
-// request without changing the substantive payload, so conditional GETs can
-// revalidate to 304 instead of missing on timestamps.
-func stripVolatileETagFields(v any) {
-	switch value := v.(type) {
-	case map[string]any:
-		delete(value, "generated_at")
-		for _, child := range value {
-			stripVolatileETagFields(child)
-		}
-	case []any:
-		for _, child := range value {
-			stripVolatileETagFields(child)
-		}
-	}
-}
+var generatedAtJSONKey = []byte(`"generated_at":`)
 
+// etagForJSON hashes the compact JSON produced by encoding/json while replacing
+// string values of the volatile generated_at field with empty strings. This
+// keeps conditional GET ETags stable across timestamp-only changes without
+// decoding and re-encoding the whole response.
 func etagForJSON(raw []byte) string {
-	canonical := raw
-	var decoded any
-	if err := json.Unmarshal(raw, &decoded); err == nil {
-		stripVolatileETagFields(decoded)
-		if cleaned, err := json.Marshal(decoded); err == nil {
-			canonical = cleaned
+	h := sha256.New()
+	last := 0
+	searchFrom := 0
+	for {
+		rel := bytes.Index(raw[searchFrom:], generatedAtJSONKey)
+		if rel < 0 {
+			break
 		}
+		idx := searchFrom + rel
+		pos := idx + len(generatedAtJSONKey)
+		for pos < len(raw) && (raw[pos] == ' ' || raw[pos] == '\t' || raw[pos] == '\n' || raw[pos] == '\r') {
+			pos++
+		}
+		if pos >= len(raw) || raw[pos] != '"' {
+			searchFrom = idx + len(generatedAtJSONKey)
+			continue
+		}
+		end := pos + 1
+		escaped := false
+		for end < len(raw) {
+			ch := raw[end]
+			end++
+			if escaped {
+				escaped = false
+				continue
+			}
+			if ch == '\\' {
+				escaped = true
+				continue
+			}
+			if ch == '"' {
+				break
+			}
+		}
+		if end > len(raw) || raw[end-1] != '"' {
+			searchFrom = idx + len(generatedAtJSONKey)
+			continue
+		}
+		_, _ = h.Write(raw[last:pos])
+		_, _ = h.Write([]byte(`""`))
+		last = end
+		searchFrom = end
 	}
-	sum := sha256.Sum256(canonical)
-	return `"` + hex.EncodeToString(sum[:16]) + `"`
+	_, _ = h.Write(raw[last:])
+	return `"` + hex.EncodeToString(h.Sum(nil)[:16]) + `"`
 }
 
 // writeJSONETag serves a JSON GET response with a strong content-derived ETag
