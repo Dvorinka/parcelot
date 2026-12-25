@@ -29,10 +29,11 @@ func (s *Server) boardBootstrap(c *gin.Context) {
 		conns          []store.Connection
 		intelPayload   gin.H
 		packagesBody   gin.H
+		runtimeKEV     store.RuntimeKEVReport
 
 		wg sync.WaitGroup
 	)
-	errs := make([]error, 8)
+	errs := make([]error, 9)
 	run := func(idx int, fn func(context.Context) error) {
 		wg.Add(1)
 		go func() {
@@ -147,6 +148,11 @@ func (s *Server) boardBootstrap(c *gin.Context) {
 		}
 		return nil
 	})
+	run(8, func(ctx context.Context) error {
+		var err error
+		runtimeKEV, err = s.Store.RuntimeKEVReport(ctx, user.OrgID, 50)
+		return err
+	})
 
 	wg.Wait()
 	for _, err := range errs {
@@ -168,5 +174,6 @@ func (s *Server) boardBootstrap(c *gin.Context) {
 		"connections":  gin.H{"connections": conns},
 		"intelligence": intelPayload,
 		"packages":     packagesBody,
+		"runtime_kev":  runtimeKEV,
 	})
 }

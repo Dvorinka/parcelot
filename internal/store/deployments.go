@@ -202,22 +202,31 @@ func imageRepositoryMatches(a, b string) bool {
 	return false
 }
 
+// matchImageDigestRow finds a resolved registry digest matching an image
+// reference: an explicit digest wins, otherwise repository and tag must match.
+func matchImageDigestRow(imageDigest, imageRepository, imageTag string, digests []RegistryImageDigest) (RegistryImageDigest, bool) {
+	if imageDigest != "" {
+		for _, d := range digests {
+			if strings.EqualFold(imageDigest, d.Digest) {
+				return d, true
+			}
+		}
+		return RegistryImageDigest{}, false
+	}
+	for _, d := range digests {
+		if imageRepositoryMatches(imageRepository, d.Repository) &&
+			(imageTag == "" || strings.EqualFold(imageTag, d.Tag)) {
+			return d, true
+		}
+	}
+	return RegistryImageDigest{}, false
+}
+
 // matchDeploymentDigest finds a resolved registry digest matching a deployment
 // reference: an explicit digest wins, otherwise repository and tag must match.
 func matchDeploymentDigest(dep DeploymentRow, digests []RegistryImageDigest) (digest, tag string) {
-	for _, d := range digests {
-		if dep.ImageDigest != "" && strings.EqualFold(dep.ImageDigest, d.Digest) {
-			return d.Digest, d.Tag
-		}
-	}
-	if dep.ImageDigest != "" {
-		return "", ""
-	}
-	for _, d := range digests {
-		if imageRepositoryMatches(dep.ImageRepository, d.Repository) &&
-			(dep.ImageTag == "" || strings.EqualFold(dep.ImageTag, d.Tag)) {
-			return d.Digest, d.Tag
-		}
+	if d, ok := matchImageDigestRow(dep.ImageDigest, dep.ImageRepository, dep.ImageTag, digests); ok {
+		return d.Digest, d.Tag
 	}
 	return "", ""
 }

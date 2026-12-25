@@ -471,7 +471,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [overview, scans, portfolio, trends, fleet, connections, intelligence, packages]
+                required: [overview, scans, portfolio, trends, fleet, connections, intelligence, packages, runtime_kev]
                 properties:
                   overview: { $ref: '#/components/schemas/OverviewResponse' }
                   scans:
@@ -508,7 +508,34 @@ paths:
                       packages: { type: array, items: { $ref: '#/components/schemas/PortfolioPackageGroup' } }
                       summary: { $ref: '#/components/schemas/PortfolioPackagesSummary' }
                       page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } }
+                  runtime_kev: { $ref: '#/components/schemas/RuntimeKEVReport' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /board/plan:
+    get:
+      operationId: getBoardPlan
+      description: Return the authenticated user's persisted Board remediation plan. A user with no saved plan receives an empty items array.
+      responses:
+        '200': { description: Stored Board plan, content: { application/json: { schema: { $ref: '#/components/schemas/BoardPlanResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: putBoardPlan
+      description: Replace all items in the authenticated user's Board plan. Items are bounded to 50 with unique keys, required fields, string length limits, valid project UUIDs, and project read visibility under existing RBAC. API tokens require the write scope.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/BoardPlanReplaceRequest' } } }
+      responses:
+        '200': { description: Stored Board plan, content: { application/json: { schema: { $ref: '#/components/schemas/BoardPlanResponse' } } } }
+        '400': { description: Invalid Board plan input, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing write scope or project visibility, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Referenced project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+    delete:
+      operationId: deleteBoardPlan
+      description: Clear the authenticated user's persisted Board plan idempotently. API tokens require the write scope.
+      responses:
+        '200': { description: Cleared Board plan, content: { application/json: { schema: { $ref: '#/components/schemas/BoardPlanResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /observability/status:
     get:
       operationId: getObservabilityStatus
@@ -959,6 +986,31 @@ paths:
         - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
       responses:
         '200': { description: Deployments, content: { application/json: { schema: { $ref: '#/components/schemas/DeploymentListResponse' } } } }
+        '400': { description: Invalid filter or pagination, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /deployments/cluster-sync:
+    post:
+      operationId: syncClusterWorkloads
+      description: Persist one bounded live-cluster workload snapshot (max 500 workloads) atomically, parsing image repository/tag/digest safely. With prune true (default), stale rows for the same org, cluster, and source(s) are removed. Invalid input returns 400 with no partial writes. API tokens require the write scope.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ClusterWorkloadSyncRequest' } } }
+      responses:
+        '200': { description: Synced cluster workloads, content: { application/json: { schema: { $ref: '#/components/schemas/ClusterWorkloadSyncResponse' } } } }
+        '400': { description: Invalid cluster sync payload, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /deployments/cluster-workloads:
+    get:
+      operationId: listClusterWorkloads
+      description: List org-visible live cluster workloads enriched with their matched registry image digest, linked project, and latest container-vulnerability finding/KEV counts.
+      parameters:
+        - { name: cluster, in: query, required: false, schema: { type: string, maxLength: 128 } }
+        - { name: environment, in: query, required: false, schema: { type: string, enum: [production, staging, development, unknown] } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200': { description: Cluster workloads, content: { application/json: { schema: { $ref: '#/components/schemas/ClusterWorkloadListResponse' } } } }
         '400': { description: Invalid filter or pagination, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /connections/registries/{id}/images:
@@ -2733,6 +2785,20 @@ paths:
                   decisions: { type: array, items: { $ref: '#/components/schemas/PortfolioUpdateDecision' } }
                   sanitization_warnings: { type: array, items: { type: string } }
         '400': { description: Invalid portfolio planning input or unsafe update policy, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /updates/portfolio/consolidate:
+    post:
+      operationId: consolidatePortfolioSprawl
+      description: Queue real lockfile-regen security-fix update requests for visible active repositories whose latest inventory uses a version of the package older than target_version. Bounded to 100 repositories; each repository requires maintain permission and is reported honestly as queued or skipped with a reason. No pull requests are fabricated. API tokens require the write scope.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PortfolioConsolidateRequest' } } }
+      responses:
+        '200': { description: Per-repository consolidation results and totals, content: { application/json: { schema: { $ref: '#/components/schemas/PortfolioConsolidateResponse' } } } }
+        '400': { description: Invalid consolidation input, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /update-requests:
     get:
       operationId: listUpdateRequests
@@ -6432,3 +6498,202 @@ components:
         skipped: { type: integer }
         redacted: { type: integer, description: Open Parcelot issues closed and PRs neutralized because the project is confidential }
         errors: { type: array, items: { type: string } }
+    BoardPlanItem:
+      type: object
+      required: [key, project_id, package_name, package_version, ecosystem, source_path, suggested_version, vulnerability_ids]
+      properties:
+        key: { type: string }
+        project_id: { type: string, format: uuid }
+        package_name: { type: string }
+        package_version: { type: string }
+        ecosystem: { type: string }
+        source_path: { type: string }
+        suggested_version: { type: string }
+        vulnerability_ids: { type: array, items: { type: string } }
+        target_route: { type: string }
+    BoardPlanResponse:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/BoardPlanItem' } }
+    BoardPlanReplaceRequest:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/BoardPlanItem' } }
+    PortfolioConsolidateRequest:
+      type: object
+      required: [package_name, ecosystem, target_version]
+      properties:
+        package_name: { type: string }
+        namespace: { type: string }
+        ecosystem: { type: string, enum: [npm, golang, pypi, cargo, gem, composer, maven, nuget, pub, docker, githubactions, terraform] }
+        target_version: { type: string }
+        project_ids: { type: array, maxItems: 100, items: { type: string, format: uuid } }
+        engine_version: { type: string }
+    PortfolioConsolidateResult:
+      type: object
+      required: [project_id, repo_full_name, status, reason, from_versions, source_paths, target_paths]
+      properties:
+        project_id: { type: string, format: uuid }
+        repo_full_name: { type: string }
+        status: { type: string, enum: [queued, skipped] }
+        reason: { type: string }
+        from_versions: { type: array, items: { type: string } }
+        source_paths: { type: array, items: { type: string } }
+        update_request_id: { type: string, format: uuid, nullable: true }
+        target_paths: { type: array, items: { type: string } }
+    PortfolioConsolidateTotals:
+      type: object
+      required: [matched, queued, skipped]
+      properties:
+        matched: { type: integer }
+        queued: { type: integer }
+        skipped: { type: integer }
+    PortfolioConsolidateResponse:
+      type: object
+      required: [package_name, namespace, ecosystem, target_version, results, totals, truncated]
+      properties:
+        package_name: { type: string }
+        namespace: { type: string }
+        ecosystem: { type: string }
+        target_version: { type: string }
+        results: { type: array, items: { $ref: '#/components/schemas/PortfolioConsolidateResult' } }
+        totals: { $ref: '#/components/schemas/PortfolioConsolidateTotals' }
+        truncated: { type: boolean }
+    ClusterWorkload:
+      type: object
+      required: [id, org_id, cluster, namespace, workload, kind, image_reference, repository, tag, digest, environment, node, source, observed_at, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        cluster: { type: string }
+        namespace: { type: string }
+        workload: { type: string }
+        kind: { type: string }
+        image_reference: { type: string }
+        repository: { type: string }
+        tag: { type: string }
+        digest: { type: string }
+        environment: { type: string, enum: [production, staging, development, unknown] }
+        node: { type: string }
+        source: { type: string }
+        observed_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ClusterWorkloadInput:
+      type: object
+      required: [workload, image_reference]
+      properties:
+        namespace: { type: string }
+        workload: { type: string }
+        kind: { type: string }
+        image_reference: { type: string }
+        tag: { type: string }
+        digest: { type: string }
+        environment: { type: string, enum: [production, staging, development, unknown], default: unknown }
+        node: { type: string }
+        source: { type: string }
+        observed_at: { type: string, format: date-time }
+    ClusterWorkloadSyncRequest:
+      type: object
+      required: [cluster]
+      properties:
+        cluster: { type: string }
+        source: { type: string, default: kubernetes }
+        prune: { type: boolean, default: true }
+        workloads: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/ClusterWorkloadInput' } }
+    ClusterWorkloadSyncResponse:
+      type: object
+      required: [cluster, synced_count, pruned_count, workloads]
+      properties:
+        cluster: { type: string }
+        synced_count: { type: integer }
+        pruned_count: { type: integer }
+        workloads: { type: array, items: { $ref: '#/components/schemas/ClusterWorkload' } }
+    ClusterWorkloadRow:
+      type: object
+      required: [id, org_id, cluster, namespace, workload, kind, image_reference, repository, tag, digest, environment, node, source, observed_at, created_at, updated_at, finding_count, kev_finding_count, kev_exploited]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        cluster: { type: string }
+        namespace: { type: string }
+        workload: { type: string }
+        kind: { type: string }
+        image_reference: { type: string }
+        repository: { type: string }
+        tag: { type: string }
+        digest: { type: string }
+        environment: { type: string, enum: [production, staging, development, unknown] }
+        node: { type: string }
+        source: { type: string }
+        observed_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        matched_digest: { type: string }
+        matched_tag: { type: string }
+        registry_image_digest_id: { type: string, format: uuid, nullable: true }
+        project_id: { type: string, format: uuid, nullable: true }
+        project_name: { type: string }
+        scan_request_id: { type: string, format: uuid, nullable: true }
+        scan_run_id: { type: string, format: uuid, nullable: true }
+        finding_count: { type: integer }
+        kev_finding_count: { type: integer }
+        kev_exploited: { type: boolean }
+        max_severity: { type: string }
+    ClusterWorkloadListResponse:
+      type: object
+      required: [workloads, page]
+      properties:
+        workloads: { type: array, items: { $ref: '#/components/schemas/ClusterWorkloadRow' } }
+        page:
+          type: object
+          required: [limit, offset, total]
+          properties:
+            limit: { type: integer }
+            offset: { type: integer }
+            total: { type: integer }
+    RuntimeKEVSummary:
+      type: object
+      required: [workloads, matched_digests, kev_findings]
+      properties:
+        workloads: { type: integer }
+        matched_digests: { type: integer }
+        kev_findings: { type: integer }
+    RuntimeKEVFinding:
+      type: object
+      required: [workload_id, cluster, namespace, workload, kind, environment, image_reference, observed_at, matched_digest, scan_request_id, scan_run_id, scan_finding_id, vulnerability_id, summary, severity, package_name, package_version, ecosystem, kev_exploited, kev_external_ids, scan_finished_at]
+      properties:
+        workload_id: { type: string, format: uuid }
+        cluster: { type: string }
+        namespace: { type: string }
+        workload: { type: string }
+        kind: { type: string }
+        environment: { type: string, enum: [production, staging, development, unknown] }
+        image_reference: { type: string }
+        observed_at: { type: string, format: date-time }
+        matched_digest: { type: string }
+        matched_tag: { type: string }
+        project_id: { type: string, format: uuid, nullable: true }
+        project_name: { type: string }
+        scan_request_id: { type: string, format: uuid }
+        scan_run_id: { type: string, format: uuid }
+        scan_finding_id: { type: string, format: uuid }
+        vulnerability_id: { type: string }
+        summary: { type: string }
+        severity: { type: string }
+        package_name: { type: string }
+        package_version: { type: string }
+        ecosystem: { type: string }
+        kev_exploited: { type: boolean }
+        max_epss: { type: number, nullable: true }
+        kev_external_ids: { type: array, items: { type: string } }
+        scan_finished_at: { type: string, format: date-time }
+    RuntimeKEVReport:
+      type: object
+      required: [summary, findings, truncated]
+      properties:
+        summary: { $ref: '#/components/schemas/RuntimeKEVSummary' }
+        findings: { type: array, items: { $ref: '#/components/schemas/RuntimeKEVFinding' } }
+        truncated: { type: boolean }

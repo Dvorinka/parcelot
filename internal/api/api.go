@@ -247,6 +247,9 @@ func (s *Server) buildRouter() *gin.Engine {
 
 		authed.GET("/overview", s.overview)
 		authed.GET("/board/bootstrap", s.boardBootstrap)
+		authed.GET("/board/plan", s.getBoardPlan)
+		authed.PUT("/board/plan", s.requireScope("write"), s.putBoardPlan)
+		authed.DELETE("/board/plan", s.requireScope("write"), s.deleteBoardPlan)
 		authed.GET("/system/autonomy", s.systemAutonomy)
 		authed.GET("/observability/status", s.observabilityStatus)
 		authed.GET("/fleet/status", s.getFleetStatus)
@@ -264,6 +267,7 @@ func (s *Server) buildRouter() *gin.Engine {
 		authed.GET("/projects/:id/update-schedule", s.requireProjectPermission("read"), s.getUpdateSchedule)
 		authed.GET("/projects/:id/workspaces", s.requireProjectPermission("read"), s.getProjectWorkspaces)
 		authed.GET("/updates/portfolio/campaigns", s.listPortfolioUpdateCampaigns)
+		authed.POST("/updates/portfolio/consolidate", s.requireScope("write"), s.consolidatePortfolioSprawl)
 		authed.GET("/jobs", s.listJobs)
 		authed.GET("/jobs/:id", s.getJob)
 		authed.GET("/intelligence/sources", s.listIntelligenceSources)
@@ -335,6 +339,8 @@ func (s *Server) buildRouter() *gin.Engine {
 		authed.GET("/connections/registries", s.listRegistryConnections)
 		authed.GET("/connections/registries/:id/images", s.listRegistryImages)
 		authed.GET("/deployments", s.listDeployments)
+		authed.POST("/deployments/cluster-sync", s.requireScope("write"), s.syncClusterWorkloads)
+		authed.GET("/deployments/cluster-workloads", s.listClusterWorkloads)
 		authed.GET("/oauth/providers", s.listOAuthProviders)
 		authed.GET("/github-app/status", s.githubAppStatus)
 
