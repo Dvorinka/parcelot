@@ -3,7 +3,7 @@
   "updated_at": "2026-12-25",
   "product": "Parcelot",
   "build_version": "2.0.1",
-  "migrations": "0001..0061",
+  "migrations": "0001..0063",
   "statuses": [
     "pending",
     "in_progress",
@@ -376,65 +376,65 @@
       "id": "T-36",
       "title": "True zero-external-call sovereign mode and signed air-gap bundle UI",
       "phase": 17,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "PARCELOT_OFFLINE_MODE hard egress guard wired through all 7 binaries and HTTP clients (internal/egress, config sovereign tests); blocks public destinations while preserving loopback/RFC1918/ULA/link-local/CGNAT. One-shot POST /api/v1/intelligence/osv-mirror/bootstrap (file:// only while offline), admin POST /api/v1/airgap/export and multipart POST /api/v1/airgap/import with Ed25519 signature + payload digest verification before upsert, offline_mode in /meta + /system/autonomy, and Settings autonomy SVG/offline/airgap controls. Evidence: internal/egress, internal/config config_sovereign_test, handlers_airgap_test, handlers_osv_mirror_test, autonomy_db_test, phase17-craft E2E 8 passed."
     },
     {
       "id": "T-43",
       "title": "Client conditional cache fidelity and honest autonomy classification",
       "phase": 17,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "Web api.get adds per-path in-memory cache, sends If-None-Match, reuses cached body on 304 without re-parsing, and clears on auth changes/401; autonomy classification parses IPs/hosts with netip and exact localhost/.local/.internal rules; configured OSV URL and offline_mode reported. Evidence: TestEtagForJSONIgnoresGeneratedAtAndPreservesEscapedContent, TestWriteJSONETagReturns304OnMatchingETag, handlers_autonomy_test/autonomy_db_test; live 304 confirmed on dependency-packages, board/bootstrap, findings/packages, overview."
     },
     {
       "id": "T-37",
       "title": "Server-persisted Board remediation plans and one-click sprawl PR sweeps",
       "phase": 17,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "Migration 0062 board_plans (per user+org); GET/PUT/DELETE /api/v1/board/plan with bounded validation and project read ACL; POST /api/v1/updates/portfolio/consolidate queues real lockfile-regen update requests per older-version project; Board UI reconciles/saves cleared plans and Dependencies drawer exposes consolidation sweep with per-repo results. Evidence: board_plans_db_test, sprawl_consolidate_db_test, board_cluster_db_test; phase17-craft E2E board plan and sweep tests passed."
     },
     {
       "id": "T-38",
       "title": "Backend and DB latency round 2 (sub-15ms, ETag/304, streamed CSV/SBOM/SARIF)",
       "phase": 17,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "Single-pass paired summary/page CTEs for dependency packages and portfolio packages; scan package aggregate drops unused joins/project JSON aggregation and derives counts from project IDs; KEV lookup starts from the partial KEV index; intelligence matches compute summary and page signals in one materialized query. ETag/304 with generated_at canonicalization on hot GETs; streamed CSV, SBOM, and new GET /api/v1/scan-requests/:id/sarif. Measured on the seeded 378-finding/109-package-group DB: dependency-packages p50 14.34 ms (44.6 ms before), findings/packages 18.15 ms, intelligence matches ~8 ms warm (78 ms before), board/bootstrap p50 27.48 ms (53.55 ms before). Board sub-15 ms target not fully met: the 200-row PortfolioPackages query alone is ~15 ms plus serialization; documented in docs/operations/performance.md. Tests: TestWriteJSONETagReturns304OnMatchingETag, TestEtagForJSON*, TestStreamCSVWritesRowsDirectly, TestOpenAPI, store/api dbtests."
     },
     {
       "id": "T-39",
       "title": "Private registry mirror overrides, malicious install-script gates, and automated supply-chain refresh",
       "phase": 17,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "Private registry mirror overrides PARCELOT_NPM_REGISTRY_URL, PARCELOT_PYPI_URL, PARCELOT_GO_PROXY_URL, PARCELOT_CRATES_IO_URL, PARCELOT_RUBYGEMS_URL, PARCELOT_PACKAGIST_URL, PARCELOT_NUGET_URL, PARCELOT_PUB_URL, PARCELOT_MAVEN_URL and PARCELOT_EOL_API_URL validated http(s) with https required off-local and URL credentials rejected; autonomy reports host-only targets. ciscan detects suspicious install-script hooks and .parcelot.yml block_install_scripts / CLI --block-install-scripts makes them blocking PARCELOT-INSTALL-001 findings + gate. supplychain EOL/Scorecard refresh owns truthful fallback evidence. Evidence: config_sovereign_test, upgradeconfidence registry tests, ciscan installscripts_test, supplychain tests, handlers_upgrade_confidence tests."
     },
     {
       "id": "T-40",
       "title": "Live cluster workload discovery ingest and runtime-live KEV correlation",
       "phase": 17,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "Migration 0063 cluster_workloads; POST /api/v1/deployments/cluster-sync (validated image refs/digests, upsert + prune) and GET /api/v1/deployments/cluster-workloads enrich with registry digest matches and latest container scan KEV counts; board bootstrap includes runtime_kev; Settings/deployments UI runtime-live KEV card. Evidence: cluster_workloads_db_test, board_cluster_db_test, API cluster-sync/list smoke, phase17-craft overview runtime KEV assertions."
     },
     {
       "id": "T-41",
       "title": "Frontend craft elevation (SVG boundary map, CSS modularization, time-travel, shortcuts, persistent triage)",
       "phase": 17,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "CSS split into 15 cascade-ordered apps/web/src/styles modules with index.css imports and verified byte parity of pre-existing rules; interactive SVG autonomy boundary diagram with node/region selection, boundary/layer filters, offline mode state, OSV mirror bootstrap and signed air-gap export/import controls; persisted Board plans with stale reconciliation; Dependencies consolidation sweep UI; runtime-live KEV card; posture time-travel comparison slider; global ? shortcut sheet with focus trap; persistent Triage Deck localStorage state with inline VEX/risk-acceptance controls; refreshed /welcome screenshots and copy; contrast/focus fixes. Evidence: phase17-craft E2E 8 passed; full Playwright zero-skip suite 133 passed with axe checks and 7 visual baselines; pnpm typecheck, oxlint --threads=1, build clean."
     },
     {
       "id": "T-42",
       "title": "Shortcut debt elimination, dev-seed reliability, zero-skip E2E, and visual regression baselines",
       "phase": 17,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "Inventory job dispatch honors payload force; parcelot-sandbox supports --work-mode=copy writable workspace copy and updateworker lockfile-regen uses it; scripts/dev-seed pinned commits/retries and scripts/e2e-seed deterministic idempotent fixture seeding with OSV fixture routes; CI exports PARCELOT_OSV_URL fixture URL; unified admin@parcelot.local defaults, removed every conditional test.skip, added 7 visual baselines and refreshed welcome screenshots. Evidence: full Playwright E2E 133 passed (zero skipped), GO tests/vet, dbtest, `./scripts/verify --runtime` passed on final branch (sandbox probes all PASS, race DB tests, live scan/update/remediation/agents/object-store/full-repo/HA/CI CLI runtime scripts, runtime smoke passed)."
     }
   ]
 }

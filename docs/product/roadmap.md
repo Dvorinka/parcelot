@@ -1,6 +1,6 @@
 # Parcelot roadmap
 
-Status: build `2.0.1`, schema `0001`..`0061`, 7 binaries, 53 MCP tools.
+Status: build `2.0.1`, schema `0001`..`0063`, 7 binaries, 53 MCP tools.
 Machine-readable execution history lives in
 [execution-state.json](../development/execution-state.json). Release notes live
 in [CHANGELOG.md](../../CHANGELOG.md).
@@ -60,8 +60,25 @@ are complete and verified on `main`:
   pre-existing unclosed CSS comment that had hidden 227 lines of styles
   (`.facet-chip`, `.spectrum-*`, `.projects-toolbar`) plus inverted triage
   `<Severity>` contrast.
+- **Phase 17 sovereignty, depth, and craft:** Migration `0062` (per-user org-scoped
+  Board plans) and `0063` (live cluster workloads); `PARCELOT_OFFLINE_MODE`
+  hard egress guard across all 7 binaries and HTTP clients; one-shot OSV mirror
+  bootstrap plus admin Ed25519-signed air-gap export/import APIs (verify before
+  upsert); private registry/EOL mirror overrides and install-script behavioral
+  gates (`block_install_scripts` / `--block-install-scripts`); server-persisted
+  Board plan CRUD and portfolio consolidation sweeps queuing real
+  `lockfile-regen` update requests; `POST /api/v1/deployments/cluster-sync` with
+  runtime-live KEV correlation; ETag / `304 Not Modified` conditional reads,
+  single-pass dependency/intelligence package queries, streamed CSV/SBOM/SARIF
+  exports, modular CSS (`apps/web/src/styles/`), interactive SVG autonomy
+  boundary diagram with offline/airgap controls, posture time-travel slider,
+  keyboard shortcut sheet (`?`), persistent Triage Deck with inline VEX/risk
+  controls, and refreshed `/welcome` screenshots. Zero-skip Playwright E2E
+  (133 passed) and 7 visual regression baselines; measured
+  `/dependency-packages` p50 14.34 ms (44.6 ms baseline) and
+  `/board/bootstrap` p50 27.48 ms (53.55 ms baseline).
 
-## Phase 17 - Deep Autonomy, Speed, Craft & Sovereignty (In Progress)
+## Phase 17 - Deep Autonomy, Speed, Craft & Sovereignty (Complete)
 
 Continuation wave (`T-36`..`T-43`) tracked in
 [execution-state.json](../development/execution-state.json). A fresh audit
@@ -144,14 +161,21 @@ truthfulness gaps:
   from Playwright E2E via deterministic fixtures, add visual regression
   baselines, and keep `./scripts/verify --runtime` green.
 
+Verification: backend tests, race DB tests, 133 zero-skip Playwright E2E tests
+(including 8 Phase 17 craft tests and 7 visual baselines), axe checks, and
+`./scripts/verify --runtime` pass on the final branch. The `/board/bootstrap`
+endpoint reduced p50 from 53.55 ms to 27.48 ms on the local seeded database;
+the sub-15 ms target remains open for the board fan-out while
+`/dependency-packages` reached 14.34 ms p50.
+
 ## Open future directions
 
 These items are intentional follow-ups or deliberate scope boundaries, not
 unfinished bugs:
 
-1. **Cluster workload discovery:** Extend deployment parsing (Compose and
-   Kubernetes manifests in git) with optional live Kubernetes admission/cluster
-   inventory sync for automatic running-digest correlation.
+1. **Cluster workload automation:** Feed the existing
+   `POST /api/v1/deployments/cluster-sync` API from an in-cluster admission
+   watcher or scheduled inventory agent instead of operator-triggered payloads.
 2. **Malicious-package behavioral signals:** Deepen install-script,
    publish-time, and policy gate checks alongside OpenSSF malicious-package
    intelligence without attempting to replicate proprietary malware corpora.

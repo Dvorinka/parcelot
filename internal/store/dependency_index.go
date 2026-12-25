@@ -357,21 +357,6 @@ func dependencyIndexVersionOrderSQL(sort string) (string, error) {
 	}
 }
 
-func dependencyPackageOrderSQL(sort string) (string, error) {
-	switch strings.ToLower(strings.TrimSpace(sort)) {
-	case "", "projects":
-		return "COALESCE(SUM(project_count), 0) DESC, COALESCE(SUM(occurrences), 0) DESC, COALESCE(SUM(vuln_count), 0) DESC, ecosystem, namespace, name", nil
-	case "vulns":
-		return "COALESCE(BOOL_OR(kev_exploited), false) DESC, COALESCE(MAX(max_sev_rank), 0) DESC, COALESCE(SUM(vuln_count), 0) DESC, COALESCE(SUM(project_count), 0) DESC, name, ecosystem, namespace", nil
-	case "occurrences":
-		return "COALESCE(SUM(occurrences), 0) DESC, COALESCE(SUM(project_count), 0) DESC, COALESCE(SUM(vuln_count), 0) DESC, name, ecosystem, namespace", nil
-	case "name":
-		return "name ASC, ecosystem ASC, namespace ASC", nil
-	default:
-		return "", fmt.Errorf("unsupported sort %q", sort)
-	}
-}
-
 func dependencyPackageGroupedOrderSQL(sort string) (string, error) {
 	switch strings.ToLower(strings.TrimSpace(sort)) {
 	case "", "projects":

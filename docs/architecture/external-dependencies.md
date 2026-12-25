@@ -27,12 +27,13 @@ You can inspect the live status for your deployment at any time:
 | Component | Control | Notes and fallback |
 | --- | --- | --- |
 | Auth, sessions, RBAC, OIDC/SAML/SCIM engines | Self-hosted | Implemented with Go stdlib and PostgreSQL; external IdP only needed when SSO is configured. |
-| Policy, VEX, SBOM, reachability, CODEOWNERS, deployments | Self-hosted | Local parsers and evaluators in Go with zero outbound calls. |
+| Policy, VEX, SBOM, reachability, CODEOWNERS, deployments | Self-hosted | Local parsers and evaluators in Go with zero outbound calls. `POST /api/v1/deployments/cluster-sync` records running cluster image refs/digests and the Board correlates matched registry/runtime digests with KEV findings. |
+| Offline egress guard (`PARCELOT_OFFLINE_MODE`) | Self-hosted hard guard | Wraps API, CLI, worker, provider, mirror, observability, notification, and telemetry HTTP clients. Blocks public internet dials (including HTTP(S) proxies) while keeping loopback, RFC1918, IPv6 ULA, link-local, CGNAT, and local control-plane paths reachable. Exposed in `/api/v1/meta` and `/api/v1/system/autonomy`. |
 | Artifact byte plane | Self-hosted default | Stores artifacts in `PARCELOT_ARTIFACT_DIR` (`control-plane` mode); S3-compatible `object-store` is opt-in. |
-| Live OSV query API (`api.osv.dev`) | External default | Override with `PARCELOT_OSV_URL`, or eliminate outbound queries by populating the local OSV mirror (`PARCELOT_OSV_MIRROR_ECOSYSTEMS`) or passing `--offline`. |
-| Threat-intelligence feeds | Hybrid / cached | Defaults pull from CISA KEV, FIRST/Cyentia EPSS, OSV GCS buckets (OSV, RustSec, GoVulnDB, PyPA), GitHub Advisories (reviewed + malware), and NIST NVD. All URLs are overrideable via `PARCELOT_INTEL_*_URL`, synced into PostgreSQL, and replaceable via Ed25519-signed air-gap bundles (`parcelot airgap`). Community research (`PARCELOT_INTEL_RESEARCH_URL`) is off by default. |
-| Upgrade confidence registry age | Hybrid / cached | On cache miss, makes one bounded HTTPS request to `registry.npmjs.org`, `pypi.org`, `proxy.golang.org`, `crates.io`, `rubygems.org`, `repo.packagist.org`, `api.nuget.org`, `pub.dev`, or `search.maven.org` and caches results in PostgreSQL (`package_release_meta`). |
-| Supply-chain EOL & Scorecard APIs | Hybrid / opt-in | `endoflife.date` falls back to a built-in table when offline. OpenSSF Scorecard (`api.securityscorecards.dev`) is strictly opt-in per refresh. |
+| Live OSV query API (`api.osv.dev`) | External default | Override with `PARCELOT_OSV_URL`, eliminate outbound queries with the local OSV mirror (`PARCELOT_OSV_MIRROR_ECOSYSTEMS` + `POST /api/v1/intelligence/osv-mirror/bootstrap`), or pass `--offline`. Under `PARCELOT_OFFLINE_MODE`, mirror bootstrap only accepts a `file://` mirror or signed air-gap import. |
+| Threat-intelligence feeds | Hybrid / cached | Defaults pull from CISA KEV, FIRST/Cyentia EPSS, OSV GCS buckets (OSV, RustSec, GoVulnDB, PyPA), GitHub Advisories (reviewed + malware), and NIST NVD. All URLs are overrideable via `PARCELOT_INTEL_*_URL`, synced into PostgreSQL, and replaceable via Ed25519-signed air-gap bundles (`parcelot airgap` CLI or admin `POST /api/v1/airgap/export` and multipart `POST /api/v1/airgap/import`; import verifies signature and payload digests before upsert). Community research (`PARCELOT_INTEL_RESEARCH_URL`) is off by default. |
+| Upgrade confidence registry age | Hybrid / cached | On cache miss, makes one bounded HTTPS request to `registry.npmjs.org`, `pypi.org`, `proxy.golang.org`, `crates.io`, `rubygems.org`, `repo.packagist.org`, `api.nuget.org`, `pub.dev`, or `search.maven.org` and caches results in PostgreSQL (`package_release_meta`). Private mirrors override each base URL with `PARCELOT_NPM_REGISTRY_URL`, `PARCELOT_PYPI_URL`, `PARCELOT_GO_PROXY_URL`, `PARCELOT_CRATES_IO_URL`, `PARCELOT_RUBYGEMS_URL`, `PARCELOT_PACKAGIST_URL`, `PARCELOT_NUGET_URL`, `PARCELOT_PUB_URL`, or `PARCELOT_MAVEN_URL`; plain `http://` is allowed only for loopback/private hosts and credentials in URLs are rejected. |
+| Supply-chain EOL & Scorecard APIs | Hybrid / opt-in | `endoflife.date` falls back to a built-in table when offline and is overrideable with `PARCELOT_EOL_API_URL`. OpenSSF Scorecard (`api.securityscorecards.dev`) is strictly opt-in per refresh. |
 | Git forges & OCI registries | Opt-in external | Connects to GitHub, GitLab, Gitea, Forgejo, Bitbucket Cloud/DC, Azure DevOps, generic Git, and OCI v2 registries as configured by operators. |
 | Notifications, SIEM & OTLP/Sentry | Opt-in external | SMTP, Slack, Discord, Teams, PagerDuty, Jira, Linear, webhooks, SIEM sinks (`webhook`, `syslog_tls`, `otlp_logs`), OTLP (`OTEL_EXPORTER_OTLP_ENDPOINT`), and `SENTRY_DSN` remain inactive until configured. |
 
@@ -59,8 +60,15 @@ Releases with keyless Sigstore bundles, upstream base images (`node:24-alpine`,
 
 ## Moving toward full air-gapped operation
 
-1. Enable `PARCELOT_OSV_MIRROR_ECOSYSTEMS` (or import signed offline bundles with `parcelot airgap import`).
-2. Keep `PARCELOT_ARTIFACT_STORAGE=control-plane` (or point `object-store` at a self-hosted S3-compatible store such as MinIO/RustFS).
-3. Run Grype and Trivy with pre-provisioned read-only databases (`ensure-grype-db`, `ensure-trivy-db`).
-4. Point `OTEL_EXPORTER_OTLP_ENDPOINT`, `SENTRY_DSN`, and `VITE_SENTRY_DSN` at self-hosted observability backends or leave them unset.
-5. Use self-hosted Git forges (Gitea, Forgejo, GitLab self-managed, Bitbucket DC) and internal package/OCI mirrors if egress to public registries is restricted.
+1. Set `PARCELOT_OFFLINE_MODE=true` to reject public outbound HTTP(S) dials
+   across the API, CLI, workers, providers, notifications, and telemetry while
+   preserving loopback/private control-plane paths.
+2. Enable `PARCELOT_OSV_MIRROR_ECOSYSTEMS` (or pass `file://` via
+   `PARCELOT_OSV_MIRROR_URL`), populate the mirror with
+   `POST /api/v1/intelligence/osv-mirror/bootstrap`, or import signed offline
+   bundles with `parcelot airgap import` or admin
+   `POST /api/v1/airgap/import`.
+3. Keep `PARCELOT_ARTIFACT_STORAGE=control-plane` (or point `object-store` at a self-hosted S3-compatible store such as MinIO/RustFS).
+4. Run Grype and Trivy with pre-provisioned read-only databases (`ensure-grype-db`, `ensure-trivy-db`).
+5. Point `OTEL_EXPORTER_OTLP_ENDPOINT`, `SENTRY_DSN`, and `VITE_SENTRY_DSN` at self-hosted observability backends or leave them unset.
+6. Use self-hosted Git forges (Gitea, Forgejo, GitLab self-managed, Bitbucket DC) and override package registry/EOL base URLs with private mirrors (`PARCELOT_NPM_REGISTRY_URL` and sibling env vars, `PARCELOT_EOL_API_URL`) if egress to public services is restricted.

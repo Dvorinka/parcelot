@@ -173,30 +173,16 @@ func WrapTransport(t *http.Transport) *http.Transport {
 	if wrappedTransports[t] {
 		return t
 	}
-	var clone *http.Transport
-	if t.DialContext == nil && t.Dial == nil {
-		// Clone of a zero-value transport is safe; Clone of DefaultTransport
-		// also returns a usable independent copy.
-		clone = t.Clone()
-	} else {
-		clone = t.Clone()
-	}
+	clone := t.Clone()
 	prev := t.DialContext
 	if clone.DialContext != nil {
 		prev = clone.DialContext
-	}
-	if prev == nil && t.Dial != nil {
-		dialFn := t.Dial
-		prev = func(_ context.Context, network, address string) (net.Conn, error) {
-			return dialFn(network, address)
-		}
 	}
 	if prev == nil {
 		d := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
 		prev = d.DialContext
 	}
 	clone.DialContext = guardedDialContext(prev)
-	clone.Dial = nil
 	wrappedTransports[clone] = true
 	return clone
 }

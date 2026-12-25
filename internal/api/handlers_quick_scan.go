@@ -199,7 +199,7 @@ func (s *Server) performProjectQuickScan(ctx context.Context, orgID, projectID, 
 			if resolved, rErr := s.Store.ResolveAdvisorySeverities(ctx, orgID, unknownIDs); rErr == nil && len(resolved) > 0 {
 				applyResolvedSeverities(osvFindings, resolved)
 			}
-			if isPublicOSVEndpoint(s.Cfg.OSVBaseURL) && !egress.Offline() && !(s.Cfg != nil && s.Cfg.OfflineMode) {
+			if isPublicOSVEndpoint(s.Cfg.OSVBaseURL) && !egress.Offline() && !s.Cfg.OfflineMode {
 				if extResolved := s.resolveExternalAdvisorySeverities(ctx, osvFindings); len(extResolved) > 0 {
 					applyResolvedSeverities(osvFindings, extResolved)
 				}

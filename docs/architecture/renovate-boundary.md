@@ -1,6 +1,6 @@
 # Renovate isolated-worker boundary design (`parcelot.update.v1`)
 
-Date: 2026-12-24. Status: accepted design (`ADR 0002`) and implemented runtime boundary (`parcelot.update.v1` control-plane contract, Postgres store `0017`/`0021`/`0022`, API routes, `cmd/parcelot-update-worker` + `internal/updateworker`, opt-in `deployments/update-worker.Dockerfile` + `deployments/docker-compose.update-worker.yml`, 52-tool `parcelot-mcp`, `/updates` UI, and `scripts/verify_updates.py` runtime proof executing `./bin/parcelot-update-worker`). See [update-worker.md](update-worker.md) for the runtime implementation reference.
+Date: 2026-12-24. Status: accepted design (`ADR 0002`) and implemented runtime boundary (`parcelot.update.v1` control-plane contract, Postgres store `0017`/`0021`/`0022`, API routes, `cmd/parcelot-update-worker` + `internal/updateworker`, opt-in `deployments/update-worker.Dockerfile` + `deployments/docker-compose.update-worker.yml`, 53-tool `parcelot-mcp`, `/updates` UI, and `scripts/verify_updates.py` runtime proof executing `./bin/parcelot-update-worker`). See [update-worker.md](update-worker.md) for the runtime implementation reference.
 
 ## Architectural & legal isolation
 

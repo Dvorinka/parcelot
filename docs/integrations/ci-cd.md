@@ -160,7 +160,15 @@ ignore_vulns:
 vex: parcelot.vex.json
 baseline: baseline.sarif
 offline: false
+block_install_scripts: false
 ```
+
+`block_install_scripts: true` (or the CLI flag `--block-install-scripts`)
+turns suspicious lifecycle/install hooks (`preinstall`/`postinstall`, Python
+`setup.py` command hooks, and similar obfuscated network/shell install-script
+patterns) into blocking `PARCELOT-INSTALL-001` findings in JSON, SARIF, and
+gate evaluation. Set `PARCELOT_OFFLINE_MODE=true` (or pass `--offline`) to
+prevent public HTTP(S) egress during CI scans and uploads.
 
 ## GitHub Actions
 
@@ -251,3 +259,25 @@ parcelot airgap import --bundle <bundle.tar.gz> --public-key <key.pem> --dest <d
 over it (`internal/airgap`); `verify` checks signature and digests without
 extracting; `import` verifies first, then extracts. Tampered bundles and
 wrong public keys are refused.
+
+### Control-plane air-gap mirror API
+
+Authenticated admin/write routes move OSV mirror records into a disconnected
+control plane without direct database access:
+
+- `POST /api/v1/airgap/export` with JSON
+  `{"private_key_pem":"...","ecosystems":["npm"]}` (`ecosystems` optional;
+  defaults to configured/stored mirror ecosystems) returns an
+  `application/gzip` Ed25519-signed bundle attachment plus
+  `X-Parcelot-Airgap-Key-Id` and `X-Parcelot-Airgap-Files` headers. The private
+  key is used only to sign and is never returned or logged.
+- `POST /api/v1/airgap/import` accepts `multipart/form-data` with `bundle`
+  (the `.tar.gz`) and `public_key_pem`; it verifies the manifest signature and
+  every payload digest before upserting OSV records into the local mirror and
+  returns per-ecosystem record counts. Bundles are capped at 64 MiB.
+
+For local mirror bootstrap without an API bundle, `POST
+/api/v1/intelligence/osv-mirror/bootstrap` accepts optional `ecosystems` and
+returns HTTP 202 `{status, ecosystems, offline_mode}`; it rejects concurrent
+runs and, under `PARCELOT_OFFLINE_MODE=true`, only permits a `file://` mirror
+source (`PARCELOT_OSV_MIRROR_URL`).

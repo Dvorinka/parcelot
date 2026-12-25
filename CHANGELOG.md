@@ -22,8 +22,32 @@
   repository count, and ecosystem-specific copyable upgrade command.
 - Triage Deck progress parcel bar (decided/skipped/remaining counts) and
   `Z` undo-last-skip shortcut (`?triage=1` direct link support).
-- Playwright coverage in `apps/web/e2e/autonomy-and-board.spec.ts` and
-  Phase 17 continuation roadmap (`T-36`..`T-42`).
+- Playwright coverage in `apps/web/e2e/autonomy-and-board.spec.ts` and the
+  Phase 17 continuation roadmap (`T-36`..`T-43`).
+- Phase 17 sovereign controls and persisted workflows: `PARCELOT_OFFLINE_MODE`
+  hard egress guard across all 7 binaries and HTTP clients;
+  `POST /api/v1/intelligence/osv-mirror/bootstrap`; admin
+  `POST /api/v1/airgap/export` and multipart `POST /api/v1/airgap/import`
+  (Ed25519 signature + digest verification before upsert); migration `0062`
+  per-user Board plans with `GET/PUT/DELETE /api/v1/board/plan` and
+  `POST /api/v1/updates/portfolio/consolidate`; migration `0063` cluster
+  workload sync (`POST /api/v1/deployments/cluster-sync`) with
+  `/api/v1/deployments/cluster-workloads` and `runtime_kev` in board
+  bootstrap; private registry/EOL mirror override env vars and
+  `block_install_scripts` / `--block-install-scripts` supply-chain gates.
+- Phase 17 console craft: modular CSS under `apps/web/src/styles/`, interactive
+  SVG autonomy boundary diagram with offline/bootstrap/airgap controls, Board
+  plan reconciliation, Dependencies consolidation sweep UI, runtime-live KEV
+  card, posture time-travel comparison slider, global `?` shortcut sheet,
+  persistent Triage Deck with inline VEX and risk acceptance actions, client
+  ETag conditional cache, refreshed `/welcome` screenshots, 8 Phase 17 E2E
+  tests, and 7 visual regression baselines.
+- Phase 17 API efficiency: ETag / `304 Not Modified` on hot JSON GETs,
+  single-pass `/intelligence/matches` query with page-only signal aggregation,
+  KEV-index lookup and trimmed scan package aggregation in
+  `/dependency-packages`, and streamed CSV, SBOM, and new SARIF scan exports.
+  Measured `/dependency-packages` p50 14.34 ms (44.6 ms before) and
+  `/board/bootstrap` p50 27.48 ms (53.55 ms before) on the seeded local DB.
 
 ### Changed
 - Optimized backend/DB hot paths: lock-free session/token auth in
@@ -56,6 +80,11 @@
   (`/* Quantitative Meters {`) that hid 227 lines of styles (`.facet-chip`,
   `.spectrum-*`, `.projects-toolbar`) and fixed invisible `<Severity>` badges
   on the inverted Triage Deck card.
+- Fixed paper-theme contrast on `.attention` and `.pn-setnav .pn-n` count
+  badges, trapped focus for closed nested `<details>` content in `SlideDrawer`,
+  unified Playwright defaults to deterministic seeded credentials, removed all
+  conditional `test.skip` branches, and made `scripts/e2e-seed` idempotent on
+  rerun with deterministic OSV fixture routing.
 
 ## v2.0.1 (2026-12-24)
 

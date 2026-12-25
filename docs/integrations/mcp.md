@@ -87,11 +87,12 @@ optional paging arguments: `limit` (bounded, max 200 unless noted) and
 `offset`. `project_id` filters are optional on portfolio-wide tools.
 Required arguments are marked *(required)*.
 
-## Read-only tools (45)
+## Read-only tools (46)
 
 | Tool | Title | Parameters | Upstream |
 | --- | --- | --- | --- |
 | `parcelot_overview` | Parcelot overview | none | `GET /api/v1/overview` |
+| `parcelot_get_autonomy_status` | Get platform autonomy status | none | `GET /api/v1/system/autonomy` |
 | `parcelot_list_projects` | List Parcelot projects | none | `GET /api/v1/projects` |
 | `parcelot_get_project_inventory` | Get project inventory | `project_id` *(required)*, `limit`, `offset` | `GET /api/v1/projects/{id}/inventory` |
 | `parcelot_list_jobs` | List Parcelot jobs | `limit` | `GET /api/v1/jobs` |

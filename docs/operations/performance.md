@@ -60,15 +60,26 @@ atomically per source. NVD pages the full 119-day window (2,000/page,
 the newest 1,000 reviewed advisories by design. For slow uplinks, prefer
 the local OSV mirror over repeatedly syncing the full `osv` mirror.
 
-## HTTP: gzip + immutable asset caching
+## HTTP: gzip, ETag revalidation + immutable asset caching
 
 `internal/api/middleware.go` compresses responses >= 1 KiB when the client
 accepts gzip (pooled writers, no redirect following side effects) and
 serves fingerprinted `/assets/*` with
 `Cache-Control: public, max-age=31536000, immutable`. Keep the SPA built
 with hashed asset names (default Vite output) so the one-year cache stays
-correct; API responses remain uncacheable by default
-(`private, no-store` on reports/exports).
+correct. Reports/exports that are not conditionally revalidated remain
+`private, no-store`.
+
+Hot JSON GET endpoints (`/board/bootstrap`, `/dependency-packages`,
+`/findings/packages`, `/intelligence/osv-mirror`, `/system/autonomy`, reports,
+trends, overview, fleet) emit a strong `ETag`, `Cache-Control: private,
+no-cache`, and `Vary: Accept-Encoding, Cookie, Authorization`, returning
+`304 Not Modified` with no body when `If-None-Match` matches (weak or strong).
+ETag hashing strips volatile `generated_at` timestamps so polling clients
+revalidate until the substantive payload changes. CSV exports stream row by
+row (`streamCSV`), and SBOM/SARIF downloads stream canonical records directly
+from the database response writer with `Cache-Control: private, no-store`;
+none buffer the whole export in memory.
 
 ## Frontend adaptive polling
 
@@ -92,6 +103,33 @@ surfaced via `GET /api/v1/fleet/status` either way.
 4. Watch `parcelot_worker_pool_*` Prometheus gauges: queued demand rising
    while capacity is idle means pool/region mismatch, not slow workers.
 
+
+## Round 2 hot-path optimizations
+
+- `/api/v1/dependency-packages` and `/api/v1/findings/packages` compute
+  summary and page rows from one materialized PostgreSQL CTE execution instead
+  of rebuilding the full query twice; the fallback scan-package aggregate no
+  longer joins `scan_evidence`/`projects` through a nested loop per package
+  row.
+- `/api/v1/board/bootstrap` keeps its concurrent fan-out while reusing
+  single-query reads and returning ETag-revalidatable JSON; the web client
+  sends `If-None-Match` and reuses cached body data on 304.
+- `/api/v1/scan-requests/:id/sbom`, `/api/v1/scan-requests/:id/sarif`,
+  `/api/v1/findings?format=csv`, and `/api/v1/audit-events?format=csv` stream
+  from PostgreSQL directly to the response writer.
+- Private mirror overrides also reduce external dependency latency in
+  restricted networks: set `PARCELOT_NPM_REGISTRY_URL` and sibling registry
+  vars, `PARCELOT_EOL_API_URL`, and `PARCELOT_OFFLINE_MODE=true` where no
+  public egress exists (see [external-dependencies.md](../architecture/external-dependencies.md)).
+- Measured on the local seeded database (378 findings, 109 package groups)
+  after prepared plans warm: `/api/v1/dependency-packages?limit=25` p50 14.34 ms
+  (p95 18.13 ms; 44.6 ms before), `/api/v1/findings/packages?sort=impact&limit=200`
+  p50 18.15 ms, and `/intelligence/matches` frontier query ~8 ms (78 ms before
+  with duplicate CTE passes). `/api/v1/board/bootstrap?trend_days=30` p50
+  27.48 ms (p95 34.41 ms; 53.55 ms before) - the board fan-out remains above
+  the 15 ms target because the 200-row grouped packages query alone takes
+  about 15 ms plus serialization. Conditional `If-None-Match` revalidation
+  returns bodyless 304s; response body bytes are 166830 / 40303 before gzip.
 
 ## Streamed archives, engine caching & frontend tuning
 

@@ -54,7 +54,7 @@ func (s *Server) getUpgradeConfidence(c *gin.Context) {
 
 	// On a release-age cache miss, attempt one bounded registry fetch and cache
 	// the result. Failure leaves ReleaseAge nil (honest unknown).
-	if facts.ReleaseAge == nil && !egress.Offline() && !(s.Cfg != nil && s.Cfg.OfflineMode) {
+	if facts.ReleaseAge == nil && !egress.Offline() && (s.Cfg == nil || !s.Cfg.OfflineMode) {
 		urls := upgradeconfidence.DefaultRegistryURLs()
 		if s.Cfg != nil {
 			urls = upgradeconfidence.RegistryURLs{
