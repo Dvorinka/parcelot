@@ -47,6 +47,36 @@ func etagMatches(header, etag string) bool {
 	return false
 }
 
+// stripVolatileETagFields removes response metadata that changes on every
+// request without changing the substantive payload, so conditional GETs can
+// revalidate to 304 instead of missing on timestamps.
+func stripVolatileETagFields(v any) {
+	switch value := v.(type) {
+	case map[string]any:
+		delete(value, "generated_at")
+		for _, child := range value {
+			stripVolatileETagFields(child)
+		}
+	case []any:
+		for _, child := range value {
+			stripVolatileETagFields(child)
+		}
+	}
+}
+
+func etagForJSON(raw []byte) string {
+	canonical := raw
+	var decoded any
+	if err := json.Unmarshal(raw, &decoded); err == nil {
+		stripVolatileETagFields(decoded)
+		if cleaned, err := json.Marshal(decoded); err == nil {
+			canonical = cleaned
+		}
+	}
+	sum := sha256.Sum256(canonical)
+	return `"` + hex.EncodeToString(sum[:16]) + `"`
+}
+
 // writeJSONETag serves a JSON GET response with a strong content-derived ETag
 // and conditional 304 revalidation. Responses stay private per authenticated
 // user and are revalidated on every reuse.
@@ -58,8 +88,7 @@ func writeJSONETag(c *gin.Context, payload any) {
 		})
 		return
 	}
-	sum := sha256.Sum256(raw)
-	etag := `"` + hex.EncodeToString(sum[:16]) + `"`
+	etag := etagForJSON(raw)
 	c.Header("ETag", etag)
 	c.Header("Cache-Control", "private, no-cache")
 	appendVary(c, "Accept-Encoding", "Cookie", "Authorization")

@@ -175,7 +175,8 @@ func (s *Store) buildDependencyIndexQuery(ctx context.Context, orgID uuid.UUID, 
 			WHERE f.org_id=$1` + vulnVisWhere + `
 			GROUP BY f.package_purl
 		), scan_latest AS (
-			SELECT DISTINCT ON (e.project_id) e.project_id, e.scan_run_id
+			SELECT DISTINCT ON (e.project_id) e.project_id, e.scan_run_id,
+				e.created_at, e.finished_at, pr.repo_full_name
 			FROM scan_evidence e
 			JOIN projects pr ON pr.id=e.project_id AND pr.org_id=e.org_id AND pr.status='active'
 			WHERE e.org_id=$1 AND e.scan_type='dependency-vulnerabilities' AND e.on_default_branch
@@ -184,17 +185,15 @@ func (s *Store) buildDependencyIndexQuery(ctx context.Context, orgID uuid.UUID, 
 		), scan_pkg_agg AS (
 			SELECT (array_agg(sp.id ORDER BY sp.id))[1] AS id, sp.org_id, ` + normalizedEcosystemSQLExpr("sp.ecosystem") + ` AS ecosystem,
 				''::text AS namespace, sp.name, sp.version, sp.purl,
-				min(se.created_at) AS created_at, max(se.finished_at) AS updated_at,
+				min(sl.created_at) AS created_at, max(sl.finished_at) AS updated_at,
 				count(DISTINCT sl.project_id)::int AS project_count,
 				count(*)::int AS occurrences,
 				0::int AS direct_count, 0::int AS transitive_count,
 				array_agg(DISTINCT sl.project_id) AS project_ids,
-				jsonb_agg(DISTINCT jsonb_build_object('id', pr.id, 'name', pr.repo_full_name)) AS projects_json,
-				max(se.finished_at) AS last_updated_at
+				jsonb_agg(DISTINCT jsonb_build_object('id', sl.project_id, 'name', sl.repo_full_name)) AS projects_json,
+				max(sl.finished_at) AS last_updated_at
 			FROM scan_latest sl
-			JOIN scan_evidence se ON se.scan_run_id=sl.scan_run_id AND se.org_id=$1
-			JOIN scan_packages sp ON sp.scan_run_id=se.scan_run_id AND sp.org_id=$1
-			JOIN projects pr ON pr.id=sl.project_id AND pr.org_id=$1
+			JOIN scan_packages sp ON sp.scan_run_id=sl.scan_run_id AND sp.org_id=$1
 			WHERE 1=1` + scanWhere + `
 			GROUP BY sp.org_id, ` + normalizedEcosystemSQLExpr("sp.ecosystem") + `, sp.name, sp.version, sp.purl
 		), pkg_agg AS (
@@ -296,7 +295,8 @@ func (s *Store) buildDependencyPackagesBase(ctx context.Context, orgID uuid.UUID
 			WHERE f.org_id=$1` + vulnVisWhere + `
 			GROUP BY f.package_purl
 		), scan_latest AS (
-			SELECT DISTINCT ON (e.project_id) e.project_id, e.scan_run_id
+			SELECT DISTINCT ON (e.project_id) e.project_id, e.scan_run_id,
+				e.created_at, e.finished_at, pr.repo_full_name
 			FROM scan_evidence e
 			JOIN projects pr ON pr.id=e.project_id AND pr.org_id=e.org_id AND pr.status='active'
 			WHERE e.org_id=$1 AND e.scan_type='dependency-vulnerabilities' AND e.on_default_branch
@@ -305,17 +305,15 @@ func (s *Store) buildDependencyPackagesBase(ctx context.Context, orgID uuid.UUID
 		), scan_pkg_agg AS (
 			SELECT (array_agg(sp.id ORDER BY sp.id))[1] AS id, sp.org_id, ` + normalizedEcosystemSQLExpr("sp.ecosystem") + ` AS ecosystem,
 				''::text AS namespace, sp.name, sp.version, sp.purl,
-				min(se.created_at) AS created_at, max(se.finished_at) AS updated_at,
+				min(sl.created_at) AS created_at, max(sl.finished_at) AS updated_at,
 				count(DISTINCT sl.project_id)::int AS project_count,
 				count(*)::int AS occurrences,
 				0::int AS direct_count, 0::int AS transitive_count,
 				array_agg(DISTINCT sl.project_id) AS project_ids,
-				jsonb_agg(DISTINCT jsonb_build_object('id', pr.id, 'name', pr.repo_full_name)) AS projects_json,
-				max(se.finished_at) AS last_updated_at
+				jsonb_agg(DISTINCT jsonb_build_object('id', sl.project_id, 'name', sl.repo_full_name)) AS projects_json,
+				max(sl.finished_at) AS last_updated_at
 			FROM scan_latest sl
-			JOIN scan_evidence se ON se.scan_run_id=sl.scan_run_id AND se.org_id=$1
-			JOIN scan_packages sp ON sp.scan_run_id=se.scan_run_id AND sp.org_id=$1
-			JOIN projects pr ON pr.id=sl.project_id AND pr.org_id=$1
+			JOIN scan_packages sp ON sp.scan_run_id=sl.scan_run_id AND sp.org_id=$1
 			WHERE 1=1` + scanWhere + `
 			GROUP BY sp.org_id, ` + normalizedEcosystemSQLExpr("sp.ecosystem") + `, sp.name, sp.version, sp.purl
 		), pkg_agg AS (

@@ -15,7 +15,8 @@ func TestWriteJSONETagReturns304OnMatchingETag(t *testing.T) {
 	rec := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(rec)
 	c.Request = httptest.NewRequest(http.MethodGet, "/api/v1/overview", nil)
-	writeJSONETag(c, gin.H{"overview": gin.H{"projects": 2}})
+	payload := gin.H{"overview": gin.H{"projects": 2}, "generated_at": "2026-12-25T00:00:00Z"}
+	writeJSONETag(c, payload)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
@@ -32,7 +33,7 @@ func TestWriteJSONETagReturns304OnMatchingETag(t *testing.T) {
 	c304, _ := gin.CreateTestContext(rec304)
 	c304.Request = httptest.NewRequest(http.MethodGet, "/api/v1/overview", nil)
 	c304.Request.Header.Set("If-None-Match", "W/"+etag)
-	writeJSONETag(c304, gin.H{"overview": gin.H{"projects": 2}})
+	writeJSONETag(c304, gin.H{"overview": gin.H{"projects": 2}, "generated_at": "2026-12-25T00:00:01Z"})
 	if rec304.Code != http.StatusNotModified {
 		t.Fatalf("status = %d, want 304", rec304.Code)
 	}
@@ -50,7 +51,7 @@ func TestWriteJSONETagReturns304OnMatchingETag(t *testing.T) {
 	cOther, _ := gin.CreateTestContext(recOther)
 	cOther.Request = httptest.NewRequest(http.MethodGet, "/api/v1/overview", nil)
 	cOther.Request.Header.Set("If-None-Match", `"stale"`)
-	writeJSONETag(cOther, gin.H{"overview": gin.H{"projects": 2}})
+	writeJSONETag(cOther, payload)
 	if recOther.Code != http.StatusOK {
 		t.Fatalf("stale ETag status = %d, want 200", recOther.Code)
 	}
