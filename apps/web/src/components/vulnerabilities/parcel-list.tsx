@@ -207,22 +207,44 @@ export function TriageDeck({
 		() => groups.filter((g) => g.suggested_version && !g.open_pr_url).sort(byImpact),
 		[groups],
 	);
-	const [skipped, setSkipped] = useState<Set<string>>(new Set());
+	const [skipStack, setSkipStack] = useState<string[]>([]);
+	const [decidedCount, setDecidedCount] = useState(0);
 	const [pos, setPos] = useState(0);
-	const open = queue.filter((g) => !skipped.has(g.key));
+	const skippedSet = useMemo(() => new Set(skipStack), [skipStack]);
+	const open = queue.filter((g) => !skippedSet.has(g.key));
 	const current = open[pos % Math.max(open.length, 1)];
 	const skip = (g: PackageGroup) => {
-		setSkipped((s) => new Set([...s, g.key]));
+		setSkipStack((stack) => (stack.includes(g.key) ? stack : [...stack, g.key]));
+	};
+	const undoSkip = () => {
+		setSkipStack((stack) => {
+			if (stack.length === 0) return stack;
+			const restoredKey = stack[stack.length - 1]!;
+			const nextStack = stack.slice(0, -1);
+			const nextSkipped = new Set(nextStack);
+			const nextOpen = queue.filter((g) => !nextSkipped.has(g.key));
+			const idx = nextOpen.findIndex((g) => g.key === restoredKey);
+			setPos(idx >= 0 ? idx : 0);
+			return nextStack;
+		});
 	};
 	const next = () => setPos((p) => p + 1);
+	const totalDeck = Math.max(1, queue.length);
+	const decidedPct = (Math.min(decidedCount, totalDeck) / totalDeck) * 100;
+	const skippedPct = (skipStack.length / totalDeck) * 100;
 
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			if (e.metaKey || e.ctrlKey || e.altKey) return;
 			const target = e.target as HTMLElement | null;
 			if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
-			if (!current) return;
 			const key = e.key.toLowerCase();
+			if (key === "z" && skipStack.length > 0) {
+				e.preventDefault();
+				undoSkip();
+				return;
+			}
+			if (!current) return;
 			if (key === "s") {
 				e.preventDefault();
 				skip(current);
@@ -232,19 +254,57 @@ export function TriageDeck({
 			} else if (key === "r" && canAdmin) {
 				e.preventDefault();
 				onOpenPR(current);
+				setDecidedCount((c) => c + 1);
 				next();
 			}
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [current, canAdmin, onInspect, onOpenPR]);
+	}, [current, canAdmin, onInspect, onOpenPR, skipStack.length, queue]);
+
+	const progressBar = (
+		<div className="triage-progress" data-testid="triage-progress">
+			<div className="triage-progress-meta">
+				<span className="pn-num">
+					<b>{decidedCount}</b> decided
+				</span>
+				<span className="pn-num">
+					<b>{skipStack.length}</b> skipped
+				</span>
+				<span className="pn-num">
+					<b>{open.length}</b> remaining
+				</span>
+				<Button size="sm" variant="ghost" disabled={skipStack.length === 0} onClick={undoSkip}>
+					<kbd>Z</kbd> Undo skip
+				</Button>
+			</div>
+			<div className="triage-progress-bar" aria-hidden="true">
+				{decidedCount > 0 && (
+					<span className="triage-seg-decided" style={{ width: `${decidedPct}%` }} />
+				)}
+				{skipStack.length > 0 && (
+					<span className="triage-seg-skipped" style={{ width: `${skippedPct}%` }} />
+				)}
+			</div>
+		</div>
+	);
 
 	if (!current) {
 		return (
-			<div className="pn-parcel">
-				<div className="pn-empty">
-					<h2>Nothing left in the deck</h2>
-					<p>Every package with a fix has been reviewed or skipped for now.</p>
+			<div className="stack-sm">
+				{progressBar}
+				<div className="pn-parcel">
+					<div className="pn-empty">
+						<h2>Nothing left in the deck</h2>
+						<p>Every package with a fix has been reviewed or skipped for now.</p>
+						{skipStack.length > 0 && (
+							<div style={{ marginTop: 12 }}>
+								<Button size="sm" onClick={undoSkip}>
+									<kbd>Z</kbd> Undo last skip
+								</Button>
+							</div>
+						)}
+					</div>
 				</div>
 			</div>
 		);
@@ -253,98 +313,103 @@ export function TriageDeck({
 	const version = compactVersion(current.package_version);
 	const target = compactVersion(current.suggested_version);
 	return (
-		<div className="pn-tric">
-			<div className="pn-deck">
-				<i />
-				<i />
-				<div className="pn-card" role="group" aria-label="Package to decide">
-					<div className="pn-card-top">
-						<span className="pn-muted pn-mono">
-							{current.project_name} · {current.ecosystem}
-						</span>
-						<h2>{current.package_name}</h2>
-						<div className="pn-ver">
-							<em>{version} to</em> {target}
-						</div>
-						<p style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-							<Severity
-								value={current.effective_severity || current.max_severity}
-								baseSeverity={current.max_severity}
-							/>
-							<span>
-								{current.fixable_count} of {current.finding_count} advisories cleared
+		<div className="stack-sm">
+			{progressBar}
+			<div className="pn-tric">
+				<div className="pn-deck">
+					<i />
+					<i />
+					<div className="pn-card" role="group" aria-label="Package to decide">
+						<div className="pn-card-top">
+							<span className="pn-muted pn-mono">
+								{current.project_name} · {current.ecosystem}
 							</span>
-							{current.kev_exploited && <span>Known to be exploited in the wild</span>}
-						</p>
-					</div>
-					<div className="pn-card-bottom">
-						<p className="pn-muted">
-							{open.length} {open.length === 1 ? "package" : "packages"} left in this deck.
-							{current.reachability && current.reachability !== "unknown"
-								? ` Reachability: ${current.reachability}.`
-								: ""}
-						</p>
-						<div
-							className="pn-keyhint"
-							style={{ gridTemplateColumns: "repeat(3, minmax(0,1fr))", display: "grid", gap: 6 }}
-						>
-							<Button onClick={() => onInspect(current)}>
-								<kbd>A</kbd> Inspect
-							</Button>
-							{canAdmin && current.can_try_pr && (
+							<h2>{current.package_name}</h2>
+							<div className="pn-ver">
+								<em>{version} to</em> {target}
+							</div>
+							<p style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+								<Severity
+									value={current.effective_severity || current.max_severity}
+									baseSeverity={current.max_severity}
+								/>
+								<span>
+									{current.fixable_count} of {current.finding_count} advisories cleared
+								</span>
+								{current.kev_exploited && <span>Known to be exploited in the wild</span>}
+							</p>
+						</div>
+						<div className="pn-card-bottom">
+							<p className="pn-muted">
+								{open.length} {open.length === 1 ? "package" : "packages"} left in this deck.
+								{current.reachability && current.reachability !== "unknown"
+									? ` Reachability: ${current.reachability}.`
+									: ""}
+							</p>
+							<div
+								className="pn-keyhint"
+								style={{ gridTemplateColumns: "repeat(3, minmax(0,1fr))", display: "grid", gap: 6 }}
+							>
+								<Button onClick={() => onInspect(current)}>
+									<kbd>A</kbd> Inspect
+								</Button>
+								{canAdmin && current.can_try_pr && (
+									<Button
+										variant="primary"
+										onClick={() => {
+											onOpenPR(current);
+											setDecidedCount((c) => c + 1);
+											next();
+										}}
+									>
+										<kbd>R</kbd> Fix PR
+									</Button>
+								)}
 								<Button
-									variant="primary"
 									onClick={() => {
-										onOpenPR(current);
+										skip(current);
 										next();
 									}}
 								>
-									<kbd>R</kbd> Fix PR
+									<kbd>S</kbd> Skip
 								</Button>
-							)}
-							<Button
-								onClick={() => {
-									skip(current);
-									next();
-								}}
-							>
-								<kbd>S</kbd> Skip
-							</Button>
+							</div>
 						</div>
 					</div>
 				</div>
+				<aside className="pn-parcel" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+					<h2>How this deck works</h2>
+					<p className="pn-muted">
+						One package at a time, ordered by what clears the most and what is exploited first.
+					</p>
+					<dl className="pn-dl" style={{ marginTop: 8 }}>
+						<div>
+							<dt>Missing a fix</dt>
+							<dd>{groups.filter((g) => !g.suggested_version).length.toLocaleString()}</dd>
+						</div>
+						<div>
+							<dt>Waiting on a PR</dt>
+							<dd>{groups.filter((g) => g.open_pr_url).length.toLocaleString()}</dd>
+						</div>
+						<div>
+							<dt>Skipped this visit</dt>
+							<dd>{skipStack.length.toLocaleString()}</dd>
+						</div>
+					</dl>
+					<Button
+						size="sm"
+						variant="ghost"
+						className="pn-push"
+						onClick={() => {
+							setSkipStack([]);
+							setDecidedCount(0);
+							setPos(0);
+						}}
+					>
+						Start the deck over
+					</Button>
+				</aside>
 			</div>
-			<aside className="pn-parcel" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-				<h2>How this deck works</h2>
-				<p className="pn-muted">
-					One package at a time, ordered by what clears the most and what is exploited first.
-				</p>
-				<dl className="pn-dl" style={{ marginTop: 8 }}>
-					<div>
-						<dt>Missing a fix</dt>
-						<dd>{groups.filter((g) => !g.suggested_version).length.toLocaleString()}</dd>
-					</div>
-					<div>
-						<dt>Waiting on a PR</dt>
-						<dd>{groups.filter((g) => g.open_pr_url).length.toLocaleString()}</dd>
-					</div>
-					<div>
-						<dt>Skipped this visit</dt>
-						<dd>{skipped.size.toLocaleString()}</dd>
-					</div>
-				</dl>
-				<Button
-					size="sm"
-					variant="ghost"
-					className="pn-push"
-					onClick={() => {
-						setSkipped(new Set());
-						setPos(0);
-					}}
-				>
-					Start the deck over
-				</Button>
-			</aside>
 		</div>
 	);
 }

@@ -14,7 +14,7 @@ type OpenPRResponse = ResponseOf<"/projects/{id}/automation/open-pr", "post">;
 type OpenIssueResponse = ResponseOf<"/projects/{id}/automation/open-issue", "post">;
 type SecurityFixResponse = ResponseOf<"/projects/{id}/updates/security-fix", "post">;
 
-type Lens = "severity" | "effort" | "scope";
+type Lens = "severity" | "effort" | "scope" | "shared";
 type Effort = "patch" | "minor" | "major" | "none";
 type Result = { key: string; ok: boolean; text: string; url?: string; to?: string };
 
@@ -22,12 +22,15 @@ const LENSES: { id: Lens; label: string }[] = [
 	{ id: "severity", label: "Severity" },
 	{ id: "effort", label: "Upgrade size" },
 	{ id: "scope", label: "Where it runs" },
+	{ id: "shared", label: "Shared risk" },
 ];
 const LEVELS = ["Unknown", "Low", "Medium", "High", "Critical"] as const;
 const LENS_HELP: Record<Lens, string> = {
 	severity: "Bigger blocks carry more advisories. Stronger blocks are worse.",
 	effort: "The strongest blocks are the smallest upgrades. The faintest have no fix yet.",
 	scope: "Strong blocks ship to production. Fainter ones are for development, or not known.",
+	shared:
+		"Strong blocks appear across multiple repositories. Fixing them removes blast radius fleet-wide.",
 };
 const EFFORT_TONE: Record<Effort, number> = { patch: 4, minor: 3, major: 2, none: 1 };
 const EFFORT_LABEL: Record<Effort, string> = {
@@ -64,9 +67,17 @@ function effort(g: PackageGroup): Effort {
 	return "patch";
 }
 
-function tone(g: PackageGroup, lens: Lens): number {
+function pkgIdentity(g: PackageGroup): string {
+	return `${g.ecosystem.toLowerCase()}\0${g.package_name.toLowerCase()}`;
+}
+
+function tone(g: PackageGroup, lens: Lens, repoCountByPkg: Map<string, number>): number {
 	if (lens === "severity") return level(g) || 1;
 	if (lens === "effort") return EFFORT_TONE[effort(g)];
+	if (lens === "shared") {
+		const count = repoCountByPkg.get(pkgIdentity(g)) ?? 1;
+		return count >= 3 ? 4 : count === 2 ? 3 : 1;
+	}
 	return g.exposure === "runtime" ? 4 : g.exposure === "development" ? 1 : 2;
 }
 
@@ -246,9 +257,12 @@ export function Board({
 }) {
 	const qc = useQueryClient();
 	const [mapRef, width] = useWidth();
+	const spotlightRef = useRef<HTMLInputElement>(null);
 	const [lens, setLens] = useState<Lens>("severity");
 	const [focus, setFocus] = useState("");
 	const [selected, setSelected] = useState("");
+	const [spotlight, setSpotlight] = useState("");
+	const [previewAfter, setPreviewAfter] = useState(false);
 	const [hidden, setHidden] = useState<ReadonlySet<number>>(new Set());
 	// ponytail: the plan lives for this visit; store it per user if people build it over days.
 	const [plan, setPlan] = useState<string[]>([]);
@@ -256,11 +270,52 @@ export function Board({
 	const [progress, setProgress] = useState<number | null>(null);
 	const [results, setResults] = useState<Result[]>([]);
 
+	useEffect(() => {
+		if (plan.length === 0 && previewAfter) setPreviewAfter(false);
+	}, [plan.length, previewAfter]);
+
+	useEffect(() => {
+		const onGlobalKey = (e: globalThis.KeyboardEvent) => {
+			if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+			const target = e.target as HTMLElement | null;
+			if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+			e.preventDefault();
+			spotlightRef.current?.focus();
+			spotlightRef.current?.select();
+		};
+		window.addEventListener("keydown", onGlobalKey);
+		return () => window.removeEventListener("keydown", onGlobalKey);
+	}, []);
+
 	const height = width < 560 ? 560 : 500;
 	const { cells, areas } = useMemo(
 		() => place(groups, focus, width, height),
 		[groups, focus, width, height],
 	);
+	const repoCountByPkg = useMemo(() => {
+		const repos = new Map<string, Set<string>>();
+		for (const g of groups) {
+			const id = pkgIdentity(g);
+			const set = repos.get(id) ?? new Set<string>();
+			set.add(g.project_id);
+			repos.set(id, set);
+		}
+		return new Map([...repos].map(([id, set]) => [id, set.size]));
+	}, [groups]);
+	const spotlightQuery = spotlight.trim().toLowerCase();
+	const spotlightMatches = useMemo(() => {
+		if (!spotlightQuery) return null;
+		const matched = new Set<string>();
+		for (const g of groups) {
+			const hit =
+				g.package_name.toLowerCase().includes(spotlightQuery) ||
+				g.project_name.toLowerCase().includes(spotlightQuery) ||
+				g.ecosystem.toLowerCase().includes(spotlightQuery) ||
+				g.vulnerability_ids.some((id) => id.toLowerCase().includes(spotlightQuery));
+			if (hit) matched.add(g.key);
+		}
+		return matched;
+	}, [groups, spotlightQuery]);
 	const byKey = useMemo(() => new Map(groups.map((g) => [g.key, g])), [groups]);
 	const ranked = useMemo(() => groups.filter(fixable).sort(byImpact), [groups]);
 	const handled = (g: PackageGroup) => g.open_pr_url !== "" || sent.has(g.key);
@@ -273,6 +328,8 @@ export function Board({
 	const current = byKey.get(selected) ?? next ?? groups[0];
 	const inUpdates = ranked.filter(handled);
 	const cleared = sum(planned);
+	const remainingAfterPlan = Math.max(0, total - cleared);
+	const clearedPct = Math.round((cleared / Math.max(total, 1)) * 100);
 	const focusName = groups.find((g) => g.project_id === focus)?.project_name;
 	const focusTotal = groups
 		.filter((g) => !focus || g.project_id === focus)
@@ -356,11 +413,13 @@ export function Board({
 			)}
 			<header className="bd-head">
 				<h1>
-					{planned.length > 0
-						? `Your plan clears ${Math.round((cleared / Math.max(total, 1)) * 100)}% of the problem.`
-						: `${(focus ? focusTotal : total).toLocaleString()} known ${(focus ? focusTotal : total) === 1 ? "vulnerability" : "vulnerabilities"}. ${
-								next ? `Start with ${next.package_name}.` : "Every available fix is under way."
-							}`}
+					{previewAfter && planned.length > 0
+						? `After plan: ${remainingAfterPlan.toLocaleString()} ${remainingAfterPlan === 1 ? "vulnerability" : "vulnerabilities"} remain (${clearedPct}% cleared).`
+						: planned.length > 0
+							? `Your plan clears ${clearedPct}% of the problem.`
+							: `${(focus ? focusTotal : total).toLocaleString()} known ${(focus ? focusTotal : total) === 1 ? "vulnerability" : "vulnerabilities"}. ${
+									next ? `Start with ${next.package_name}.` : "Every available fix is under way."
+								}`}
 				</h1>
 				<p>
 					{exploited > 0 && (
@@ -393,6 +452,30 @@ export function Board({
 									<b>All repositories</b>
 									<span>Click a repository name to zoom in</span>
 								</>
+							)}
+						</div>
+						<div className="bd-spotlight-wrap">
+							<input
+								ref={spotlightRef}
+								type="search"
+								className="bd-spotlight"
+								value={spotlight}
+								onChange={(e) => setSpotlight(e.target.value)}
+								onKeyDown={(e) => {
+									if (e.key === "Escape") {
+										e.preventDefault();
+										setSpotlight("");
+										e.currentTarget.blur();
+									}
+								}}
+								placeholder="Spotlight package or repo (/)"
+								aria-label="Spotlight packages on board"
+								spellCheck={false}
+							/>
+							{spotlightMatches && (
+								<span className="bd-spotlight-count pn-num" aria-live="polite">
+									{spotlightMatches.size} of {groups.length} matching
+								</span>
 							)}
 						</div>
 						<div className="bd-lens" role="group" aria-label="Shade the board by">
@@ -434,14 +517,24 @@ export function Board({
 									key={g.key}
 									g={g}
 									box={cells.get(g.key)}
-									tone={tone(g, lens)}
+									tone={tone(g, lens, repoCountByPkg)}
 									zoomed={focus !== ""}
 									next={g === next}
 									current={g === current}
+									preview={previewAfter && plan.includes(g.key)}
 									status={
-										plan.includes(g.key) ? "On your plan" : handled(g) ? "In updates" : undefined
+										plan.includes(g.key)
+											? previewAfter
+												? "Cleared by plan"
+												: "On your plan"
+											: handled(g)
+												? "In updates"
+												: undefined
 									}
-									dim={lens === "severity" && hidden.has(level(g) || 1)}
+									dim={
+										(lens === "severity" && hidden.has(level(g) || 1)) ||
+										(spotlightMatches !== null && !spotlightMatches.has(g.key))
+									}
 									onPick={() => setSelected(g.key)}
 								/>
 							))}
@@ -449,6 +542,7 @@ export function Board({
 					<Legend
 						groups={groups}
 						lens={lens}
+						repoCountByPkg={repoCountByPkg}
 						hidden={hidden}
 						onToggle={(n) =>
 							setHidden((h) => {
@@ -460,7 +554,7 @@ export function Board({
 					/>
 				</div>
 				{current && (
-					<Inspector g={current}>
+					<Inspector g={current} sharedRepos={repoCountByPkg.get(pkgIdentity(current)) ?? 1}>
 						{handled(current) ? (
 							current.open_pr_url ? (
 								<a className="btn" href={current.open_pr_url} target="_blank" rel="noreferrer">
@@ -576,9 +670,18 @@ export function Board({
 					</p>
 					<div className="bd-dock-actions">
 						{planned.length > 0 && (
-							<Button disabled={busy} onClick={() => setPlan([])}>
-								Clear
-							</Button>
+							<>
+								<Button
+									aria-pressed={previewAfter}
+									disabled={busy}
+									onClick={() => setPreviewAfter((v) => !v)}
+								>
+									{previewAfter ? "Exit preview" : "Preview after plan"}
+								</Button>
+								<Button disabled={busy} onClick={() => setPlan([])}>
+									Clear
+								</Button>
+							</>
 						)}
 						{planned.length < PLAN_SIZE && plannable.length > 0 && (
 							<Button
@@ -643,6 +746,7 @@ function Cell({
 	zoomed,
 	next,
 	current,
+	preview,
 	status,
 	dim,
 	onPick,
@@ -653,6 +757,7 @@ function Cell({
 	zoomed: boolean;
 	next: boolean;
 	current: boolean;
+	preview: boolean;
 	status?: string;
 	dim: boolean;
 	onPick: () => void;
@@ -672,6 +777,7 @@ function Cell({
 			data-large={large || undefined}
 			data-tiny={tiny || undefined}
 			data-planned={status !== undefined || undefined}
+			data-planned-preview={preview ? "true" : undefined}
 			data-dim={dim || undefined}
 			data-out={!box || undefined}
 			aria-pressed={current}
@@ -692,11 +798,13 @@ function Cell({
 function Legend({
 	groups,
 	lens,
+	repoCountByPkg,
 	hidden,
 	onToggle,
 }: {
 	groups: PackageGroup[];
 	lens: Lens;
+	repoCountByPkg: Map<string, number>;
 	hidden: ReadonlySet<number>;
 	onToggle: (level: number) => void;
 }) {
@@ -728,24 +836,38 @@ function Legend({
 					[2, "Major"],
 					[1, "No fix yet"],
 				]
-			: [
-					[4, "Ships to production"],
-					[2, "Not known"],
-					[1, "Development only"],
-				];
+			: lens === "shared"
+				? [
+						[4, "3+ repos"],
+						[3, "2 repos"],
+						[1, "1 repo"],
+					]
+				: [
+						[4, "Ships to production"],
+						[2, "Not known"],
+						[1, "Development only"],
+					];
 	return (
 		<div className="bd-key">
 			{entries.map(([n, label]) => (
 				<span key={n}>
 					<i data-tone={n} />
-					{label} <span>{groups.filter((g) => tone(g, lens) === n).length}</span>
+					{label} <span>{groups.filter((g) => tone(g, lens, repoCountByPkg) === n).length}</span>
 				</span>
 			))}
 		</div>
 	);
 }
 
-function Inspector({ g, children }: { g: PackageGroup; children: ReactNode }) {
+function Inspector({
+	g,
+	sharedRepos,
+	children,
+}: {
+	g: PackageGroup;
+	sharedRepos: number;
+	children: ReactNode;
+}) {
 	const parts = [
 		{ n: g.critical, name: "critical", tone: 4 },
 		{ n: g.high, name: "high", tone: 3 },
@@ -798,6 +920,7 @@ function Inspector({ g, children }: { g: PackageGroup; children: ReactNode }) {
 				<ul>
 					<li>{parts.map((p) => `${p.n} ${p.name}`).join(", ")}</li>
 					{g.kev_exploited && <li className="bd-kev">Known to be exploited in the wild</li>}
+					{sharedRepos >= 2 && <li>Shared across {sharedRepos} repositories</li>}
 					<li>{EFFORT_LABEL[size]}</li>
 					<li>{SCOPE_LABEL[g.exposure] ?? "Where it runs is not known"}</li>
 					{size !== "none" && route(g) === null && (

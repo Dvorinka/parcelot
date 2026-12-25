@@ -54,6 +54,52 @@ function versionLabel(version: VersionEntry): string {
 	return version.vuln_count > 0 ? `${shown} (${version.vuln_count})` : shown;
 }
 
+function compareVersionStrings(a: string, b: string): number {
+	const pa = (a.match(/\d+/g) ?? []).map(Number);
+	const pb = (b.match(/\d+/g) ?? []).map(Number);
+	const len = Math.max(pa.length, pb.length);
+	for (let i = 0; i < len; i++) {
+		const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+		if (diff !== 0) return diff;
+	}
+	return a.localeCompare(b);
+}
+
+function consolidationPlan(group: PackageGroup): {
+	target: VersionEntry;
+	laggingVersions: number;
+	laggingRepos: number;
+	command: string;
+} | null {
+	if (!group.sprawled || group.versions.length < 2) return null;
+	const sorted = [...group.versions].sort((a, b) => {
+		const cleanA = a.vuln_count === 0 ? 1 : 0;
+		const cleanB = b.vuln_count === 0 ? 1 : 0;
+		if (cleanA !== cleanB) return cleanB - cleanA;
+		return compareVersionStrings(b.package.version, a.package.version);
+	});
+	const target = sorted[0];
+	if (!target) return null;
+	const ver = target.package.version || "latest";
+	const name = packageFullName(group);
+	const eco = group.ecosystem.toLowerCase();
+	let command = `Update ${name} to ${ver}`;
+	if (eco === "npm") command = `npm install ${name}@${ver}`;
+	else if (eco === "go" || eco === "golang") command = `go get ${name}@v${ver.replace(/^v/, "")}`;
+	else if (eco === "cargo" || eco === "crates.io")
+		command = `cargo update -p ${name} --precise ${ver}`;
+	else if (eco === "pypi") command = `pip install "${name}==${ver}"`;
+	else if (eco === "rubygems" || eco === "gem" || eco === "bundler")
+		command = `bundle update ${name}`;
+	else if (eco === "composer" || eco === "packagist") command = `composer require ${name}:${ver}`;
+	return {
+		target,
+		laggingVersions: Math.max(0, group.version_count - 1),
+		laggingRepos: Math.max(0, group.project_count - target.project_count),
+		command,
+	};
+}
+
 function versionTitle(version: VersionEntry): string {
 	const repos =
 		version.project_names.length > 6
@@ -163,6 +209,7 @@ export function DependenciesPage() {
 	const vulnerabilityHref = selected
 		? `/vulnerabilities?q=${encodeURIComponent(selectedName)}&ecosystem=${encodeURIComponent(selected.ecosystem)}`
 		: "/vulnerabilities";
+	const selectedPlan = selected ? consolidationPlan(selected) : null;
 	const selectedRepos = new Map<string, string>();
 	if (selected) {
 		for (const version of selected.versions) {
@@ -424,6 +471,28 @@ export function DependenciesPage() {
 								</div>
 							))}
 						</div>
+						{selectedPlan && (
+							<div className="pn-parcel dep-consolidate" data-testid="dependency-consolidation">
+								<div className="row-actions" style={{ justifyContent: "space-between" }}>
+									<b>Version consolidation</b>
+									<Tag tone={selectedPlan.target.vuln_count === 0 ? "ok" : "warn"}>
+										{selectedPlan.target.vuln_count === 0 ? "Clean target" : "Lowest-risk target"}
+									</Tag>
+								</div>
+								<p className="muted text-[12.5px]">
+									Align {selectedPlan.laggingRepos}{" "}
+									{selectedPlan.laggingRepos === 1 ? "repository" : "repositories"} across{" "}
+									{selectedPlan.laggingVersions}{" "}
+									{selectedPlan.laggingVersions === 1 ? "older version" : "older versions"} to{" "}
+									<code className="pn-mono">{selectedPlan.target.package.version || "latest"}</code>
+									.
+								</p>
+								<div className="dep-consolidate-cmd">
+									<code className="pn-mono">{selectedPlan.command}</code>
+									<CopyButton value={selectedPlan.command} label="Copy command" />
+								</div>
+							</div>
+						)}
 						<div className="row-actions">
 							<Link className="btn btn-sm" to={vulnerabilityHref}>
 								Open in vulnerabilities

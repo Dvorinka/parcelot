@@ -351,6 +351,7 @@ export function Layout() {
 						open={paletteOpen}
 						onClose={() => setPaletteOpen(false)}
 						onToggleTheme={toggleTheme}
+						onToggleRail={() => setCollapsed((c) => !c)}
 					/>
 				</Suspense>
 			)}
