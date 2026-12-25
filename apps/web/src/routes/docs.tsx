@@ -3,14 +3,22 @@ import { useSearchParams } from "react-router-dom";
 import { BookOpen, Moon, Search, Sun, X } from "lucide-react";
 import { useTheme } from "../components/ui";
 import { BRAND, BrandMark } from "../components/brand";
-import { DOCS, searchDocs, searchSnippet, type DocsArticle } from "../lib/docs";
+import {
+	DOCS_INDEX,
+	loadAllDocs,
+	loadDoc,
+	searchDocs,
+	searchSnippet,
+	type DocsArticle,
+	type DocsMeta,
+} from "../lib/docs";
 
 const CATEGORY_ORDER = ["Start here", "Operations", "Integrations", "Architecture", "Development"];
 
-function groupedDocs(): Array<{ category: string; docs: DocsArticle[] }> {
+function groupedDocs(): Array<{ category: string; docs: DocsMeta[] }> {
 	return CATEGORY_ORDER.map((category) => ({
 		category,
-		docs: DOCS.filter((doc) => doc.category === category),
+		docs: DOCS_INDEX.filter((doc) => doc.category === category),
 	})).filter((group) => group.docs.length > 0);
 }
 
@@ -20,7 +28,7 @@ function DocLinks({
 	onSelect,
 	className,
 }: {
-	groups: Array<{ category: string; docs: DocsArticle[] }>;
+	groups: Array<{ category: string; docs: DocsMeta[] }>;
 	activePath: string;
 	onSelect: (path: string) => void;
 	className?: string;
@@ -62,21 +70,58 @@ function DocLinks({
 export function DocsPage() {
 	const [searchParams, setSearchParams] = useSearchParams();
 	const [query, setQuery] = useState("");
+	const [allDocs, setAllDocs] = useState<DocsArticle[] | null>(null);
+	const [active, setActive] = useState<DocsArticle | null>(null);
+	const [loadError, setLoadError] = useState<string | null>(null);
 	const [theme, toggleTheme] = useTheme();
 	const searchRef = useRef<HTMLInputElement>(null);
 	const requested = searchParams.get("doc");
-	const active = DOCS.find((doc) => doc.path === requested) ?? DOCS[0];
-	const results = useMemo(() => searchDocs(query), [query]);
-	const groups = useMemo(() => groupedDocs(), []);
+	const activeMeta = DOCS_INDEX.find((doc) => doc.path === requested) ?? DOCS_INDEX[0];
 	const trimmedQuery = query.trim();
+	const results = useMemo(
+		() => (trimmedQuery && allDocs ? searchDocs(trimmedQuery, allDocs) : []),
+		[trimmedQuery, allDocs],
+	);
+	const groups = useMemo(() => groupedDocs(), []);
+
+	useEffect(() => {
+		if (!activeMeta) return;
+		let cancelled = false;
+		setLoadError(null);
+		loadDoc(activeMeta.path)
+			.then((article) => {
+				if (!cancelled) setActive(article);
+			})
+			.catch(() => {
+				if (!cancelled) setLoadError("Could not load this documentation chapter.");
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [activeMeta]);
+
+	useEffect(() => {
+		if (!trimmedQuery || allDocs) return;
+		let cancelled = false;
+		loadAllDocs()
+			.then((docs) => {
+				if (!cancelled) setAllDocs(docs);
+			})
+			.catch(() => {
+				if (!cancelled) setLoadError("Could not load documentation search index.");
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [trimmedQuery, allDocs]);
 
 	useEffect(() => {
 		const previous = document.title;
-		document.title = active ? `${active.title} - ${BRAND} docs` : `${BRAND} docs`;
+		document.title = activeMeta ? `${activeMeta.title} - ${BRAND} docs` : `${BRAND} docs`;
 		return () => {
 			document.title = previous;
 		};
-	}, [active]);
+	}, [activeMeta]);
 
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
@@ -96,7 +141,7 @@ export function DocsPage() {
 		return () => document.removeEventListener("keydown", onKeyDown);
 	}, []);
 
-	if (!active) return null;
+	if (!activeMeta) return null;
 
 	const selectDoc = (path: string) => {
 		setSearchParams({ doc: path });
@@ -182,106 +227,125 @@ export function DocsPage() {
 
 			<div className="docs-shell">
 				<aside className="docs-side" aria-label="Documentation chapters">
-					<DocLinks groups={groups} activePath={active.path} onSelect={selectDoc} />
+					<DocLinks groups={groups} activePath={activeMeta.path} onSelect={selectDoc} />
 				</aside>
 
 				<main className="docs-main" id="docs-main">
 					<details className="docs-mobile-browse">
-						<summary>Browse {DOCS.length} chapters</summary>
-						<DocLinks groups={groups} activePath={active.path} onSelect={selectDoc} />
+						<summary>Browse {DOCS_INDEX.length} chapters</summary>
+						<DocLinks groups={groups} activePath={activeMeta.path} onSelect={selectDoc} />
 					</details>
 
 					{trimmedQuery ? (
 						<section className="docs-results" aria-label="Search results">
 							<p className="docs-eyebrow">Search</p>
 							<h1>Results for “{trimmedQuery}”</h1>
-							<p className="docs-result-count" role="status" aria-live="polite">
-								{results.length} chapter{results.length === 1 ? "" : "s"} match across the
-								documentation.
-							</p>
-							{results.length === 0 ? (
-								<div className="docs-empty">
-									<h2>No matching chapters.</h2>
-									<p>
-										Try a package ecosystem, a filename such as <code>Gemfile.lock</code>, or a
-										command such as <code>airgap</code>.
-									</p>
-									<button type="button" className="docs-btn" onClick={() => setQuery("")}>
-										Show all chapters
-									</button>
-								</div>
+							{!allDocs ? (
+								<p className="docs-result-count" role="status" aria-live="polite">
+									{loadError ?? "Loading documentation index..."}
+								</p>
 							) : (
-								<ul className="docs-result-list">
-									{results.map((doc) => (
-										<li key={doc.path}>
-											<a
-												href={`/docs?doc=${encodeURIComponent(doc.path)}`}
-												className="docs-result"
-												onClick={(event) => {
-													if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-														return;
-													}
-													event.preventDefault();
-													selectDoc(doc.path);
-												}}
-											>
-												<span className="docs-result-meta">
-													{doc.category} · <code>{doc.path}</code>
-												</span>
-												<strong>{doc.title}</strong>
-												<span className="docs-result-snippet">
-													{searchSnippet(doc, trimmedQuery)}
-												</span>
-											</a>
-										</li>
-									))}
-								</ul>
+								<>
+									<p className="docs-result-count" role="status" aria-live="polite">
+										{results.length} chapter{results.length === 1 ? "" : "s"} match across the
+										documentation.
+									</p>
+									{results.length === 0 ? (
+										<div className="docs-empty">
+											<h2>No matching chapters.</h2>
+											<p>
+												Try a package ecosystem, a filename such as <code>Gemfile.lock</code>, or a
+												command such as <code>airgap</code>.
+											</p>
+											<button type="button" className="docs-btn" onClick={() => setQuery("")}>
+												Show all chapters
+											</button>
+										</div>
+									) : (
+										<ul className="docs-result-list">
+											{results.map((doc) => (
+												<li key={doc.path}>
+													<a
+														href={`/docs?doc=${encodeURIComponent(doc.path)}`}
+														className="docs-result"
+														onClick={(event) => {
+															if (
+																event.metaKey ||
+																event.ctrlKey ||
+																event.shiftKey ||
+																event.altKey
+															) {
+																return;
+															}
+															event.preventDefault();
+															selectDoc(doc.path);
+														}}
+													>
+														<span className="docs-result-meta">
+															{doc.category} · <code>{doc.path}</code>
+														</span>
+														<strong>{doc.title}</strong>
+														<span className="docs-result-snippet">
+															{searchSnippet(doc, trimmedQuery)}
+														</span>
+													</a>
+												</li>
+											))}
+										</ul>
+									)}
+								</>
 							)}
 						</section>
 					) : (
 						<>
 							<div className="docs-crumb">
-								<span>{active.category}</span>
-								<code>{active.path}</code>
+								<span>{activeMeta.category}</span>
+								<code>{activeMeta.path}</code>
 							</div>
-							<article
-								className="docs-article"
-								key={active.path}
-								dangerouslySetInnerHTML={{ __html: active.html }}
-							/>
+							{loadError ? (
+								<p className="docs-result-count">{loadError}</p>
+							) : active && active.path === activeMeta.path ? (
+								<article
+									className="docs-article"
+									key={active.path}
+									dangerouslySetInnerHTML={{ __html: active.html }}
+								/>
+							) : (
+								<p className="docs-result-count">Loading chapter...</p>
+							)}
 							<nav className="docs-pager" aria-label="Chapter navigation">
-								{DOCS[active.order - 1] ? (
+								{DOCS_INDEX[activeMeta.order - 1] ? (
 									<a
-										href={`/docs?doc=${encodeURIComponent(DOCS[active.order - 1]!.path)}`}
+										href={`/docs?doc=${encodeURIComponent(DOCS_INDEX[activeMeta.order - 1]!.path)}`}
 										className="docs-pager-prev"
 										onClick={(event) => {
 											if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
 												return;
 											}
 											event.preventDefault();
-											selectDoc(DOCS[active.order - 1]!.path);
+											selectDoc(DOCS_INDEX[activeMeta.order - 1]!.path);
 										}}
 									>
 										<span>Previous</span>
-										<strong>{DOCS[active.order - 1]!.title}</strong>
+										<strong>{DOCS_INDEX[activeMeta.order - 1]!.title}</strong>
 									</a>
 								) : (
 									<span />
 								)}
-								{DOCS[active.order + 1] ? (
+								{DOCS_INDEX[activeMeta.order + 1] ? (
 									<a
-										href={`/docs?doc=${encodeURIComponent(DOCS[active.order + 1]!.path)}`}
+										href={`/docs?doc=${encodeURIComponent(DOCS_INDEX[activeMeta.order + 1]!.path)}`}
 										className="docs-pager-next"
 										onClick={(event) => {
 											if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
 												return;
 											}
 											event.preventDefault();
-											selectDoc(DOCS[active.order + 1]!.path);
+											selectDoc(DOCS_INDEX[activeMeta.order + 1]!.path);
 										}}
 									>
 										<span>Next</span>
-										<strong>{DOCS[active.order + 1]!.title}</strong>
+										<strong>{DOCS_INDEX[activeMeta.order + 1]!.title}</strong>
 									</a>
 								) : (
 									<span />
@@ -291,7 +355,10 @@ export function DocsPage() {
 					)}
 				</main>
 
-				{!trimmedQuery && active.headings.filter((heading) => heading.level <= 3).length > 0 ? (
+				{!trimmedQuery &&
+				active &&
+				active.path === activeMeta.path &&
+				active.headings.filter((heading) => heading.level <= 3).length > 0 ? (
 					<aside className="docs-toc" aria-label="On this page">
 						<h2>On this page</h2>
 						<ul>

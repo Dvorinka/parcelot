@@ -6,9 +6,8 @@ import { api, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { BRAND, BrandMark } from "./brand";
 import { Glyph, type GlyphName } from "./glyph";
-const CommandPalette = lazy(() =>
-	import("./command-palette").then((m) => ({ default: m.CommandPalette })),
-);
+import { loadCommandPalette, preloadCommandPalette, preloadRoute } from "../lib/routes-loader";
+const CommandPalette = lazy(loadCommandPalette);
 import { useTheme } from "./ui";
 
 type NavItem = {
@@ -83,7 +82,8 @@ export function Layout() {
 			const o = q.state.data?.overview;
 			return (o?.jobs_running ?? 0) > 0 || (o?.jobs_queued ?? 0) > 0 ? 15000 : 60000;
 		},
-		enabled: !!user,
+		// OverviewPage fetches /board/bootstrap and seeds ["overview"] directly on "/".
+		enabled: !!user && pathname !== "/",
 	});
 
 	useEffect(() => {
@@ -156,6 +156,8 @@ export function Layout() {
 				end={item.end}
 				className="rail-link"
 				title={collapsed ? item.label : undefined}
+				onMouseEnter={() => preloadRoute(item.to)}
+				onFocus={() => preloadRoute(item.to)}
 			>
 				<Glyph name={item.icon} />
 				<span>{item.label}</span>
@@ -234,6 +236,8 @@ export function Layout() {
 					type="button"
 					className="rail-search"
 					title="Search routes and repositories"
+					onMouseEnter={preloadCommandPalette}
+					onFocus={preloadCommandPalette}
 					onClick={() => setPaletteOpen(true)}
 				>
 					<Search size={13.5} strokeWidth={1.8} aria-hidden="true" />
@@ -314,6 +318,8 @@ export function Layout() {
 							type="button"
 							className="cmdk-trigger topbar-cmdk"
 							title="Command palette (Ctrl+K / Cmd+K)"
+							onMouseEnter={preloadCommandPalette}
+							onFocus={preloadCommandPalette}
 							onClick={() => setPaletteOpen(true)}
 						>
 							<Search size={13.5} strokeWidth={1.8} aria-hidden="true" />
