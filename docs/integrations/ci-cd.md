@@ -3,9 +3,10 @@
 Parcelot ships as a single static CLI binary (`cmd/parcelot`) that operates cleanly
 in two modes:
 
-1. **Standalone Serverless CI Mode** - runs in GitHub Actions, GitLab CI,
-   KERN CI, or local workstations with **zero database or control-plane
-   infrastructure**. One single-pass directory scan parses every supported
+1. **Standalone Serverless CI Mode** - runs in GitHub Actions, GitLab CI, or
+   local workstations (plus any other CI via the `PARCELOT_CI_*` contract
+   below) with **zero database or control-plane infrastructure**. One
+   single-pass directory scan parses every supported
    manifest/lockfile (`internal/deps`, `parcelot-dependency-parser/5`), queries
    OSV `/v1/querybatch` (or runs fully offline via `--offline`), detects
    leaked secrets (always `[redacted]`), checks Dockerfile / GitHub
@@ -75,9 +76,9 @@ parcelot ci scan . \
 Useful flags: `--offline`, `--osv-url`, `--json`, `--markdown`,
 `--sbom-format cyclonedx|spdx`, `--no-vulns`, `--no-secrets`,
 `--no-misconfig`, `--quiet`, `--step-summary=false`. The path argument may
-appear before or after flags. When `$GITHUB_STEP_SUMMARY` or
-`$KERN_STEP_SUMMARY` is set, the Markdown summary is appended automatically
-unless `--step-summary=false`.
+appear before or after flags. When `$GITHUB_STEP_SUMMARY` (GitHub Actions) or
+`$PARCELOT_CI_STEP_SUMMARY` is set, the Markdown summary is appended
+automatically unless `--step-summary=false`.
 
 Exit codes:
 
@@ -191,14 +192,37 @@ parcelot_scan:
       - parcelot.cdx.json
 ```
 
-## KERN CI
+## Other CI providers (`PARCELOT_CI_*`)
+
+GitHub Actions and GitLab CI metadata are detected automatically. Other CI
+systems can supply Parcelot-owned metadata via `PARCELOT_CI_*` environment
+variables, or via the `--provider`, `--repo`, `--branch` and `--commit` flags
+(flags win for those fields over environment values). These variables also
+override matching fields when GitHub Actions or GitLab CI was auto-detected.
+
+| Variable | Meaning |
+| --- | --- |
+| `PARCELOT_CI_SOURCE` | Value for upload `ci_source`; defaults to `parcelot-ci` when other `PARCELOT_CI_*` metadata is set |
+| `PARCELOT_CI_REPOSITORY` | Repository full name (`owner/repo`) |
+| `PARCELOT_CI_BRANCH` | Branch name |
+| `PARCELOT_CI_COMMIT_SHA` | 40-hex commit SHA |
+| `PARCELOT_CI_RUN_ID` | Run identifier; sets idempotency key `parcelot-ci-<run-id>` |
+| `PARCELOT_CI_RUN_URL` | URL for the CI run |
+| `PARCELOT_CI_PR_NUMBER` | Pull or merge request number |
+| `PARCELOT_CI_STEP_SUMMARY` | File path for the appended Markdown summary |
 
 ```sh
-parcelot ci scan . --upload --url "$PARCELOT_URL" --token "$PARCELOT_TOKEN" --fail-on high --sarif parcelot.sarif
+PARCELOT_CI_SOURCE=buildkite \
+PARCELOT_CI_REPOSITORY=acme/widgets \
+PARCELOT_CI_BRANCH=main \
+PARCELOT_CI_COMMIT_SHA="$BUILDKITE_COMMIT" \
+PARCELOT_CI_RUN_ID="$BUILDKITE_BUILD_ID" \
+PARCELOT_CI_RUN_URL="$BUILDKITE_BUILD_URL" \
+PARCELOT_CI_STEP_SUMMARY=parcelot-summary.md \
+parcelot ci scan . --upload --fail-on high --sarif parcelot.sarif
 ```
 
-The CLI writes the Markdown summary to `$KERN_STEP_SUMMARY` automatically
-when exported. See [docs/operations/performance.md](../operations/performance.md)
+See [docs/operations/performance.md](../operations/performance.md)
 for offline/OSV-mirror tuning of CI scans.
 
 
