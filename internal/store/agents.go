@@ -503,8 +503,48 @@ func (s *Store) CompleteAgentRun(ctx context.Context, worker AgentWorker, result
 	if run.Status != "running" {
 		return ErrConflict
 	}
+	if run.OrgID != worker.OrgID {
+		return ErrNotFound
+	}
 	if time.Now().After(run.LeaseExpiresAt) {
 		return ErrConflict
+	}
+	var taskStatus, taskReason string
+	if err := tx.QueryRow(ctx, `SELECT status, cancellation_reason FROM agent_tasks WHERE id=$1 AND org_id=$2 FOR UPDATE`, run.AgentTaskID, worker.OrgID).Scan(&taskStatus, &taskReason); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	}
+	if strings.TrimSpace(taskReason) != "" || taskStatus == "cancelled" || taskStatus == "rejected" {
+		reason := strings.TrimSpace(taskReason)
+		if reason == "" {
+			reason = "task " + taskStatus
+		}
+		cancelled, err := json.Marshal(agentcontract.ResultEnvelope{
+			Status:             agentcontract.ResultCancelled,
+			Contract:           result.Contract,
+			AgentTaskID:        result.AgentTaskID,
+			AgentRunID:         result.AgentRunID,
+			OrgID:              result.OrgID,
+			Phase:              result.Phase,
+			InputDigest:        result.InputDigest,
+			Provider:           result.Provider,
+			CancellationReason: reason,
+		})
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE agent_runs SET status='cancelled', result_envelope=$3, cancellation_reason=$4, finished_at=now(), updated_at=now() WHERE id=$1 AND worker_id=$2`, run.ID, worker.ID, string(cancelled), reason); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE agent_tasks SET status='cancelled', cancellation_reason=CASE WHEN cancellation_reason='' THEN $2 ELSE cancellation_reason END, updated_at=now() WHERE id=$1 AND org_id=$3`, run.AgentTaskID, reason, worker.OrgID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE agent_workers SET status='online', last_seen_at=now(), updated_at=now() WHERE id=$1`, worker.ID); err != nil {
+			return err
+		}
+		return tx.Commit(ctx)
 	}
 	var work agentcontract.WorkEnvelope
 	if err := json.Unmarshal(run.WorkEnvelope, &work); err != nil {

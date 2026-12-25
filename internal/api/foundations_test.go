@@ -8,9 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
 	"github.com/dvorinka/parcelot/internal/config"
+	"github.com/dvorinka/parcelot/internal/reports"
 	"github.com/dvorinka/parcelot/internal/store"
 )
 
@@ -95,20 +97,35 @@ func TestLimiterResetAndSlidingWindow(t *testing.T) {
 }
 
 func TestAuditCSVNeutralizesCells(t *testing.T) {
-	encoded, err := auditCSV([]store.AuditEvent{{
+	gin.SetMode(gin.TestMode)
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	c.Request = httptest.NewRequest(http.MethodGet, "/api/v1/audit-events?format=csv", nil)
+	events := []store.AuditEvent{{
 		Action:     "=cmd|' /C calc'!A0",
 		Subject:    "+subject",
 		ActorEmail: "@email",
 		ActorName:  "-name",
 		Metadata:   json.RawMessage(`{"ok":true}`),
 		CreatedAt:  time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	lines := strings.Split(strings.TrimSpace(string(encoded)), "\n")
+	}}
+	streamCSV(c, "parcelot-audit-events.csv", []string{"id", "created_at", "action", "subject", "actor_email", "actor_name", "user_id", "metadata"}, func(w csvRowWriter) error {
+		e := events[0]
+		return w.Write([]string{
+			e.ID.String(),
+			e.CreatedAt.UTC().Format(time.RFC3339),
+			reports.NeutralizeCSVCell(e.Action),
+			reports.NeutralizeCSVCell(e.Subject),
+			reports.NeutralizeCSVCell(e.ActorEmail),
+			reports.NeutralizeCSVCell(e.ActorName),
+			"",
+			reports.NeutralizeCSVCell(string(e.Metadata)),
+		})
+	})
+	encoded := rec.Body.String()
+	lines := strings.Split(strings.TrimSpace(encoded), "\n")
 	if len(lines) != 2 {
-		t.Fatalf("CSV lines = %d, want 2: %q", len(lines), string(encoded))
+		t.Fatalf("CSV lines = %d, want 2: %q", len(lines), encoded)
 	}
 	if lines[0] != "id,created_at,action,subject,actor_email,actor_name,user_id,metadata" {
 		t.Fatalf("CSV header = %q", lines[0])

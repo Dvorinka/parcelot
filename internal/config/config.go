@@ -399,6 +399,87 @@ func validateSchedulingSettings(cfg *Config) error {
 	return nil
 }
 
+// loadSovereignSettings reads offline mode, private package-registry mirror
+// overrides, and the EOL metadata source URL. Registry URLs stay public by
+// default and must be clean http(s) URLs without credentials, query, or
+// fragment; plain http is accepted only for loopback/private hosts.
+func loadSovereignSettings(cfg *Config) error {
+	if raw := strings.TrimSpace(getenv("PARCELOT_OFFLINE_MODE")); raw != "" {
+		parsed, err := strconv.ParseBool(raw)
+		if err != nil {
+			return fmt.Errorf("PARCELOT_OFFLINE_MODE %q must be a boolean", raw)
+		}
+		cfg.OfflineMode = parsed
+	}
+	overrides := []struct {
+		key  string
+		def  string
+		into *string
+	}{
+		{"PARCELOT_NPM_REGISTRY_URL", "https://registry.npmjs.org", &cfg.NPMRegistryURL},
+		{"PARCELOT_PYPI_URL", "https://pypi.org", &cfg.PyPIURL},
+		{"PARCELOT_GO_PROXY_URL", "https://proxy.golang.org", &cfg.GoProxyURL},
+		{"PARCELOT_CRATES_IO_URL", "https://crates.io", &cfg.CratesIOURL},
+		{"PARCELOT_RUBYGEMS_URL", "https://rubygems.org", &cfg.RubyGemsURL},
+		{"PARCELOT_PACKAGIST_URL", "https://repo.packagist.org", &cfg.PackagistURL},
+		{"PARCELOT_NUGET_URL", "https://api.nuget.org", &cfg.NuGetURL},
+		{"PARCELOT_PUB_URL", "https://pub.dev", &cfg.PubURL},
+		{"PARCELOT_MAVEN_URL", "https://search.maven.org", &cfg.MavenURL},
+		{"PARCELOT_EOL_API_URL", "https://endoflife.date", &cfg.EOLAPIURL},
+	}
+	for _, item := range overrides {
+		raw := envString(item.key, item.def)
+		normalized, err := validateExternalBaseURL(item.key, raw)
+		if err != nil {
+			return err
+		}
+		*item.into = normalized
+	}
+	return nil
+}
+
+// validateExternalBaseURL validates an operator-supplied http(s) base URL.
+func validateExternalBaseURL(key, raw string) (string, error) {
+	if strings.ContainsAny(raw, "\x00\r\n") {
+		return "", fmt.Errorf("%s must not contain control characters", key)
+	}
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", fmt.Errorf("%s must be a non-empty http(s) URL", key)
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil || u.Hostname() == "" {
+		return "", fmt.Errorf("%s %q must be a valid http(s) URL", key, raw)
+	}
+	scheme := strings.ToLower(u.Scheme)
+	if scheme != "http" && scheme != "https" {
+		return "", fmt.Errorf("%s %q must use http or https", key, raw)
+	}
+	if u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return "", fmt.Errorf("%s %q must not contain credentials, query, or fragment", key, raw)
+	}
+	if scheme == "http" && !egress.IsLocalHost(u.Hostname()) {
+		return "", fmt.Errorf("%s %q must use https unless the host is loopback/private (plain http is allowed only for local mirrors)", key, raw)
+	}
+	u.Scheme = scheme
+	u.Path = strings.TrimRight(u.Path, "/")
+	return u.String(), nil
+}
+
+// OSVMirrorSyncAllowed reports whether background OSV mirror downloads may
+// run. In offline mode only a local file:// mirror source is allowed; external
+// HTTP(S) mirrors are disabled rather than silently attempted.
+func (c *Config) OSVMirrorSyncAllowed() bool {
+	if c == nil || len(c.OSVMirrorEcosystems) == 0 {
+		return false
+	}
+	if !c.OfflineMode {
+		return true
+	}
+	u, err := url.Parse(strings.TrimSpace(c.OSVMirrorURL))
+	return err == nil && strings.EqualFold(u.Scheme, "file")
+}
+
 func applyOSVMirrorSettings(cfg *Config) error {
 	ecosystems, err := osvmirror.ParseEcosystems(getenv("PARCELOT_OSV_MIRROR_ECOSYSTEMS"))
 	if err != nil {

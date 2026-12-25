@@ -86,6 +86,16 @@ func (s *Store) Bootstrap(ctx context.Context, orgSlug, orgName, email, name, pa
 	return s.UserByEmail(ctx, normalizedEmail)
 }
 
+// UserDeactivated reports whether an account is deactivated (for example by SCIM).
+func (s *Store) UserDeactivated(ctx context.Context, userID uuid.UUID) (bool, error) {
+	var deactivated bool
+	err := s.pool.QueryRow(ctx, `SELECT deactivated_at IS NOT NULL FROM users WHERE id=$1`, userID).Scan(&deactivated)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, ErrNotFound
+	}
+	return deactivated, err
+}
+
 // UserByEmail loads a user and its primary organisation membership.
 func (s *Store) UserByEmail(ctx context.Context, email string) (User, error) {
 	user, err := scanUserIdentity(s.pool.QueryRow(ctx, userIdentitySelect+`
@@ -117,7 +127,7 @@ func (s *Store) UserBySession(ctx context.Context, tokenHash string) (User, erro
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
 		LEFT JOIN org_members m ON m.user_id = u.id
-		WHERE s.token_hash = $1 AND s.expires_at > now()
+		WHERE s.token_hash = $1 AND s.expires_at > now() AND u.deactivated_at IS NULL
 		ORDER BY m.created_at LIMIT 1`, tokenHash).
 		Scan(&user.ID, &user.Email, &user.Name, &user.PasswordHash, &user.CreatedAt, &user.OrgID, &user.Role, &lastSeen)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -168,7 +178,7 @@ func (s *Store) UserAndTokenByAPIToken(ctx context.Context, tokenHash string) (U
 		JOIN users u ON u.id = tok.user_id
 		LEFT JOIN org_members m ON m.user_id = u.id
 		WHERE tok.token_hash = $1 AND tok.revoked_at IS NULL
-		  AND (tok.expires_at IS NULL OR tok.expires_at > now())
+		  AND (tok.expires_at IS NULL OR tok.expires_at > now()) AND u.deactivated_at IS NULL
 		ORDER BY m.created_at LIMIT 1`, tokenHash).
 		Scan(&user.ID, &user.Email, &user.Name, &user.PasswordHash, &user.CreatedAt, &user.OrgID, &user.Role,
 			&token.ID, &token.UserID, &token.Name, &token.Prefix, &token.Scopes, &token.ExpiresAt,

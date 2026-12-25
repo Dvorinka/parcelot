@@ -88,10 +88,7 @@ func (s *Server) startSAML(c *gin.Context) {
 		s.internalError(c, err)
 		return
 	}
-	redirectTo := c.Query("redirect_to")
-	if redirectTo != "" && !strings.HasPrefix(redirectTo, "/") {
-		redirectTo = ""
-	}
+	redirectTo := safeRedirectPath(c.Query("redirect_to"))
 	requestID, err := auth.NewSAMLRequestID()
 	if err != nil {
 		s.internalError(c, err)
@@ -212,8 +209,11 @@ func (s *Server) samlACS(c *gin.Context) {
 			return
 		}
 	}
-	// Deactivated (SCIM) users cannot log in.
-	if rec, err := s.Store.SCIMUserByID(ctx, provider.OrgID, user.ID); err == nil && !rec.Active() {
+	// Deactivated (SCIM) users cannot log in, even if their org membership remains.
+	if deactivated, derr := s.Store.UserDeactivated(ctx, user.ID); derr != nil {
+		s.internalError(c, derr)
+		return
+	} else if deactivated {
 		fail(c, http.StatusForbidden, "deactivated", "user account is deactivated")
 		return
 	}
@@ -235,8 +235,8 @@ func (s *Server) samlACS(c *gin.Context) {
 	c.SetSameSite(http.SameSiteLaxMode)
 	c.SetCookie(auth.SessionCookie, token, int(s.Cfg.SessionTTL.Seconds()), "/", "", s.Cfg.Env == "production", true)
 	s.Store.Audit(ctx, provider.OrgID, &user.ID, "auth.saml_login", email)
-	redirectTo := state.RedirectTo
-	if redirectTo == "" || !strings.HasPrefix(redirectTo, "/") {
+	redirectTo := safeRedirectPath(state.RedirectTo)
+	if redirectTo == "" {
 		redirectTo = "/"
 	}
 	c.Redirect(http.StatusFound, redirectTo)

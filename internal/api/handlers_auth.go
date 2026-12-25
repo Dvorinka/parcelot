@@ -74,6 +74,12 @@ func (s *Server) authenticatePassword(c *gin.Context, rawEmail, password string)
 	if !auth.VerifyPassword(user.PasswordHash, password) {
 		return reject()
 	}
+	if deactivated, err := s.Store.UserDeactivated(c.Request.Context(), user.ID); err != nil {
+		s.internalError(c, err)
+		return store.User{}, false
+	} else if deactivated {
+		return reject()
+	}
 	if s.limiter != nil {
 		s.limiter.reset(key)
 	}
