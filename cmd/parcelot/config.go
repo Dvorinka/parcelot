@@ -15,13 +15,12 @@ import (
 
 func lookupEnv(key string) (string, bool) {
 	v, ok := os.LookupEnv(key)
-	if ok && v != "" {
-		return v, true
+	if !ok || v == "" {
+		return "", false
 	}
-	return "", false
+	return v, true
 }
 
-// getenv returns the value for key, or "".
 func getenv(key string) string {
 	v, _ := lookupEnv(key)
 	return v
@@ -66,6 +65,8 @@ type client struct {
 	http  *http.Client
 }
 
+const defaultCLIBaseURL = "http://localhost:18080"
+
 func configFilePath() (string, error) {
 	if xdg := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME")); xdg != "" {
 		return filepath.Join(xdg, "parcelot", "config.json"), nil
@@ -78,11 +79,11 @@ func configFilePath() (string, error) {
 }
 
 func loadCLIConfig() cliConfig {
-	p, err := configFilePath()
+	path, err := configFilePath()
 	if err != nil {
 		return cliConfig{}
 	}
-	raw, err := os.ReadFile(p)
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		return cliConfig{}
 	}
@@ -92,72 +93,69 @@ func loadCLIConfig() cliConfig {
 }
 
 func saveProfileConfig(profileName, url, token string) error {
-	if strings.TrimSpace(profileName) == "" {
+	profileName = strings.TrimSpace(profileName)
+	if profileName == "" {
 		profileName = "default"
 	}
-	p, err := configFilePath()
+	path, err := configFilePath()
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
 	cfg := loadCLIConfig()
 	if cfg.Profiles == nil {
 		cfg.Profiles = map[string]cliProfile{}
 	}
-	normURL := strings.TrimRight(strings.TrimSpace(url), "/")
-	cfg.Profiles[profileName] = cliProfile{URL: normURL, Token: strings.TrimSpace(token)}
+	normalizedURL := strings.TrimRight(strings.TrimSpace(url), "/")
+	normalizedToken := strings.TrimSpace(token)
+	cfg.Profiles[profileName] = cliProfile{URL: normalizedURL, Token: normalizedToken}
 	cfg.CurrentProfile = profileName
 	if profileName == "default" {
-		cfg.URL = normURL
-		cfg.Token = strings.TrimSpace(token)
+		cfg.URL = normalizedURL
+		cfg.Token = normalizedToken
 	}
 	raw, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(p, append(raw, '\n'), 0o600)
+	return os.WriteFile(path, append(raw, '\n'), 0o600)
+}
+
+func selectCLIProfile(cfg cliConfig, override string) string {
+	for _, candidate := range []string{override, getenv("PARCELOT_PROFILE"), cfg.CurrentProfile} {
+		if trimmed := strings.TrimSpace(candidate); trimmed != "" {
+			return trimmed
+		}
+	}
+	return "default"
 }
 
 func resolveClient(profileOverride, urlOverride, tokenOverride string) client {
 	cfg := loadCLIConfig()
-	profile := strings.TrimSpace(profileOverride)
-	if profile == "" {
-		profile = strings.TrimSpace(getenv("PARCELOT_PROFILE"))
-	}
-	if profile == "" {
-		profile = strings.TrimSpace(cfg.CurrentProfile)
-	}
-	if profile == "" {
-		profile = "default"
-	}
-
+	profile := selectCLIProfile(cfg, profileOverride)
 	var base, token string
-	if p, ok := cfg.Profiles[profile]; ok {
-		base = p.URL
-		token = p.Token
+	if entry, ok := cfg.Profiles[profile]; ok {
+		base, token = entry.URL, entry.Token
 	} else if profile == "default" {
-		base = cfg.URL
-		token = cfg.Token
+		base, token = cfg.URL, cfg.Token
 	}
-
-	if v := strings.TrimSpace(getenv("PARCELOT_URL")); v != "" {
-		base = v
+	if envURL := strings.TrimSpace(getenv("PARCELOT_URL")); envURL != "" {
+		base = envURL
 	}
-	if v := strings.TrimSpace(getenv("PARCELOT_TOKEN")); v != "" {
-		token = v
+	if envToken := strings.TrimSpace(getenv("PARCELOT_TOKEN")); envToken != "" {
+		token = envToken
 	}
-	if strings.TrimSpace(urlOverride) != "" {
-		base = urlOverride
+	if override := strings.TrimSpace(urlOverride); override != "" {
+		base = override
 	}
-	if strings.TrimSpace(tokenOverride) != "" {
-		token = tokenOverride
+	if override := strings.TrimSpace(tokenOverride); override != "" {
+		token = override
 	}
 	if base == "" {
-		base = "http://localhost:18080"
+		base = defaultCLIBaseURL
 	}
-
 	return client{
 		base:  strings.TrimRight(base, "/"),
 		token: strings.TrimSpace(token),
@@ -166,54 +164,55 @@ func resolveClient(profileOverride, urlOverride, tokenOverride string) client {
 }
 
 func (c client) doJSON(ctx context.Context, method, path string, reqBody any, useAuth bool, out any) (int, []byte, error) {
-	if c.http == nil {
-		c.http = &http.Client{Timeout: 30 * time.Second}
+	httpClient := c.http
+	if httpClient == nil {
+		httpClient = &http.Client{Timeout: 30 * time.Second}
 	}
 	var bodyReader io.Reader
 	if reqBody != nil {
-		raw, err := json.Marshal(reqBody)
+		encoded, err := json.Marshal(reqBody)
 		if err != nil {
 			return 0, nil, err
 		}
-		bodyReader = bytes.NewReader(raw)
+		bodyReader = bytes.NewReader(encoded)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, c.base+path, bodyReader)
 	if err != nil {
 		return 0, nil, err
 	}
+	req.Header.Set("Accept", "application/json")
 	if reqBody != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	req.Header.Set("Accept", "application/json")
 	if useAuth {
 		if c.token == "" {
 			return 0, nil, fmt.Errorf("no Parcelot API token configured; run `parcelot connect --url %s` or set PARCELOT_TOKEN", c.base)
 		}
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
-	resp, err := c.http.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return 0, nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()
-	rawResp, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 	if err != nil {
 		return resp.StatusCode, nil, err
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		var apiErr apiErrorEnvelope
-		_ = json.Unmarshal(rawResp, &apiErr)
-		return resp.StatusCode, rawResp, &apiHTTPError{
+		var envelope apiErrorEnvelope
+		_ = json.Unmarshal(body, &envelope)
+		return resp.StatusCode, body, &apiHTTPError{
 			StatusCode: resp.StatusCode,
-			Code:       apiErr.Error.Code,
-			Message:    apiErr.Error.Message,
-			Body:       strings.TrimSpace(string(rawResp)),
+			Code:       envelope.Error.Code,
+			Message:    envelope.Error.Message,
+			Body:       strings.TrimSpace(string(body)),
 		}
 	}
-	if out != nil && len(bytes.TrimSpace(rawResp)) > 0 {
-		if err := json.Unmarshal(rawResp, out); err != nil {
-			return resp.StatusCode, rawResp, fmt.Errorf("decode response: %w", err)
+	if out != nil && len(bytes.TrimSpace(body)) > 0 {
+		if err := json.Unmarshal(body, out); err != nil {
+			return resp.StatusCode, body, fmt.Errorf("decode response: %w", err)
 		}
 	}
-	return resp.StatusCode, rawResp, nil
+	return resp.StatusCode, body, nil
 }

@@ -35,71 +35,146 @@ type AuditFilter struct {
 	Offset  int
 }
 
-// AuditEvents returns a bounded page of audit events for an org.
-func (s *Store) AuditEvents(ctx context.Context, orgID uuid.UUID, f AuditFilter) ([]AuditEvent, int, error) {
-	limit := f.Limit
+// auditScope accumulates parameterized predicates for audit_events queries.
+type auditScope struct {
+	orgID      uuid.UUID
+	args       []any
+	predicates []string
+}
+
+func newAuditScope(orgID uuid.UUID) *auditScope {
+	return &auditScope{orgID: orgID, args: []any{orgID}, predicates: []string{"a.org_id=$1"}}
+}
+
+func (sc *auditScope) equal(column string, value any) {
+	sc.args = append(sc.args, value)
+	sc.predicates = append(sc.predicates, fmt.Sprintf("%s=$%d", column, len(sc.args)))
+}
+
+func (sc *auditScope) since(column string, value time.Time) {
+	sc.args = append(sc.args, value)
+	sc.predicates = append(sc.predicates, fmt.Sprintf("%s >= $%d", column, len(sc.args)))
+}
+
+func (sc *auditScope) until(column string, value time.Time) {
+	sc.args = append(sc.args, value)
+	sc.predicates = append(sc.predicates, fmt.Sprintf("%s <= $%d", column, len(sc.args)))
+}
+
+func (sc *auditScope) textSearch(term string) {
+	sc.args = append(sc.args, "%"+strings.ToLower(term)+"%")
+	placeholder := fmt.Sprintf("$%d", len(sc.args))
+	sc.predicates = append(sc.predicates, "(lower(a.action) LIKE "+placeholder+
+		" OR lower(a.subject) LIKE "+placeholder+
+		" OR lower(coalesce(u.email,'')) LIKE "+placeholder+
+		" OR lower(coalesce(u.name,'')) LIKE "+placeholder+")")
+}
+
+func (sc *auditScope) where() string {
+	return strings.Join(sc.predicates, " AND ")
+}
+
+// buildAuditFilterScope translates an AuditFilter into parameterized SQL
+// predicates and normalized paging bounds.
+func buildAuditFilterScope(orgID uuid.UUID, filter AuditFilter) (*auditScope, int, int) {
+	limit := filter.Limit
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
-	offset := f.Offset
+	offset := filter.Offset
 	if offset < 0 {
 		offset = 0
 	}
-	args := []any{orgID}
-	where := "a.org_id=$1"
-	add := func(cond string, v any) {
-		args = append(args, v)
-		where += fmt.Sprintf(" AND %s=$%d", cond, len(args))
+	scope := newAuditScope(orgID)
+	if action := strings.TrimSpace(filter.Action); action != "" {
+		scope.equal("a.action", action)
 	}
-	if a := strings.TrimSpace(f.Action); a != "" {
-		add("a.action", a)
+	if filter.UserID != nil {
+		scope.equal("a.user_id", *filter.UserID)
 	}
-	if f.UserID != nil {
-		add("a.user_id", *f.UserID)
+	if subject := strings.TrimSpace(filter.Subject); subject != "" {
+		scope.equal("a.subject", subject)
 	}
-	if sub := strings.TrimSpace(f.Subject); sub != "" {
-		add("a.subject", sub)
+	if query := strings.TrimSpace(filter.Query); query != "" {
+		scope.textSearch(query)
 	}
-	if q := strings.TrimSpace(f.Query); q != "" {
-		args = append(args, "%"+strings.ToLower(q)+"%")
-		pos := len(args)
-		where += fmt.Sprintf(" AND (lower(a.action) LIKE $%d OR lower(a.subject) LIKE $%d OR lower(coalesce(u.email,'')) LIKE $%d OR lower(coalesce(u.name,'')) LIKE $%d)", pos, pos, pos, pos)
+	if filter.Since != nil {
+		scope.since("a.created_at", filter.Since.UTC())
 	}
-	if f.Since != nil {
-		args = append(args, f.Since.UTC())
-		where += fmt.Sprintf(" AND a.created_at >= $%d", len(args))
+	if filter.Until != nil {
+		scope.until("a.created_at", filter.Until.UTC())
 	}
-	if f.Until != nil {
-		args = append(args, f.Until.UTC())
-		where += fmt.Sprintf(" AND a.created_at <= $%d", len(args))
-	}
+	return scope, limit, offset
+}
+
+// AuditEvents returns a bounded page of audit events for an org.
+func (s *Store) AuditEvents(ctx context.Context, orgID uuid.UUID, filter AuditFilter) ([]AuditEvent, int, error) {
+	scope, limit, offset := buildAuditFilterScope(orgID, filter)
+	where := scope.where()
+
 	var total int
 	if err := s.pool.QueryRow(ctx, `
-		SELECT count(*) FROM audit_events a LEFT JOIN users u ON u.id=a.user_id WHERE `+where, args...).Scan(&total); err != nil {
+		SELECT count(*)
+		FROM audit_events a
+		LEFT JOIN users u ON u.id=a.user_id
+		WHERE `+where, scope.args...).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	args = append(args, limit, offset)
+
+	pageArgs := append(append([]any{}, scope.args...), limit, offset)
+	limitPlaceholder := fmt.Sprintf("$%d", len(scope.args)+1)
+	offsetPlaceholder := fmt.Sprintf("$%d", len(scope.args)+2)
 	rows, err := s.pool.Query(ctx, `
 		SELECT a.id, a.org_id, a.user_id, COALESCE(u.email,''), COALESCE(u.name,''),
 			a.action, a.subject, a.metadata, a.created_at
-		FROM audit_events a LEFT JOIN users u ON u.id=a.user_id
+		FROM audit_events a
+		LEFT JOIN users u ON u.id=a.user_id
 		WHERE `+where+`
 		ORDER BY a.created_at DESC, a.id DESC
-		LIMIT $`+fmt.Sprint(len(args)-1)+` OFFSET $`+fmt.Sprint(len(args)), args...)
+		LIMIT `+limitPlaceholder+` OFFSET `+offsetPlaceholder, pageArgs...)
 	if err != nil {
 		return nil, 0, err
 	}
 	defer rows.Close()
-	out := []AuditEvent{}
+
+	events := []AuditEvent{}
 	for rows.Next() {
-		var e AuditEvent
-		if err := rows.Scan(&e.ID, &e.OrgID, &e.UserID, &e.ActorEmail, &e.ActorName, &e.Action, &e.Subject, &e.Metadata, &e.CreatedAt); err != nil {
+		var event AuditEvent
+		if err := rows.Scan(
+			&event.ID,
+			&event.OrgID,
+			&event.UserID,
+			&event.ActorEmail,
+			&event.ActorName,
+			&event.Action,
+			&event.Subject,
+			&event.Metadata,
+			&event.CreatedAt,
+		); err != nil {
 			return nil, 0, err
 		}
-		if len(e.Metadata) == 0 {
-			e.Metadata = json.RawMessage(`{}`)
+		if len(event.Metadata) == 0 {
+			event.Metadata = json.RawMessage(`{}`)
 		}
-		out = append(out, e)
+		events = append(events, event)
 	}
-	return out, total, rows.Err()
+	return events, total, rows.Err()
+}
+
+// Audit records one tenant-scoped audit event. Callers intentionally discard
+// the write error at the edge so audit persistence never fails the primary
+// operation.
+func (s *Store) Audit(ctx context.Context, orgID uuid.UUID, userID *uuid.UUID, action, subject string) {
+	s.AuditWithMeta(ctx, orgID, userID, action, subject, nil)
+}
+
+// AuditWithMeta records one tenant-scoped audit event with JSON metadata.
+func (s *Store) AuditWithMeta(ctx context.Context, orgID uuid.UUID, userID *uuid.UUID, action, subject string, meta map[string]any) {
+	if meta == nil {
+		meta = map[string]any{}
+	}
+	metadata, _ := json.Marshal(meta)
+	_, _ = s.pool.Exec(ctx, `
+		INSERT INTO audit_events (org_id, user_id, action, subject, metadata)
+		VALUES ($1,$2,$3,$4,$5)`, orgID, userID, action, subject, string(metadata))
 }
