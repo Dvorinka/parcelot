@@ -148,6 +148,7 @@ func runCIScan(args []string) error {
 		ScanSecrets:         !*noSecrets,
 		ScanMisconfig:       !*noMisconfig,
 		BlockInstallScripts: *blockInstallScripts,
+		Reachability:        true,
 		Repo:                meta.RepoFullName,
 		Provider:            meta.Provider,
 		Branch:              meta.Branch,

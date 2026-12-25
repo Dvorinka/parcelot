@@ -443,6 +443,10 @@ func (w *gzipResponseWriter) WriteHeader(status int) {
 	w.status = status
 }
 
+func (w *gzipResponseWriter) WriteString(s string) (int, error) {
+	return w.Write([]byte(s))
+}
+
 func (w *gzipResponseWriter) WriteHeaderNow() {
 	if !w.decided {
 		w.finishDecision()

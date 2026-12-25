@@ -299,10 +299,10 @@ func BuildSyncRequest(cfg Config, workloads []Workload, prune bool) SyncRequest 
 func Push(ctx context.Context, apiBaseURL, token string, reqBody SyncRequest) (SyncResponse, error) {
 	base := strings.TrimRight(strings.TrimSpace(apiBaseURL), "/")
 	if base == "" {
-		return SyncResponse{}, errors.New("Parcelot API URL is required")
+		return SyncResponse{}, errors.New("parcelot API URL is required")
 	}
 	if strings.TrimSpace(token) == "" {
-		return SyncResponse{}, errors.New("Parcelot API token is required")
+		return SyncResponse{}, errors.New("parcelot API token is required")
 	}
 	payload, err := json.Marshal(reqBody)
 	if err != nil {

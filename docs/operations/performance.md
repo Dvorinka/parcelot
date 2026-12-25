@@ -149,3 +149,73 @@ surfaced via `GET /api/v1/fleet/status` either way.
   as lazy chunks (`React.lazy` + `Suspense` in `apps/web/src/main.tsx`) so the
   initial bundle stays small while fingerprinted assets keep the one-year
   immutable cache.
+
+## Round 3: Board visible-rows-first and 100k-finding scale
+
+Seeded fixtures (both are scratch databases; the shared `parcelot` database is
+never used for load tests):
+
+```sh
+# Realistic: the 8-project dev/e2e seed, 705 stored findings (378 latest
+# default-branch findings, 109 package groups).
+# 10x fixture: 200 projects and 100,000 findings.
+python3 scripts/perf-seed --database parcelot_v21_big --projects 200 --findings 100000
+```
+
+The Board query (`PortfolioBoardPackages` in `internal/store/findings_board.go`)
+was rewritten around the visible rows instead of materializing portfolio-wide
+detail:
+
+- It aggregates directly from `scan_findings` joined to the latest per-project
+  dependency scan, with no portfolio facet summary, environment/reachability
+  joins, or per-finding automation lateral lookups.
+- It pages with a bounded top-N sort, then resolves exposure (scan package
+  groups), KEV/EPSS, advisory IDs, fixed-version candidates, and open
+  PR/issue matches only for the 200 visible groups.
+- `scoped`, `paged`, and `details` CTEs are materialized so PostgreSQL's
+  prepared-statement generic plan cannot inline `details` and rescan it per
+  row. That generic-plan regression alone made the small Board query take
+  ~40 ms instead of ~7 ms; the same fix keeps the 100k-finding query stable.
+- `PortfolioReport`'s ecosystem query now groups package rows once and rolls
+  up the groups instead of sorting 100k distinct composite tuples.
+
+Measured with the API running alone against each scratch database, same
+machine, same command (`urllib` request per sample for the realistic baseline
+comparison; persistent connection and `Server-Timing` also shown):
+
+| Path / fixture | Baseline | After | Change |
+| --- | ---: | ---: | ---: |
+| `GET /board/bootstrap?trend_days=30`, 8 projects / 378 latest findings | 27.70 ms p50, 49.65 ms p95, 154,719 B | 10.63 ms p50, 14.94 ms p95, 129,494 B | -61.6% p50, -16.2% body; target < 15 ms met (persistent p50 13.18 ms, server `app;dur` p50 12.70 ms) |
+| `GET /findings/packages?sort=impact&limit=200`, same fixture | 18.26 ms p50 | 15.16 ms p50 (14.48 ms keep-alive, server 14.09 ms) | -17.0% p50 |
+| `GET /reports/portfolio`, same fixture | n/a | 2.55 ms p50 | - |
+| `GET /board/bootstrap?trend_days=30`, 200 projects / 100k findings | 3,378.7 ms single request (3,377.98 ms server) | 460.11 ms p50, 514.04 ms p95, 277,268 B (server 459.67 ms) | -86.4% p50 vs baseline; 3.6x faster than the 1,662.6 ms first slim |
+| `GET /reports/portfolio`, 200 projects / 100k findings | 731.4 ms single request | 367.27 ms p50, 383.17 ms p95 (server 366.80 ms) | -49.8% p50 |
+| `GET /findings/packages?sort=impact&limit=200`, 200 projects / 100k findings | not interactive | 3,386.9 ms | Residual: full portfolio package facet/summary still scans all findings; candidate for the same visible-rows-first rewrite |
+| `GET /findings/advisories?sort=risk&limit=25`, 100k findings | n/a | 2,283.0 ms | Residual: cross-repo advisory grouping scans all findings |
+| `GET /findings?limit=25`, 100k findings | n/a | 857.9 ms | Residual: full finding facet query |
+| `GET /overview`, `/board/fix-this-week?limit=10`, `/intelligence/matches?limit=25`, 100k findings | n/a | 6.4 ms / 32.3 ms / 14.8 ms | Within interactive budget |
+
+The < 15 ms target is met on the realistic fixture (10.63 ms fresh-request
+p50; 12.70 ms server-only p50). At 200 projects / 100k findings the Board is
+460 ms rather than 15 ms; the remaining cost is grouping 100k findings into
+84,109 groups and sorting for the top 200, so the residual is reported rather
+than hidden behind a stale cache.
+
+### Medium-repository scan time
+
+Fixture: `expressjs/express` 4.17.0 (`226` files, `1.6 MiB`, cached under
+`~/.cache/parcelot-work/medium/express-4.17.0`), measured with
+`bin/parcelot ci scan <dir> --offline --quiet --json <out>` and
+`--incremental <prior.json>` for the unchanged repository:
+
+| Mode | Samples | p50 |
+| --- | --- | ---: |
+| Cold (no prior report) | 4220.2 ms first invocation (cold binary/filesystem cache), 64.3 ms, 59.8 ms | 64.3 ms warm-cold |
+| Incremental (unchanged repo) | 49.4 ms, 54.5 ms, 59.8 ms | 54.5 ms |
+
+Incremental scan is ~15% faster on this medium JS repository, not the 50%
+target. The blocker is measured: the fixed cost is the bounded secret,
+misconfiguration, and reachability walk of all 226 files (~50 ms); dependency
+parsing/OSV work is only ~10 ms of the total for this repository. Caching
+unchanged-file digests for the non-dependency observation passes is the next
+step; until then the measured result and blocker are recorded here.

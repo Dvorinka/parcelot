@@ -176,7 +176,7 @@ webhooks). Reference/evidence: `docs/development/execution-state.json`.
 
 ### Integration and delivery
 
-- [ ] **P18-01 Land #82, #83, #84 on one branch.** Merge all three rewrite PRs,
+- [x] **P18-01 Land #82, #83, #84 on one branch.** Merge all three rewrite PRs,
   re-apply this branch's behaviour (offline egress guard, streaming CSV,
   lock-free auth, single-query counts, tightened CSP, new routes), keep the
   build green, and open one PR against `main` that states it contains #82, #83
@@ -189,26 +189,26 @@ webhooks). Reference/evidence: `docs/development/execution-state.json`.
 
 ### Correctness and trust
 
-- [ ] **P18-03 Lockfile false-positive/negative matrix.** Pick 5 real lockfiles
+- [x] **P18-03 Lockfile false-positive/negative matrix.** Pick 5 real lockfiles
   (npm, Go, Python, Rust, Maven), run Parcelot and `osv-scanner` on the same
   bytes, compare package and finding sets, and explain every difference
   (ecosystem scope, severity normalization, dev/optional filtering, range
   precision). Done when a scripted verification reproduces the comparison and a
   checked-in note records each difference.
-- [ ] **P18-04 Skipped-test audit.** List every skipped test, enable all that can
+- [x] **P18-04 Skipped-test audit.** List every skipped test, enable all that can
   run on this host (git, xmllint, sandbox, DB fixtures), and justify the rest
   with the exact missing prerequisite. Done when `go test -v ./...` emits either
   PASS or a documented justified SKIP with zero hidden skips.
-- [ ] **P18-05 Agent PR approval and isolation proof.** Prove approval cannot be
+- [x] **P18-05 Agent PR approval and isolation proof.** Prove approval cannot be
   bypassed over API, MCP or CLI; prove an agent worker cannot read or use
   another tenant's credentials; prove the sandbox blocks network egress and
   host filesystem writes. Done when automated checks fail closed on each
   attempt and output is recorded.
-- [ ] **P18-06 SAML and SCIM hardening proof.** Exercise signature wrapping,
+- [x] **P18-06 SAML and SCIM hardening proof.** Exercise signature wrapping,
   audience restriction, assertion replay and expiry for SAML; exercise SCIM
   deprovisioning ending active sessions and tokens. Done when tests cover each
   attack and the deprovisioning check revokes access.
-- [ ] **P18-07 Adversarial review fixes.** Audit the unpushed diff for auth and
+- [x] **P18-07 Adversarial review fixes.** Audit the unpushed diff for auth and
   tenant-scope gaps, SSRF, injection, races, unbounded queries, migration
   safety, dead buttons, sample data shown as real, untranslated strings and
   broken loading/empty/error states; fix every real finding. Done when each
@@ -216,44 +216,44 @@ webhooks). Reference/evidence: `docs/development/execution-state.json`.
 
 ### Speed
 
-- [ ] **P18-08 `/board/bootstrap` under 15 ms p50.** Baseline before change;
+- [x] **P18-08 `/board/bootstrap` under 15 ms p50.** Baseline before change;
   remove the remaining fan-out/aggregation cost without a stale cache (summary
   table or visible-rows-first). Measure before/after at seed size and at 200
   projects / 100k findings. Done when p50 < 15 ms at both sizes or the residual
   limit is reported with numbers.
-- [ ] **P18-09 Large-portfolio load test.** Generate 200 projects and 100k
+- [x] **P18-09 Large-portfolio load test.** Generate 200 projects and 100k
   findings; run board, package, findings and triage queries; fix the first
   query or serialization bottleneck that breaks at that scale. Done when the
   generated fixture is reproducible and measured.
-- [ ] **P18-10 Scan time for one medium repo.** Measure cold and incremental
+- [x] **P18-10 Scan time for one medium repo.** Measure cold and incremental
   end-to-end scan time for a medium repository and reduce the dominant cost by
   at least 50% or report the measured result and blocker. Done when both
   numbers are recorded with the same fixture and command.
 
 ### Craft and features
 
-- [ ] **P18-11 Split and redesign intelligence, updates and project detail.**
+- [x] **P18-11 Split and redesign intelligence, updates and project detail.**
   Rebuild each around the user's question instead of a long vertical dump;
   split the three files (1967, 1776 and 1422 lines). Done when components split
   cleanly, typecheck/build pass, and 1440px/390px light/dark screenshots look
   right with real seeded data.
-- [ ] **P18-12 "Fix this week" ranked list.** Build a short ranked list from
+- [x] **P18-12 "Fix this week" ranked list.** Build a short ranked list from
   exploited-in-the-wild, reachable and fixable findings, each with one safe
   action and the reason it ranks there; expose API, UI and MCP. Done when live
   seeded data renders the ranked list and actions queue real work.
-- [ ] **P18-13 Scheduled cluster workload sync agent.** Turn operator payload
+- [x] **P18-13 Scheduled cluster workload sync agent.** Turn operator payload
   posting (`POST /api/v1/deployments/cluster-sync`) into a small scheduled agent
   that reports running workload digests on an interval with status in UI/API.
   Done when the agent runs under the isolated worker boundary and updates live
   workloads without a manual POST.
-- [ ] **P18-14 External dependency truthfulness.** Verify
+- [x] **P18-14 External dependency truthfulness.** Verify
   `docs/architecture/external-dependencies.md` against code, and show last
   successful sync and staleness for every external feed in the UI so old data
   never looks current. Done when live stale/fresh states render from API data.
-- [ ] **P18-15 README and presentation refresh.** Tested copy-paste quick start,
+- [x] **P18-15 README and presentation refresh.** Tested copy-paste quick start,
   one-sentence identity, fresh seeded screenshot (no private data), accurate
   claims today. Done when every command and link in the README works.
-- [ ] **P18-16 Final verification and honest report.** Run backend tests, race
+- [x] **P18-16 Final verification and honest report.** Run backend tests, race
   DB tests, web typecheck/lint/build, Playwright E2E with axe and visual
   baselines, runtime probes; record measured numbers and residual risks. Done
   when the PR body and final report match what ran.

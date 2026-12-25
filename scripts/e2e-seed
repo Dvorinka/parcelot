@@ -47,6 +47,25 @@ incomplete_dir="$work/incomplete-fixture"
 rm -rf "$incomplete_dir"
 mkdir -p "$incomplete_dir"
 printf 'GEM\n  specs:\n    rack (broken\n' > "$incomplete_dir/Gemfile.lock"
+fix_week_dir="$work/fix-week-fixture"
+rm -rf "$fix_week_dir"
+mkdir -p "$fix_week_dir"
+cat > "$fix_week_dir/go.mod" <<EOF
+module e2e/fix-week-fixture
+
+go 1.24
+
+require example.com/pkg v1.0.0
+EOF
+cat > "$fix_week_dir/main.go" <<EOF
+package main
+
+import pkg "example.com/pkg"
+
+func main() {
+	pkg.Run()
+}
+EOF
 upload_scan() {
   local dir="$1" repo="$2" commit="$3"
   shift 3
@@ -70,6 +89,7 @@ upload_scan() {
 }
 upload_scan "$intel_dir" "e2e/intel-fixture" "1111111111111111111111111111111111111111" --osv-url "$intel_base"
 upload_scan "$incomplete_dir" "e2e/incomplete-fixture" "2222222222222222222222222222222222222222" --offline
+upload_scan "$fix_week_dir" "e2e/fix-week-fixture" "3333333333333333333333333333333333333333" --osv-url "$intel_base"
 projects_json="$(api "$url/api/v1/projects")"
 intel_pid="$(jq -r '.projects[] | select((.repo_full_name // .full_name)=="e2e/intel-fixture") | .id' <<<"$projects_json" | head -1)"
 incomplete_pid="$(jq -r '.projects[] | select((.repo_full_name // .full_name)=="e2e/incomplete-fixture") | .id' <<<"$projects_json" | head -1)"
@@ -155,4 +175,10 @@ case "$created_code" in
     exit 1
     ;;
 esac
-echo "e2e-seed: seeded intel-fixture ($intel_pid), incomplete-fixture ($incomplete_pid), $kev_count KEV matches, cancelled scan $queued_id"
+fix_week_json="$(api "$url/api/v1/board/fix-this-week?limit=5")"
+fix_week_total="$(jq -r '.total // 0' <<<"$fix_week_json")"
+if [ "$fix_week_total" -lt 1 ]; then
+  echo "e2e-seed: expected at least one reachable fixable KEV item in Fix this week: $fix_week_json" >&2
+  exit 1
+fi
+echo "e2e-seed: seeded intel-fixture ($intel_pid), incomplete-fixture ($incomplete_pid), fix-week-fixture, $kev_count KEV matches, $fix_week_total Fix this week items, cancelled scan $queued_id"

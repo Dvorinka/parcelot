@@ -4457,6 +4457,41 @@ export interface components {
             /** Format: date-time */
             expires_at?: string | null;
         };
+        BoardPackageGroup: {
+            key: string;
+            /** Format: uuid */
+            project_id: string;
+            project_name: string;
+            ecosystem: string;
+            package_name: string;
+            package_version: string;
+            source_path: string;
+            exposure: string;
+            finding_count: number;
+            critical: number;
+            high: number;
+            medium: number;
+            low: number;
+            unknown: number;
+            fixable_count: number;
+            max_severity: string;
+            effective_severity: string;
+            kev_exploited: boolean;
+            vulnerability_ids: string[];
+            suggested_version?: string;
+            can_try_pr: boolean;
+            pr_blocker: string;
+            can_track_issue: boolean;
+            can_plan_update: boolean;
+            open_pr_url: string;
+            open_pr_number: number;
+            open_issue_url: string;
+            open_issue_number: number;
+        };
+        BoardPackagesSummary: {
+            /** @description Total findings represented by the Board package groups before the 200-row board limit */
+            total: number;
+        };
         FixThisWeekAction: {
             /** @enum {string} */
             kind: "queue_security_fix" | "review_pr" | "review";
@@ -4532,8 +4567,8 @@ export interface components {
             /** Format: date-time */
             last_finished_at: string | null;
             /** Format: date-time */
-            last_succeeded_at?: string | null;
-            stale?: boolean;
+            last_succeeded_at: string | null;
+            stale: boolean;
             matched_findings: number;
             matched_projects: number;
             /** Format: date-time */
@@ -9388,8 +9423,8 @@ export interface operations {
                             };
                         };
                         packages: {
-                            packages: components["schemas"]["PortfolioPackageGroup"][];
-                            summary: components["schemas"]["PortfolioPackagesSummary"];
+                            packages: components["schemas"]["BoardPackageGroup"][];
+                            summary: components["schemas"]["BoardPackagesSummary"];
                             page: {
                                 limit: number;
                                 offset: number;

@@ -3,6 +3,47 @@
 ## [Unreleased]
 
 ### Added
+- Parcelot v2.1 integration: merged PRs #82 (CI contract), #83 (core
+  foundations rewrite) and #84 (GitHub App and webhooks rewrite) onto one branch
+  with this branch's offline egress guard, streaming CSV, lock-free auth,
+  single-query counts, tightened CSP, board/autonomy/cluster/airgap routes, and
+  a 54-tool MCP server (47 read-only + 7 opt-in write).
+- "Fix this week" ranked list from exploited-in-the-wild, reachable and fixable
+  findings with one safe action and rank reason: `GET /api/v1/board/fix-this-week`,
+  Overview card, `parcelot fix-week`, and MCP `parcelot_get_fix_this_week`.
+- Honest external freshness evidence: per-source last successful sync and
+  staleness in Settings -> Autonomy & boundaries and Intelligence source cards
+  (intelligence mirrors, OSV, endoflife.date, OpenSSF Scorecard, package
+  registries, Renovate image, forges, and notifications).
+- Scheduled cluster workload agent `parcelot cluster-sync` discovers running
+  Kubernetes pod images/digests from the API server or in-cluster service
+  account and pushes bounded snapshots to `/api/v1/deployments/cluster-sync`;
+  runtime KEV summary reports last sync and source.
+- Split Intelligence, Updates, and Project detail routes into focused
+  controller/tab components; lightweight Board package payload; lockfile parity
+  matrix and verification against osv-scanner
+  (`docs/development/lockfile-parity.md`, `scripts/verify-lockfile-parity`);
+  reusable large-portfolio seeder `scripts/perf-seed`.
+- Security hardening: SCIM deactivation revokes API tokens and blocks password,
+  SAML and OIDC login; deactivated accounts are rejected by session/token auth;
+  SSO/SAML redirect targets reject protocol-relative and backslash URLs; agent
+  task cancellation wins over late worker completion; accelerated the shared
+  portfolio query by replacing per-finding automation subqueries with the
+  indexed open-automation lookup; the Board package query now aggregates from
+  findings, pages with a bounded top-N sort and resolves exposure, open
+  automation and advisory detail only for visible rows; the portfolio
+  ecosystem report groups package rows once instead of sorting distinct
+  tuples.
+- Reachability evidence is enabled by default in `parcelot ci scan` (Go AST,
+  JS/Python imports, and optional govulncheck), so CI findings and "Fix this
+  week" carry truthful `reachable`/`imported`/`unreachable`/`unknown` state.
+  A server-side quick scan that re-evaluates an uploaded CI project keeps prior
+  reachability for the same package/advisory/source instead of dropping it to
+  unknown. "Fix this week" only offers the queue-fix action when the project has
+  a repository snapshot and otherwise links to the findings with an explicit
+  snapshot note instead of a dead 409 button; the quick start now loads
+  `.env` through `just` and uses the documented development password.
+
 - Live Autonomy & External Dependency Map across every surface: secret-free
   `GET /api/v1/system/autonomy`, Settings -> Autonomy & boundaries tab,
   `parcelot autonomy [--json]` CLI command, read-only MCP tool

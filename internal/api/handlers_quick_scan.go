@@ -149,6 +149,7 @@ func (s *Server) performProjectQuickScan(ctx context.Context, orgID, projectID, 
 	}
 	var refs []store.SnapshotPackageRef
 	var fallbackEvidence *store.ScanEvidence
+	var priorFindings []store.ScanFinding
 	var err error
 	snap, snapErr := s.Store.LatestRepositorySnapshot(ctx, orgID, projectID)
 	if snapErr == nil {
@@ -176,6 +177,12 @@ func (s *Server) performProjectQuickScan(ctx context.Context, orgID, projectID, 
 			refs = append(refs, store.SnapshotPackageRef(p))
 		}
 		fallbackEvidence = &ev
+		if ev.FindingCount > 0 {
+			priorFindings, err = s.Store.ScanFindings(ctx, orgID, ev.ScanRunID, ev.FindingCount, 0)
+			if err != nil {
+				return fmt.Errorf("load previous scan reachability evidence: %w", err)
+			}
+		}
 	} else {
 		return fmt.Errorf("load latest snapshot: %w", snapErr)
 	}
@@ -209,6 +216,7 @@ func (s *Server) performProjectQuickScan(ctx context.Context, orgID, projectID, 
 
 	storePkgs, normPkgs := convertQuickScanPackages(refs)
 	storeFindings, normFindings := convertQuickScanFindings(osvFindings)
+	carryQuickScanReachability(storeFindings, normFindings, priorFindings)
 
 	now := time.Now().UTC()
 	engine, isolation := quickScanEngineAndIsolation(s.Cfg.OSVBaseURL, localOnly)
@@ -364,6 +372,50 @@ func convertQuickScanFindings(findings []ciscan.Finding) ([]store.ScanFinding, [
 		})
 	}
 	return storeFindings, normFindings
+}
+
+// carryQuickScanReachability keeps prior CI evidence when a server-side quick
+// scan re-evaluates the same uploaded dependency evidence without source code.
+// Package version, source path, and at least one advisory id/alias must match;
+// reachability from a different package or advisory is never copied.
+func carryQuickScanReachability(storeFindings []store.ScanFinding, normFindings []evidence.NormalizedFinding, prior []store.ScanFinding) {
+	if len(prior) == 0 {
+		return
+	}
+	type key struct{ purl, source, id string }
+	index := map[key]store.ScanFinding{}
+	for _, f := range prior {
+		if strings.TrimSpace(f.Reachability) == "" {
+			continue
+		}
+		for _, id := range append([]string{f.VulnerabilityID}, f.Aliases...) {
+			if id != "" {
+				index[key{f.PackagePURL, f.SourcePath, id}] = f
+			}
+		}
+	}
+	for i := range storeFindings {
+		f := &storeFindings[i]
+		var prev *store.ScanFinding
+		for _, id := range append([]string{f.VulnerabilityID}, f.Aliases...) {
+			if p, ok := index[key{f.PackagePURL, f.SourcePath, id}]; ok {
+				copied := p
+				prev = &copied
+				break
+			}
+		}
+		if prev == nil {
+			continue
+		}
+		f.Reachability = prev.Reachability
+		f.ReachabilitySource = prev.ReachabilitySource
+		f.Called = prev.Called
+		if i < len(normFindings) {
+			normFindings[i].Reachability = prev.Reachability
+			normFindings[i].ReachabilitySource = prev.ReachabilitySource
+			normFindings[i].Called = prev.Called
+		}
+	}
 }
 
 func nonNilRanges(ranges []evidence.AffectedRange) []evidence.AffectedRange {

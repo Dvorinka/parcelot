@@ -300,14 +300,23 @@ func (s *Store) PortfolioReport(ctx context.Context, orgID uuid.UUID) (Portfolio
 				WHERE e.org_id = $1 AND e.scan_type = 'dependency-vulnerabilities' AND e.on_default_branch AND `+ecoWhere+`
 				ORDER BY e.project_id, e.finished_at DESC, e.created_at DESC
 			)
-			SELECT `+normalizedEcosystemSQLExpr("f.ecosystem")+` AS eco,
-				COUNT(*)::int AS findings,
-				COUNT(*) FILTER (WHERE upper(f.severity) = 'CRITICAL')::int AS critical,
-				COUNT(*) FILTER (WHERE upper(f.severity) = 'HIGH')::int AS high,
-				COUNT(*) FILTER (WHERE `+fixAvailableSQL+`)::int AS fixable,
-				COUNT(DISTINCT (lv.project_id, f.package_name, f.package_version, f.source_path))::int AS packages
-			FROM latest_vuln lv
-			JOIN scan_findings f ON f.org_id = $1 AND f.scan_run_id = lv.scan_run_id
+			SELECT eco,
+				SUM(findings)::int AS findings,
+				SUM(critical)::int AS critical,
+				SUM(high)::int AS high,
+				SUM(fixable)::int AS fixable,
+				COUNT(*)::int AS packages
+			FROM (
+				SELECT `+normalizedEcosystemSQLExpr("f.ecosystem")+` AS eco,
+					lv.project_id, f.package_name, f.package_version, f.source_path,
+					COUNT(*) AS findings,
+					COUNT(*) FILTER (WHERE upper(f.severity) = 'CRITICAL') AS critical,
+					COUNT(*) FILTER (WHERE upper(f.severity) = 'HIGH') AS high,
+					COUNT(*) FILTER (WHERE `+fixAvailableSQL+`) AS fixable
+				FROM latest_vuln lv
+				JOIN scan_findings f ON f.org_id = $1 AND f.scan_run_id = lv.scan_run_id
+				GROUP BY eco, lv.project_id, f.package_name, f.package_version, f.source_path
+			) grouped
 			GROUP BY eco
 			ORDER BY findings DESC, eco ASC`, ecoArgs...)
 		if err != nil {

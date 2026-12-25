@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -49,7 +50,7 @@ type fixThisWeekItem struct {
 	Action            fixThisWeekAction `json:"action"`
 }
 
-func fixWeekSafeAction(row store.PortfolioPackageGroup) fixThisWeekAction {
+func fixWeekSafeAction(row store.PortfolioPackageGroup, hasSnapshot bool) fixThisWeekAction {
 	if row.OpenPRURL != "" {
 		label := "Review open fix PR"
 		if row.OpenPRNumber > 0 {
@@ -57,7 +58,7 @@ func fixWeekSafeAction(row store.PortfolioPackageGroup) fixThisWeekAction {
 		}
 		return fixThisWeekAction{Kind: "review_pr", Label: label, Href: row.OpenPRURL}
 	}
-	if row.SuggestedVersion != "" && (row.CanTryPR || row.CanPlanUpdate) {
+	if hasSnapshot && row.SuggestedVersion != "" && (row.CanTryPR || row.CanPlanUpdate) {
 		return fixThisWeekAction{
 			Kind:   "queue_security_fix",
 			Label:  fmt.Sprintf("Queue fix plan to %s", row.SuggestedVersion),
@@ -87,12 +88,15 @@ func fixWeekSafeAction(row store.PortfolioPackageGroup) fixThisWeekAction {
 }
 
 func fixWeekReason(row store.PortfolioPackageGroup, severity string) string {
-	parts := []string{"Exploited in the wild (CISA KEV)", "reachable from code", "fixable"}
+	reason := "Exploited in the wild (CISA KEV), reachable from code, and fixable"
 	if row.SuggestedVersion != "" {
-		parts = append(parts, "to "+row.SuggestedVersion)
+		reason += " to " + row.SuggestedVersion
 	}
-	reason := strings.Join(parts[:len(parts)-1], ", ") + " and " + parts[len(parts)-1]
-	reason += fmt.Sprintf(" in %s; %d %s (%s severity).", row.SourcePath, row.FindingCount, map[bool]string{true: "finding", false: "findings"}[row.FindingCount == 1], severity)
+	unit := "findings"
+	if row.FindingCount == 1 {
+		unit = "finding"
+	}
+	reason += fmt.Sprintf(" in %s (%d %s, %s severity).", row.SourcePath, row.FindingCount, unit, severity)
 	if row.PRBlocker != "" {
 		reason += " " + row.PRBlocker + "."
 	}
@@ -140,6 +144,12 @@ func (s *Server) fixThisWeek(c *gin.Context) {
 	}
 	items := make([]fixThisWeekItem, 0, len(rows))
 	for i, row := range rows {
+		_, snapErr := s.Store.LatestRepositorySnapshot(ctx, user.OrgID, row.ProjectID)
+		hasSnapshot := snapErr == nil
+		if snapErr != nil && !errors.Is(snapErr, store.ErrNotFound) {
+			s.internalError(c, snapErr)
+			return
+		}
 		eval := intel.EvaluateMatch(policy, intel.MatchEvaluationInput{
 			Severity:     row.MaxSeverity,
 			KEVExploited: row.KEVExploited,
@@ -154,6 +164,10 @@ func (s *Server) fixThisWeek(c *gin.Context) {
 		vulnIDs := row.VulnerabilityIDs
 		if vulnIDs == nil {
 			vulnIDs = []string{}
+		}
+		reason := fixWeekReason(row, severity)
+		if !hasSnapshot && row.SuggestedVersion != "" {
+			reason += " Repository snapshot is not available yet; review the findings now and queue the fix after repository sync."
 		}
 		items = append(items, fixThisWeekItem{
 			Rank:              i + 1,
@@ -176,9 +190,9 @@ func (s *Server) fixThisWeek(c *gin.Context) {
 			Medium:            row.Medium,
 			Low:               row.Low,
 			OpenPRURL:         row.OpenPRURL,
-			Reason:            fixWeekReason(row, severity),
+			Reason:            reason,
 			RankReason:        fixWeekRankReason(row, severity),
-			Action:            fixWeekSafeAction(row),
+			Action:            fixWeekSafeAction(row, hasSnapshot),
 		})
 	}
 	c.JSON(http.StatusOK, gin.H{

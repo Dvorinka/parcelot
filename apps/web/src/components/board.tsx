@@ -11,6 +11,8 @@ import { Button, Notice } from "./ui";
 
 type PackagesResponse = ResponseOf<"/findings/packages", "get">;
 export type PackageGroup = PackagesResponse["packages"][number];
+type BoardBootstrapResponse = ResponseOf<"/board/bootstrap", "get">;
+type BoardPackage = BoardBootstrapResponse["packages"]["packages"][number];
 type OpenPRResponse = ResponseOf<"/projects/{id}/automation/open-pr", "post">;
 type OpenIssueResponse = ResponseOf<"/projects/{id}/automation/open-issue", "post">;
 type SecurityFixResponse = ResponseOf<"/projects/{id}/updates/security-fix", "post">;
@@ -48,7 +50,7 @@ const SCOPE_LABEL: Record<string, string> = {
 };
 const PLAN_SIZE = 10;
 
-function planItem(g: PackageGroup): BoardPlanItem | null {
+function planItem(g: BoardPackage): BoardPlanItem | null {
 	if (g.vulnerability_ids.length === 0) return null;
 	const target = route(g);
 	return {
@@ -58,7 +60,7 @@ function planItem(g: PackageGroup): BoardPlanItem | null {
 		package_version: g.package_version,
 		ecosystem: g.ecosystem,
 		source_path: g.source_path,
-		suggested_version: g.suggested_version,
+		suggested_version: g.suggested_version ?? "",
 		vulnerability_ids: g.vulnerability_ids.slice(0, 200),
 		...(target ? { target_route: target } : {}),
 	};
@@ -66,7 +68,7 @@ function planItem(g: PackageGroup): BoardPlanItem | null {
 
 const advisories = (n: number) => `${n.toLocaleString()} ${n === 1 ? "advisory" : "advisories"}`;
 
-function level(g: PackageGroup): number {
+function level(g: BoardPackage): number {
 	const value = (g.effective_severity || g.max_severity).toUpperCase();
 	if (value === "MODERATE") return 2;
 	return Math.max(
@@ -75,7 +77,7 @@ function level(g: PackageGroup): number {
 	);
 }
 
-function effort(g: PackageGroup): Effort {
+function effort(g: BoardPackage): Effort {
 	if (!g.suggested_version || g.fixable_count === 0) return "none";
 	const parts = (v: string) => (v.match(/\d+/g) ?? []).map(Number);
 	const from = parts(g.package_version);
@@ -86,11 +88,11 @@ function effort(g: PackageGroup): Effort {
 	return "patch";
 }
 
-function pkgIdentity(g: PackageGroup): string {
+function pkgIdentity(g: BoardPackage): string {
 	return `${g.ecosystem.toLowerCase()}\0${g.package_name.toLowerCase()}`;
 }
 
-function tone(g: PackageGroup, lens: Lens, repoCountByPkg: Map<string, number>): number {
+function tone(g: BoardPackage, lens: Lens, repoCountByPkg: Map<string, number>): number {
 	if (lens === "severity") return level(g) || 1;
 	if (lens === "effort") return EFFORT_TONE[effort(g)];
 	if (lens === "shared") {
@@ -121,22 +123,22 @@ const REGEN_ECOSYSTEMS = new Set([
  * How the plan can carry this fix. Null means the plan cannot: `can_plan_update` alone
  * is a Renovate plan, which is set up per repository on the Updates page.
  */
-function route(g: PackageGroup): "pr" | "update" | null {
+function route(g: BoardPackage): "pr" | "update" | null {
 	if (g.can_try_pr) return "pr";
 	const regenerates =
 		REGEN_FILES.test(g.source_path) || REGEN_ECOSYSTEMS.has(g.ecosystem.toLowerCase());
 	return g.can_plan_update && regenerates ? "update" : null;
 }
 
-const fixable = (g: PackageGroup) => effort(g) !== "none";
-const sum = (list: PackageGroup[]) => list.reduce((total, g) => total + g.fixable_count, 0);
+const fixable = (g: BoardPackage) => effort(g) !== "none";
+const sum = (list: BoardPackage[]) => list.reduce((total, g) => total + g.fixable_count, 0);
 /** Exploited packages first, then whatever clears the most. */
-const byImpact = (a: PackageGroup, b: PackageGroup) =>
+const byImpact = (a: BoardPackage, b: BoardPackage) =>
 	Number(b.kev_exploited) - Number(a.kev_exploited) ||
 	b.fixable_count - a.fixable_count ||
 	level(b) - level(a);
 
-async function submitFix(g: PackageGroup): Promise<Result> {
+async function submitFix(g: BoardPackage): Promise<Result> {
 	const base = `/projects/${encodeURIComponent(g.project_id)}`;
 	const body = {
 		package_name: g.package_name,
@@ -197,19 +199,19 @@ function useWidth() {
 	return [ref, width] as const;
 }
 
-type Placed = Box & { g: PackageGroup };
+type Placed = Box & { g: BoardPackage };
 type Area = { id: string; name: string; count: number; box: Box };
 
-function place(groups: PackageGroup[], focus: string, width: number, height: number) {
+function place(groups: BoardPackage[], focus: string, width: number, height: number) {
 	const cells = new Map<string, Placed>();
 	const areas: Area[] = [];
-	const fill = (list: PackageGroup[], box: Box) => {
+	const fill = (list: BoardPackage[], box: Box) => {
 		const items = list
 			.map((g) => ({ g, weight: g.finding_count }))
 			.sort((a, b) => b.weight - a.weight);
 		for (const c of squarify(items, box)) cells.set(c.g.key, c);
 	};
-	const byProject = new Map<string, PackageGroup[]>();
+	const byProject = new Map<string, BoardPackage[]>();
 	for (const g of groups) {
 		byProject.set(g.project_id, [...(byProject.get(g.project_id) ?? []), g]);
 	}
@@ -267,7 +269,7 @@ export function Board({
 	canAdmin,
 	incomplete,
 }: {
-	groups: PackageGroup[];
+	groups: BoardPackage[];
 	total: number;
 	packageTotal: number;
 	exploited: number;
@@ -377,7 +379,7 @@ export function Board({
 	}, [canPersistPlan, planQuery.data, byKey]);
 
 	const ranked = useMemo(() => groups.filter(fixable).sort(byImpact), [groups]);
-	const handled = (g: PackageGroup) => g.open_pr_url !== "" || sent.has(g.key);
+	const handled = (g: BoardPackage) => g.open_pr_url !== "" || sent.has(g.key);
 	const open = ranked.filter(
 		(g) => !handled(g) && !plan.includes(g.key) && (!focus || g.project_id === focus),
 	);
@@ -466,7 +468,7 @@ export function Board({
 		void qc.invalidateQueries({ queryKey: ["update-requests"] });
 	};
 
-	const track = async (g: PackageGroup) => {
+	const track = async (g: BoardPackage) => {
 		setProgress(1);
 		try {
 			const res = await api.post<OpenIssueResponse>(
@@ -857,7 +859,7 @@ function Cell({
 	dim,
 	onPick,
 }: {
-	g: PackageGroup;
+	g: BoardPackage;
 	box?: Placed;
 	tone: number;
 	zoomed: boolean;
@@ -908,7 +910,7 @@ function Legend({
 	hidden,
 	onToggle,
 }: {
-	groups: PackageGroup[];
+	groups: BoardPackage[];
 	lens: Lens;
 	repoCountByPkg: Map<string, number>;
 	hidden: ReadonlySet<number>;
@@ -970,7 +972,7 @@ function Inspector({
 	sharedRepos,
 	children,
 }: {
-	g: PackageGroup;
+	g: BoardPackage;
 	sharedRepos: number;
 	children: ReactNode;
 }) {

@@ -127,7 +127,7 @@ func (s *Server) boardBootstrap(c *gin.Context) {
 			return err
 		}
 		filter := store.PortfolioFindingsFilter{Sort: "impact", Limit: 200, Offset: 0}
-		rows, summary, total, err := s.Store.PortfolioPackages(ctx, user.OrgID, filter)
+		rows, totalGroups, totalFindings, err := s.Store.PortfolioBoardPackages(ctx, user.OrgID, filter)
 		if err != nil {
 			return err
 		}
@@ -136,14 +136,13 @@ func (s *Server) boardBootstrap(c *gin.Context) {
 				Severity:     rows[i].MaxSeverity,
 				KEVExploited: rows[i].KEVExploited,
 				MaxEPSS:      rows[i].MaxEPSS,
-				SourceKeys:   rows[i].SourceKeys,
 			})
 			rows[i].EffectiveSeverity = eval.EffectiveSeverity
 		}
 		packagesBody = gin.H{
 			"packages": rows,
-			"summary":  summary,
-			"page":     gin.H{"limit": 200, "offset": 0, "total": total},
+			"summary":  gin.H{"total": totalFindings},
+			"page":     gin.H{"limit": 200, "offset": 0, "total": totalGroups},
 		}
 		return nil
 	})

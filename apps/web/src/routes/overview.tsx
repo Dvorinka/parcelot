@@ -381,7 +381,8 @@ export function OverviewPage() {
 									{runtimeKev.summary.kev_findings === 1 ? "finding" : "findings"}
 									{runtimeKev.summary.last_synced_at && (
 										<>
-											{" "}· last sync <Time value={runtimeKev.summary.last_synced_at} />
+											{" "}
+											· last sync <Time value={runtimeKev.summary.last_synced_at} />
 										</>
 									)}
 									{runtimeKev.summary.sources && runtimeKev.summary.sources.length > 0 && (

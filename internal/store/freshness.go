@@ -108,7 +108,7 @@ func (s *Store) FreshnessSignals(ctx context.Context, orgID uuid.UUID) (Freshnes
 	}
 
 	connRows, err := s.pool.Query(ctx, `
-		SELECT provider, max(COALESCE(last_sync_at, last_checked_at))
+		SELECT provider, max(last_sync_at)
 		FROM connections
 		WHERE org_id=$1 AND status <> 'disconnected'
 		GROUP BY provider`, orgID)

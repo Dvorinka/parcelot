@@ -947,8 +947,8 @@ const DATA = {
 			url: "parcelot.local/",
 			kicker: "Overview board - rails/rails",
 			title: "Every vulnerable package, as a parcel.",
-			copy: "377 findings across six repositories at old commits. The treemap ships real advisory counts; the panel on the right shows the upgrade that clears 47 of them.",
-			alt: "Parcelot overview board with 377 findings from seeded scans, led by nokogiri in rails/rails",
+			copy: "460 findings across six repositories at pinned commits. The treemap ships real advisory counts; the panel on the right shows the upgrade that clears 47 of them.",
+			alt: "Parcelot overview board with 460 findings from seeded scans, led by nokogiri in rails/rails",
 		},
 		project: {
 			src: "/screens/project.jpg",

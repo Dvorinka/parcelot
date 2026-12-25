@@ -1,4 +1,5 @@
 set shell := ["bash", "-cu"]
+set dotenv-load := true
 
 default: test
 

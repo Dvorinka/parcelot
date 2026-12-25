@@ -48,6 +48,17 @@ test.describe("autonomy, board, palette, dependencies, and triage", () => {
 				await expect(panel).toBeVisible();
 				await expect(page.getByRole("region", { name: "Inside Parcelot" })).toBeVisible();
 				await expect(page.getByRole("region", { name: "External boundary" })).toBeVisible();
+				const freshness = page.getByTestId("autonomy-freshness");
+				await expect(freshness).toBeVisible();
+				await expect(freshness.getByTestId("freshness-osv-mirror")).toContainText(
+					/fresh|stale|never/,
+				);
+				await expect(freshness.getByTestId("freshness-feed-cisa-kev")).toContainText(
+					/fresh|stale|never/,
+				);
+				await expect(freshness.getByTestId("freshness-notifications")).toContainText(
+					/fresh|stale|never/,
+				);
 
 				const text = await panel.innerText();
 				expect(text).not.toContain("postgres://parcelot:parcelot");

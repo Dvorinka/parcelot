@@ -57,17 +57,6 @@ function ComponentParcel({
 	);
 }
 
-type FreshnessEntry = {
-	key: string;
-	name: string;
-	category: string;
-	required: boolean;
-	last_success_at?: string | null;
-	stale: boolean;
-	stale_after_seconds: number;
-	detail: string;
-};
-
 function freshnessWindow(seconds: number): string {
 	if (seconds >= 86400) {
 		const days = Math.round(seconds / 86400);
@@ -78,8 +67,7 @@ function freshnessWindow(seconds: number): string {
 }
 
 function FreshnessSection({ data }: { data?: AutonomyResponse }) {
-	const entries =
-		((data as (AutonomyResponse & { freshness?: FreshnessEntry[] }) | undefined)?.freshness ?? []);
+	const entries = data?.freshness ?? [];
 	if (entries.length === 0) return null;
 	return (
 		<section
@@ -91,8 +79,8 @@ function FreshnessSection({ data }: { data?: AutonomyResponse }) {
 				<div>
 					<h3 id="autonomy-freshness-heading">External feeds and last successful sync</h3>
 					<p className="muted text-[12.5px]">
-						Every outbound feed and integration shows when its last successful refresh
-						happened and whether that evidence is now stale.
+						Every outbound feed and integration shows when its last successful refresh happened and
+						whether that evidence is now stale.
 					</p>
 				</div>
 			</header>

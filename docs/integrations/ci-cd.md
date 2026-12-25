@@ -251,6 +251,10 @@ CI findings carry `reachability` (`reachable`/`imported`/`unreachable`/
 Reachability is filterable on the API and MCP (`?reachability=` on
 `/findings` and `/findings/advisories`; see
 [mcp.md](mcp.md)) and never changes severity — it prioritizes review.
+Server-side Quick OSV Scan on a CI-uploaded project has no source tree to
+re-analyze; it carries forward the prior scan's reachability only when the
+package URL, source path, and advisory ID or alias all match, and leaves other
+findings `unknown` rather than guessing.
 
 ## PR gate publishing (`publish-gate`)
 

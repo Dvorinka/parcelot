@@ -122,6 +122,42 @@ func TestQuickScanConversionAndAliasDeduplication(t *testing.T) {
 	}
 }
 
+func TestQuickScanCarriesPriorReachabilityForSameEvidence(t *testing.T) {
+	osvFindings := []ciscan.Finding{{
+		VulnerabilityID: "GHSA-quick-reach-1", Aliases: []string{"CVE-2026-7777"},
+		Summary: "quick fixture", Severity: "HIGH", FixedVersions: []string{"2.0.0"},
+		RangeEvaluation: evidence.RangeConfirmedSemver,
+		PackagePURL:     "pkg:npm/widget@1.0.0", PackageName: "widget", PackageVersion: "1.0.0",
+		Ecosystem: "npm", SourcePath: "package-lock.json",
+	}, {
+		VulnerabilityID: "GHSA-quick-reach-2", Summary: "other source", Severity: "HIGH",
+		RangeEvaluation: evidence.RangeConfirmedSemver,
+		PackagePURL:     "pkg:npm/widget@1.0.0", PackageName: "widget", PackageVersion: "1.0.0",
+		Ecosystem: "npm", SourcePath: "other/package-lock.json",
+	}}
+	storeFindings, normFindings := convertQuickScanFindings(osvFindings)
+	called := true
+	prior := []store.ScanFinding{
+		{
+			VulnerabilityID: "CVE-2026-7777", PackagePURL: "pkg:npm/widget@1.0.0", SourcePath: "package-lock.json",
+			Reachability: "reachable", ReachabilitySource: "ast-js", Called: &called,
+		},
+		{
+			VulnerabilityID: "GHSA-quick-reach-2", PackagePURL: "pkg:npm/other@1.0.0", SourcePath: "other/package-lock.json",
+			Reachability: "unreachable", ReachabilitySource: "ast-js",
+		},
+	}
+	carryQuickScanReachability(storeFindings, normFindings, prior)
+	if storeFindings[0].Reachability != "reachable" || storeFindings[0].ReachabilitySource != "ast-js" ||
+		storeFindings[0].Called == nil || !*storeFindings[0].Called ||
+		normFindings[0].Reachability != "reachable" || normFindings[0].ReachabilitySource != "ast-js" {
+		t.Fatalf("matching prior reachability not carried: store=%+v norm=%+v", storeFindings[0], normFindings[0])
+	}
+	if storeFindings[1].Reachability != "" || normFindings[1].Reachability != "" {
+		t.Fatalf("reachability leaked across package/source: store=%+v norm=%+v", storeFindings[1], normFindings[1])
+	}
+}
+
 func TestExternalSeverityResolutionAndCache(t *testing.T) {
 	var ghCalls atomic.Int32
 	var nvdCalls atomic.Int32

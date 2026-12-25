@@ -179,10 +179,16 @@ OSV_API_VULN = {
     "aliases": ["GHSA-2222-3333-4444"],
     "summary": "Deterministic E2E fixture advisory for intel-fixture",
     "database_specific": {"severity": "CRITICAL"},
-    "affected": [{
-        "package": {"ecosystem": "npm", "name": "intel-fixture"},
-        "ranges": [{"type": "SEMVER", "events": [{"introduced": "0"}, {"fixed": "1.0.1"}]}],
-    }],
+    "affected": [
+        {
+            "package": {"ecosystem": "npm", "name": "intel-fixture"},
+            "ranges": [{"type": "SEMVER", "events": [{"introduced": "0"}, {"fixed": "1.0.1"}]}],
+        },
+        {
+            "package": {"ecosystem": "Go", "name": "example.com/pkg"},
+            "ranges": [{"type": "SEMVER", "events": [{"introduced": "0"}, {"fixed": "1.0.1"}]}],
+        },
+    ],
 }
 
 OTEL_LOCK = threading.Lock()
@@ -234,7 +240,7 @@ class Handler(BaseHTTPRequestHandler):
                 results = []
                 for query in queries:
                     purl = (query.get("package") or {}).get("purl", "")
-                    if "intel-fixture@1.0.0" in purl:
+                    if "intel-fixture@1.0.0" in purl or "example.com/pkg" in purl:
                         results.append({"vulns": [{"id": "CVE-2026-12345", "modified": "2026-12-05T18:30:00Z"}]})
                     else:
                         results.append({})

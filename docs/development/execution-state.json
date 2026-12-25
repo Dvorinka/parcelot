@@ -435,6 +435,134 @@
       "status": "completed",
       "needs": [],
       "evidence": "Inventory job dispatch honors payload force; parcelot-sandbox supports --work-mode=copy writable workspace copy and updateworker lockfile-regen uses it; scripts/dev-seed pinned commits/retries and scripts/e2e-seed deterministic idempotent fixture seeding with OSV fixture routes; CI exports PARCELOT_OSV_URL fixture URL; unified admin@parcelot.local defaults, removed every conditional test.skip, added 7 visual baselines and refreshed welcome screenshots. Evidence: full Playwright E2E 133 passed (zero skipped), GO tests/vet, dbtest, `./scripts/verify --runtime` passed on final branch (sandbox probes all PASS, race DB tests, live scan/update/remediation/agents/object-store/full-repo/HA/CI CLI runtime scripts, runtime smoke passed)."
+    },
+    {
+      "id": "P18-01",
+      "title": "Land #82, #83, #84 on one branch",
+      "phase": 18,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Merged origin/agent/parcelot-native-ci-contract (#82), core-foundations (#83), github-webhooks (#84) with conflicts resolved in favor of the native rewrites and branch behaviour re-applied (offline egress guard, streaming CSV, lock-free auth, single-query counts, CSP, cluster/autonomy/airgap routes). PR #85 opened non-draft on main; build/verify green."
+    },
+    {
+      "id": "P18-02",
+      "title": "Re-run the full local gate and PR CI",
+      "phase": 18,
+      "status": "in_progress",
+      "needs": [],
+      "evidence": "Local 2026-12-25: ./scripts/verify passed, go test ./... and go test -v ./... passed, full -race -tags=dbtest ./internal/store ./internal/api passed on parcelot_v21_test, 12 sandbox probes passed with 0 skips, Playwright full suite 135 tests with 7 Chromium-updated visual baselines, verify_agents/intelligence/cluster-sync live proofs passed. PR CI result to be recorded on final head."
+    },
+    {
+      "id": "P18-03",
+      "title": "Lockfile false-positive/negative matrix",
+      "phase": 18,
+      "status": "completed",
+      "needs": [],
+      "evidence": "scripts/verify-lockfile-parity ran on 5 pinned lockfiles and docs/development/lockfile-parity.md records counts: npm-nodegoat 364/364 advisory groups, pypi-pipenv 32/32, cargo-ripgrep 3/3, go-kit 55/319 (stdlib version + go.sum differences explained), maven-jsoup 5/10 (direct-only vs transitive resolution explained)."
+    },
+    {
+      "id": "P18-04",
+      "title": "Skipped-test audit",
+      "phase": 18,
+      "status": "completed",
+      "needs": [],
+      "evidence": "go test -v ./... emitted 12 top-level SKIPs (15 lines with 3 subtests): cmd/parcelot-sandbox sysctl shim test cannot write /proc/sys/user/max_user_namespaces unprivileged; 11 scanworker sandbox tests gated by PARCELOT_TEST_SANDBOX. docs/development/skipped-tests.md lists each test, prerequisite and justification. Enabled sandbox probes: PARCELOT_TEST_SANDBOX=1 PARCELOT_TEST_SANDBOX_NETWORK=1 go test -v -run TestSandbox ./internal/scanworker passed 12 top-level + 5 subtests with 0 skips; full dbtest passed on scratch DB."
+    },
+    {
+      "id": "P18-05",
+      "title": "Agent PR approval and isolation proof",
+      "phase": 18,
+      "status": "completed",
+      "needs": [],
+      "evidence": "verify_agents.py live run against scratch API passed: 47/54 MCP tool counts, no approve tool exposed, agent:write cannot self-approve (403), wrong digest 409, exact admin digest approves, propose worker zero credentials, ALLOW_APPLY=false fails closed. TestAgentWorkerCannotClaimOrCompleteAnotherTenantRunDB passes in full dbtest; sandbox probes passed offline network + non-root + OOM/PID/CPU/disk limits."
+    },
+    {
+      "id": "P18-06",
+      "title": "SAML and SCIM hardening proof",
+      "phase": 18,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Full API/store dbtest suite passed including internal/auth SAML XML/c14n parsing tests and wave8a SAML wrapping/audience/replay/expiry coverage; new TestSCIMDeactivationRevokesSessionsTokensAndPasswordLogin proves SCIM active=false/DELETE revokes sessions and tokens and blocks password login; docs/development/security.md updated."
+    },
+    {
+      "id": "P18-07",
+      "title": "Adversarial review fixes",
+      "phase": 18,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Fixed and tested: SCIM deactivation session/token revocation; deactivated account auth rejection; SSO/SAML redirect open-redirect rejection (redirect_test); gzip wrapper HEAD/stream/header preservation (middleware_behavior_test); agent task cancel wins over late completion (store agent tests); quick scan preserves prior CI reachability for matching package/advisory/source; Fix this week no longer offers a broken queue button without a repository snapshot; latest project scan prefers dependency-vulnerabilities; auto-sync/report queries and split route dead imports cleaned (oxlint 0 warnings)."
+    },
+    {
+      "id": "P18-08",
+      "title": "/board/bootstrap under 15 ms p50",
+      "phase": 18,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Same-machine seeded 8-project/705-finding (378 latest) scratch DB: baseline 27.70 ms p50 / 49.65 p95 / 154,719 B; after 10.63 ms p50 (urllib, same command) / 14.94 p95 / 129,494 B, persistent p50 13.18 ms, Server-Timing app p50 12.70 ms = -61.6% p50 and <15 ms target met. 200 projects/100k findings: 3,378.7 ms baseline -> 460.11 ms p50 (p95 514.04, 277,268 B), -86.4%; residual over 15 ms reported in docs/operations/performance.md. Fix: visible-rows-first Board query with bounded top-N and MATERIALIZED details (avoids prepared-statement generic-plan rescan), trimmed Board payload, two-level ecosystem rollup in PortfolioReport."
+    },
+    {
+      "id": "P18-09",
+      "title": "Large-portfolio load test",
+      "phase": 18,
+      "status": "completed",
+      "needs": [],
+      "evidence": "scripts/perf-seed reproducible 200 projects/100k findings scratch fixture (ANALYZE included); measured board 460 ms p50, portfolio report 367 ms p50 (was 731 ms), findings 858 ms, advisory triage 2,283 ms, findings/packages 3,387 ms, overview 6.4 ms, fix-week 32.3 ms, intelligence matches 14.8 ms. Board bottleneck fixed; remaining package/advisory/finding full-portfolio scans documented as residual in docs/operations/performance.md."
+    },
+    {
+      "id": "P18-10",
+      "title": "Scan time for one medium repo",
+      "phase": 18,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Measured expressjs/express 4.17.0 (226 files, 1.6 MiB) with bin/parcelot ci scan --offline --json: cold p50 64.3 ms warm-cold (first invocation 4.22 s cold cache) and incremental unchanged p50 54.5 ms (~15% faster). 50% reduction not met; measured blocker recorded in docs/operations/performance.md: fixed ~50 ms secret/misconfig/reachability file walk dominates; dependency/OSV work is only ~10 ms."
+    },
+    {
+      "id": "P18-11",
+      "title": "Split and redesign intelligence, updates and project detail",
+      "phase": 18,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Routes split: intelligence.tsx 648 lines + 7 components, updates.tsx 62 lines + controller/inbox/planning/workers/history, project-detail.tsx 244 lines + controller/view/fixes/packages/scans/automation/settings; each uses question-led tabs/headers (Updates \"Nothing is waiting for you\", Project header sentence, Intelligence threat matches). Typecheck/lint/build clean; fresh seeded 1440/390 ink/paper screenshots reviewed; Playwright full suite + axe passed 135 tests."
+    },
+    {
+      "id": "P18-12",
+      "title": "\"Fix this week\" ranked list",
+      "phase": 18,
+      "status": "completed",
+      "needs": [],
+      "evidence": "GET /api/v1/board/fix-this-week (limit 1-10), Overview FixThisWeekCard with one safe action and reason/rank reason, CLI parcelot fix-week, MCP parcelot_get_fix_this_week, OpenAPI. TestFixThisWeekAPIQueueAndSafeFallbackDB proves reachable KEV fixable ranking, queue_security_fix POST creates a lockfile-regen update request, and CI-only project without snapshot falls back to review with explicit note. E2E fixture scan renders ranked item; full Playwright suite passed."
+    },
+    {
+      "id": "P18-13",
+      "title": "Scheduled cluster workload sync agent",
+      "phase": 18,
+      "status": "completed",
+      "needs": [],
+      "evidence": "cmd/parcelot cluster-sync + internal/clusteragent discovers running Kubernetes pod images/digests (in-cluster SA or flags), pushes /deployments/cluster-sync once or interval>=15s, prune support; unit tests plus live proof against fake kube API synced 1 workload and next run pruned it with 0 manual POSTs; runtime KEV summary shows last sync/sources."
+    },
+    {
+      "id": "P18-14",
+      "title": "External dependency truthfulness",
+      "phase": 18,
+      "status": "completed",
+      "needs": [],
+      "evidence": "docs/architecture/external-dependencies.md verified against code; /system/autonomy freshness entries cover feeds (CISA KEV, FIRST EPSS, OSV, GHSA, NVD, RustSec, GoVulnDB, PyPA, OpenSSF), OSV mirror, EOL/Scorecard, registries, Renovate, forges, notifications with last_success_at/stale state; Intelligence source cards show last_succeeded_at/stale. TestSystemAutonomyAPIDB asserts freshness keys/no secret leaks; E2E autonomy tests assert freshness rows visible at 1440/390 ink/paper."
+    },
+    {
+      "id": "P18-15",
+      "title": "README and presentation refresh",
+      "phase": 18,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Fresh seeded screenshots captured from clean 6-repository public dev-seed DB: apps/web/public/screens/{board,project,scan,vulnerabilities,dependencies}.jpg and showcase/{hero-board,triage-and-scan,project-and-sprawl,themes-and-mobile}.png; README quickstart tested (just loads .env via dotenv-load, .env.example password aligned, .env steps documented); MCP counts 54/47 and external dependencies links accurate."
+    },
+    {
+      "id": "P18-16",
+      "title": "Final verification and honest report",
+      "phase": 18,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Evidence: ./scripts/verify static passed; go test ./... and go test -v ./... passed; full race dbtest store+api passed on fresh parcelot_v21_test; sandbox probes all passed; full Playwright 135 tests passed with Chromium baselines after final state fix; lockfile parity script output matches doc; live verify_agents/intelligence/HA/cluster-sync proofs passed; before/after perf numbers and residual limits in docs/operations/performance.md and final PR/report."
     }
   ]
 }

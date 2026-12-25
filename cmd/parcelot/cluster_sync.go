@@ -45,7 +45,7 @@ func runClusterSyncCLI(args []string) error {
 
 	cl := resolveClient(*profileFlag, *urlFlag, *tokenFlag)
 	if !*dryRun && strings.TrimSpace(cl.token) == "" {
-		return fmt.Errorf("Parcelot API token is required; run `parcelot connect` or set PARCELOT_TOKEN with write scope")
+		return fmt.Errorf("parcelot API token is required; run `parcelot connect` or set PARCELOT_TOKEN with write scope")
 	}
 
 	runOnce := func(ctx context.Context) error {

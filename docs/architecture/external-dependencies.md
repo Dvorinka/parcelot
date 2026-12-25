@@ -7,7 +7,10 @@ layer, along with its offline fallback and how to tighten self-sufficiency.
 
 You can inspect the live status for your deployment at any time:
 
-- **Console:** Settings -> Autonomy & boundaries (`/settings?tab=autonomy`)
+- **Console:** Settings -> Autonomy & boundaries (`/settings?tab=autonomy`) shows
+  every outbound feed, registry, forge, worker image and notification channel
+  with its last successful sync time and fresh/stale/never state; Intelligence
+  source cards show the same last-success and stale tag per mirror.
 - **CLI:** `parcelot autonomy` (or `parcelot autonomy --json`)
 - **API:** `GET /api/v1/system/autonomy`
 - **MCP:** `parcelot_get_autonomy_status` (read-only)
@@ -35,21 +38,22 @@ You can inspect the live status for your deployment at any time:
 | Upgrade confidence registry age | Hybrid / cached | On cache miss, makes one bounded HTTPS request to `registry.npmjs.org`, `pypi.org`, `proxy.golang.org`, `crates.io`, `rubygems.org`, `repo.packagist.org`, `api.nuget.org`, `pub.dev`, or `search.maven.org` and caches results in PostgreSQL (`package_release_meta`). Private mirrors override each base URL with `PARCELOT_NPM_REGISTRY_URL`, `PARCELOT_PYPI_URL`, `PARCELOT_GO_PROXY_URL`, `PARCELOT_CRATES_IO_URL`, `PARCELOT_RUBYGEMS_URL`, `PARCELOT_PACKAGIST_URL`, `PARCELOT_NUGET_URL`, `PARCELOT_PUB_URL`, or `PARCELOT_MAVEN_URL`; plain `http://` is allowed only for loopback/private hosts and credentials in URLs are rejected. |
 | Supply-chain EOL & Scorecard APIs | Hybrid / opt-in | `endoflife.date` falls back to a built-in table when offline and is overrideable with `PARCELOT_EOL_API_URL`. OpenSSF Scorecard (`api.securityscorecards.dev`) is strictly opt-in per refresh. |
 | Git forges & OCI registries | Opt-in external | Connects to GitHub, GitLab, Gitea, Forgejo, Bitbucket Cloud/DC, Azure DevOps, generic Git, and OCI v2 registries as configured by operators. |
-| Notifications, SIEM & OTLP/Sentry | Opt-in external | SMTP, Slack, Discord, Teams, PagerDuty, Jira, Linear, webhooks, SIEM sinks (`webhook`, `syslog_tls`, `otlp_logs`), OTLP (`OTEL_EXPORTER_OTLP_ENDPOINT`), and `SENTRY_DSN` remain inactive until configured. |
+| Notifications, SIEM & OTLP/Sentry | Opt-in external | SMTP, Slack, Discord, Teams, PagerDuty, Jira, Linear, webhooks, SIEM sinks (`webhook`, `syslog_tls`, `otlp_logs`), OTLP (`OTEL_EXPORTER_OTLP_ENDPOINT`), and `SENTRY_DSN` remain inactive until configured. Autonomy shows last successful notification delivery and staleness. |
 
 ## Database and queue
 
 | Component | Control | Notes and fallback |
 | --- | --- | --- |
-| PostgreSQL 16 | Self-hosted | Holds relational state, transactional job queue (`FOR UPDATE SKIP LOCKED` + `LISTEN`/`NOTIFY`), HA scheduler leases, local OSV mirror records, release-age cache, and daily posture snapshots. Zero Redis, Kafka, RabbitMQ, or Elasticsearch required. |
+| PostgreSQL 16 | Required self-hosted | Holds relational state, transactional job queue (`FOR UPDATE SKIP LOCKED` + `LISTEN`/`NOTIFY`), HA scheduler leases, local OSV mirror records, release-age cache, and daily posture snapshots. Zero Redis, Kafka, RabbitMQ, or Elasticsearch required. |
 
 ## Isolated workers and third-party toolchains
 
 All scanner, package-manager, and coding-agent execution runs outside `parcelot-api`:
 
 - **Scan worker (`parcelot-scan-worker` + `parcelot-sandbox`):** requires `bubblewrap` (`bwrap`) plus operator-provisioned third-party binaries: `osv-scanner` (queries `api.osv.dev` when online), `syft` (offline SBOM), `grype` + daily vendor DB (`scripts/ensure-grype-db`), `trivy` + daily vendor DB (`scripts/ensure-trivy-db`), and optional `govulncheck`.
-- **Update worker (`parcelot-update-worker`):** Renovate mode runs `renovate/renovate:39.0.0` (AGPL-3.0, queries registries/forges). MIT `lockfile-regen` mode invokes ecosystem package managers (`npm`, `pnpm`, `yarn`, `bun`, `go`, `cargo`, `uv`, `poetry`, `pdm`, `pipenv`, `bundle`, `composer`, `dotnet`, `dart`) and `git`.
+- **Update worker (`parcelot-update-worker`):** Renovate mode runs `renovate/renovate:39.0.0` (AGPL-3.0, queries registries/forges). The Autonomy panel reports the last successful update-worker run alongside the pinned image. MIT `lockfile-regen` mode invokes ecosystem package managers (`npm`, `pnpm`, `yarn`, `bun`, `go`, `cargo`, `uv`, `poetry`, `pdm`, `pipenv`, `bundle`, `composer`, `dotnet`, `dart`) and `git`.
 - **Agent worker (`parcelot-agent-worker`):** requires operator-supplied LLM agent CLIs and credentials (`claude`, `codex`, or custom command) plus `git`. Propose-first by default (`AllowApply=false`).
+- **Cluster sync agent (`parcelot cluster-sync`):** the small scheduled agent for live cluster workloads. Run it in-cluster (Kubernetes service account token + CA, `list` pods RBAC) or pass `--kube-api`, `--kube-token`, `--kube-ca`, `--namespace`, `--cluster`, and `--source`. It reads running pod container images and digests, posts bounded snapshots to `POST /api/v1/deployments/cluster-sync`, and can run once for a CronJob or loop with `--interval` (minimum 15s). `--dry-run` prints the payload. No cluster credentials or workload code enter `parcelot-api`, and `--prune` removes stale workloads missing from the latest snapshot.
 
 ## Build and release infrastructure (outside runtime)
 

@@ -1109,13 +1109,6 @@ func (s *Store) buildPortfolioFindingsCTE(ctx context.Context, orgID uuid.UUID, 
 			WHERE a.org_id = $1 AND (a.expires_at IS NULL OR a.expires_at > now())
 			ORDER BY a.project_id, a.vulnerability_id, a.package_purl, a.source_path, a.updated_at DESC
 		),
-		open_automation AS (
-			SELECT ai.project_id, ai.kind, ai.package_name, ai.source_path, ai.vulnerability_ids,
-				ai.external_url, ai.external_number, ai.updated_at
-			FROM github_automation_items ai
-			JOIN latest l ON l.project_id = ai.project_id
-			WHERE ai.status = 'open'
-		),
 		proj_envs AS (
 			SELECT project_id,
 				array_agg(environment ORDER BY env_rank) AS environments,
@@ -1161,14 +1154,14 @@ func (s *Store) buildPortfolioFindingsCTE(ctx context.Context, orgID uuid.UUID, 
 				AND fa.package_purl = f.package_purl
 				AND fa.source_path = f.source_path
 			LEFT JOIN LATERAL (
-				SELECT ai.external_url, ai.external_number FROM open_automation ai
-				WHERE ai.project_id = l.project_id AND ai.kind = 'pull_request'
+				SELECT ai.external_url, ai.external_number FROM github_automation_items ai
+				WHERE ai.project_id = l.project_id AND ai.status = 'open' AND ai.kind = 'pull_request'
 					AND ((ai.package_name = f.package_name AND ai.source_path = f.source_path) OR f.vulnerability_id = ANY(ai.vulnerability_ids))
 				ORDER BY ai.updated_at DESC LIMIT 1
 			) pr ON true
 			LEFT JOIN LATERAL (
-				SELECT ai.external_url, ai.external_number FROM open_automation ai
-				WHERE ai.project_id = l.project_id AND ai.kind = 'issue'
+				SELECT ai.external_url, ai.external_number FROM github_automation_items ai
+				WHERE ai.project_id = l.project_id AND ai.status = 'open' AND ai.kind = 'issue'
 					AND ((ai.package_name = f.package_name AND (ai.source_path = '' OR ai.source_path = f.source_path)) OR f.vulnerability_id = ANY(ai.vulnerability_ids))
 				ORDER BY ai.updated_at DESC LIMIT 1
 			) iss ON true

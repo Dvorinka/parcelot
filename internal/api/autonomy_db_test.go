@@ -75,6 +75,12 @@ func TestSystemAutonomyAPIDB(t *testing.T) {
 			OfflineMode     bool   `json:"offline_mode"`
 			NextAction      string `json:"next_action"`
 		} `json:"summary"`
+		Freshness []struct {
+			Key      string `json:"key"`
+			Stale    bool   `json:"stale"`
+			Detail   string `json:"detail"`
+			Required bool   `json:"required"`
+		} `json:"freshness"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &decoded); err != nil {
 		t.Fatalf("decode autonomy response: %v", err)
@@ -102,6 +108,18 @@ func TestSystemAutonomyAPIDB(t *testing.T) {
 	}
 	if !foundOSV {
 		t.Fatal("osv-api component missing")
+	}
+	freshKeys := map[string]bool{}
+	for _, entry := range decoded.Freshness {
+		if entry.Key == "" || entry.Detail == "" {
+			t.Fatalf("freshness entry missing key/detail: %+v", entry)
+		}
+		freshKeys[entry.Key] = true
+	}
+	for _, want := range []string{"osv-mirror", "feed-cisa-kev", "notifications"} {
+		if !freshKeys[want] {
+			t.Fatalf("freshness missing %q: %+v", want, decoded.Freshness)
+		}
 	}
 
 	// Board bootstrap returns every expected top-level key for the authenticated viewer.

@@ -505,8 +505,8 @@ paths:
                     type: object
                     required: [packages, summary, page]
                     properties:
-                      packages: { type: array, items: { $ref: '#/components/schemas/PortfolioPackageGroup' } }
-                      summary: { $ref: '#/components/schemas/PortfolioPackagesSummary' }
+                      packages: { type: array, items: { $ref: '#/components/schemas/BoardPackageGroup' } }
+                      summary: { $ref: '#/components/schemas/BoardPackagesSummary' }
                       page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } }
                   runtime_kev: { $ref: '#/components/schemas/RuntimeKEVReport' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -4161,6 +4161,43 @@ components:
         impact_statement: { type: string }
         action_statement: { type: string }
         expires_at: { type: string, format: date-time, nullable: true }
+    BoardPackageGroup:
+      type: object
+      required: [key, project_id, project_name, ecosystem, package_name, package_version, source_path, exposure, finding_count, critical, high, medium, low, unknown, fixable_count, max_severity, effective_severity, kev_exploited, vulnerability_ids, can_try_pr, pr_blocker, can_track_issue, can_plan_update, open_pr_url, open_pr_number, open_issue_url, open_issue_number]
+      properties:
+        key: { type: string }
+        project_id: { type: string, format: uuid }
+        project_name: { type: string }
+        ecosystem: { type: string }
+        package_name: { type: string }
+        package_version: { type: string }
+        source_path: { type: string }
+        exposure: { type: string }
+        finding_count: { type: integer }
+        critical: { type: integer }
+        high: { type: integer }
+        medium: { type: integer }
+        low: { type: integer }
+        unknown: { type: integer }
+        fixable_count: { type: integer }
+        max_severity: { type: string }
+        effective_severity: { type: string }
+        kev_exploited: { type: boolean }
+        vulnerability_ids: { type: array, items: { type: string } }
+        suggested_version: { type: string }
+        can_try_pr: { type: boolean }
+        pr_blocker: { type: string }
+        can_track_issue: { type: boolean }
+        can_plan_update: { type: boolean }
+        open_pr_url: { type: string }
+        open_pr_number: { type: integer }
+        open_issue_url: { type: string }
+        open_issue_number: { type: integer }
+    BoardPackagesSummary:
+      type: object
+      required: [total]
+      properties:
+        total: { type: integer, description: Total findings represented by the Board package groups before the 200-row board limit }
     FixThisWeekAction:
       type: object
       required: [kind, label]
@@ -4212,7 +4249,7 @@ components:
         detail: { type: string }
     IntelligenceSource:
       type: object
-      required: [id, org_id, key, name, upstream_url, license, attribution, redistribution_class, transformer, normalization_version, status, item_count, raw_sha256, upstream_revision, last_error, last_started_at, last_finished_at, matched_findings, matched_projects, created_at, updated_at]
+      required: [id, org_id, key, name, upstream_url, license, attribution, redistribution_class, transformer, normalization_version, status, item_count, raw_sha256, upstream_revision, last_error, last_started_at, last_finished_at, last_succeeded_at, stale, matched_findings, matched_projects, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
         org_id: { type: string, format: uuid }

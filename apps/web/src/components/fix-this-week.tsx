@@ -87,14 +87,17 @@ export function FixThisWeekCard() {
 	if (query.isLoading || query.isError || items.length === 0) return null;
 
 	return (
-		<section className="fix-week" aria-labelledby="fix-week-heading" data-testid="fix-this-week">
+		<section className="fix-week" aria-label="Fix this week" data-testid="fix-this-week">
 			<Card
 				title="Fix this week"
 				sub="Exploited in the wild, reachable from code, and fixable now. Ranked by impact; one safe action each."
 			>
 				<div className="fix-week-list">
 					{items.map((item) => (
-						<article key={`${item.project_id}-${item.package_name}-${item.source_path}`} className="fix-week-row">
+						<article
+							key={`${item.project_id}-${item.package_name}-${item.source_path}`}
+							className="fix-week-row"
+						>
 							<span className="fix-week-rank pn-num" aria-label={`Rank ${item.rank}`}>
 								{item.rank}
 							</span>
@@ -104,7 +107,8 @@ export function FixThisWeekCard() {
 										{item.project_name}
 									</Link>
 									<span className="mono text-[12.5px]">
-										{item.package_name} <span className="muted">@{compactVersion(item.package_version)}</span>
+										{item.package_name}{" "}
+										<span className="muted">@{compactVersion(item.package_version)}</span>
 									</span>
 									<Severity value={item.effective_severity || item.max_severity} />
 									<Tag tone="err">KEV</Tag>
