@@ -286,6 +286,35 @@ func (s *Store) LookupOSVMirrorPackages(ctx context.Context, ecosystem string, n
 	return out, rows.Err()
 }
 
+// OSVMirrorRecordsForEcosystem returns every stored OSV record indexed under
+// ecosystem ordered by id, for signed air-gap export. Raw is the stored JSONB
+// text; callers re-validate records on import.
+func (s *Store) OSVMirrorRecordsForEcosystem(ctx context.Context, ecosystem string) ([]OSVRecordRow, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT r.id, r.modified, r.withdrawn, r.record::text, r.record_sha256
+		FROM osv_records r
+		WHERE EXISTS (
+			SELECT 1 FROM osv_record_packages p
+			WHERE p.record_id = r.id AND p.ecosystem = $1
+		)
+		ORDER BY r.id`, ecosystem)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []OSVRecordRow{}
+	for rows.Next() {
+		var row OSVRecordRow
+		var raw string
+		if err := rows.Scan(&row.ID, &row.Modified, &row.Withdrawn, &raw, &row.SHA256); err != nil {
+			return nil, err
+		}
+		row.Raw = []byte(raw)
+		out = append(out, row)
+	}
+	return out, rows.Err()
+}
+
 // FailOSVMirrorSync records a failed sync. An ecosystem that was mirrored
 // before stays ready with its previous data and the error; one that never
 // completed a full refresh is failed.

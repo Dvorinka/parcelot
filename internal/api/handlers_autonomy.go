@@ -2,11 +2,17 @@ package api
 
 import (
 	"fmt"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/dvorinka/parcelot/internal/config"
+	"github.com/dvorinka/parcelot/internal/egress"
+	"github.com/dvorinka/parcelot/internal/upgradeconfidence"
 )
 
 type autonomyComponent struct {
@@ -27,6 +33,7 @@ type autonomySummary struct {
 	ExternalActiveCount           int    `json:"external_active_count"`
 	ExternalOptionalInactiveCount int    `json:"external_optional_inactive_count"`
 	AirgapReadyPct                int    `json:"airgap_ready_pct"`
+	OfflineMode                   bool   `json:"offline_mode"`
 	NextAction                    string `json:"next_action"`
 }
 
@@ -44,13 +51,81 @@ func sanitizeHostTarget(raw string) string {
 	return u.Scheme + "://" + u.Host
 }
 
-func isLoopbackOrInternal(host string) bool {
-	h := strings.ToLower(host)
-	return strings.Contains(h, "localhost") ||
-		strings.Contains(h, "127.0.0.1") ||
-		strings.Contains(h, "postgres") ||
-		strings.Contains(h, ".local") ||
-		strings.Contains(h, ".internal")
+// isLoopbackOrInternal classifies a URL or host by its parsed hostname: IP
+// literals are checked with netip (loopback, private, link-local, CGNAT), and
+// hostnames must be exactly localhost or end with .localhost/.local/.internal.
+// Substring matches such as "evil-localhost.example" are external.
+func isLoopbackOrInternal(raw string) bool {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return false
+	}
+	host := raw
+	if strings.Contains(raw, "://") {
+		u, err := url.Parse(raw)
+		if err != nil {
+			return false
+		}
+		host = u.Hostname()
+	} else if h, _, err := net.SplitHostPort(raw); err == nil {
+		host = h
+	}
+	host = strings.TrimSuffix(strings.ToLower(strings.Trim(host, "[]")), ".")
+	if host == "" {
+		return false
+	}
+	if addr, err := netip.ParseAddr(host); err == nil {
+		return egress.AllowedIP(addr)
+	}
+	return host == "localhost" ||
+		strings.HasSuffix(host, ".localhost") ||
+		strings.HasSuffix(host, ".local") ||
+		strings.HasSuffix(host, ".internal")
+}
+
+// registryMirrorTarget returns a credential-free description of the
+// configured upgrade-confidence registries for autonomy output.
+func registryMirrorTarget(cfg *config.Config) string {
+	if cfg == nil {
+		return "9 public package registries"
+	}
+	defaults := upgradeconfidence.DefaultRegistryURLs()
+	urls := []struct {
+		value, def string
+	}{
+		{cfg.NPMRegistryURL, defaults.NPM},
+		{cfg.PyPIURL, defaults.PyPI},
+		{cfg.GoProxyURL, defaults.Go},
+		{cfg.CratesIOURL, defaults.CratesIO},
+		{cfg.RubyGemsURL, defaults.RubyGems},
+		{cfg.PackagistURL, defaults.Packagist},
+		{cfg.NuGetURL, defaults.NuGet},
+		{cfg.PubURL, defaults.Pub},
+		{cfg.MavenURL, defaults.Maven},
+	}
+	hosts := map[string]bool{}
+	custom := false
+	for _, item := range urls {
+		value := strings.TrimSpace(item.value)
+		if value == "" {
+			value = item.def
+		}
+		if value != item.def {
+			custom = true
+		}
+		if target := sanitizeHostTarget(value); target != "" {
+			hosts[target] = true
+		}
+	}
+	if !custom {
+		return "9 public package registries"
+	}
+	unique := make([]string, 0, len(hosts))
+	for h := range hosts {
+		unique = append(unique, h)
+	}
+	sortStrings(unique)
+	return "custom registry mirrors: " + strings.Join(unique, ", ")
 }
 
 func (s *Server) systemAutonomy(c *gin.Context) {
@@ -82,15 +157,30 @@ func (s *Server) systemAutonomy(c *gin.Context) {
 		}
 	}
 
-	osvTarget := sanitizeHostTarget(s.Cfg.OSVBaseURL)
+	offlineMode := s.Cfg.OfflineMode || egress.Offline()
+	osvBaseRaw := strings.TrimSpace(s.Cfg.OSVBaseURL)
+	if osvBaseRaw == "" {
+		osvBaseRaw = "https://api.osv.dev"
+	}
+	osvTarget := sanitizeHostTarget(osvBaseRaw)
 	osvMirrored := snap.OSVMirrorSyncedEcosystems > 0
 	osvControl := "external_default"
-	osvDetail := "Quick OSV scans and online CLI runs query api.osv.dev unless --offline is passed."
+	osvDetail := fmt.Sprintf("Quick OSV scans and online CLI runs query %s unless --offline is passed.", osvTarget)
 	osvHint := "Set PARCELOT_OSV_MIRROR_ECOSYSTEMS (for example npm,Go,PyPI) to mirror advisories into PostgreSQL."
 	if osvMirrored {
 		osvControl = "hybrid_cached"
 		osvDetail = fmt.Sprintf("Local OSV mirror holds %d records across %d ecosystems.", snap.OSVMirrorRecords, snap.OSVMirrorSyncedEcosystems)
 		osvHint = ""
+	}
+	if offlineMode {
+		osvControl = "external_opt_in"
+		if osvMirrored {
+			osvControl = "hybrid_cached"
+			osvDetail += " PARCELOT_OFFLINE_MODE blocks public outbound HTTP(S); live lookups to " + osvTarget + " are blocked."
+		} else {
+			osvDetail = "PARCELOT_OFFLINE_MODE blocks live OSV API lookups to " + osvTarget + "; no local OSV mirror records are ready."
+			osvHint = "Populate the local OSV mirror from a file:// mirror or import a signed air-gap bundle."
+		}
 	}
 
 	intelControl := "external_default"
@@ -176,10 +266,10 @@ func (s *Server) systemAutonomy(c *gin.Context) {
 			Layer:           "registries",
 			Control:         regAgeControl,
 			Active:          true,
-			Target:          "9 public package registries",
+			Target:          registryMirrorTarget(s.Cfg),
 			Detail:          fmt.Sprintf("%d package release timestamps cached in PostgreSQL (fetched once per version on miss).", snap.ReleaseMetaCached),
 			OfflineFallback: "Returns explicit unknown release date when offline or uncached; never blocks upgrades.",
-			RemediationHint: "Leave uncached in air-gapped networks; semver distance and cross-repo PR history stay local.",
+			RemediationHint: "Configure PARCELOT_*_URL private mirrors or leave uncached in air-gapped networks; semver distance and cross-repo PR history stay local.",
 		},
 		{
 			ID:              "supply-chain-apis",
@@ -187,8 +277,8 @@ func (s *Server) systemAutonomy(c *gin.Context) {
 			Layer:           "intelligence",
 			Control:         "hybrid_cached",
 			Active:          true,
-			Target:          "endoflife.date / securityscorecards.dev",
-			Detail:          "Runtime EOL evaluation uses a built-in fallback table; OpenSSF Scorecard lookups run only when explicitly requested.",
+			Target:          firstNonEmpty(sanitizeHostTarget(s.Cfg.EOLAPIURL), "https://endoflife.date") + " / securityscorecards.dev",
+			Detail:          "EOL evaluation reads the configured EOL source with a bounded request and never fabricates a date; OpenSSF Scorecard lookups run only when explicitly requested.",
 			OfflineFallback: "Built-in EOL fallback table works offline; Scorecard stays skipped.",
 		},
 		{
@@ -282,6 +372,7 @@ func (s *Server) systemAutonomy(c *gin.Context) {
 	}
 
 	var sum autonomySummary
+	sum.OfflineMode = offlineMode
 	for _, item := range components {
 		switch item.Control {
 		case "self_hosted":
@@ -305,8 +396,12 @@ func (s *Server) systemAutonomy(c *gin.Context) {
 		sum.AirgapReadyPct = ((sum.SelfHostedCount + sum.HybridCachedCount) * 100) / totalActive
 	}
 	switch {
+	case offlineMode && !osvMirrored:
+		sum.NextAction = "PARCELOT_OFFLINE_MODE is enabled without a ready OSV mirror: populate a local file:// mirror or import a signed air-gap bundle."
 	case !osvMirrored:
-		sum.NextAction = "Enable PARCELOT_OSV_MIRROR_ECOSYSTEMS to mirror OSV advisories into PostgreSQL and remove live api.osv.dev lookups."
+		sum.NextAction = fmt.Sprintf("Enable PARCELOT_OSV_MIRROR_ECOSYSTEMS to mirror OSV advisories into PostgreSQL and remove live %s lookups.", osvTarget)
+	case offlineMode:
+		sum.NextAction = "PARCELOT_OFFLINE_MODE is enabled; public outbound HTTP(S) is blocked and cached/mirrored intelligence is served locally."
 	case snap.IntelSourcesSynced == 0:
 		sum.NextAction = "Sync threat-intelligence feeds in Intelligence or import an Ed25519-signed air-gap bundle."
 	case snap.ReleaseMetaCached == 0:
@@ -317,9 +412,18 @@ func (s *Server) systemAutonomy(c *gin.Context) {
 
 	c.Header("Cache-Control", "private, no-store")
 	c.JSON(http.StatusOK, gin.H{
-		"components": components,
-		"summary":    sum,
+		"components":   components,
+		"summary":      sum,
+		"offline_mode": offlineMode,
 	})
+}
+
+func sortStrings(values []string) {
+	for i := 1; i < len(values); i++ {
+		for j := i; j > 0 && values[j] < values[j-1]; j-- {
+			values[j], values[j-1] = values[j-1], values[j]
+		}
+	}
 }
 
 func firstNonEmpty(values ...string) string {

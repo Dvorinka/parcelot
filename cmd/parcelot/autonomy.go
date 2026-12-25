@@ -26,8 +26,10 @@ type autonomyResponse struct {
 		ExternalActiveCount           int    `json:"external_active_count"`
 		ExternalOptionalInactiveCount int    `json:"external_optional_inactive_count"`
 		AirgapReadyPct                int    `json:"airgap_ready_pct"`
+		OfflineMode                   bool   `json:"offline_mode"`
 		NextAction                    string `json:"next_action"`
 	} `json:"summary"`
+	OfflineMode bool `json:"offline_mode"`
 }
 
 func runAutonomyCLI(args []string) error {
@@ -50,6 +52,9 @@ func runAutonomyCLI(args []string) error {
 		return nil
 	}
 	fmt.Printf("Parcelot autonomy: %d%% of core capabilities operate offline today\n", resp.Summary.AirgapReadyPct)
+	if resp.OfflineMode || resp.Summary.OfflineMode {
+		fmt.Println("Offline mode: enabled (public outbound HTTP(S) is blocked)")
+	}
 	fmt.Printf("Self-hosted: %d | Hybrid cached: %d | External active: %d | Inactive opt-in: %d\n\n",
 		resp.Summary.SelfHostedCount, resp.Summary.HybridCachedCount,
 		resp.Summary.ExternalActiveCount, resp.Summary.ExternalOptionalInactiveCount)

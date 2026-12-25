@@ -6,6 +6,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"github.com/dvorinka/parcelot/internal/egress"
 	"io"
 	"os"
 	"os/exec"
@@ -31,6 +32,9 @@ func validOutputFilename(name string) bool {
 }
 
 func run(args []string) error {
+	if err := egress.InstallFromEnv(); err != nil {
+		return err
+	}
 	var workspace, engine, proxyPortText, maxDiskText, outputFile, maxOutputText, engineData, workMode string
 	scannerEnv := []string{}
 	seen := map[string]bool{}

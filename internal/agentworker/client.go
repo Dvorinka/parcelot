@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/dvorinka/parcelot/internal/agentcontract"
+	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/dvorinka/parcelot/internal/telemetry"
 )
 
@@ -30,7 +31,7 @@ func NewClient(server, token string) *Client {
 	return &Client{
 		base:  strings.TrimRight(server, "/"),
 		token: token,
-		http:  &http.Client{Timeout: 30 * time.Second},
+		http:  egress.WrapClient(&http.Client{Timeout: 30 * time.Second}),
 	}
 }
 

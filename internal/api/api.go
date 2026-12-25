@@ -2,6 +2,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"sync"
 	"sync/atomic"
@@ -14,6 +15,7 @@ import (
 	"github.com/dvorinka/parcelot/internal/artifacts"
 	"github.com/dvorinka/parcelot/internal/buildinfo"
 	"github.com/dvorinka/parcelot/internal/config"
+	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/dvorinka/parcelot/internal/github"
 	"github.com/dvorinka/parcelot/internal/secrets"
 	"github.com/dvorinka/parcelot/internal/store"
@@ -49,15 +51,17 @@ type Server struct {
 	webhookSecretMu        sync.Mutex
 	webhookSecretCache     []webhookSecret
 	webhookSecretCachedAt  time.Time
+	osvBootstrapRunning    atomic.Bool
+	osvBootstrap           func(context.Context, []string) error
 }
 
 var sharedOSVHTTPClient = &http.Client{
 	Timeout: 30 * time.Second,
-	Transport: &http.Transport{
+	Transport: egress.WrapTransport(&http.Transport{
 		MaxIdleConns:        64,
 		MaxIdleConnsPerHost: 16,
 		IdleConnTimeout:     90 * time.Second,
-	},
+	}),
 }
 
 type extSevEntry struct {
@@ -373,6 +377,9 @@ func (s *Server) buildRouter() *gin.Engine {
 		admin.PUT("/teams/:id/projects/:project_id", s.requireScope("admin"), s.upsertTeamProjectGrant)
 		admin.DELETE("/teams/:id/projects/:project_id", s.requireScope("admin"), s.deleteTeamProjectGrant)
 		admin.POST("/intelligence/sources/:key/sync", s.requireScope("write"), s.syncIntelligenceSource)
+		admin.POST("/intelligence/osv-mirror/bootstrap", s.requireScope("write"), s.bootstrapOSVMirror)
+		admin.POST("/airgap/export", s.requireScope("write"), s.exportAirgapBundle)
+		admin.POST("/airgap/import", s.requireScope("write"), s.importAirgapBundle)
 		admin.PUT("/intelligence/policy", s.requireScope("admin"), s.upsertSeverityPolicy)
 		admin.DELETE("/intelligence/policy", s.requireScope("admin"), s.resetSeverityPolicy)
 		admin.POST("/scan-workers", s.requireScope("admin"), s.createScanWorker)
@@ -458,11 +465,13 @@ func (s *Server) ready(c *gin.Context) {
 
 func (s *Server) meta(c *gin.Context) {
 	info := buildinfo.Current()
+	offline := s.Cfg != nil && s.Cfg.OfflineMode
 	c.JSON(http.StatusOK, gin.H{
-		"name":     "Parcelot",
-		"version":  info.Version,
-		"commit":   info.ShortCommit,
-		"built_at": info.BuildTime,
-		"api":      "v1",
+		"name":         "Parcelot",
+		"version":      info.Version,
+		"commit":       info.ShortCommit,
+		"built_at":     info.BuildTime,
+		"api":          "v1",
+		"offline_mode": offline,
 	})
 }

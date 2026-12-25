@@ -40,7 +40,7 @@ func (s *Store) AutonomySnapshot(ctx context.Context, orgID uuid.UUID) (Autonomy
 	var out AutonomySnapshot
 	err := s.pool.QueryRow(ctx, `
 		SELECT
-			(SELECT count(*)::int FROM osv_mirror_ecosystems WHERE status='succeeded' AND record_count > 0),
+			(SELECT count(*)::int FROM osv_mirror_ecosystems WHERE status='ready' AND record_count > 0),
 			(SELECT COALESCE(sum(record_count), 0)::int FROM osv_mirror_ecosystems),
 			(SELECT count(*)::int FROM intelligence_sources WHERE org_id=$1),
 			(SELECT count(*)::int FROM intelligence_sources WHERE org_id=$1 AND status='succeeded' AND item_count > 0),

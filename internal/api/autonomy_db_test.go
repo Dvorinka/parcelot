@@ -29,8 +29,9 @@ func TestSystemAutonomyAPIDB(t *testing.T) {
 		SessionTTL:    time.Hour,
 		PublicBaseURL: "http://localhost:18080",
 		DatabaseURL:   "postgres://parcelot:super-secret-db-pass@localhost:15432/parcelot?sslmode=disable",
-		OSVBaseURL:    "https://api.osv.dev",
+		OSVBaseURL:    "https://osv.internal.example/api",
 		SentryDSN:     secretDSN,
+		OfflineMode:   true,
 	}
 	srv := New(cfg, st, cipher, zap.NewNop(), nil)
 
@@ -60,14 +61,18 @@ func TestSystemAutonomyAPIDB(t *testing.T) {
 	}
 
 	var decoded struct {
-		Components []struct {
+		OfflineMode bool `json:"offline_mode"`
+		Components  []struct {
 			ID      string `json:"id"`
 			Control string `json:"control"`
 			Active  bool   `json:"active"`
+			Target  string `json:"target"`
+			Detail  string `json:"detail"`
 		} `json:"components"`
 		Summary struct {
 			SelfHostedCount int    `json:"self_hosted_count"`
 			AirgapReadyPct  int    `json:"airgap_ready_pct"`
+			OfflineMode     bool   `json:"offline_mode"`
 			NextAction      string `json:"next_action"`
 		} `json:"summary"`
 	}
@@ -79,6 +84,24 @@ func TestSystemAutonomyAPIDB(t *testing.T) {
 	}
 	if decoded.Summary.AirgapReadyPct < 0 || decoded.Summary.AirgapReadyPct > 100 {
 		t.Fatalf("airgap_ready_pct out of bounds: %d", decoded.Summary.AirgapReadyPct)
+	}
+	if !decoded.OfflineMode || !decoded.Summary.OfflineMode {
+		t.Fatalf("offline_mode not exposed in autonomy response: %+v", decoded)
+	}
+	foundOSV := false
+	for _, comp := range decoded.Components {
+		if comp.ID == "osv-api" {
+			foundOSV = true
+			if comp.Target != "https://osv.internal.example" {
+				t.Fatalf("osv-api target = %q, want configured sanitized URL", comp.Target)
+			}
+			if !strings.Contains(comp.Detail, "PARCELOT_OFFLINE_MODE") {
+				t.Fatalf("osv-api detail does not mention offline mode: %q", comp.Detail)
+			}
+		}
+	}
+	if !foundOSV {
+		t.Fatal("osv-api component missing")
 	}
 
 	// Board bootstrap returns every expected top-level key for the authenticated viewer.

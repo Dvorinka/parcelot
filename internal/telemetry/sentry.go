@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/dvorinka/parcelot/internal/buildinfo"
+	"github.com/dvorinka/parcelot/internal/egress"
 )
 
 // SentryClient posts opt-in Sentry envelopes. Empty DSN is a complete no-op.
@@ -146,7 +147,7 @@ func NewSentryClient(dsn, environment string) (*SentryClient, error) {
 		dsn: parsed.raw, envelopeURL: parsed.envelope, projectID: parsed.projectID, publicKey: parsed.publicKey,
 		release: release, environment: environment,
 		queue: make(chan []byte, 128), done: make(chan struct{}),
-		httpClient: &http.Client{Timeout: 5 * time.Second},
+		httpClient: egress.WrapClient(&http.Client{Timeout: 5 * time.Second}),
 	}
 	if parsed.raw != "" {
 		go c.worker()

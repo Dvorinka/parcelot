@@ -4,8 +4,11 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/dvorinka/parcelot/internal/egress"
 )
 
 func TestEOLFallbackFlagsOldNode(t *testing.T) {
@@ -163,5 +166,114 @@ func TestScorecardOptInOnlyAndFailureSafe(t *testing.T) {
 	}
 	if !note {
 		t.Fatalf("expected scorecard note signal, got %+v", sigs)
+	}
+}
+
+func TestEOLCustomSourceAndTruthfulFallback(t *testing.T) {
+	var hits int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		if r.URL.Path != "/api/nodejs.json" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`[{"cycle":"20","eol":"2026-04-30"}]`))
+	}))
+	defer srv.Close()
+
+	now := time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)
+	sigs := Evaluate(context.Background(), Input{
+		Now:        now,
+		EOLBaseURL: srv.URL,
+		Files:      map[string]string{".nvmrc": "v20\n"},
+	})
+	if hits != 1 {
+		t.Fatalf("EOL source hits = %d, want 1", hits)
+	}
+	if len(sigs) != 1 || sigs[0].Kind != KindEOLRuntime {
+		t.Fatalf("signals = %+v", sigs)
+	}
+	if sigs[0].Source == eolSourceFallback {
+		t.Fatalf("live source recorded as fallback: %+v", sigs[0])
+	}
+	if sigs[0].Detail["data_source"] != sigs[0].Source || sigs[0].Detail["offline"] != false {
+		t.Fatalf("detail = %+v", sigs[0].Detail)
+	}
+	if sigs[0].Detail["eol_date"] != "2026-04-30" {
+		t.Fatalf("eol_date = %v, want live API value", sigs[0].Detail["eol_date"])
+	}
+
+	// Upstream failure falls back to the built-in table and labels it truthfully.
+	failSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "boom", http.StatusInternalServerError)
+	}))
+	defer failSrv.Close()
+	sigs = Evaluate(context.Background(), Input{
+		Now: now, EOLBaseURL: failSrv.URL,
+		Files: map[string]string{".nvmrc": "v20\n"},
+	})
+	if len(sigs) != 1 || sigs[0].Source != eolSourceFallback || sigs[0].Detail["data_source"] != eolSourceFallback {
+		t.Fatalf("fallback signals = %+v", sigs)
+	}
+	if sigs[0].Detail["eol_date"] != "2026-04-30" {
+		t.Fatalf("fallback eol_date = %v, want builtin value", sigs[0].Detail["eol_date"])
+	}
+
+	// Invalid EOL base URL falls back without making a request.
+	before := hits
+	sigs = Evaluate(context.Background(), Input{
+		Now: now, EOLBaseURL: "http://endoflife.date",
+		Files: map[string]string{".nvmrc": "v20\n"},
+	})
+	if len(sigs) != 1 || sigs[0].Source != eolSourceFallback || hits != before {
+		t.Fatalf("invalid URL signals = %+v hits=%d", sigs, hits)
+	}
+}
+
+func TestEOLOfflineModeNeverCallsSource(t *testing.T) {
+	t.Cleanup(func() { egress.Install(false) })
+	egress.Install(true)
+	var hits int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		_, _ = w.Write([]byte(`[{"cycle":"20","eol":"2030-01-01"}]`))
+	}))
+	defer srv.Close()
+	now := time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)
+	sigs := Evaluate(context.Background(), Input{
+		Now: now, EOLBaseURL: srv.URL, Offline: false,
+		Files: map[string]string{".nvmrc": "v20\n"},
+	})
+	if hits != 0 {
+		t.Fatalf("offline mode called EOL source %d times", hits)
+	}
+	if len(sigs) != 1 || sigs[0].Source != eolSourceFallback || sigs[0].Detail["offline"] != true {
+		t.Fatalf("offline signals = %+v", sigs)
+	}
+	// Scorecard is also skipped without a request in offline mode.
+	scHits := 0
+	sc := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		scHits++
+		_, _ = w.Write([]byte(`{"aggregateScore":9.0,"checks":[]}`))
+	}))
+	defer sc.Close()
+	sigs = Evaluate(context.Background(), Input{
+		Now: now, Offline: true, RepoFullName: "octo/app", IncludeScorecard: true,
+		ScorecardClient: &ScorecardClient{BaseURL: sc.URL, HTTPClient: sc.Client()},
+	})
+	if scHits != 0 {
+		t.Fatalf("offline mode called Scorecard %d times", scHits)
+	}
+	foundNote := false
+	for _, s := range sigs {
+		if s.Kind == KindScorecard {
+			note, _ := s.Detail["note"].(string)
+			if strings.Contains(note, "offline mode") {
+				foundNote = true
+			}
+		}
+	}
+	if !foundNote {
+		t.Fatalf("expected offline scorecard note signal, got %+v", sigs)
 	}
 }

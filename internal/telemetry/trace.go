@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/dvorinka/parcelot/internal/egress"
 	"go.uber.org/zap"
 )
 
@@ -329,7 +330,7 @@ func New(cfg Config, log *zap.Logger) (*Tracer, error) {
 		log:       log,
 	}
 	if tracesURL != "" {
-		t.httpClient = &http.Client{Timeout: norm.ExportTimeout}
+		t.httpClient = egress.WrapClient(&http.Client{Timeout: norm.ExportTimeout})
 		t.queue = make(chan FinishedSpan, norm.MaxQueueSize)
 		t.stopCh = make(chan struct{})
 		t.doneCh = make(chan struct{})

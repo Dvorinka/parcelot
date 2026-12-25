@@ -15,6 +15,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/dvorinka/parcelot/internal/buildinfo"
+	"github.com/dvorinka/parcelot/internal/egress"
 )
 
 type exitError struct {
@@ -37,6 +38,9 @@ func main() {
 }
 
 func run(args []string) error {
+	if err := egress.InstallFromEnv(); err != nil {
+		return err
+	}
 	if len(args) == 0 {
 		usage()
 		return nil

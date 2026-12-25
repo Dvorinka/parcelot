@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/dvorinka/parcelot/internal/egress"
 )
 
 // ScorecardClient is the opt-in OpenSSF Scorecard client. It is only invoked
@@ -46,7 +48,10 @@ func (c *ScorecardClient) FetchScorecard(ctx context.Context, repoFullName strin
 	}
 	client := c.HTTPClient
 	if client == nil {
-		client = &http.Client{Timeout: 10 * time.Second}
+		client = egress.WrapClient(&http.Client{Timeout: 10 * time.Second})
+	}
+	if egress.OfflineRequested() {
+		return nil, "scorecard_unavailable: offline mode blocks external Scorecard lookups"
 	}
 	base := strings.TrimRight(c.BaseURL, "/")
 	if base == "" {

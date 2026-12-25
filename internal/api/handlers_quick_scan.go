@@ -18,6 +18,7 @@ import (
 
 	"github.com/dvorinka/parcelot/internal/buildinfo"
 	"github.com/dvorinka/parcelot/internal/ciscan"
+	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/dvorinka/parcelot/internal/intel"
 	"github.com/dvorinka/parcelot/internal/osvmirror"
 	"github.com/dvorinka/parcelot/internal/scancontract"
@@ -198,7 +199,7 @@ func (s *Server) performProjectQuickScan(ctx context.Context, orgID, projectID, 
 			if resolved, rErr := s.Store.ResolveAdvisorySeverities(ctx, orgID, unknownIDs); rErr == nil && len(resolved) > 0 {
 				applyResolvedSeverities(osvFindings, resolved)
 			}
-			if isPublicOSVEndpoint(s.Cfg.OSVBaseURL) {
+			if isPublicOSVEndpoint(s.Cfg.OSVBaseURL) && !egress.Offline() && !(s.Cfg != nil && s.Cfg.OfflineMode) {
 				if extResolved := s.resolveExternalAdvisorySeverities(ctx, osvFindings); len(extResolved) > 0 {
 					applyResolvedSeverities(osvFindings, extResolved)
 				}
@@ -451,11 +452,15 @@ func (s *Server) quickScanOSVFindings(ctx context.Context, refs []store.Snapshot
 		}
 	}
 	if len(externalPkgs) > 0 {
-		external, err := ciscan.QueryOSVBatch(ctx, s.osvHTTPClient(), s.Cfg.OSVBaseURL, externalPkgs, warnings)
-		if err != nil {
-			return nil, false, fmt.Errorf("query OSV batch: %w", err)
+		if egress.Offline() || (s.Cfg != nil && s.Cfg.OfflineMode) {
+			*warnings = append(*warnings, fmt.Sprintf("offline mode enabled: skipped live OSV lookups for %d package(s) not covered by the local mirror", len(externalPkgs)))
+		} else {
+			external, err := ciscan.QueryOSVBatch(ctx, s.osvHTTPClient(), s.Cfg.OSVBaseURL, externalPkgs, warnings)
+			if err != nil {
+				return nil, false, fmt.Errorf("query OSV batch: %w", err)
+			}
+			findings = append(findings, external...)
 		}
-		findings = append(findings, external...)
 	}
 	findings = ciscan.DeduplicateFindingsByAlias(findings)
 	return findings, len(localRefs) > 0 && len(externalPkgs) == 0, nil
@@ -528,7 +533,7 @@ func applyResolvedSeverities(findings []ciscan.Finding, resolved map[string]stri
 }
 
 func (s *Server) resolveExternalAdvisorySeverities(ctx context.Context, findings []ciscan.Finding) map[string]string {
-	return s.resolveExternalAdvisorySeveritiesWithURLs(ctx, findings, &http.Client{Timeout: 6 * time.Second}, defaultGitHubAdvisoryAPI, defaultNVDAdvisoryAPI)
+	return s.resolveExternalAdvisorySeveritiesWithURLs(ctx, findings, egress.WrapClient(&http.Client{Timeout: 6 * time.Second}), defaultGitHubAdvisoryAPI, defaultNVDAdvisoryAPI)
 }
 
 func (s *Server) resolveExternalAdvisorySeveritiesWithURLs(ctx context.Context, findings []ciscan.Finding, client *http.Client, ghBase, nvdBase string) map[string]string {

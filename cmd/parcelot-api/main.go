@@ -17,6 +17,7 @@ import (
 	"github.com/dvorinka/parcelot/internal/auth"
 	"github.com/dvorinka/parcelot/internal/buildinfo"
 	"github.com/dvorinka/parcelot/internal/config"
+	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/dvorinka/parcelot/internal/jobs"
 	"github.com/dvorinka/parcelot/internal/osvmirror"
 	"github.com/dvorinka/parcelot/internal/secrets"
@@ -36,6 +37,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	egress.Install(cfg.OfflineMode)
 	log, err := zap.NewProduction()
 	if err != nil {
 		return err
@@ -135,7 +137,12 @@ func run() error {
 	}()
 
 	mirrorDone := make(chan struct{})
-	if len(cfg.OSVMirrorEcosystems) > 0 {
+	if len(cfg.OSVMirrorEcosystems) > 0 && !cfg.OSVMirrorSyncAllowed() {
+		log.Info("offline mode disabled automatic OSV mirror downloads; only a file:// mirror URL is allowed",
+			zap.Strings("ecosystems", cfg.OSVMirrorEcosystems),
+			zap.String("source", osvmirror.Describe(cfg.OSVMirrorURL)))
+	}
+	if cfg.OSVMirrorSyncAllowed() {
 		mirror, err := osvmirror.New(osvmirror.Config{
 			BaseURL:     cfg.OSVMirrorURL,
 			Ecosystems:  cfg.OSVMirrorEcosystems,

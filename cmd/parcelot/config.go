@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/dvorinka/parcelot/internal/egress"
 	"io"
 	"net/http"
 	"os"
@@ -161,13 +162,13 @@ func resolveClient(profileOverride, urlOverride, tokenOverride string) client {
 	return client{
 		base:  strings.TrimRight(base, "/"),
 		token: strings.TrimSpace(token),
-		http:  &http.Client{Timeout: 30 * time.Second},
+		http:  egress.WrapClient(&http.Client{Timeout: 30 * time.Second}),
 	}
 }
 
 func (c client) doJSON(ctx context.Context, method, path string, reqBody any, useAuth bool, out any) (int, []byte, error) {
 	if c.http == nil {
-		c.http = &http.Client{Timeout: 30 * time.Second}
+		c.http = egress.WrapClient(&http.Client{Timeout: 30 * time.Second})
 	}
 	var bodyReader io.Reader
 	if reqBody != nil {

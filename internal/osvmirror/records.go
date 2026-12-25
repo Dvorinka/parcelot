@@ -51,6 +51,13 @@ type recordHeader struct {
 	} `json:"affected"`
 }
 
+// ParseRecordRow validates one raw OSV record for ecosystem and returns the
+// store row (computed SHA-256 and normalised package names) used by sync and
+// air-gap import. It never trusts record ids, sizes, or affected lists.
+func ParseRecordRow(raw []byte, ecosystem string) (store.OSVRecordRow, error) {
+	return parseRecord(raw, ecosystem)
+}
+
 // parseRecord validates one OSV record and returns the row to store, indexed
 // under the normalised names of the packages it affects in ecosystem.
 func parseRecord(raw []byte, ecosystem string) (store.OSVRecordRow, error) {

@@ -89,6 +89,7 @@ func runCIScan(args []string) error {
 	noVulns := fs.Bool("no-vulns", false, "disable dependency vulnerability scanning")
 	noSecrets := fs.Bool("no-secrets", false, "disable secret detection")
 	noMisconfig := fs.Bool("no-misconfig", false, "disable Dockerfile/Actions/Kubernetes misconfiguration rules")
+	blockInstallScripts := fs.Bool("block-install-scripts", false, "fail the CI gate when suspicious package install scripts are detected")
 	upload := fs.Bool("upload", false, "upload normalized evidence and redacted findings to connected Parcelot server")
 	urlFlag := fs.String("url", "", "Parcelot control-plane base URL")
 	tokenFlag := fs.String("token", "", "Parcelot API token")
@@ -135,22 +136,23 @@ func runCIScan(args []string) error {
 	}
 
 	report, err := ciscan.ScanDirectory(ctx, ciscan.Options{
-		Root:          absTarget,
-		ConfigPath:    *cfgPath,
-		VEXPath:       *vexPath,
-		BaselinePath:  *baselinePath,
-		OnlyNew:       *onlyNew,
-		OSVURL:        *osvURL,
-		Offline:       *offline,
-		FailOn:        *failOn,
-		ScanVulns:     !*noVulns,
-		ScanSecrets:   !*noSecrets,
-		ScanMisconfig: !*noMisconfig,
-		Repo:          meta.RepoFullName,
-		Provider:      meta.Provider,
-		Branch:        meta.Branch,
-		CommitSHA:     meta.CommitSHA,
-		PriorReport:   priorReport,
+		Root:                absTarget,
+		ConfigPath:          *cfgPath,
+		VEXPath:             *vexPath,
+		BaselinePath:        *baselinePath,
+		OnlyNew:             *onlyNew,
+		OSVURL:              *osvURL,
+		Offline:             *offline,
+		FailOn:              *failOn,
+		ScanVulns:           !*noVulns,
+		ScanSecrets:         !*noSecrets,
+		ScanMisconfig:       !*noMisconfig,
+		BlockInstallScripts: *blockInstallScripts,
+		Repo:                meta.RepoFullName,
+		Provider:            meta.Provider,
+		Branch:              meta.Branch,
+		CommitSHA:           meta.CommitSHA,
+		PriorReport:         priorReport,
 	})
 	if err != nil {
 		return err
@@ -232,16 +234,21 @@ func runCIScan(args []string) error {
 		if uploaded.Posture.Notice != "" {
 			report.PostureNotice = uploaded.Posture.Notice
 		}
+		installBlocked := report.Gate.InstallScriptsBlocked
 		if uploaded.Gate.FailOn != "" || uploaded.Gate.IncompleteBlocked {
 			report.Gate.Passed = uploaded.Gate.Passed
 			report.Gate.BlockingCount = uploaded.Gate.BlockingCount
 			report.Gate.IncompleteFiles = uploaded.Gate.IncompleteFiles
 			report.Gate.IncompleteBlocked = uploaded.Gate.IncompleteBlocked
-			if uploaded.Gate.Passed {
+			if uploaded.Gate.Passed && !installBlocked {
 				report.Gate.ExitCode = 0
 			} else {
 				report.Gate.ExitCode = 2
 			}
+		}
+		if installBlocked {
+			report.Gate.Passed = false
+			report.Gate.ExitCode = 2
 		}
 		fmt.Fprintf(os.Stderr, "Parcelot dashboard: %s (suppressed_by_vex=%d, gate=%t)\n",
 			uploaded.ProjectURL, uploaded.Gate.SuppressedByVEX, uploaded.Gate.Passed)
@@ -306,6 +313,9 @@ func runCIScan(args []string) error {
 
 	if report.Gate.ExitCode != 0 {
 		msg := fmt.Sprintf("security gate failed: %d finding(s) at %s+ threshold", report.Gate.BlockingCount, strings.ToUpper(report.Gate.FailOn))
+		if report.Gate.InstallScriptsBlocked {
+			msg = fmt.Sprintf("security gate failed: %d suspicious install-script finding(s) blocked by block_install_scripts", len(report.InstallScripts))
+		}
 		if report.Gate.IncompleteBlocked {
 			files := make([]string, 0, len(report.Coverage.Failed)+len(report.Coverage.Skipped))
 			for _, f := range report.Coverage.Failed {

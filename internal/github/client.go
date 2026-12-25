@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/dvorinka/parcelot/internal/egress"
 	"io"
 	"net/http"
 	"net/url"
@@ -24,7 +25,7 @@ type Client struct {
 	http  *http.Client
 }
 
-var sharedTransport = newSharedTransport()
+var sharedTransport = egress.WrapTransport(newSharedTransport())
 
 func newSharedTransport() *http.Transport {
 	if base, ok := http.DefaultTransport.(*http.Transport); ok {
@@ -280,7 +281,7 @@ func (c *Client) DownloadTarball(ctx context.Context, owner, repo, commitSHA str
 	if c.token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
-	archiveHTTP := &http.Client{
+	archiveHTTP := egress.WrapClient(&http.Client{
 		Timeout:   60 * time.Second,
 		Transport: c.http.Transport,
 		CheckRedirect: func(nextReq *http.Request, via []*http.Request) error {
@@ -296,7 +297,7 @@ func (c *Client) DownloadTarball(ctx context.Context, owner, repo, commitSHA str
 			}
 			return nil
 		},
-	}
+	})
 	resp, err := archiveHTTP.Do(req)
 	if err != nil {
 		return nil, err

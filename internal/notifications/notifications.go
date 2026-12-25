@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/google/uuid"
 )
 
@@ -184,9 +185,9 @@ func HTTPClient(timeout time.Duration, allowPrivate bool) *http.Client {
 		IdleConnTimeout:       30 * time.Second,
 		MaxIdleConns:          16,
 	}
-	return &http.Client{Transport: transport, Timeout: timeout, CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+	return egress.WrapClient(&http.Client{Transport: transport, Timeout: timeout, CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
 		return http.ErrUseLastResponse
-	}}
+	}})
 }
 
 // BodyDigest is the lowercase hex SHA-256 digest sent in X-Parcelot-Body-SHA256.

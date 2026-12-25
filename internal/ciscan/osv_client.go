@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/dvorinka/parcelot/internal/intel"
 	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 )
@@ -109,6 +110,7 @@ func QueryOSVBatch(ctx context.Context, client *http.Client, baseURL string, pkg
 	if client == nil {
 		client = &http.Client{Timeout: osvDefaultHTTPTimeout}
 	}
+	client = egress.WrapClient(client)
 	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	if base == "" {
 		base = DefaultOSVBaseURL

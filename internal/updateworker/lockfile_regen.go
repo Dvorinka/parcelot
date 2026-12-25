@@ -20,6 +20,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/dvorinka/parcelot/internal/remediation"
 	"github.com/dvorinka/parcelot/internal/updatecontract"
 )
@@ -567,7 +568,7 @@ func (r *Runner) pushAndOpenLockfilePR(ctx context.Context, cloneDir, workDir st
 }
 
 func createGitHubPullRequest(ctx context.Context, cred BrokeredCredential, branch string, work updatecontract.WorkEnvelope) (*updatecontract.PullRequestEvidence, error) {
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := egress.WrapClient(&http.Client{Timeout: 30 * time.Second})
 	base := githubAPIBase + "/repos/" + cred.Repository
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base, nil)
 	if err != nil {
