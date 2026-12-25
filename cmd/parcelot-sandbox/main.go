@@ -31,7 +31,7 @@ func validOutputFilename(name string) bool {
 }
 
 func run(args []string) error {
-	var workspace, engine, proxyPortText, maxDiskText, outputFile, maxOutputText, engineData string
+	var workspace, engine, proxyPortText, maxDiskText, outputFile, maxOutputText, engineData, workMode string
 	scannerEnv := []string{}
 	seen := map[string]bool{}
 	separator := -1
@@ -59,6 +59,9 @@ func run(args []string) error {
 		case strings.HasPrefix(args[i], "--max-disk-mib="):
 			maxDiskText = strings.TrimPrefix(args[i], "--max-disk-mib=")
 			seen["max-disk-mib"] = true
+		case strings.HasPrefix(args[i], "--work-mode="):
+			workMode = strings.TrimPrefix(args[i], "--work-mode=")
+			seen["work-mode"] = true
 		case strings.HasPrefix(args[i], "--output-file="):
 			outputFile = strings.TrimPrefix(args[i], "--output-file=")
 			seen["output-file"] = true
@@ -82,6 +85,14 @@ func run(args []string) error {
 	if len(scannerArgv) == 0 {
 		return fmt.Errorf("scanner argv is empty")
 	}
+	copyWork := false
+	switch workMode {
+	case "", "scan":
+	case "copy":
+		copyWork = true
+	default:
+		return fmt.Errorf("work-mode %q must be scan or copy", workMode)
+	}
 	proxyPort, err := strconv.Atoi(proxyPortText)
 	if err != nil || proxyPort < 0 || proxyPort > 65535 {
 		return fmt.Errorf("proxy port %q is invalid", proxyPortText)
@@ -92,6 +103,9 @@ func run(args []string) error {
 	}
 	var maxOutputBytes int64
 	if outputFile != "" {
+		if copyWork {
+			return fmt.Errorf("--output-file cannot be combined with --work-mode=copy")
+		}
 		if !validOutputFilename(outputFile) {
 			return fmt.Errorf("output-file %q must be a bare filename", outputFile)
 		}
@@ -137,8 +151,11 @@ func run(args []string) error {
 	if _, err := os.Stat("/etc/ssl/certs/ca-certificates.crt"); err != nil {
 		return fmt.Errorf("CA certificate bundle prerequisite missing: %w", err)
 	}
+	if copyWork && proxyPort != 0 {
+		return fmt.Errorf("--work-mode=copy requires --proxy-port=0")
+	}
 
-	stageDir, hasInput, err := mountBoundedWorkspace(workspace, maxDiskMiB)
+	stageDir, hasInput, err := mountBoundedWorkspace(workspace, maxDiskMiB, copyWork)
 	if err != nil {
 		return err
 	}
@@ -149,18 +166,36 @@ func run(args []string) error {
 		return err
 	}
 
-	ready := os.NewFile(3, "sandbox-ready")
-	if ready == nil {
-		return fmt.Errorf("sandbox ready fd 3 is unavailable")
-	}
-	if err := jsonEncodePID(ready, os.Getpid()); err != nil {
+	maxDiskBytes := int64(maxDiskMiB) * 1024 * 1024
+	var snapshot *workspaceSnapshot
+	if copyWork {
+		snapshot, err = copyWorkspaceIn(workspace, stageDir, maxDiskBytes)
+		if err != nil {
+			return fmt.Errorf("stage writable workspace copy: %w", err)
+		}
+		for _, name := range []string{sandboxTmpDirName, sandboxHomeDirName} {
+			if err := os.MkdirAll(filepath.Join(stageDir, name), 0o700); err != nil {
+				return fmt.Errorf("create sandbox writable scratch directory: %w", err)
+			}
+		}
+	} else {
+		// Scanner mode uses the readiness pipe so the worker can start the
+		// network proxy before releasing bubblewrap. Writable-work mode has no
+		// proxy and no readiness peer; its network namespace is already locked
+		// down above.
+		ready := os.NewFile(3, "sandbox-ready")
+		if ready == nil {
+			return fmt.Errorf("sandbox ready fd 3 is unavailable")
+		}
+		if err := jsonEncodePID(ready, os.Getpid()); err != nil {
+			_ = ready.Close()
+			return fmt.Errorf("write sandbox readiness: %w", err)
+		}
 		_ = ready.Close()
-		return fmt.Errorf("write sandbox readiness: %w", err)
-	}
-	_ = ready.Close()
-	var proceed [1]byte
-	if _, err := os.Stdin.Read(proceed[:]); err != nil {
-		return fmt.Errorf("wait for network readiness: %w", err)
+		var proceed [1]byte
+		if _, err := os.Stdin.Read(proceed[:]); err != nil {
+			return fmt.Errorf("wait for network readiness: %w", err)
+		}
 	}
 
 	bwrap, err := executable("bwrap", "/usr/bin/bwrap")
@@ -214,10 +249,16 @@ func run(args []string) error {
 	if engineData != "" {
 		argv = append(argv, "--ro-bind", engineData, "/engine-data")
 	}
+	homeDir := "/work"
+	tmpDir := "/work/tmp"
+	if copyWork {
+		homeDir = "/work/" + sandboxHomeDirName
+		tmpDir = "/work/" + sandboxTmpDirName
+	}
 	argv = append(argv,
 		"--proc", "/proc", "--dev", "/dev", "--remount-ro", "/", "--chdir", "/work", "--clearenv",
-		"--setenv", "HOME", "/work",
-		"--setenv", "TMPDIR", "/work/tmp",
+		"--setenv", "HOME", homeDir,
+		"--setenv", "TMPDIR", tmpDir,
 	)
 	if proxyPort != 0 {
 		proxy := "http://10.0.2.2:" + strconv.Itoa(proxyPort)
@@ -248,7 +289,13 @@ func run(args []string) error {
 			return fmt.Errorf("execute sandboxed scanner: %w", err)
 		}
 	}
-	if outputFile != "" {
+	if copyWork {
+		if exitCode == 0 {
+			if err := copyWorkspaceOut(stageDir, workspace, snapshot, maxDiskBytes); err != nil {
+				return fmt.Errorf("copy workspace changes back: %w", err)
+			}
+		}
+	} else if outputFile != "" {
 		err := copyBoundedOutput(filepath.Join(stageDir, outputFile), filepath.Join(workspace, outputFile), maxOutputBytes)
 		if errors.Is(err, errOutputTooLarge) {
 			fmt.Fprintln(os.Stderr, "parcelot-sandbox:", err)
@@ -341,12 +388,12 @@ func jsonEncodePID(w io.Writer, pid int) error {
 // mountBoundedWorkspace creates a size-limited, noexec/nosuid/nodev tmpfs
 // staging directory inside this supervisor's private mount namespace and binds
 // it into bubblewrap as /work. Host workspace/input (if present) stays outside
-// the tmpfs and is mounted read-only over /work/input.
-func mountBoundedWorkspace(workspace string, maxDiskMiB int) (string, bool, error) {
+// the tmpfs and is mounted read-only over /work/input in scan mode.
+func mountBoundedWorkspace(workspace string, maxDiskMiB int, copyWork bool) (string, bool, error) {
 	if err := syscall.Mount("", "/", "", syscall.MS_REC|syscall.MS_PRIVATE, ""); err != nil {
 		return "", false, fmt.Errorf("make mounts private: %w", err)
 	}
-	stageDir := filepath.Join(workspace, ".sandbox-work")
+	stageDir := filepath.Join(workspace, sandboxWorkDirName)
 	if err := os.MkdirAll(stageDir, 0o700); err != nil {
 		return "", false, fmt.Errorf("create sandbox workspace stage: %w", err)
 	}
@@ -354,6 +401,9 @@ func mountBoundedWorkspace(workspace string, maxDiskMiB int) (string, bool, erro
 	opts := fmt.Sprintf("size=%dm,mode=0700", maxDiskMiB)
 	if err := syscall.Mount("tmpfs", stageDir, "tmpfs", flags, opts); err != nil {
 		return "", false, fmt.Errorf("mount bounded tmpfs workspace: %w", err)
+	}
+	if copyWork {
+		return stageDir, false, nil
 	}
 	if err := os.MkdirAll(filepath.Join(stageDir, "tmp"), 0o700); err != nil {
 		return "", false, fmt.Errorf("create scanner temp directory: %w", err)

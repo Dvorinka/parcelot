@@ -54,11 +54,10 @@ func lockfileRegenEnv(workDir, tmpDir string) []string {
 }
 
 // wrapSandboxArgv optionally wraps a regen argv via the parcelot-sandbox
-// supervisor when cfg.SandboxPath is configured.
-// shortcut: parcelot-sandbox speaks the scanner readiness protocol and mounts
-// workspace/input read-only, so wrapped regen cannot write lockfiles into
-// the input tree today; upgrade when the supervisor gains a writable-work
-// mode for update workers.
+// supervisor when cfg.SandboxPath is configured. Lockfile regen uses the
+// supervisor's writable-work copy mode so package managers run against the
+// bounded tmpfs copy and changed or created regular files are copied back to
+// the workspace only after a successful exit.
 func wrapSandboxArgv(cfg Config, workspaceRoot string, argv []string, maxDiskMiB int) []string {
 	if strings.TrimSpace(cfg.SandboxPath) == "" || len(argv) == 0 {
 		return argv
@@ -79,6 +78,7 @@ func wrapSandboxArgv(cfg Config, workspaceRoot string, argv []string, maxDiskMiB
 		"--engine=" + engine,
 		"--proxy-port=0",
 		"--max-disk-mib=" + fmt.Sprint(maxDiskMiB),
+		"--work-mode=copy",
 		"--",
 	}
 	return append(out, argv...)

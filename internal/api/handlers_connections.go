@@ -1083,6 +1083,30 @@ type connectionSyncPayload struct {
 	InventoryTarget *connectionInventoryTarget `json:"inventory_target,omitempty"`
 }
 
+type projectInventoryJobPayload struct {
+	ProjectID       string `json:"project_id"`
+	TargetCommitSHA string `json:"target_commit_sha"`
+	Force           bool   `json:"force"`
+}
+
+// dispatchProjectInventoryJob decodes a project.inventory job payload and routes
+// force=true to the force re-fetch runner; all other payloads use the default
+// non-force runner.
+func dispatchProjectInventoryJob(ctx context.Context, orgID uuid.UUID, raw []byte, regular func(context.Context, uuid.UUID, uuid.UUID, string) error, forced func(context.Context, uuid.UUID, uuid.UUID, string, bool) error) error {
+	var payload projectInventoryJobPayload
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		return err
+	}
+	id, err := uuid.Parse(payload.ProjectID)
+	if err != nil {
+		return err
+	}
+	if payload.Force {
+		return forced(ctx, orgID, id, payload.TargetCommitSHA, true)
+	}
+	return regular(ctx, orgID, id, payload.TargetCommitSHA)
+}
+
 // ExecuteJob executes the small internal job set implemented in the foundation.
 func (s *Server) ExecuteJob(ctx context.Context, job store.Job) error {
 	switch job.Type {
@@ -1097,22 +1121,7 @@ func (s *Server) ExecuteJob(ctx context.Context, job store.Job) error {
 		}
 		return s.performConnectionSync(ctx, job.OrgID, id, payload.InventoryTarget)
 	case "project.inventory":
-		var payload struct {
-			ProjectID       string `json:"project_id"`
-			TargetCommitSHA string `json:"target_commit_sha"`
-			Force           bool   `json:"force"`
-		}
-		if err := json.Unmarshal(job.Payload, &payload); err != nil {
-			return err
-		}
-		id, err := uuid.Parse(payload.ProjectID)
-		if err != nil {
-			return err
-		}
-		if payload.Force {
-			return s.performProjectInventoryForce(ctx, job.OrgID, id, payload.TargetCommitSHA, true)
-		}
-		return s.performProjectInventory(ctx, job.OrgID, id, payload.TargetCommitSHA)
+		return dispatchProjectInventoryJob(ctx, job.OrgID, job.Payload, s.performProjectInventory, s.performProjectInventoryForce)
 	case "project.dependency.parse":
 		return s.performDependencyParse(ctx, job)
 	case quickScanJobType:
