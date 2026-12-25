@@ -18,23 +18,36 @@ every webhook/redirect URL below derives from it.
 ## GitHub App (recommended for GitHub)
 
 1. Settings -> Integrations -> GitHub App -> **Create via manifest flow**
-   (per-instance app; Parcelot never centralizes a shared private key).
-2. GitHub creates the app with permissions: Contents (read; write only if
-   fix PRs are enabled), Metadata (read), Pull requests (write, if
-   automation), Issues (write, if automation), Commit statuses (write, if
-   gating), Webhooks events: push, pull_request, issues,
-   issue_comment, installation, installation_repositories.
-3. Webhook URL: `https://<your-parcelot>/api/v1/webhooks/github` with the
-   generated webhook secret (stored sealed).
-4. Install on the account/org; Parcelot reconciles installations
+   (per-instance app; Parcelot never centralizes a shared private key). You
+   can also register a pre-created app with `parcelot github-app connect
+   --app-id <id> --pem-file <key.pem>` or `POST /api/v1/github-app/register`.
+   Private keys, webhook secrets, and optional OAuth client secrets are
+   stored AES-256-GCM sealed.
+2. The manifest requests repository permissions Contents (write), Issues
+   (write), Pull requests (write), and Metadata (read), with webhook events
+   `push`, `repository`, `pull_request`, `issues`, and `issue_comment`. Reduce
+   write scopes in GitHub App settings if only repository sync is needed.
+3. Webhook URL: `https://<your-parcelot>/api/v1/webhooks/github`. Deliveries
+   must carry `X-Hub-Signature-256` (`sha256=` HMAC-SHA256); payloads over
+   2 MiB are rejected, duplicates are deduplicated per app and delivery ID,
+   and delivery state is recorded as `received`, `queued`, `processed`,
+   `ignored`, or `failed`.
+4. Install on the account/org. The install callback verifies signed state
+   (and OAuth ownership when configured) before binding the installation.
+   Parcelot reconciles installations
    (`POST /api/v1/github-app/reconcile`, MCP `parcelot_reconcile_github_app`)
    and syncs repositories. Multiple installations per instance are
    supported; a single shared public app is also supported for
    multi-tenant hosting if you operate the key custody yourself.
-5. Writes: fix PRs/issues/statuses via installation tokens (scoped,
-   short-lived, cached per credential generation). Public repos default
+5. Writes: fix PRs/issues/statuses via installation tokens (cached per
+   credential generation until one minute before expiry; narrowly scoped
+   per-repository tokens for brokered worker grants). Public repos default
    to confidential disclosure - see
    [github-automation.md](github-automation.md).
+6. Delivery log and replay: `GET /api/v1/webhook-deliveries` lists
+   payload-free summaries. Admins can fetch one delivery and replay it with
+   `POST /api/v1/webhook-deliveries/:id/replay`, optionally supplying an
+   `idempotency_key` and `note`.
 
 ## GitHub PAT
 
