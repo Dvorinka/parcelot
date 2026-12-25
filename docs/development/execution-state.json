@@ -374,7 +374,15 @@
     },
     {
       "id": "T-36",
-      "title": "True zero-external-call sovereign mode",
+      "title": "True zero-external-call sovereign mode and signed air-gap bundle UI",
+      "phase": 17,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "T-43",
+      "title": "Client conditional cache fidelity and honest autonomy classification",
       "phase": 17,
       "status": "pending",
       "needs": [],
@@ -382,7 +390,7 @@
     },
     {
       "id": "T-37",
-      "title": "Server-persisted Board remediation plans and sprawl PR sweeps",
+      "title": "Server-persisted Board remediation plans and one-click sprawl PR sweeps",
       "phase": 17,
       "status": "pending",
       "needs": [],
@@ -390,7 +398,7 @@
     },
     {
       "id": "T-38",
-      "title": "Backend and DB latency round 2 (sub-15ms, ETag, streaming exports)",
+      "title": "Backend and DB latency round 2 (sub-15ms, ETag/304, streamed CSV/SBOM/SARIF)",
       "phase": 17,
       "status": "pending",
       "needs": [],
@@ -398,7 +406,7 @@
     },
     {
       "id": "T-39",
-      "title": "Private registry mirror overrides and malicious install-script gates",
+      "title": "Private registry mirror overrides, malicious install-script gates, and automated supply-chain refresh",
       "phase": 17,
       "status": "pending",
       "needs": [],
@@ -414,7 +422,7 @@
     },
     {
       "id": "T-41",
-      "title": "Frontend craft elevation (SVG boundary map, CSS modularization, time-travel, shortcuts)",
+      "title": "Frontend craft elevation (SVG boundary map, CSS modularization, time-travel, shortcuts, persistent triage)",
       "phase": 17,
       "status": "pending",
       "needs": [],
@@ -422,7 +430,7 @@
     },
     {
       "id": "T-42",
-      "title": "Shortcut debt elimination, dev-seed reliability, and zero-skip runtime verification",
+      "title": "Shortcut debt elimination, dev-seed reliability, zero-skip E2E, and visual regression baselines",
       "phase": 17,
       "status": "pending",
       "needs": [],

@@ -61,39 +61,88 @@ are complete and verified on `main`:
   (`.facet-chip`, `.spectrum-*`, `.projects-toolbar`) plus inverted triage
   `<Severity>` contrast.
 
-## Phase 17 - Deep Autonomy, Speed, Craft & Sovereignty (Next Wave)
+## Phase 17 - Deep Autonomy, Speed, Craft & Sovereignty (In Progress)
 
-Planned continuation wave (`T-36`..`T-42`) tracked in
-[execution-state.json](../development/execution-state.json):
+Continuation wave (`T-36`..`T-43`) tracked in
+[execution-state.json](../development/execution-state.json). A fresh audit
+challenged the previous wave's headline wins and found the next bottlenecks and
+truthfulness gaps:
+
+- `/board/bootstrap` is still 53 ms p50 while its component reads are mostly
+  1-5 ms: the 200-row `packages` read (one 21 ms query plus JSON decode) and
+  the concurrent CTE fan-out dominate. `/dependency-packages` is 35 ms because
+  the full CTE is rebuilt twice (summary + page) and aggregated in PostgreSQL.
+- No API read path supports `ETag`/`If-None-Match`; the SPA polls every 4-60 s
+  unconditionally. Large CSV exports and SBOMs are buffered in memory before
+  `c.Data`, and no scan SARIF export exists.
+- `PARCELOT_OFFLINE_MODE` does not exist, so "offline" is per-call (`--offline`,
+  mirrored ecosystems) rather than one hard egress guard across API, CLI, and
+  workers. Autonomy status also classifies hosts with substring checks
+  (`strings.Contains(host, "localhost")`, `.local`) and reports a hardcoded
+  `api.osv.dev` target even when `PARCELOT_OSV_URL` is overridden.
+- Upgrade-confidence registry URLs are hardcoded public HTTPS endpoints; there
+  is no private mirror override. Install-script signals exist only in project
+  supply-chain evaluation, not in the `ciscan` scan/gate path.
+- Deployments come only from parsed Compose/Kubernetes files in git; running
+  cluster workload digests cannot be synced or correlated with KEVs.
+- The Board plan is component state and disappears on reload; Dependencies only
+  computes a consolidation recommendation without a one-click sweep.
+- `index.css` is one 6,208-line file, the Autonomy tab is a static two-column
+  list, Triage Deck state is per-mount, there is no global `?` shortcut sheet,
+  and `/welcome` screenshots predate the current console.
+- Debt and verification: `lockfile_regen.go:58` sandbox shortcut cannot write
+  lockfiles, inventory `force` is plumbed halfway, E2E contains conditional
+  `test.skip`, default credentials differ between specs, and there are no
+  visual regression baselines.
+
+### Tasks
 
 - **T-36 True zero-external-call sovereign mode:** Add
-  `PARCELOT_OFFLINE_MODE=true` hard egress guard across API/CLI/workers,
-  one-click OSV mirror bootstrap in Settings -> Autonomy & boundaries, and
-  Ed25519-signed air-gap bundle export/import UI.
+  `PARCELOT_OFFLINE_MODE=true` hard egress guard across API/CLI/workers (block
+  public destinations while preserving loopback/private control-plane and local
+  provider paths), expose it in `/system/autonomy` and `/meta`, add a one-click
+  OSV mirror bootstrap endpoint + Settings action, and add signed air-gap
+  bundle export/import endpoints and UI (admin-only, verify before import).
+- **T-43 Client cache fidelity and honest autonomy classification:** Send
+  `If-None-Match` from the web client for GET responses so 304s reuse body
+  without re-parsing; parse hostnames/IPs properly for autonomy
+  self-hosted/external classification; report the configured OSV URL and
+  offline-mode state instead of hardcoding `api.osv.dev`.
 - **T-37 Server-persisted Board plans and sprawl sweeps:** Persist Board
-  remediation plans per user/org (migration `0062`), survive reloads and
-  sessions, and add one-click multi-repository dependency consolidation PR
-  sweeps directly from the Dependencies drawer.
+  remediation plans per user/org (`migration 0062`), survive reloads and
+  sessions, validate saved keys against current board groups, and add a
+  one-click multi-repository consolidation sweep from the Dependencies drawer
+  that queues real update/security-fix work with per-repo results.
 - **T-38 Backend and DB latency round 2:** Push `/dependency-packages` and
-  `/board/bootstrap` under 15 ms p50, add ETag / `304 Not Modified` on hot
-  read endpoints, and stream large CSV, SBOM, and SARIF exports.
+  `/board/bootstrap` under 15 ms p50 (reduce duplicate CTE work, trim JSON
+  payload/aggregation, add supporting indexes if needed), add ETag /
+  `304 Not Modified` on hot read endpoints, and stream large CSV, SBOM, and a
+  new SARIF scan export from the database to the response.
 - **T-39 Private registry mirrors and supply-chain gates:** Support private
   registry overrides for upgrade-confidence release age
-  (`PARCELOT_NPM_REGISTRY_URL` and sibling vars), add malicious install-script
-  behavioral gates in `ciscan`, and automate `supplychain/signals.go` refresh.
+  (`PARCELOT_NPM_REGISTRY_URL` and sibling vars, validated http(s) with no
+  credential leakage in autonomy output), add malicious install-script
+  behavioral gates in `ciscan` (suspicious network/shell/obfuscation hooks),
+  and automate `supplychain/signals.go` EOL/scorecard refresh with truthful
+  fallback evidence.
 - **T-40 Live cluster workload discovery:** Add
-  `POST /api/v1/deployments/cluster-sync` to correlate running container digests
-  from Kubernetes/Compose runtimes with runtime-live KEVs on the Board.
+  `POST /api/v1/deployments/cluster-sync` (migration `0063`) to record running
+  container digests/refs from Kubernetes/Compose runtimes, correlate them with
+  registry digests and runtime-live KEV findings, expose them in deployments
+  API/UI and Board inspector/KEV highlighting, and document the payload.
 - **T-41 Frontend craft elevation:** Replace the static autonomy summary layout
-  with an interactive SVG boundary flow diagram, split the 6,200-line
+  with an interactive SVG boundary flow diagram, split the 6,208-line
   `index.css` into maintainable modules, add a Board posture time-travel
-  comparison slider, keyboard cheat-sheet (`?`), persistent Triage Deck state
-  with inline VEX/risk-acceptance actions, and refresh `/welcome` screenshots.
+  comparison slider driven by posture snapshots, a global keyboard cheat-sheet
+  (`?`), persistent Triage Deck state with inline VEX/risk-acceptance actions,
+  and refresh `/welcome` screenshots.
 - **T-42 Shortcut elimination and zero-skip verification:** Complete the
-  inventory dispatch `force` flag (`handlers_inventory.go:301`), clean up the
-  `lockfile_regen.go:58` sandbox readiness protocol, fix `psf/requests` seeding
-  reliability in `scripts/dev-seed`, reach zero-skip Playwright E2E with visual
-  regression baselines, and keep `./scripts/verify --runtime` green.
+  inventory dispatch `force` flag (`handlers_inventory.go:301`), give
+  `parcelot-sandbox` a writable-work protocol for lockfile regen (or remove the
+  shortcut with real isolation proof), fix `psf/requests`/fixture reliability in
+  `scripts/dev-seed` and unify E2E defaults, remove conditional `test.skip`
+  from Playwright E2E via deterministic fixtures, add visual regression
+  baselines, and keep `./scripts/verify --runtime` green.
 
 ## Open future directions
 
