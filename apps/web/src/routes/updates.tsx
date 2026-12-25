@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { GitPullRequest, Layers, ShieldCheck, Wrench } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, APIError, type ResponseOf } from "../lib/api";
+import { api, apiErrorMessage, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { shortSHA } from "../lib/format";
 import { PortfolioAutomationCard } from "../components/automation-panel";
@@ -72,10 +72,6 @@ function parsePolicyObject(
 	} catch {
 		return { ok: false, error: "Update policy must be valid JSON." };
 	}
-}
-
-function apiErrorMessage(err: unknown, fallback = "Request failed."): string {
-	return err instanceof APIError ? err.message : err instanceof Error ? err.message : fallback;
 }
 
 function updateStatusTone(status: UpdateRequest["status"]): Tone {

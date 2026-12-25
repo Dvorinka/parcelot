@@ -146,7 +146,7 @@ export function Layout() {
 				.filter(Boolean)
 				.join(" · ")
 		: undefined;
-	const userInitial = (user.name || user.email || "H").trim().slice(0, 1).toUpperCase();
+	const userInitial = (user.name || user.email || "P").trim().slice(0, 1).toUpperCase();
 
 	const renderNavItem = (item: NavItem) => {
 		return (

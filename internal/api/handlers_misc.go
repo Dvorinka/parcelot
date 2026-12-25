@@ -111,14 +111,21 @@ func (s *Server) getJob(c *gin.Context) {
 // visibleRedactedJobs gates cross-project jobs for non-admin members and
 // strips raw payloads (which can embed webhook bodies) for non-admins.
 func (s *Server) visibleRedactedJobs(c *gin.Context, user store.User, jobs []store.Job) []store.Job {
-	if roleRank(user.Role) >= roleRank("admin") {
+	if roleRank(user.Role) >= roleRank("admin") || len(jobs) == 0 {
 		return jobs
+	}
+	projects, err := s.Store.VisibleProjectsForUser(c.Request.Context(), user.OrgID, user.ID)
+	if err != nil {
+		return []store.Job{}
+	}
+	visible := make(map[uuid.UUID]struct{}, len(projects))
+	for _, p := range projects {
+		visible[p.ID] = struct{}{}
 	}
 	out := make([]store.Job, 0, len(jobs))
 	for _, job := range jobs {
 		if job.ProjectID != nil {
-			perm, exists, err := s.Store.EffectiveProjectPermission(c.Request.Context(), user.OrgID, user.ID, *job.ProjectID)
-			if err != nil || !exists || store.ProjectPermissionRank(perm) < store.ProjectPermissionRank("read") {
+			if _, ok := visible[*job.ProjectID]; !ok {
 				continue
 			}
 		}

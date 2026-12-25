@@ -279,7 +279,7 @@ func (s *Server) securityHeaders() gin.HandlerFunc {
 		if origin := s.sentryConnectOrigin(); origin != "" {
 			connectSrc += " " + origin
 		}
-		c.Header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data:; "+connectSrc+"; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://github.com")
+		c.Header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; "+connectSrc+"; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://github.com")
 		c.Header("Permissions-Policy", "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()")
 		c.Header("Cross-Origin-Opener-Policy", "same-origin")
 		c.Header("X-Permitted-Cross-Domain-Policies", "none")

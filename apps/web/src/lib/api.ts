@@ -23,6 +23,10 @@ export class APIError extends Error {
 	}
 }
 
+export function apiErrorMessage(err: unknown, fallback = "Request failed."): string {
+	return err instanceof APIError ? err.message : err instanceof Error ? err.message : fallback;
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
 	const res = await fetch(`/api/v1${path}`, {
 		method,

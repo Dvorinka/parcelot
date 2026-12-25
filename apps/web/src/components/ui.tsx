@@ -10,7 +10,6 @@ import {
 	type ReactNode,
 } from "react";
 import { Link } from "react-router-dom";
-import { Skeleton } from "boneyard-js/react";
 import { Check, Copy, X } from "lucide-react";
 import { Knight } from "./brand";
 
@@ -515,31 +514,23 @@ export function Segmented<T extends string>({
 	);
 }
 
-export function Loading({ children }: { children: ReactNode }) {
+export function Loading({ children: _children }: { children?: ReactNode }) {
 	return (
-		<Skeleton
-			name="panel"
-			loading
-			fallback={
-				<div className="bones-page" aria-busy="true" aria-label="Loading content">
-					<div className="bones-bar" />
-					<div className="bones-stats">
-						<div className="bones-stat" />
-						<div className="bones-stat" />
-						<div className="bones-stat" />
-						<div className="bones-stat" />
-					</div>
-					<div className="bones-card">
-						<div className="bones-row" />
-						<div className="bones-row" />
-						<div className="bones-row" />
-						<div className="bones-row" />
-					</div>
-				</div>
-			}
-		>
-			{children}
-		</Skeleton>
+		<div className="bones-page" aria-busy="true" aria-label="Loading content">
+			<div className="bones-bar" />
+			<div className="bones-stats">
+				<div className="bones-stat" />
+				<div className="bones-stat" />
+				<div className="bones-stat" />
+				<div className="bones-stat" />
+			</div>
+			<div className="bones-card">
+				<div className="bones-row" />
+				<div className="bones-row" />
+				<div className="bones-row" />
+				<div className="bones-row" />
+			</div>
+		</div>
 	);
 }
 

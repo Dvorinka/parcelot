@@ -13,7 +13,7 @@ import (
 
 // osvMirrorLockKey is the PostgreSQL advisory lock that keeps one OSV mirror
 // sync running across control-plane replicas.
-const osvMirrorLockKey int64 = 0x6865787573766d31 // "parcelotsvm1"
+const osvMirrorLockKey int64 = 0x6865787573766d31 // immutable advisory lock ID shared by HA replicas
 
 // ErrOSVRecordData marks a write PostgreSQL refused because of the data
 // itself (SQLSTATE class 22), such as text jsonb cannot hold. The batch can be

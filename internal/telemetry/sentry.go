@@ -112,7 +112,7 @@ var (
 	secretPatterns = []*regexp.Regexp{
 		regexp.MustCompile(`(?i)(authorization|cookie|x-api-key|api[-_ ]?key|secret|password|token|bearer)\s*[:=]\s*[^\s,;]+`),
 		regexp.MustCompile(`(?i)bearer\s+[A-Za-z0-9._\-+/=]+`),
-		regexp.MustCompile(`(?:parcelot|parcelot)_[A-Za-z0-9._\-]+`),
+		regexp.MustCompile(`parcelot_[A-Za-z0-9._\-]+`),
 	}
 )
 
