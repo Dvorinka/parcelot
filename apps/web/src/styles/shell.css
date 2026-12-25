@@ -299,7 +299,7 @@
 	height: 26px;
 	padding: 0 10px;
 	border-radius: var(--r-sm);
-	background: var(--err-soft);
+	background: var(--surface);
 	color: var(--err);
 	font-size: 12px;
 	font-weight: 550;

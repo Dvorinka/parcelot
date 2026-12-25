@@ -214,8 +214,8 @@ test.describe("Phase 17 craft surfaces", () => {
 		await page.keyboard.press("Shift+Slash");
 		const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
 		await expect(dialog).toBeVisible();
-		await expect(dialog).toContainText("Command palette");
-		await expect(dialog).toContainText("Accept risk");
+		await expect(dialog).toContainText("Open the command palette");
+		await expect(dialog).toContainText("Skip the current package");
 		expect(
 			await page.evaluate(
 				() =>
