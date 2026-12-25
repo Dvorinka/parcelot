@@ -553,7 +553,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [components, summary]
+                required: [components, summary, offline_mode]
                 properties:
                   components:
                     type: array
@@ -572,7 +572,7 @@ paths:
                         remediation_hint: { type: string }
                   summary:
                     type: object
-                    required: [self_hosted_count, hybrid_cached_count, external_active_count, external_optional_inactive_count, airgap_ready_pct, next_action]
+                    required: [self_hosted_count, hybrid_cached_count, external_active_count, external_optional_inactive_count, airgap_ready_pct, next_action, offline_mode]
                     properties:
                       self_hosted_count: { type: integer }
                       hybrid_cached_count: { type: integer }
@@ -580,6 +580,8 @@ paths:
                       external_optional_inactive_count: { type: integer }
                       airgap_ready_pct: { type: integer }
                       next_action: { type: string }
+                      offline_mode: { type: boolean }
+                  offline_mode: { type: boolean }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /fleet/status:
     get:
@@ -1575,6 +1577,21 @@ paths:
         '404': { description: Scan or evidence not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '409': { description: Scan has not succeeded, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '422': { description: Persisted evidence is incomplete or truncated, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /scan-requests/{id}/sarif:
+    get:
+      operationId: downloadScanSARIF
+      description: Stream persisted normalized scan findings and redacted observations as SARIF 2.1.0 for code-scanning upload.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: SARIF 2.1.0 report generated from persisted scan evidence
+          content:
+            application/sarif+json:
+              schema: { type: string, format: binary }
+        '400': { description: Invalid scan request id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Scan or persisted evidence not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '409': { description: Scan has not succeeded, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /scan-requests/{id}/sbom/diff:
     get:
       operationId: scanRequestSBOMDiff
@@ -2403,9 +2420,119 @@ paths:
   /intelligence/osv-mirror:
     get:
       operationId: getOSVMirrorStatus
-      description: Settings and per-ecosystem sync state of the opt-in local OSV mirror (PARCELOT_OSV_MIRROR_ECOSYSTEMS). The mirror holds public advisory data shared by every organisation.
+      description: Settings and per-ecosystem sync state of the opt-in local OSV mirror (PARCELOT_OSV_MIRROR_ECOSYSTEMS), including runtime-mirrored ecosystems, offline-mode blocking state, and whether mirror downloads are allowed. The mirror holds public advisory data shared by every organisation.
       responses:
         '200': { description: Local OSV mirror status, content: { application/json: { schema: { $ref: '#/components/schemas/OSVMirrorStatus' } } } }
+  /intelligence/osv-mirror/bootstrap:
+    post:
+      operationId: bootstrapOSVMirror
+      description: Start a one-shot local OSV mirror sync for the configured or supplied ecosystems. Offline mode only permits a file:// mirror source; concurrent starts are rejected by the shared mirror lock. Admin role and write scope required.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ecosystems:
+                  type: array
+                  items: { type: string }
+                  description: Optional OSV ecosystem names; defaults to PARCELOT_OSV_MIRROR_ECOSYSTEMS
+      responses:
+        '202':
+          description: OSV mirror bootstrap started
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, ecosystems, offline_mode]
+                properties:
+                  status: { type: string, enum: [started] }
+                  ecosystems: { type: array, items: { type: string } }
+                  offline_mode: { type: boolean }
+        '400': { description: Invalid JSON or ecosystems, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: Mirror disabled, already running, or blocked by offline mode, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '413': { description: Request body too large, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /airgap/export:
+    post:
+      operationId: exportAirgapBundle
+      description: Export factual local OSV mirror records as an Ed25519-signed tar.gz bundle (manifest.json, signature.json, files/osv_mirror/<ecosystem>.jsonl). Admin role and write scope required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [private_key_pem]
+              properties:
+                private_key_pem: { type: string }
+                ecosystems: { type: array, items: { type: string } }
+      responses:
+        '200':
+          description: Signed air-gap OSV mirror bundle
+          headers:
+            X-Parcelot-Airgap-Key-Id: { schema: { type: string } }
+            X-Parcelot-Airgap-Files: { schema: { type: integer } }
+          content:
+            application/gzip:
+              schema: { type: string, format: binary }
+        '400': { description: Invalid JSON, private key, or ecosystems, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: No OSV mirror records stored for export, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '413': { description: Request or bundle exceeds size limit, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /airgap/import:
+    post:
+      operationId: importAirgapBundle
+      description: Verify a signed Ed25519 air-gap OSV mirror bundle and import its records idempotently before trusting any payload. Admin role and write scope required.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [bundle, public_key_pem]
+              properties:
+                bundle: { type: string, format: binary }
+                public_key_pem: { type: string }
+      responses:
+        '200':
+          description: Verified air-gap bundle imported
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, manifest, ecosystems]
+                properties:
+                  status: { type: string, enum: [imported] }
+                  manifest:
+                    type: object
+                    required: [schema, created_at, key_id, files]
+                    properties:
+                      schema: { type: string }
+                      created_at: { type: string, format: date-time }
+                      key_id: { type: string }
+                      files:
+                        type: array
+                        items:
+                          type: object
+                          required: [path, size_bytes, sha256]
+                          properties:
+                            path: { type: string }
+                            size_bytes: { type: integer }
+                            sha256: { type: string }
+                  ecosystems:
+                    type: array
+                    items:
+                      type: object
+                      required: [ecosystem, records]
+                      properties:
+                        ecosystem: { type: string }
+                        records: { type: integer }
+                        last_modified: { type: string, format: date-time, nullable: true }
+        '400': { description: Invalid multipart form, keys, or unverified bundle, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { description: Bundle exceeds size limit, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /intelligence/sources/{key}/sync:
     post:
       operationId: syncIntelligenceSource
@@ -3274,13 +3401,14 @@ components:
           properties: { code: { type: string }, message: { type: string } }
     MetaResponse:
       type: object
-      required: [name, version, api]
+      required: [name, version, api, offline_mode]
       properties:
         name: { type: string }
         version: { type: string }
         commit: { type: string }
         built_at: { type: string }
         api: { type: string }
+        offline_mode: { type: boolean, description: Whether PARCELOT_OFFLINE_MODE blocks public outbound HTTP(S) }
     LoginRequest:
       type: object
       required: [email, password]
@@ -4036,13 +4164,15 @@ components:
         updated_at: { type: string, format: date-time }
     OSVMirrorStatus:
       type: object
-      required: [enabled, source, interval_seconds, full_refresh_seconds, ecosystems]
+      required: [enabled, source, interval_seconds, full_refresh_seconds, ecosystems, offline_mode, sync_allowed]
       properties:
         enabled: { type: boolean }
         source: { type: string, description: Scheme, host and path of the OSV export; empty when the mirror is off }
         interval_seconds: { type: integer }
         full_refresh_seconds: { type: integer }
         ecosystems: { type: array, items: { $ref: '#/components/schemas/OSVMirrorEcosystem' } }
+        offline_mode: { type: boolean, description: Whether PARCELOT_OFFLINE_MODE is active }
+        sync_allowed: { type: boolean, description: Whether background OSV mirror downloads are permitted (file:// sources only in offline mode) }
     OSVMirrorEcosystem:
       type: object
       required: [ecosystem, configured, status, record_count, skipped_count, cursor_modified, bootstrapped_at, last_started_at, last_synced_at, last_error]

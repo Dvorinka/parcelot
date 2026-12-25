@@ -3,7 +3,6 @@ package api
 import (
 	"fmt"
 	"net"
-	"net/http"
 	"net/netip"
 	"net/url"
 	"strings"
@@ -410,8 +409,7 @@ func (s *Server) systemAutonomy(c *gin.Context) {
 		sum.NextAction = "Core control plane, storage, and local mirrors are self-sufficient; remaining external links are opt-in."
 	}
 
-	c.Header("Cache-Control", "private, no-store")
-	c.JSON(http.StatusOK, gin.H{
+	writeJSONETag(c, gin.H{
 		"components":   components,
 		"summary":      sum,
 		"offline_mode": offlineMode,

@@ -610,8 +610,11 @@ func TestClusterWorkloadsAPISyncCorrelationAndRuntimeKEVDB(t *testing.T) {
 	if boot.Code != http.StatusOK {
 		t.Fatalf("GET board/bootstrap = %d: %s", boot.Code, boot.Body.String())
 	}
-	if cache := boot.Header().Get("Cache-Control"); cache != "private, no-store" {
+	if cache := boot.Header().Get("Cache-Control"); cache != "private, no-cache" {
 		t.Fatalf("bootstrap Cache-Control = %q", cache)
+	}
+	if boot.Header().Get("ETag") == "" {
+		t.Fatal("bootstrap response is missing ETag")
 	}
 	var bootPayload map[string]json.RawMessage
 	if err := json.Unmarshal(boot.Body.Bytes(), &bootPayload); err != nil {

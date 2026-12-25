@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"net/http"
 	"sync"
 
 	"github.com/gin-gonic/gin"
@@ -164,8 +163,7 @@ func (s *Server) boardBootstrap(c *gin.Context) {
 	if conns == nil {
 		conns = []store.Connection{}
 	}
-	c.Header("Cache-Control", "private, no-store")
-	c.JSON(http.StatusOK, gin.H{
+	writeJSONETag(c, gin.H{
 		"overview":     gin.H{"overview": overviewCounts},
 		"scans":        scanPayload,
 		"portfolio":    portfolioData,
