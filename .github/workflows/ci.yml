@@ -157,6 +157,7 @@ jobs:
           for _ in $(seq 1 30); do curl -sf http://127.0.0.1:18080/readyz >/dev/null && break; sleep 1; done
           curl -sf http://127.0.0.1:18080/readyz >/dev/null
           GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build PARCELOT_EMAIL=$E2E_EMAIL PARCELOT_PASSWORD=$E2E_PASSWORD scripts/dev-seed
+          GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build scripts/e2e-seed
       - name: Browser tests
         working-directory: apps/web
         run: pnpm exec playwright test

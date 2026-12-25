@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const EMAIL = process.env.E2E_EMAIL ?? "refresh@local.test";
-const PASSWORD = process.env.E2E_PASSWORD ?? "refresh-local-password";
+const EMAIL = process.env.E2E_EMAIL ?? "admin@parcelot.local";
+const PASSWORD = process.env.E2E_PASSWORD ?? "parcelot-admin-password";
 
 async function login(page: Page) {
 	const res = await page.request.post("/api/v1/auth/login", {

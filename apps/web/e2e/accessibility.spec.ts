@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-const EMAIL = process.env.E2E_EMAIL ?? "refresh@local.test";
-const PASSWORD = process.env.E2E_PASSWORD ?? "refresh-local-password";
+const EMAIL = process.env.E2E_EMAIL ?? "admin@parcelot.local";
+const PASSWORD = process.env.E2E_PASSWORD ?? "parcelot-admin-password";
 
 const AUTHENTICATED_ROUTES = [
 	"/",
@@ -24,7 +24,7 @@ const PUBLIC_ROUTES = ["/welcome", "/docs"];
 
 async function login(page: Page) {
 	const res = await page.request.post("/api/v1/auth/login", {
-		headers: { Origin: process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:18090" },
+		headers: { Origin: process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:18080" },
 		data: { email: EMAIL, password: PASSWORD },
 	});
 	expect(res.ok(), `login ${res.status()}`).toBeTruthy();
@@ -73,19 +73,18 @@ test.describe("axe accessibility: authenticated routes", () => {
 		await page.setViewportSize({ width: 1440, height: 900 });
 		const projects = await (await page.request.get("/api/v1/projects")).json();
 		const projectId = projects.projects?.[0]?.id as string | undefined;
-		test.skip(!projectId, "no projects in the seeded database");
+		if (!projectId) throw new Error("no projects in the seeded database");
 		const scans = await (await page.request.get("/api/v1/scan-requests?limit=1")).json();
 		const scanId = scans.scan_requests?.[0]?.id as string | undefined;
+		if (!scanId) throw new Error("no scans in the seeded database");
 
 		await page.goto(`/projects/${projectId}`, { waitUntil: "networkidle" });
 		await expect(page.locator("main, .page").first()).toBeVisible();
 		await axeScan(page, `project detail @1440`);
 
-		if (scanId) {
-			await page.goto(`/scans/${scanId}`, { waitUntil: "networkidle" });
-			await expect(page.locator("main, .page").first()).toBeVisible();
-			await axeScan(page, `scan detail @1440`);
-		}
+		await page.goto(`/scans/${scanId}`, { waitUntil: "networkidle" });
+		await expect(page.locator("main, .page").first()).toBeVisible();
+		await axeScan(page, `scan detail @1440`);
 	});
 });
 

@@ -172,6 +172,19 @@ ROUTES = {
     "/research.json": (RESEARCH, "application/json"),
 }
 
+OSV_API_VULN = {
+    "id": "CVE-2026-12345",
+    "modified": "2026-12-05T18:30:00Z",
+    "published": "2026-12-01T00:00:00Z",
+    "aliases": ["GHSA-2222-3333-4444"],
+    "summary": "Deterministic E2E fixture advisory for intel-fixture",
+    "database_specific": {"severity": "CRITICAL"},
+    "affected": [{
+        "package": {"ecosystem": "npm", "name": "intel-fixture"},
+        "ranges": [{"type": "SEMVER", "events": [{"introduced": "0"}, {"fixed": "1.0.1"}]}],
+    }],
+}
+
 OTEL_LOCK = threading.Lock()
 OTEL_STATE = {
     "batches": 0,
@@ -192,6 +205,14 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if self.path == "/v1/vulns/CVE-2026-12345":
+            body = json.dumps(OSV_API_VULN).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         entry = ROUTES.get(self.path)
         if not entry:
             self.send_error(404)
@@ -204,6 +225,29 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
+        if self.path == "/v1/querybatch":
+            length = int(self.headers.get("Content-Length", "0"))
+            payload = self.rfile.read(length) if length > 0 else b"{}"
+            try:
+                request = json.loads(payload)
+                queries = request.get("queries", [])
+                results = []
+                for query in queries:
+                    purl = (query.get("package") or {}).get("purl", "")
+                    if "intel-fixture@1.0.0" in purl:
+                        results.append({"vulns": [{"id": "CVE-2026-12345", "modified": "2026-12-05T18:30:00Z"}]})
+                    else:
+                        results.append({})
+                body = json.dumps({"results": results}).encode()
+                self.send_response(200)
+            except Exception:
+                body = b'{"error":"invalid querybatch request"}'
+                self.send_response(400)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if self.path != "/v1/traces":
             self.send_error(404)
             return

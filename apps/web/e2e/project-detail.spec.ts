@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const EMAIL = process.env.E2E_EMAIL ?? "refresh@local.test";
-const PASSWORD = process.env.E2E_PASSWORD ?? "refresh-local-password";
+const EMAIL = process.env.E2E_EMAIL ?? "admin@parcelot.local";
+const PASSWORD = process.env.E2E_PASSWORD ?? "parcelot-admin-password";
 
 async function login(page: Page) {
 	const res = await page.request.post("/api/v1/auth/login", {
@@ -26,11 +26,13 @@ async function assertHealthy(page: Page, label: string, errors: string[]) {
 	expect(errors, `${label} page errors`).toEqual([]);
 }
 
-async function firstProjectId(page: Page): Promise<string | undefined> {
+async function firstProjectId(page: Page): Promise<string> {
 	const res = await page.request.get("/api/v1/projects");
-	if (!res.ok()) return undefined;
+	if (!res.ok()) throw new Error(`projects request failed: ${res.status()}`);
 	const data = await res.json();
-	return data.projects?.[0]?.id as string | undefined;
+	const id = data.projects?.[0]?.id as string | undefined;
+	if (!id) throw new Error("no projects in the seeded database");
+	return id;
 }
 
 test.describe("project detail page", () => {
@@ -41,7 +43,6 @@ test.describe("project detail page", () => {
 			}) => {
 				await login(page);
 				const projectId = await firstProjectId(page);
-				test.skip(!projectId, "no projects in the seeded database");
 				await page.setViewportSize({ width, height: width > 800 ? 900 : 844 });
 				await page.addInitScript((t) => {
 					localStorage.setItem("parcelot-theme", t);
@@ -71,7 +72,6 @@ test.describe("project detail page", () => {
 	}) => {
 		await login(page);
 		const projectId = await firstProjectId(page);
-		test.skip(!projectId, "no projects in the seeded database");
 		const errors = await attachErrorWatch(page);
 		await page.goto(`/projects/${projectId}`, { waitUntil: "networkidle" });
 
@@ -87,7 +87,6 @@ test.describe("project detail page", () => {
 	test("packages tab shows normalized dependencies", async ({ page }) => {
 		await login(page);
 		const projectId = await firstProjectId(page);
-		test.skip(!projectId, "no projects in the seeded database");
 		const errors = await attachErrorWatch(page);
 		await page.goto(`/projects/${projectId}?tab=packages`, { waitUntil: "networkidle" });
 		await assertHealthy(page, "packages tab", errors);
@@ -103,7 +102,6 @@ test.describe("project detail page", () => {
 	test("scans tab shows scan history or the scan panel", async ({ page }) => {
 		await login(page);
 		const projectId = await firstProjectId(page);
-		test.skip(!projectId, "no projects in the seeded database");
 		const errors = await attachErrorWatch(page);
 		await page.goto(`/projects/${projectId}?tab=scans`, { waitUntil: "networkidle" });
 		await assertHealthy(page, "scans tab", errors);
@@ -113,7 +111,6 @@ test.describe("project detail page", () => {
 	test("settings tab shows inventory and synchronization", async ({ page }) => {
 		await login(page);
 		const projectId = await firstProjectId(page);
-		test.skip(!projectId, "no projects in the seeded database");
 		const errors = await attachErrorWatch(page);
 		await page.goto(`/projects/${projectId}?tab=settings`, { waitUntil: "networkidle" });
 		await assertHealthy(page, "settings tab", errors);

@@ -141,7 +141,7 @@ test.describe("autonomy, board, palette, dependencies, and triage", () => {
 		const res = await page.request.get("/api/v1/dependency-packages?sprawl_only=true&limit=1");
 		const body = await res.json();
 		const hasSprawled = (body.packages?.length ?? 0) > 0;
-		test.skip(!hasSprawled, "no sprawled packages in seeded database");
+		if (!hasSprawled) throw new Error("no sprawled packages in seeded database");
 		await page.getByRole("button", { name: /Filters/ }).click();
 		await page.getByTestId("deps-sprawl-toggle").click();
 		await page.keyboard.press("Escape");
@@ -159,8 +159,9 @@ test.describe("autonomy, board, palette, dependencies, and triage", () => {
 		const progress = page.getByTestId("triage-progress");
 		await expect(progress).toBeVisible();
 		const card = page.getByRole("group", { name: "Package to decide" });
-		const hasCard = await card.isVisible().catch(() => false);
-		test.skip(!hasCard, "no fixable packages in triage deck");
+		if (!(await card.isVisible().catch(() => false))) {
+			throw new Error("no fixable packages in triage deck");
+		}
 
 		const firstTitle = await card.locator("h2").innerText();
 		await page.keyboard.press("s");
