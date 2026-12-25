@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/dvorinka/parcelot/internal/updatecontract"
 )
 
@@ -456,7 +457,7 @@ func fetchPullRequestEvidence(cred BrokeredCredential, reportBytes []byte) (upda
 	}
 	req.Header.Set("Authorization", "Bearer "+cred.Token)
 	req.Header.Set("Accept", "application/vnd.github+json")
-	client := &http.Client{Timeout: 15 * time.Second}
+	client := egress.WrapClient(&http.Client{Timeout: 15 * time.Second})
 	res, err := client.Do(req)
 	if err != nil {
 		return updatecontract.PullRequestEvidence{}, fmt.Errorf("fetch pull request %d: %w", prNo, err)

@@ -1,7 +1,4 @@
 import "@fontsource-variable/instrument-sans/wght.css";
-import "@fontsource/ibm-plex-mono/latin-400.css";
-import "@fontsource/ibm-plex-mono/latin-500.css";
-import "@fontsource/ibm-plex-mono/latin-600.css";
 import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
@@ -9,52 +6,48 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "./index.css";
 import { AuthProvider } from "./lib/auth";
 import { initSentry } from "./lib/sentry";
+import {
+	loadAgentsPage,
+	loadCLIAuthPage,
+	loadDependenciesPage,
+	loadDocsPage,
+	loadIntegrationsPage,
+	loadIntelligencePage,
+	loadJobsPage,
+	loadLoginPage,
+	loadNotificationsPage,
+	loadOverviewPage,
+	loadProjectDetailPage,
+	loadProjectsPage,
+	loadSBOMPage,
+	loadScanDetailPage,
+	loadScansPage,
+	loadSettingsPage,
+	loadUpdatesPage,
+	loadVulnerabilitiesPage,
+} from "./lib/routes-loader";
 import { Layout } from "./components/layout";
 import { RouteErrorBoundary } from "./components/route-error";
 import { Loading } from "./components/ui";
 
-const LoginPage = lazy(() => import("./routes/login").then((m) => ({ default: m.LoginPage })));
-const CLIAuthPage = lazy(() =>
-	import("./routes/cli-auth").then((m) => ({ default: m.CLIAuthPage })),
-);
-const DocsPage = lazy(() => import("./routes/docs").then((m) => ({ default: m.DocsPage })));
-const OverviewPage = lazy(() =>
-	import("./routes/overview").then((m) => ({ default: m.OverviewPage })),
-);
-const ProjectsPage = lazy(() =>
-	import("./routes/projects").then((m) => ({ default: m.ProjectsPage })),
-);
-const ProjectDetailPage = lazy(() =>
-	import("./routes/project-detail").then((m) => ({ default: m.ProjectDetailPage })),
-);
-const ScansPage = lazy(() => import("./routes/scans").then((m) => ({ default: m.ScansPage })));
-const ScanDetailPage = lazy(() =>
-	import("./routes/scans").then((m) => ({ default: m.ScanDetailPage })),
-);
-const VulnerabilitiesPage = lazy(() =>
-	import("./routes/vulnerabilities").then((m) => ({ default: m.VulnerabilitiesPage })),
-);
-const JobsPage = lazy(() => import("./routes/jobs").then((m) => ({ default: m.JobsPage })));
-const IntelligencePage = lazy(() =>
-	import("./routes/intelligence").then((m) => ({ default: m.IntelligencePage })),
-);
-const NotificationsPage = lazy(() =>
-	import("./routes/notifications").then((m) => ({ default: m.NotificationsPage })),
-);
-const IntegrationsPage = lazy(() =>
-	import("./routes/integrations").then((m) => ({ default: m.IntegrationsPage })),
-);
-const DependenciesPage = lazy(() =>
-	import("./routes/dependencies").then((m) => ({ default: m.DependenciesPage })),
-);
-const SBOMPage = lazy(() => import("./routes/sbom").then((m) => ({ default: m.SBOMPage })));
-const SettingsPage = lazy(() =>
-	import("./routes/settings").then((m) => ({ default: m.SettingsPage })),
-);
-const UpdatesPage = lazy(() =>
-	import("./routes/updates").then((m) => ({ default: m.UpdatesPage })),
-);
-const AgentsPage = lazy(() => import("./routes/agents").then((m) => ({ default: m.AgentsPage })));
+const LoginPage = lazy(loadLoginPage);
+const CLIAuthPage = lazy(loadCLIAuthPage);
+const DocsPage = lazy(loadDocsPage);
+const OverviewPage = lazy(loadOverviewPage);
+const ProjectsPage = lazy(loadProjectsPage);
+const ProjectDetailPage = lazy(loadProjectDetailPage);
+const ScansPage = lazy(loadScansPage);
+const ScanDetailPage = lazy(loadScanDetailPage);
+const VulnerabilitiesPage = lazy(loadVulnerabilitiesPage);
+const JobsPage = lazy(loadJobsPage);
+const IntelligencePage = lazy(loadIntelligencePage);
+const NotificationsPage = lazy(loadNotificationsPage);
+const IntegrationsPage = lazy(loadIntegrationsPage);
+const DependenciesPage = lazy(loadDependenciesPage);
+const SBOMPage = lazy(loadSBOMPage);
+const SettingsPage = lazy(loadSettingsPage);
+const UpdatesPage = lazy(loadUpdatesPage);
+const AgentsPage = lazy(loadAgentsPage);
 const load = (el: React.ReactNode) => (
 	<Suspense
 		fallback={

@@ -21,6 +21,10 @@ import (
 	"github.com/dvorinka/parcelot/internal/store"
 )
 
+// intelFreshnessWindow is the age after which mirrored intelligence is
+// presented as stale rather than current.
+const intelFreshnessWindow = 24 * time.Hour
+
 func (s *Server) activeIntelligenceDefinitions() []intel.SourceDefinition {
 	overrides := map[string]string{
 		intel.KEVKey:              s.Cfg.IntelKEVURL,
@@ -83,6 +87,22 @@ func (s *Server) listIntelligenceSources(c *gin.Context) {
 	if err != nil {
 		s.internalError(c, err)
 		return
+	}
+	successes, err := s.Store.IntelligenceLastSuccesses(c.Request.Context(), user.OrgID)
+	if err != nil {
+		s.internalError(c, err)
+		return
+	}
+	staleAfter := intelFreshnessWindow
+	for i := range rows {
+		if at, ok := successes[rows[i].Key]; ok {
+			t := at.UTC()
+			rows[i].LastSucceededAt = &t
+		} else if rows[i].Status == "succeeded" && rows[i].LastFinishedAt != nil {
+			t := rows[i].LastFinishedAt.UTC()
+			rows[i].LastSucceededAt = &t
+		}
+		rows[i].Stale = rows[i].LastSucceededAt == nil || time.Since(*rows[i].LastSucceededAt) > staleAfter
 	}
 	c.JSON(http.StatusOK, gin.H{"sources": rows})
 }

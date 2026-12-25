@@ -12,210 +12,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// GitHubApp is org-owned (or instance-shared) encrypted GitHub App credentials.
-type GitHubApp struct {
-	ID                     uuid.UUID `json:"id"`
-	OrgID                  uuid.UUID `json:"org_id"`
-	AppID                  int64     `json:"app_id"`
-	Slug                   string    `json:"slug"`
-	Name                   string    `json:"name"`
-	PEMCiphertext          []byte    `json:"-"`
-	PEMNonce               []byte    `json:"-"`
-	SecretCiphertext       []byte    `json:"-"`
-	SecretNonce            []byte    `json:"-"`
-	ClientID               string    `json:"client_id"`
-	ClientSecretCiphertext []byte    `json:"-"`
-	ClientSecretNonce      []byte    `json:"-"`
-	IsShared               bool      `json:"is_shared"`
-	Public                 bool      `json:"public"`
-	HTMLURL                string    `json:"html_url"`
-	CreatedBy              uuid.UUID `json:"created_by"`
-	CreatedAt              time.Time `json:"created_at"`
-}
-
-const ghAppCols = `id, org_id, app_id, slug, name, pem_ciphertext, pem_nonce,
-	secret_ciphertext, secret_nonce, client_id, client_secret_ciphertext, client_secret_nonce,
-	is_shared, public, html_url, created_by, created_at`
-
-func scanGitHubApp(row interface{ Scan(...any) error }) (GitHubApp, error) {
-	var a GitHubApp
-	var createdBy *uuid.UUID
-	err := row.Scan(&a.ID, &a.OrgID, &a.AppID, &a.Slug, &a.Name,
-		&a.PEMCiphertext, &a.PEMNonce, &a.SecretCiphertext, &a.SecretNonce,
-		&a.ClientID, &a.ClientSecretCiphertext, &a.ClientSecretNonce,
-		&a.IsShared, &a.Public,
-		&a.HTMLURL, &createdBy, &a.CreatedAt)
-	if createdBy != nil {
-		a.CreatedBy = *createdBy
-	}
-	return a, err
-}
-
-func nonNilBytes(b []byte) []byte {
-	if b == nil {
-		return []byte{}
-	}
-	return b
-}
-
-// PutGitHubApp inserts or refreshes a registered or manifest-created app.
-func (s *Store) PutGitHubApp(ctx context.Context, a GitHubApp) (GitHubApp, error) {
-	return scanGitHubApp(s.pool.QueryRow(ctx, `
-		INSERT INTO github_apps (org_id, app_id, slug, name, pem_ciphertext, pem_nonce,
-			secret_ciphertext, secret_nonce, client_id, client_secret_ciphertext, client_secret_nonce,
-			is_shared, public, html_url, created_by)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,COALESCE($10,''::bytea),COALESCE($11,''::bytea),$12,$13,$14,$15)
-		ON CONFLICT (org_id, app_id) DO UPDATE SET
-			slug = EXCLUDED.slug, name = EXCLUDED.name,
-			pem_ciphertext = EXCLUDED.pem_ciphertext, pem_nonce = EXCLUDED.pem_nonce,
-			secret_ciphertext = EXCLUDED.secret_ciphertext, secret_nonce = EXCLUDED.secret_nonce,
-			client_id = CASE WHEN EXCLUDED.client_id <> '' THEN EXCLUDED.client_id ELSE github_apps.client_id END,
-			client_secret_ciphertext = CASE WHEN octet_length(EXCLUDED.client_secret_ciphertext) > 0 THEN EXCLUDED.client_secret_ciphertext ELSE github_apps.client_secret_ciphertext END,
-			client_secret_nonce = CASE WHEN octet_length(EXCLUDED.client_secret_ciphertext) > 0 THEN EXCLUDED.client_secret_nonce ELSE github_apps.client_secret_nonce END,
-			is_shared = EXCLUDED.is_shared,
-			public = EXCLUDED.public,
-			html_url = EXCLUDED.html_url
-		RETURNING `+ghAppCols,
-		a.OrgID, a.AppID, a.Slug, a.Name, nonNilBytes(a.PEMCiphertext), nonNilBytes(a.PEMNonce),
-		nonNilBytes(a.SecretCiphertext), nonNilBytes(a.SecretNonce), a.ClientID,
-		nonNilBytes(a.ClientSecretCiphertext), nonNilBytes(a.ClientSecretNonce),
-		a.IsShared, a.Public, a.HTMLURL, a.CreatedBy))
-}
-
-// GitHubApps lists apps owned by an org.
-func (s *Store) GitHubApps(ctx context.Context, orgID uuid.UUID) ([]GitHubApp, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+ghAppCols+` FROM github_apps WHERE org_id = $1 ORDER BY created_at`, orgID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []GitHubApp{}
-	for rows.Next() {
-		a, err := scanGitHubApp(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, a)
-	}
-	return out, rows.Err()
-}
-
-// AllGitHubApps is used only for webhook-secret resolution.
-func (s *Store) AllGitHubApps(ctx context.Context) ([]GitHubApp, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+ghAppCols+` FROM github_apps ORDER BY created_at`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []GitHubApp{}
-	for rows.Next() {
-		a, err := scanGitHubApp(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, a)
-	}
-	return out, rows.Err()
-}
-
-// GitHubAppByID loads one org-owned app.
-func (s *Store) GitHubAppByID(ctx context.Context, orgID, id uuid.UUID) (GitHubApp, error) {
-	a, err := scanGitHubApp(s.pool.QueryRow(ctx, `SELECT `+ghAppCols+` FROM github_apps WHERE org_id = $1 AND id = $2`, orgID, id))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return GitHubApp{}, ErrNotFound
-	}
-	return a, err
-}
-
-// AvailableGitHubApps lists apps owned by orgID as well as shared instance apps.
-func (s *Store) AvailableGitHubApps(ctx context.Context, orgID uuid.UUID) ([]GitHubApp, error) {
-	rows, err := s.pool.Query(ctx, `
-		SELECT `+ghAppCols+`
-		FROM github_apps
-		WHERE org_id = $1 OR is_shared = true
-		ORDER BY (org_id = $1) DESC, is_shared DESC, created_at`, orgID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []GitHubApp{}
-	for rows.Next() {
-		a, err := scanGitHubApp(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, a)
-	}
-	return out, rows.Err()
-}
-
-// GitHubAppForOrgAccess loads a GitHub App owned by orgID or shared across the instance.
-func (s *Store) GitHubAppForOrgAccess(ctx context.Context, orgID, id uuid.UUID) (GitHubApp, error) {
-	a, err := scanGitHubApp(s.pool.QueryRow(ctx, `
-		SELECT `+ghAppCols+` FROM github_apps
-		WHERE id = $2 AND (org_id = $1 OR is_shared = true)`, orgID, id))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return GitHubApp{}, ErrNotFound
-	}
-	return a, err
-}
-
-// UpdateGitHubAppSettings updates OAuth credentials and sharing visibility for an org-owned app.
-func (s *Store) UpdateGitHubAppSettings(ctx context.Context, orgID, id uuid.UUID, clientID string, clientSecretCT, clientSecretNonce []byte, isShared, public bool) (GitHubApp, error) {
-	a, err := scanGitHubApp(s.pool.QueryRow(ctx, `
-		UPDATE github_apps
-		SET client_id = $3,
-			client_secret_ciphertext = COALESCE($4,''::bytea),
-			client_secret_nonce = COALESCE($5,''::bytea),
-			is_shared = $6,
-			public = $7
-		WHERE org_id = $1 AND id = $2
-		RETURNING `+ghAppCols,
-		orgID, id, clientID, nonNilBytes(clientSecretCT), nonNilBytes(clientSecretNonce), isShared, public))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return GitHubApp{}, ErrNotFound
-	}
-	return a, err
-}
-
-// DeleteGitHubApp deletes an org-owned GitHub App registration.
-func (s *Store) DeleteGitHubApp(ctx context.Context, orgID, id uuid.UUID) error {
-	tag, err := s.pool.Exec(ctx, `DELETE FROM github_apps WHERE org_id = $1 AND id = $2`, orgID, id)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return ErrNotFound
-	}
-	return nil
-}
-
-// ConnectionByAppInstallation resolves an active connection for one (github_app_id, installation_id).
-func (s *Store) ConnectionByAppInstallation(ctx context.Context, githubAppID uuid.UUID, installationID int64) (Connection, error) {
-	c, err := scanConnection(s.pool.QueryRow(ctx, `
-		SELECT `+connectionCols+` FROM connections
-		WHERE provider = 'github' AND github_app_id = $1 AND installation_id = $2 AND status <> 'disconnected'
-		ORDER BY updated_at DESC LIMIT 1`, githubAppID, installationID))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Connection{}, ErrNotFound
-	}
-	return c, err
-}
-
-// UpdateGitHubAppMetadata refreshes mutable display/slug metadata for one org-scoped app.
-func (s *Store) UpdateGitHubAppMetadata(ctx context.Context, orgID, id uuid.UUID, slug, name, htmlURL string) (GitHubApp, error) {
-	a, err := scanGitHubApp(s.pool.QueryRow(ctx, `
-		UPDATE github_apps
-		SET slug = $3, name = $4, html_url = $5
-		WHERE org_id = $1 AND id = $2
-		RETURNING `+ghAppCols,
-		orgID, id, slug, name, htmlURL))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return GitHubApp{}, ErrNotFound
-	}
-	return a, err
-}
-
 // Connection is a provider installation or account connection.
 type Connection struct {
 	ID                  uuid.UUID       `json:"id"`
@@ -241,7 +37,7 @@ type Connection struct {
 	WebhookSecretNonce  []byte          `json:"-"`
 }
 
-const connectionCols = `id, org_id, provider, status, github_app_id, installation_id,
+const connectionColumns = `id, org_id, provider, status, github_app_id, installation_id,
 	account_login, account_type, repository_selection, capabilities, error,
 	last_sync_at, created_at, updated_at, base_url, external_namespace,
 	token_ciphertext, token_nonce, webhook_secret_ciphertext, webhook_secret_nonce`
@@ -257,56 +53,66 @@ func scanConnection(row interface{ Scan(...any) error }) (Connection, error) {
 	return c, err
 }
 
-// UpsertConnection creates or updates a connection by optional installation id.
+// UpsertConnection inserts or updates a provider connection keyed by its
+// installation id.
 func (s *Store) UpsertConnection(ctx context.Context, c Connection) (Connection, error) {
 	return scanConnection(s.pool.QueryRow(ctx, `
 		INSERT INTO connections (org_id, provider, status, github_app_id, installation_id,
 			account_login, account_type, repository_selection, capabilities, error)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
 		ON CONFLICT (org_id, provider, installation_id) DO UPDATE SET
-			status = EXCLUDED.status, github_app_id = EXCLUDED.github_app_id,
-			account_login = EXCLUDED.account_login, account_type = EXCLUDED.account_type,
+			status = EXCLUDED.status,
+			github_app_id = EXCLUDED.github_app_id,
+			account_login = EXCLUDED.account_login,
+			account_type = EXCLUDED.account_type,
 			repository_selection = EXCLUDED.repository_selection,
 			capabilities = EXCLUDED.capabilities, error = EXCLUDED.error, updated_at = now()
-		RETURNING `+connectionCols,
+		RETURNING `+connectionColumns,
 		c.OrgID, c.Provider, c.Status, c.GitHubAppID, c.InstallationID,
 		c.AccountLogin, c.AccountType, c.RepositorySelection, string(c.Capabilities), c.Error))
 }
 
-// Connections lists an org's provider connections.
+// Connections lists every provider connection belonging to an org.
 func (s *Store) Connections(ctx context.Context, orgID uuid.UUID) ([]Connection, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+connectionCols+` FROM connections WHERE org_id = $1 ORDER BY created_at`, orgID)
+	rows, err := s.pool.Query(ctx, `SELECT `+connectionColumns+` FROM connections WHERE org_id = $1 ORDER BY created_at`, orgID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := []Connection{}
+	connections := []Connection{}
 	for rows.Next() {
-		c, err := scanConnection(rows)
+		connection, err := scanConnection(rows)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, c)
+		connections = append(connections, connection)
 	}
-	return out, rows.Err()
+	return connections, rows.Err()
 }
 
-// ConnectionByID loads one org-scoped connection.
+// ConnectionByID loads one org-scoped provider connection.
 func (s *Store) ConnectionByID(ctx context.Context, orgID, id uuid.UUID) (Connection, error) {
-	c, err := scanConnection(s.pool.QueryRow(ctx, `SELECT `+connectionCols+` FROM connections WHERE org_id = $1 AND id = $2`, orgID, id))
+	c, err := scanConnection(s.pool.QueryRow(ctx, `SELECT `+connectionColumns+` FROM connections WHERE org_id = $1 AND id = $2`, orgID, id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Connection{}, ErrNotFound
 	}
 	return c, err
 }
 
-// SetConnectionState updates status, error and last sync time.
+// SetConnectionState updates status and error text, optionally refreshing
+// last_sync_at for a completed synchronization attempt.
 func (s *Store) SetConnectionState(ctx context.Context, id uuid.UUID, status, errText string, synced bool) error {
 	if synced {
-		_, err := s.pool.Exec(ctx, `UPDATE connections SET status=$2, error=$3, last_sync_at=now(), updated_at=now() WHERE id=$1`, id, status, errText)
+		_, err := s.pool.Exec(ctx, `
+			UPDATE connections
+			SET status=$2, error=$3, last_sync_at=now(), updated_at=now()
+			WHERE id=$1`, id, status, errText)
 		return err
 	}
-	_, err := s.pool.Exec(ctx, `UPDATE connections SET status=$2, error=$3, updated_at=now() WHERE id=$1`, id, status, errText)
+	_, err := s.pool.Exec(ctx, `
+		UPDATE connections
+		SET status=$2, error=$3, updated_at=now()
+		WHERE id=$1`, id, status, errText)
 	return err
 }
 
@@ -343,15 +149,15 @@ func scanProject(row interface{ Scan(...any) error }) (Project, error) {
 	return p, err
 }
 
-// InstanceKeyForConnection derives the forge-instance identity for a project
-// from its connection base URL host, falling back to the public forge host.
+// InstanceKeyForConnection derives the forge-instance identity from the
+// connection base URL host, falling back to the provider's public host.
 func InstanceKeyForConnection(provider, baseURL string) string {
-	host := baseURL
-	if i := indexOf(host, "://"); i >= 0 {
-		host = host[i+3:]
+	host := strings.TrimSpace(baseURL)
+	if schemeAt := strings.Index(host, "://"); schemeAt >= 0 {
+		host = host[schemeAt+3:]
 	}
-	if i := indexOf(host, "/"); i >= 0 {
-		host = host[:i]
+	if slashAt := strings.Index(host, "/"); slashAt >= 0 {
+		host = host[:slashAt]
 	}
 	host = strings.ToLower(strings.TrimSpace(host))
 	if host != "" {
@@ -367,24 +173,41 @@ func InstanceKeyForConnection(provider, baseURL string) string {
 	}
 }
 
-func indexOf(s, sub string) int {
-	for i := 0; i+len(sub) <= len(s); i++ {
-		if s[i:i+len(sub)] == sub {
-			return i
-		}
+const projectRefreshSQL = `
+	UPDATE projects SET
+		connection_id=$3, name=$4, provider=$5, instance_key=$6,
+		external_repo_id=CASE WHEN $7 <> '' THEN $7 ELSE external_repo_id END,
+		repo_full_name=$8, repo_url=$9, default_branch=$10, private=$11,
+		archived=$12, status='active', last_seen_at=now(), updated_at=now()
+	WHERE id=$1 AND org_id=$2
+	RETURNING ` + projectCols
+
+func (s *Store) refreshProject(ctx context.Context, orgID uuid.UUID, projectID uuid.UUID, p Project) (Project, error) {
+	return scanProject(s.pool.QueryRow(ctx, projectRefreshSQL,
+		projectID, orgID, p.ConnectionID, p.Name, p.Provider, p.InstanceKey,
+		p.ExternalRepoID, p.RepoFullName, p.RepoURL, p.DefaultBranch, p.Private, p.Archived))
+}
+
+func (s *Store) lookupProject(ctx context.Context, query string, args ...any) (Project, bool, error) {
+	found, err := scanProject(s.pool.QueryRow(ctx, query, args...))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Project{}, false, nil
 	}
-	return -1
+	if err != nil {
+		return Project{}, false, err
+	}
+	return found, true, nil
 }
 
 // UpsertProject inserts or refreshes repository metadata. Identity resolution
 // prefers the stable external repository id (so renames preserve the project),
 // then the instance-scoped full name, then a unique legacy name match.
 func (s *Store) UpsertProject(ctx context.Context, p Project) (Project, error) {
-	instanceSpecified := p.InstanceKey != ""
+	pinnedInstance := p.InstanceKey != ""
 	if p.InstanceKey == "" && p.ConnectionID != nil {
-		instanceSpecified = true
-		if conn, err := s.ConnectionByID(ctx, p.OrgID, *p.ConnectionID); err == nil {
-			p.InstanceKey = InstanceKeyForConnection(p.Provider, conn.BaseURL)
+		pinnedInstance = true
+		if connection, err := s.ConnectionByID(ctx, p.OrgID, *p.ConnectionID); err == nil {
+			p.InstanceKey = InstanceKeyForConnection(p.Provider, connection.BaseURL)
 		}
 	}
 	if p.InstanceKey == "" {
@@ -394,75 +217,56 @@ func (s *Store) UpsertProject(ctx context.Context, p Project) (Project, error) {
 		p.Status = "active"
 	}
 
-	updateByID := `
-		UPDATE projects SET connection_id=$3, name=$4, provider=$5, instance_key=$6,
-			external_repo_id=CASE WHEN $7 <> '' THEN $7 ELSE external_repo_id END,
-			repo_full_name=$8, repo_url=$9, default_branch=$10, private=$11,
-			archived=$12, status='active', last_seen_at=now(), updated_at=now()
-		WHERE id=$1 AND org_id=$2
-		RETURNING ` + projectCols
-
-	lookup := func(query string, args ...any) (Project, bool, error) {
-		found, err := scanProject(s.pool.QueryRow(ctx, query, args...))
-		if errors.Is(err, pgx.ErrNoRows) {
-			return Project{}, false, nil
-		}
-		if err != nil {
-			return Project{}, false, err
-		}
-		return found, true, nil
-	}
-
 	if p.ExternalRepoID != "" {
-		found, ok, err := lookup(`SELECT `+projectCols+` FROM projects WHERE org_id=$1 AND provider=$2 AND instance_key=$3 AND external_repo_id=$4`,
+		found, ok, err := s.lookupProject(ctx,
+			`SELECT `+projectCols+` FROM projects WHERE org_id=$1 AND provider=$2 AND instance_key=$3 AND external_repo_id=$4`,
 			p.OrgID, p.Provider, p.InstanceKey, p.ExternalRepoID)
 		if err != nil {
 			return Project{}, err
 		}
 		if ok {
-			return scanProject(s.pool.QueryRow(ctx, updateByID,
-				found.ID, p.OrgID, p.ConnectionID, p.Name, p.Provider, p.InstanceKey,
-				p.ExternalRepoID, p.RepoFullName, p.RepoURL, p.DefaultBranch, p.Private, p.Archived))
+			return s.refreshProject(ctx, p.OrgID, found.ID, p)
 		}
 	}
 
-	found, ok, err := lookup(`SELECT `+projectCols+` FROM projects WHERE org_id=$1 AND provider=$2 AND instance_key=$3 AND repo_full_name=$4`,
+	found, ok, err := s.lookupProject(ctx,
+		`SELECT `+projectCols+` FROM projects WHERE org_id=$1 AND provider=$2 AND instance_key=$3 AND repo_full_name=$4`,
 		p.OrgID, p.Provider, p.InstanceKey, p.RepoFullName)
 	if err != nil {
 		return Project{}, err
 	}
-	if !ok && !instanceSpecified {
-		// Legacy adoption: a single same-name project from any instance key is
-		// the same repository when the caller did not pin an instance.
-		rows, qerr := s.pool.Query(ctx, `SELECT `+projectCols+` FROM projects WHERE org_id=$1 AND provider=$2 AND repo_full_name=$3`,
+	if !ok && !pinnedInstance {
+		// Legacy adoption: without a pinned instance, a single same-named
+		// repository from any instance key is treated as the same project.
+		rows, queryErr := s.pool.Query(ctx,
+			`SELECT `+projectCols+` FROM projects WHERE org_id=$1 AND provider=$2 AND repo_full_name=$3`,
 			p.OrgID, p.Provider, p.RepoFullName)
-		if qerr != nil {
-			return Project{}, qerr
+		if queryErr != nil {
+			return Project{}, queryErr
 		}
 		var matches []Project
 		for rows.Next() {
-			m, serr := scanProject(rows)
-			if serr != nil {
+			match, scanErr := scanProject(rows)
+			if scanErr != nil {
 				rows.Close()
-				return Project{}, serr
+				return Project{}, scanErr
 			}
-			matches = append(matches, m)
+			matches = append(matches, match)
 		}
 		if err := rows.Err(); err != nil {
 			rows.Close()
 			return Project{}, err
 		}
 		rows.Close()
-		if len(matches) == 1 {
+		switch {
+		case len(matches) == 1:
 			found, ok = matches[0], true
-		} else if len(matches) > 1 && p.ExternalRepoID != "" {
+		case len(matches) > 1 && p.ExternalRepoID != "":
 			return Project{}, fmt.Errorf("%w: multiple projects named %s", ErrAmbiguous, p.RepoFullName)
 		}
 	}
 	if ok {
-		return scanProject(s.pool.QueryRow(ctx, updateByID,
-			found.ID, p.OrgID, p.ConnectionID, p.Name, p.Provider, p.InstanceKey,
-			p.ExternalRepoID, p.RepoFullName, p.RepoURL, p.DefaultBranch, p.Private, p.Archived))
+		return s.refreshProject(ctx, p.OrgID, found.ID, p)
 	}
 
 	inserted, err := scanProject(s.pool.QueryRow(ctx, `
@@ -475,50 +279,55 @@ func (s *Store) UpsertProject(ctx context.Context, p Project) (Project, error) {
 	if err == nil {
 		return inserted, nil
 	}
-	if isUniqueViolation(err) {
-		// A concurrent insert won the race; refresh that row by instance+name.
-		found, ok, lerr := lookup(`SELECT `+projectCols+` FROM projects WHERE org_id=$1 AND provider=$2 AND instance_key=$3 AND repo_full_name=$4`,
-			p.OrgID, p.Provider, p.InstanceKey, p.RepoFullName)
-		if lerr == nil && ok {
-			return scanProject(s.pool.QueryRow(ctx, updateByID,
-				found.ID, p.OrgID, p.ConnectionID, p.Name, p.Provider, p.InstanceKey,
-				p.ExternalRepoID, p.RepoFullName, p.RepoURL, p.DefaultBranch, p.Private, p.Archived))
-		}
+	if !isUniqueViolation(err) {
+		return Project{}, err
+	}
+	// A concurrent insert won the race; refresh the winning row.
+	found, ok, lookupErr := s.lookupProject(ctx,
+		`SELECT `+projectCols+` FROM projects WHERE org_id=$1 AND provider=$2 AND instance_key=$3 AND repo_full_name=$4`,
+		p.OrgID, p.Provider, p.InstanceKey, p.RepoFullName)
+	if lookupErr == nil && ok {
+		return s.refreshProject(ctx, p.OrgID, found.ID, p)
 	}
 	return Project{}, err
 }
 
-// Projects lists an org's active projects.
+// Projects lists an org's active projects ordered by repository name.
 func (s *Store) Projects(ctx context.Context, orgID uuid.UUID) ([]Project, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+projectCols+` FROM projects WHERE org_id = $1 AND status = 'active' ORDER BY repo_full_name`, orgID)
+	rows, err := s.pool.Query(ctx, `
+		SELECT `+projectCols+`
+		FROM projects
+		WHERE org_id = $1 AND status = 'active'
+		ORDER BY repo_full_name`, orgID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := []Project{}
+	projects := []Project{}
 	for rows.Next() {
-		p, err := scanProject(rows)
+		project, err := scanProject(rows)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, p)
+		projects = append(projects, project)
 	}
-	return out, rows.Err()
+	return projects, rows.Err()
 }
 
-// Counts returns dashboard counts for one org.
+// Counts returns dashboard counts for one org in a single round-trip. A failed
+// job is hidden once a later matching succeeded job superseded it.
 func (s *Store) Counts(ctx context.Context, orgID uuid.UUID) (map[string]int, error) {
-	out := map[string]int{}
-	queries := map[string]string{
-		"projects":          `SELECT count(*) FROM projects WHERE org_id=$1 AND status='active'`,
-		"connections":       `SELECT count(*) FROM connections WHERE org_id=$1 AND status != 'disconnected'`,
-		"connections_error": `SELECT count(*) FROM connections WHERE org_id=$1 AND status = 'error'`,
-		"jobs_queued":       `SELECT count(*) FROM jobs WHERE org_id=$1 AND status='queued'`,
-		"jobs_running":      `SELECT count(*) FROM jobs WHERE org_id=$1 AND status='running'`,
-		"jobs_failed": `
-			SELECT count(*)
-			FROM jobs f
-			WHERE f.org_id=$1
+	var projects, connections, connectionsError, jobsQueued, jobsRunning, jobsFailed, jobsFailedTotal, webhookFailed24h int
+	err := s.pool.QueryRow(ctx, `
+		SELECT
+			(SELECT count(*)::int FROM projects WHERE org_id=$1 AND status='active'),
+			(SELECT count(*)::int FROM connections WHERE org_id=$1 AND status != 'disconnected'),
+			(SELECT count(*)::int FROM connections WHERE org_id=$1 AND status = 'error'),
+			(SELECT count(*)::int FROM jobs WHERE org_id=$1 AND status='queued'),
+			(SELECT count(*)::int FROM jobs WHERE org_id=$1 AND status='running'),
+			(SELECT count(*)::int
+			 FROM jobs f
+			 WHERE f.org_id=$1
 				AND f.status='failed'
 				AND COALESCE(f.completed_at, f.created_at) > now() - interval '24 hours'
 				AND NOT EXISTS (
@@ -548,25 +357,31 @@ func (s *Store) Counts(ctx context.Context, orgID uuid.UUID) (map[string]int, er
 									AND se.path = fe.path
 							)
 						)
-				)`,
-		"jobs_failed_total":  `SELECT count(*) FROM jobs WHERE org_id=$1 AND status='failed'`,
-		"webhook_failed_24h": `SELECT count(*) FROM webhook_deliveries WHERE org_id=$1 AND status='failed' AND received_at > now() - interval '24 hours'`,
+				)),
+			(SELECT count(*)::int FROM jobs WHERE org_id=$1 AND status='failed'),
+			(SELECT count(*)::int FROM webhook_deliveries WHERE org_id=$1 AND status='failed' AND received_at > now() - interval '24 hours')`,
+		orgID,
+	).Scan(&projects, &connections, &connectionsError, &jobsQueued, &jobsRunning, &jobsFailed, &jobsFailedTotal, &webhookFailed24h)
+	if err != nil {
+		return nil, fmt.Errorf("counts: %w", err)
 	}
-	for key, q := range queries {
-		var n int
-		if err := s.pool.QueryRow(ctx, q, orgID).Scan(&n); err != nil {
-			return nil, fmt.Errorf("count %s: %w", key, err)
-		}
-		out[key] = n
-	}
-	return out, nil
+	return map[string]int{
+		"projects":           projects,
+		"connections":        connections,
+		"connections_error":  connectionsError,
+		"jobs_queued":        jobsQueued,
+		"jobs_running":       jobsRunning,
+		"jobs_failed":        jobsFailed,
+		"jobs_failed_total":  jobsFailedTotal,
+		"webhook_failed_24h": webhookFailed24h,
+	}, nil
 }
 
 // PutPendingGitHubConnection records a converted app before installation. The
 // github_app_id makes the operation idempotent while installation_id is unknown.
 func (s *Store) PutPendingGitHubConnection(ctx context.Context, orgID, appID uuid.UUID) (Connection, error) {
 	var existing Connection
-	row := s.pool.QueryRow(ctx, `SELECT `+connectionCols+` FROM connections WHERE org_id=$1 AND github_app_id=$2 AND installation_id IS NULL ORDER BY created_at LIMIT 1`, orgID, appID)
+	row := s.pool.QueryRow(ctx, `SELECT `+connectionColumns+` FROM connections WHERE org_id=$1 AND github_app_id=$2 AND installation_id IS NULL ORDER BY created_at LIMIT 1`, orgID, appID)
 	existing, err := scanConnection(row)
 	if err == nil {
 		return existing, nil
@@ -576,7 +391,7 @@ func (s *Store) PutPendingGitHubConnection(ctx context.Context, orgID, appID uui
 	}
 	return scanConnection(s.pool.QueryRow(ctx, `
 		INSERT INTO connections (org_id, provider, status, github_app_id, capabilities)
-		VALUES ($1,'github','setup_pending',$2,'{}'::jsonb) RETURNING `+connectionCols, orgID, appID))
+		VALUES ($1,'github','setup_pending',$2,'{}'::jsonb) RETURNING `+connectionColumns, orgID, appID))
 }
 
 // UpsertInstallationConnection records a GitHub installation idempotently. A
@@ -617,7 +432,7 @@ func (s *Store) UpsertInstallationConnection(ctx context.Context, orgID, appID u
 		conn, err := scanConnection(tx.QueryRow(ctx, `
 			UPDATE connections SET status='installed', installation_id=$2, account_login=$3,
 				account_type=$4, repository_selection=$5, capabilities=$6::jsonb, error='', updated_at=now()
-			WHERE id=$1 RETURNING `+connectionCols,
+			WHERE id=$1 RETURNING `+connectionColumns,
 			pendingID, installationID, login, accountType, selection, string(capabilities)))
 		if err != nil {
 			if isUniqueViolation(err) {
@@ -641,7 +456,7 @@ func (s *Store) UpsertInstallationConnection(ctx context.Context, orgID, appID u
 			github_app_id=EXCLUDED.github_app_id, account_login=EXCLUDED.account_login,
 			account_type=EXCLUDED.account_type, repository_selection=EXCLUDED.repository_selection,
 			capabilities=EXCLUDED.capabilities, status='installed', error='', updated_at=now()
-		RETURNING `+connectionCols,
+		RETURNING `+connectionColumns,
 		orgID, appID, installationID, login, accountType, selection, string(capabilities)))
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -655,11 +470,15 @@ func (s *Store) UpsertInstallationConnection(ctx context.Context, orgID, appID u
 	return conn, nil
 }
 
-// MarkMissingProjects marks active projects absent from latest sync as removed.
+// MarkMissingProjects marks active projects absent from the latest connection
+// sync as removed. Callers must skip this for transient empty listings.
 func (s *Store) MarkMissingProjects(ctx context.Context, orgID, connectionID uuid.UUID, seen []string) error {
 	_, err := s.pool.Exec(ctx, `
 		UPDATE projects SET status='removed', updated_at=now()
-		WHERE org_id=$1 AND connection_id=$2 AND status='active' AND NOT (repo_full_name = ANY($3))`,
+		WHERE org_id=$1
+			AND connection_id=$2
+			AND status='active'
+			AND NOT (repo_full_name = ANY($3))`,
 		orgID, connectionID, seen)
 	return err
 }
@@ -671,12 +490,16 @@ func (s *Store) MarkProjectsRemovedByName(ctx context.Context, orgID, connection
 	}
 	_, err := s.pool.Exec(ctx, `
 		UPDATE projects SET status='removed', updated_at=now()
-		WHERE org_id=$1 AND connection_id=$2 AND status='active' AND repo_full_name = ANY($3)`,
+		WHERE org_id=$1
+			AND connection_id=$2
+			AND status='active'
+			AND repo_full_name = ANY($3)`,
 		orgID, connectionID, names)
 	return err
 }
 
-// DisconnectConnection marks a connection disconnected and wipes any stored provider secrets.
+// DisconnectConnection marks a connection disconnected and erases every stored
+// provider token and webhook secret.
 func (s *Store) DisconnectConnection(ctx context.Context, orgID, id uuid.UUID) error {
 	tag, err := s.pool.Exec(ctx, `
 		UPDATE connections
@@ -696,7 +519,8 @@ func (s *Store) DisconnectConnection(ctx context.Context, orgID, id uuid.UUID) e
 	return nil
 }
 
-// UpsertProviderConnection stores or refreshes a verified GitLab, Gitea, or Forgejo connection.
+// UpsertProviderConnection stores or refreshes a verified non-GitHub provider
+// connection for the same org, provider, base URL, account and namespace.
 func (s *Store) UpsertProviderConnection(ctx context.Context, c Connection) (Connection, error) {
 	if len(c.Capabilities) == 0 {
 		c.Capabilities = json.RawMessage(`{}`)
@@ -721,7 +545,7 @@ func (s *Store) UpsertProviderConnection(ctx context.Context, c Connection) (Con
 			webhook_secret_nonce = EXCLUDED.webhook_secret_nonce,
 			error = '',
 			updated_at = now()
-		RETURNING `+connectionCols,
+		RETURNING `+connectionColumns,
 		c.OrgID, c.Provider, c.Status, c.AccountLogin, c.AccountType,
 		c.RepositorySelection, string(c.Capabilities), c.BaseURL, c.ExternalNamespace,
 		c.TokenCiphertext, c.TokenNonce, c.WebhookSecretCT, c.WebhookSecretNonce))
@@ -731,7 +555,7 @@ func (s *Store) UpsertProviderConnection(ctx context.Context, c Connection) (Con
 // Used solely for webhook authentication across tenants.
 func (s *Store) AllProviderConnections(ctx context.Context, provider string) ([]Connection, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT `+connectionCols+`
+		SELECT `+connectionColumns+`
 		FROM connections
 		WHERE provider=$1 AND status <> 'disconnected' AND octet_length(webhook_secret_ciphertext) > 0
 		ORDER BY created_at`, provider)
@@ -750,22 +574,26 @@ func (s *Store) AllProviderConnections(ctx context.Context, provider string) ([]
 	return out, rows.Err()
 }
 
-// ProjectByRepo loads one org-scoped project by provider repository identity.
-// When several forge instances carry the same path, the public-instance row
-// wins; otherwise the lookup is ambiguous rather than silently arbitrary.
+// ProjectByRepo loads one org-scoped project by provider repository path. When
+// several forge instances carry the same path, the public instance wins;
+// otherwise the lookup reports ambiguity instead of picking arbitrarily.
 func (s *Store) ProjectByRepo(ctx context.Context, orgID uuid.UUID, provider, repoFullName string) (Project, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+projectCols+` FROM projects WHERE org_id=$1 AND provider=$2 AND repo_full_name=$3 ORDER BY created_at`, orgID, provider, repoFullName)
+	rows, err := s.pool.Query(ctx, `
+		SELECT `+projectCols+`
+		FROM projects
+		WHERE org_id=$1 AND provider=$2 AND repo_full_name=$3
+		ORDER BY created_at`, orgID, provider, repoFullName)
 	if err != nil {
 		return Project{}, err
 	}
 	defer rows.Close()
 	var matches []Project
 	for rows.Next() {
-		p, err := scanProject(rows)
+		project, err := scanProject(rows)
 		if err != nil {
 			return Project{}, err
 		}
-		matches = append(matches, p)
+		matches = append(matches, project)
 	}
 	if err := rows.Err(); err != nil {
 		return Project{}, err
@@ -776,10 +604,10 @@ func (s *Store) ProjectByRepo(ctx context.Context, orgID uuid.UUID, provider, re
 	if len(matches) == 1 {
 		return matches[0], nil
 	}
-	def := InstanceKeyForConnection(provider, "")
-	for _, m := range matches {
-		if m.InstanceKey == def {
-			return m, nil
+	publicInstance := InstanceKeyForConnection(provider, "")
+	for _, match := range matches {
+		if match.InstanceKey == publicInstance {
+			return match, nil
 		}
 	}
 	return Project{}, fmt.Errorf("%w: multiple projects named %s for provider %s", ErrAmbiguous, repoFullName, provider)
@@ -787,29 +615,38 @@ func (s *Store) ProjectByRepo(ctx context.Context, orgID uuid.UUID, provider, re
 
 // ProjectByRepoInstance loads one project scoped to a forge instance.
 func (s *Store) ProjectByRepoInstance(ctx context.Context, orgID uuid.UUID, provider, instanceKey, repoFullName string) (Project, error) {
-	p, err := scanProject(s.pool.QueryRow(ctx, `SELECT `+projectCols+` FROM projects WHERE org_id=$1 AND provider=$2 AND instance_key=$3 AND repo_full_name=$4`, orgID, provider, instanceKey, repoFullName))
+	project, err := scanProject(s.pool.QueryRow(ctx, `
+		SELECT `+projectCols+`
+		FROM projects
+		WHERE org_id=$1 AND provider=$2 AND instance_key=$3 AND repo_full_name=$4`,
+		orgID, provider, instanceKey, repoFullName))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Project{}, ErrNotFound
 	}
-	return p, err
+	return project, err
 }
 
-// ProjectsByRepoName returns every active project in the org with a given path.
+// ProjectsByRepoName returns every active project in the org with the given
+// repository path, case-insensitively.
 func (s *Store) ProjectsByRepoName(ctx context.Context, orgID uuid.UUID, repoFullName string) ([]Project, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+projectCols+` FROM projects WHERE org_id=$1 AND lower(repo_full_name)=lower($2) AND status='active' ORDER BY created_at`, orgID, repoFullName)
+	rows, err := s.pool.Query(ctx, `
+		SELECT `+projectCols+`
+		FROM projects
+		WHERE org_id=$1 AND lower(repo_full_name)=lower($2) AND status='active'
+		ORDER BY created_at`, orgID, repoFullName)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := []Project{}
+	projects := []Project{}
 	for rows.Next() {
-		p, err := scanProject(rows)
+		project, err := scanProject(rows)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, p)
+		projects = append(projects, project)
 	}
-	return out, rows.Err()
+	return projects, rows.Err()
 }
 
 // RegistryConnection is an org-scoped OCI registry credential. Secret bytes

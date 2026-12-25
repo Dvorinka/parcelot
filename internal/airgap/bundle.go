@@ -42,6 +42,28 @@ const (
 	maxSignatureBytes    = 1 << 20
 )
 
+// Limits bounds a bundle read/import so callers accepting bundles over the
+// network can enforce tighter limits than the CLI defaults. Zero fields use
+// the package defaults.
+type Limits struct {
+	MaxFiles      int
+	MaxFileBytes  int64
+	MaxTotalBytes int64
+}
+
+func (l Limits) normalized() Limits {
+	if l.MaxFiles <= 0 {
+		l.MaxFiles = defaultMaxFiles
+	}
+	if l.MaxFileBytes <= 0 {
+		l.MaxFileBytes = defaultMaxFileBytes
+	}
+	if l.MaxTotalBytes <= 0 {
+		l.MaxTotalBytes = defaultMaxTotalBytes
+	}
+	return l
+}
+
 // ManifestFile describes one payload file in the bundle.
 type ManifestFile struct {
 	Path      string `json:"path"`
@@ -165,6 +187,19 @@ func parsePublicKey(pemStr string) (ed25519.PublicKey, error) {
 		return nil, errors.New("public key is not Ed25519")
 	}
 	return pub, nil
+}
+
+// ValidatePrivateKeyPEM reports whether pemStr is a parseable Ed25519 private
+// key without revealing key material in the error.
+func ValidatePrivateKeyPEM(pemStr string) error {
+	_, err := parsePrivateKey(pemStr)
+	return err
+}
+
+// ValidatePublicKeyPEM reports whether pemStr is a parseable Ed25519 public key.
+func ValidatePublicKeyPEM(pemStr string) error {
+	_, err := parsePublicKey(pemStr)
+	return err
 }
 
 func cleanRelPath(p string) (string, error) {
@@ -378,7 +413,8 @@ type bundleContents struct {
 // readBundle reads and structurally validates a bundle archive without
 // trusting it: names must be clean relative paths, no symlinks/devices,
 // sizes bounded, no duplicate entries.
-func readBundle(bundlePath string) (bundleContents, error) {
+func readBundle(bundlePath string, lim Limits) (bundleContents, error) {
+	lim = lim.normalized()
 	f, err := os.Open(bundlePath) //nolint:gosec // operator-chosen path
 	if err != nil {
 		return bundleContents{}, err
@@ -411,10 +447,13 @@ func readBundle(bundlePath string) (bundleContents, error) {
 			return bundleContents{}, fmt.Errorf("duplicate bundle entry %q", name)
 		}
 		seen[name] = true
+		if len(seen) > lim.MaxFiles {
+			return bundleContents{}, fmt.Errorf("bundle exceeds %d file limit", lim.MaxFiles)
+		}
 		if hdr.Typeflag != tar.TypeReg && hdr.Typeflag != 0 {
 			return bundleContents{}, fmt.Errorf("bundle entry %q is not a regular file", name)
 		}
-		limit := int64(defaultMaxFileBytes)
+		limit := lim.MaxFileBytes
 		switch name {
 		case "manifest.json":
 			limit = maxManifestBytes
@@ -423,6 +462,10 @@ func readBundle(bundlePath string) (bundleContents, error) {
 		}
 		if hdr.Size < 0 || hdr.Size > limit {
 			return bundleContents{}, fmt.Errorf("bundle entry %q exceeds size limit", name)
+		}
+		total += hdr.Size
+		if total > lim.MaxTotalBytes {
+			return bundleContents{}, fmt.Errorf("bundle exceeds %d byte total limit", lim.MaxTotalBytes)
 		}
 		data, err := io.ReadAll(io.LimitReader(tr, limit+1))
 		if err != nil {
@@ -443,10 +486,6 @@ func readBundle(bundlePath string) (bundleContents, error) {
 			rel := strings.TrimPrefix(name, "files/")
 			if _, err := cleanRelPath(rel); err != nil {
 				return bundleContents{}, err
-			}
-			total += int64(len(data))
-			if total > defaultMaxTotalBytes {
-				return bundleContents{}, errors.New("bundle payload exceeds total size limit")
 			}
 			payloads[rel] = data
 			sizes[rel] = int64(len(data))
@@ -530,11 +569,16 @@ func verifyContents(c bundleContents, pub ed25519.PublicKey) error {
 // VerifyBundle verifies the Ed25519 signature and every payload digest.
 // It returns the verified manifest.
 func VerifyBundle(bundlePath, publicKeyPEM string) (Manifest, error) {
+	return VerifyBundleWithLimits(bundlePath, publicKeyPEM, Limits{})
+}
+
+// VerifyBundleWithLimits is VerifyBundle with explicit file/size limits.
+func VerifyBundleWithLimits(bundlePath, publicKeyPEM string, lim Limits) (Manifest, error) {
 	pub, err := parsePublicKey(publicKeyPEM)
 	if err != nil {
 		return Manifest{}, err
 	}
-	c, err := readBundle(bundlePath)
+	c, err := readBundle(bundlePath, lim)
 	if err != nil {
 		return Manifest{}, err
 	}
@@ -547,11 +591,17 @@ func VerifyBundle(bundlePath, publicKeyPEM string) (Manifest, error) {
 // ImportBundle verifies the bundle first, then writes verified payloads
 // under destDir. Nothing is written when verification fails.
 func ImportBundle(bundlePath, publicKeyPEM, destDir string) (Manifest, error) {
+	return ImportBundleWithLimits(bundlePath, publicKeyPEM, destDir, Limits{})
+}
+
+// ImportBundleWithLimits is ImportBundle with explicit file/size limits.
+// Verification completes before anything is written.
+func ImportBundleWithLimits(bundlePath, publicKeyPEM, destDir string, lim Limits) (Manifest, error) {
 	pub, err := parsePublicKey(publicKeyPEM)
 	if err != nil {
 		return Manifest{}, err
 	}
-	c, err := readBundle(bundlePath)
+	c, err := readBundle(bundlePath, lim)
 	if err != nil {
 		return Manifest{}, err
 	}
@@ -571,6 +621,7 @@ func ImportBundle(bundlePath, publicKeyPEM, destDir string) (Manifest, error) {
 		paths = append(paths, rel)
 	}
 	sort.Strings(paths)
+	clean := map[string]string{}
 	for _, rel := range paths {
 		cleaned, err := cleanRelPath(rel)
 		if err != nil {
@@ -581,6 +632,10 @@ func ImportBundle(bundlePath, publicKeyPEM, destDir string) (Manifest, error) {
 		if err != nil || relToDest == ".." || strings.HasPrefix(relToDest, ".."+string(filepath.Separator)) {
 			return Manifest{}, fmt.Errorf("path %q escapes destination", rel)
 		}
+		clean[rel] = target
+	}
+	for _, rel := range paths {
+		target := clean[rel]
 		if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
 			return Manifest{}, err
 		}

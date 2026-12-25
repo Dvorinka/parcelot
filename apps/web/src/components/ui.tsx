@@ -10,7 +10,6 @@ import {
 	type ReactNode,
 } from "react";
 import { Link } from "react-router-dom";
-import { Skeleton } from "boneyard-js/react";
 import { Check, Copy, X } from "lucide-react";
 import { Knight } from "./brand";
 
@@ -515,31 +514,23 @@ export function Segmented<T extends string>({
 	);
 }
 
-export function Loading({ children }: { children: ReactNode }) {
+export function Loading({ children: _children }: { children?: ReactNode }) {
 	return (
-		<Skeleton
-			name="panel"
-			loading
-			fallback={
-				<div className="bones-page" aria-busy="true" aria-label="Loading content">
-					<div className="bones-bar" />
-					<div className="bones-stats">
-						<div className="bones-stat" />
-						<div className="bones-stat" />
-						<div className="bones-stat" />
-						<div className="bones-stat" />
-					</div>
-					<div className="bones-card">
-						<div className="bones-row" />
-						<div className="bones-row" />
-						<div className="bones-row" />
-						<div className="bones-row" />
-					</div>
-				</div>
-			}
-		>
-			{children}
-		</Skeleton>
+		<div className="bones-page" aria-busy="true" aria-label="Loading content">
+			<div className="bones-bar" />
+			<div className="bones-stats">
+				<div className="bones-stat" />
+				<div className="bones-stat" />
+				<div className="bones-stat" />
+				<div className="bones-stat" />
+			</div>
+			<div className="bones-card">
+				<div className="bones-row" />
+				<div className="bones-row" />
+				<div className="bones-row" />
+				<div className="bones-row" />
+			</div>
+		</div>
 	);
 }
 
@@ -565,6 +556,18 @@ export function Time({ value }: { value?: string | null }) {
 			})}
 		</time>
 	);
+}
+
+const FOCUSABLE_SELECTOR =
+	'a[href], area[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), iframe, summary, [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
+
+function drawerFocusable(panel: HTMLElement): HTMLElement[] {
+	return Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter((el) => {
+		if (el.closest("[hidden], [inert]")) return false;
+		const details = el.closest("details");
+		if (details && !details.open && el.tagName !== "SUMMARY") return false;
+		return el.getClientRects().length > 0 && window.getComputedStyle(el).visibility !== "hidden";
+	});
 }
 
 export function SlideDrawer({
@@ -596,9 +599,7 @@ export function SlideDrawer({
 		const panel = panelRef.current;
 		if (panel) {
 			// Move focus into the dialog: first focusable element, or the panel itself.
-			const focusable = panel.querySelector<HTMLElement>(
-				'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-			);
+			const focusable = drawerFocusable(panel)[0];
 			(focusable ?? panel).focus();
 		}
 
@@ -610,11 +611,7 @@ export function SlideDrawer({
 			}
 			if (e.key !== "Tab" || !panel) return;
 			// Focus trap: keep Tab / Shift+Tab cycling inside the dialog.
-			const focusableEls = Array.from(
-				panel.querySelectorAll<HTMLElement>(
-					'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-				),
-			).filter((el) => el.offsetParent !== null || el === document.activeElement);
+			const focusableEls = drawerFocusable(panel);
 			if (focusableEls.length === 0) {
 				e.preventDefault();
 				panel.focus();

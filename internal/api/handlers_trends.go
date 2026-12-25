@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 
 	"github.com/dvorinka/parcelot/internal/store"
 )
@@ -57,30 +59,54 @@ func summarizeTrends(snapshots []store.OrgPostureSnapshot) trendSummary {
 	return sum
 }
 
-func (s *Server) postureTrends(c *gin.Context) {
-	user, _ := currentUser(c)
-	days := clampTrendDays(c.Query("days"))
-	ctx := c.Request.Context()
+const postureAutoRefreshTTL = 5 * time.Minute
+
+// loadPostureTrends serves persisted daily snapshots first and only recomputes
+// today's rollup when today's row is absent or older than postureAutoRefreshTTL.
+func (s *Server) loadPostureTrends(ctx context.Context, orgID uuid.UUID, days int) (gin.H, error) {
 	today := time.Now().UTC()
-	if _, err := s.Store.CaptureOrgPostureSnapshot(ctx, user.OrgID, today); err != nil {
-		s.internalError(c, err)
-		return
-	}
+	todayStr := today.Format("2006-01-02")
 	from := today.AddDate(0, 0, -(days - 1))
-	snapshots, err := s.Store.ListOrgPostureSnapshots(ctx, user.OrgID, from, today)
+	snapshots, err := s.Store.ListOrgPostureSnapshots(ctx, orgID, from, today)
 	if err != nil {
-		s.internalError(c, err)
-		return
+		return nil, err
 	}
 	if snapshots == nil {
 		snapshots = []store.OrgPostureSnapshot{}
 	}
-	c.Header("Cache-Control", "private, no-store")
-	c.JSON(http.StatusOK, gin.H{
+	needsCapture := true
+	if n := len(snapshots); n > 0 && snapshots[n-1].SnapshotDate == todayStr {
+		if time.Since(snapshots[n-1].CapturedAt) <= postureAutoRefreshTTL {
+			needsCapture = false
+		}
+	}
+	if needsCapture {
+		snap, err := s.Store.CaptureOrgPostureSnapshot(ctx, orgID, today)
+		if err != nil {
+			return nil, err
+		}
+		if n := len(snapshots); n > 0 && snapshots[n-1].SnapshotDate == snap.SnapshotDate {
+			snapshots[n-1] = snap
+		} else {
+			snapshots = append(snapshots, snap)
+		}
+	}
+	return gin.H{
 		"days":      days,
 		"snapshots": snapshots,
 		"summary":   summarizeTrends(snapshots),
-	})
+	}, nil
+}
+
+func (s *Server) postureTrends(c *gin.Context) {
+	user, _ := currentUser(c)
+	days := clampTrendDays(c.Query("days"))
+	payload, err := s.loadPostureTrends(c.Request.Context(), user.OrgID, days)
+	if err != nil {
+		s.internalError(c, err)
+		return
+	}
+	writeJSONETag(c, payload)
 }
 
 func (s *Server) capturePostureSnapshot(c *gin.Context) {

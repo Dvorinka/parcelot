@@ -22,6 +22,26 @@ func TestValidGitHubSignature(t *testing.T) {
 	if validGitHubSignature("secret", []byte(`{}`), sig) {
 		t.Fatal("modified body accepted")
 	}
+	rejected := []struct {
+		name   string
+		secret string
+		sig    string
+	}{
+		{"empty secret", "", sig},
+		{"empty signature", "secret", ""},
+		{"missing prefix", "secret", strings.TrimPrefix(sig, "sha256=")},
+		{"wrong prefix", "secret", "sha1=" + strings.TrimPrefix(sig, "sha256=")},
+		{"invalid hex", "secret", "sha256=zzzz"},
+		{"short digest", "secret", "sha256=deadbeef"},
+		{"uppercase prefix", "secret", "SHA256=" + strings.TrimPrefix(sig, "sha256=")},
+	}
+	for _, tc := range rejected {
+		t.Run(tc.name, func(t *testing.T) {
+			if validGitHubSignature(tc.secret, body, tc.sig) {
+				t.Fatal("malformed or mismatched signature accepted")
+			}
+		})
+	}
 }
 
 func TestParsePushEventSignal(t *testing.T) {

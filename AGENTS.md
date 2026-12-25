@@ -1,7 +1,7 @@
 # Parcelot agent notes
 
 Parcelot is a self-hosted dependency-security control plane (Go/Gin/PostgreSQL,
-React console). Build `2.0.1`, migrations `0001`..`0060`.
+React console). Build `2.0.1`, migrations `0001`..`0063`.
 
 **Building the product? Follow [docs/development/autonomous-loop.md](docs/development/autonomous-loop.md).**
 Tasks: [roadmap](docs/product/roadmap.md). Status:
@@ -32,7 +32,7 @@ not reintroduce old identifiers in new code or docs.
   `lockfile-regen` engine (`POST /projects/:id/updates/security-fix`).
 - `cmd/parcelot-agent-worker` - isolated remediation agents (`parcelot.agent.v1`,
   `command`/`claude-code`/`codex` adapters, propose-first).
-- `cmd/parcelot-mcp` - stdio MCP server: 52 tools (45 read-only + 7 opt-in write
+- `cmd/parcelot-mcp` - stdio MCP server: 54 tools (47 read-only + 7 opt-in write
   behind `PARCELOT_MCP_ENABLE_WRITE=true`). See
   [docs/integrations/mcp.md](docs/integrations/mcp.md).
 
@@ -62,7 +62,7 @@ as encoded in `justfile` to keep temp build directories inside the workspace cac
 - Scanner/update/agent execution runs **only** in the isolated external
   workers above. The control-plane job runner executes trusted orchestration
   jobs only (sync, inventory, scheduling, notifications, intelligence sync).
-- Every schema change is a new goose migration (`0001`..`0060` shipped);
+- Every schema change is a new goose migration (`0001`..`0063` shipped);
   SAML 2.0 SP, SCIM 2.0 provisioning, and SIEM audit streaming shipped in
   migration `0051` (`docs/operations/enterprise.md`); never edit an applied
   migration.

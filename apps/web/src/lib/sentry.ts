@@ -7,7 +7,7 @@ type SentryEvent = {
 const secretPattern =
 	/(authorization|cookie|x-api-key|api[-_ ]?key|secret|password|token|bearer)\s*[:=]\s*[^\s,;]+/gi;
 const bearerPattern = /bearer\s+[A-Za-z0-9._+/=-]+/gi;
-const parcelotTokenPattern = /(?:parcelot|parcelot)_[A-Za-z0-9._-]+/g;
+const parcelotTokenPattern = /parcelot_[A-Za-z0-9._-]+/g;
 
 export function scrubSentryText(value: string): string {
 	return value
@@ -26,7 +26,6 @@ function parseDsn(dsn: string): { envelopeUrl: string; publicKey: string } | nul
 		if (!projectId) return null;
 		url.username = "";
 		url.password = "";
-		url.pathname = `${url.pathname.replace(/\/$/, "")}/envelope/`;
 		// Standard Sentry envelope endpoint is /api/<project>/envelope/ on the DSN host.
 		url.pathname = `/api/${projectId}/envelope/`;
 		return { envelopeUrl: url.toString(), publicKey: "" };

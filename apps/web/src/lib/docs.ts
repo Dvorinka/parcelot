@@ -1,26 +1,74 @@
-import readmeRaw from "../../../../README.md?raw";
+const rawDocLoaders = import.meta.glob(
+	[
+		"../../../../docs/operations/**/*.md",
+		"../../../../docs/integrations/**/*.md",
+		"../../../../docs/architecture/**/*.md",
+		"../../../../docs/development/security.md",
+		"../../../../docs/development/scan-isolation-design.md",
+	],
+	{
+		query: "?raw",
+		import: "default",
+	},
+) as Record<string, () => Promise<string>>;
 
-const rawDocs = import.meta.glob("../../../../docs/**/*.md", {
-	query: "?raw",
-	import: "default",
-	eager: true,
-}) as Record<string, string>;
+const loadReadme = () => import("../../../../README.md?raw").then((m) => m.default);
 
 export type DocsHeading = { id: string; text: string; level: number };
 
-export type DocsArticle = {
+export type DocsMeta = {
 	path: string;
 	title: string;
 	category: string;
+	order: number;
+};
+
+export type DocsArticle = DocsMeta & {
 	description: string;
 	markdown: string;
 	html: string;
 	headings: DocsHeading[];
 	plainText: string;
-	order: number;
 };
 
 const CATEGORY_ORDER = ["Start here", "Operations", "Integrations", "Architecture", "Development"];
+
+const DOC_TITLES: Record<string, string> = {
+	"README.md": "Parcelot",
+	"docs/development/security.md": "Parcelot Security Architecture and Hardening Invariants",
+	"docs/development/scan-isolation-design.md": "Scan execution isolation design",
+	"docs/architecture/agent-worker.md":
+		"Isolated remediation agent worker (parcelot-agent-worker, parcelot.agent.v1)",
+	"docs/architecture/compliance-reports.md": "Compliance, OpenVEX 0.2.0, and Portfolio Reports",
+	"docs/architecture/decisions/0001-initial-stack.md": "ADR 0001: initial Parcelot stack",
+	"docs/architecture/decisions/0002-renovate-isolated-worker-boundary.md":
+		"ADR 0002: Renovate isolated-worker and AGPL-3.0-only boundary",
+	"docs/architecture/decisions/0003-openssf-scorecard-adapter-deferral.md":
+		"ADR 0003: OpenSSF Scorecard adapter deferral",
+	"docs/architecture/external-dependencies.md": "External Dependencies and Platform Sovereignty",
+	"docs/architecture/overview.md": "Parcelot architecture overview",
+	"docs/architecture/renovate-boundary.md":
+		"Renovate isolated-worker boundary design (parcelot.update.v1)",
+	"docs/architecture/sbom-export.md": "CycloneDX & SPDX SBOM export, catalog, and package diff",
+	"docs/architecture/scan-findings.md": "Scan findings persistence",
+	"docs/architecture/scanner-adapters.md": "Scanner adapter boundary",
+	"docs/architecture/scan-runtime.md": "Scan runtime foundation",
+	"docs/architecture/scan-worker-contract.md": "Scan worker contract v1",
+	"docs/architecture/scan-worker.md": "Scan worker executable",
+	"docs/architecture/update-worker.md": "Isolated update worker runtime (parcelot-update-worker)",
+	"docs/architecture/vulnerability-intelligence.md":
+		"Vulnerability intelligence mirrors and deterministic matching",
+	"docs/integrations/ci-cd.md": "CI/CD & Dual-Mode parcelot CLI Integration",
+	"docs/integrations/github-automation.md": "GitHub security automation",
+	"docs/integrations/mcp.md": "Parcelot MCP server (parcelot-mcp)",
+	"docs/integrations/notifications.md": "Notifications",
+	"docs/integrations/providers.md": "Provider connections: setup & webhooks",
+	"docs/integrations/upgrade-confidence.md": "Upgrade confidence facts",
+	"docs/operations/enterprise.md": "Enterprise: SSO, RBAC, policy, audit & compliance",
+	"docs/operations/performance.md": "Performance tuning",
+	"docs/operations/production-runbook.md": "Parcelot Production Operations Runbook",
+	"docs/operations/workers.md": "Workers: deploying & scaling the isolated executors",
+};
 
 function categoryFor(path: string): string {
 	if (path === "README.md") return "Start here";
@@ -377,44 +425,85 @@ function stripForPlainText(markdown: string): string {
 		.trim();
 }
 
-function buildArticles(): DocsArticle[] {
-	const entries: Array<{ path: string; markdown: string }> = [];
-	if (readmeRaw) entries.push({ path: "README.md", markdown: readmeRaw });
-	for (const [rawPath, markdown] of Object.entries(rawDocs)) {
-		const path = rawPath.replace(/^.*?\/docs\//, "docs/");
-		if (!isIncluded(path)) continue;
-		entries.push({ path, markdown });
-	}
-	entries.sort((a, b) => {
-		if (a.path === "README.md") return -1;
-		if (b.path === "README.md") return 1;
-		const catA = CATEGORY_ORDER.indexOf(categoryFor(a.path));
-		const catB = CATEGORY_ORDER.indexOf(categoryFor(b.path));
-		if (catA !== catB) return catA - catB;
-		return titleFromMarkdown(a.markdown, a.path).localeCompare(
-			titleFromMarkdown(b.markdown, b.path),
-		);
-	});
-	return entries.map((entry, order) => {
-		const rendered = renderMarkdown(entry.markdown, entry.path);
-		const title = titleFromMarkdown(entry.markdown, entry.path);
-		return {
-			path: entry.path,
-			title,
-			category: categoryFor(entry.path),
-			description: descriptionFromMarkdown(entry.markdown),
-			markdown: entry.markdown,
-			html: rendered.html,
-			headings: rendered.headings,
-			plainText: stripForPlainText(entry.markdown),
-			order,
-		};
-	});
+const LOADER_BY_PATH = new Map<string, () => Promise<string>>();
+LOADER_BY_PATH.set("README.md", loadReadme);
+for (const [rawPath, loader] of Object.entries(rawDocLoaders)) {
+	const path = rawPath.replace(/^.*?\/docs\//, "docs/");
+	if (!isIncluded(path)) continue;
+	LOADER_BY_PATH.set(path, loader);
 }
 
-export const DOCS: DocsArticle[] = buildArticles();
+function buildIndex(): DocsMeta[] {
+	const paths = [...LOADER_BY_PATH.keys()];
+	paths.sort((a, b) => {
+		if (a === "README.md") return -1;
+		if (b === "README.md") return 1;
+		const catA = CATEGORY_ORDER.indexOf(categoryFor(a));
+		const catB = CATEGORY_ORDER.indexOf(categoryFor(b));
+		if (catA !== catB) return catA - catB;
+		const titleA = DOC_TITLES[a] ?? titleFromMarkdown("", a);
+		const titleB = DOC_TITLES[b] ?? titleFromMarkdown("", b);
+		return titleA.localeCompare(titleB);
+	});
+	return paths.map((path, order) => ({
+		path,
+		title: DOC_TITLES[path] ?? titleFromMarkdown("", path),
+		category: categoryFor(path),
+		order,
+	}));
+}
 
-export function searchDocs(query: string): DocsArticle[] {
+export const DOCS_INDEX: DocsMeta[] = buildIndex();
+const META_BY_PATH = new Map(DOCS_INDEX.map((meta) => [meta.path, meta]));
+const articleCache = new Map<string, DocsArticle>();
+const inflightCache = new Map<string, Promise<DocsArticle>>();
+let allDocsPromise: Promise<DocsArticle[]> | null = null;
+
+export async function loadDoc(path: string): Promise<DocsArticle> {
+	const cached = articleCache.get(path);
+	if (cached) return cached;
+	const existing = inflightCache.get(path);
+	if (existing) return existing;
+	const loader = LOADER_BY_PATH.get(path);
+	const meta = META_BY_PATH.get(path);
+	if (!loader || !meta) {
+		throw new Error(`Unknown documentation chapter: ${path}`);
+	}
+	const promise = loader()
+		.then((markdown) => {
+			const rendered = renderMarkdown(markdown, path);
+			const article: DocsArticle = {
+				...meta,
+				title: titleFromMarkdown(markdown, path),
+				description: descriptionFromMarkdown(markdown),
+				markdown,
+				html: rendered.html,
+				headings: rendered.headings,
+				plainText: stripForPlainText(markdown),
+			};
+			articleCache.set(path, article);
+			inflightCache.delete(path);
+			return article;
+		})
+		.catch((err) => {
+			inflightCache.delete(path);
+			throw err;
+		});
+	inflightCache.set(path, promise);
+	return promise;
+}
+
+export function loadAllDocs(): Promise<DocsArticle[]> {
+	if (!allDocsPromise) {
+		allDocsPromise = Promise.all(DOCS_INDEX.map((meta) => loadDoc(meta.path))).catch((err) => {
+			allDocsPromise = null;
+			throw err;
+		});
+	}
+	return allDocsPromise;
+}
+
+export function searchDocs(query: string, articles: DocsArticle[]): DocsArticle[] {
 	const tokens = query
 		.toLowerCase()
 		.split(/\s+/)
@@ -423,7 +512,7 @@ export function searchDocs(query: string): DocsArticle[] {
 		.slice(0, 6);
 	if (tokens.length === 0) return [];
 	const scored: Array<{ article: DocsArticle; score: number }> = [];
-	for (const article of DOCS) {
+	for (const article of articles) {
 		const title = article.title.toLowerCase();
 		const headings = article.headings.map((heading) => heading.text.toLowerCase()).join(" ");
 		const path = article.path.toLowerCase();

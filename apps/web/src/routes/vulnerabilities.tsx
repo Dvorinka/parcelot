@@ -61,7 +61,7 @@ export function VulnerabilitiesPage() {
 	const [selectedGroups, setSelectedGroups] = useState<Record<string, PackageGroup>>({});
 	const [focusedRow, setFocusedRow] = useState(0);
 	const [showKeysHelp, setShowKeysHelp] = useState(false);
-	const [triageMode, setTriageMode] = useState(false);
+	const [triageMode, setTriageMode] = useState(() => params.get("triage") === "1");
 
 	const selectedProjectId = params.get("project") ?? "";
 	const severityFilter = (params.get("severity") ?? "").toUpperCase();
@@ -129,6 +129,11 @@ export function VulnerabilitiesPage() {
 	useEffect(() => {
 		setSearchInput(urlQ);
 	}, [urlQ]);
+
+	const urlTriage = params.get("triage") === "1";
+	useEffect(() => {
+		setTriageMode(urlTriage);
+	}, [urlTriage]);
 
 	useEffect(() => {
 		setOffset(0);
@@ -244,10 +249,24 @@ export function VulnerabilitiesPage() {
 	const picker = (
 		<div className="projects-toolbar">
 			<div className="pn-lens" role="group" aria-label="Vulnerability view style">
-				<button type="button" aria-pressed={!triageMode} onClick={() => setTriageMode(false)}>
+				<button
+					type="button"
+					aria-pressed={!triageMode}
+					onClick={() => {
+						setTriageMode(false);
+						updateParams({ triage: null });
+					}}
+				>
 					List
 				</button>
-				<button type="button" aria-pressed={triageMode} onClick={() => setTriageMode(true)}>
+				<button
+					type="button"
+					aria-pressed={triageMode}
+					onClick={() => {
+						setTriageMode(true);
+						updateParams({ triage: "1" });
+					}}
+				>
 					One at a time
 				</button>
 			</div>
@@ -440,9 +459,6 @@ export function VulnerabilitiesPage() {
 			} else if (e.key === "/") {
 				e.preventDefault();
 				document.getElementById("vuln-search")?.focus();
-			} else if (e.key === "?") {
-				e.preventDefault();
-				setShowKeysHelp((v) => !v);
 			} else if (e.key === "Enter") {
 				const row =
 					viewMode === "grouped"
@@ -591,7 +607,7 @@ export function VulnerabilitiesPage() {
 									<kbd>/</kbd> search
 								</span>
 								<span>
-									<kbd>?</kbd> toggle this help
+									<kbd>?</kbd> keyboard shortcuts
 								</span>
 							</span>
 						</Notice>
@@ -623,6 +639,7 @@ export function VulnerabilitiesPage() {
 					canAdmin={canAdmin}
 					onInspect={(g) => setInspectedGroup(g)}
 					onOpenPR={(g) => openPR.mutate(g)}
+					onChanged={invalidateAll}
 				/>
 			) : (
 				<Card

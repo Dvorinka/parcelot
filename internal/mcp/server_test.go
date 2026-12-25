@@ -133,8 +133,8 @@ func TestToolsListSchemas(t *testing.T) {
 	if !ok {
 		t.Fatalf("tools/list result malformed: %#v", result)
 	}
-	if len(list) != 45 {
-		t.Fatalf("read-only tool count = %d, want 45", len(list))
+	if len(list) != 47 {
+		t.Fatalf("read-only tool count = %d, want 47", len(list))
 	}
 	seen := map[string]map[string]any{}
 	for _, item := range list {
@@ -151,7 +151,7 @@ func TestToolsListSchemas(t *testing.T) {
 		}
 	}
 	for _, name := range []string{
-		"parcelot_overview", "parcelot_list_projects", "parcelot_get_project_inventory", "parcelot_list_jobs", "parcelot_get_job",
+		"parcelot_overview", "parcelot_get_autonomy_status", "parcelot_list_projects", "parcelot_get_project_inventory", "parcelot_list_jobs", "parcelot_get_job",
 		"parcelot_list_scan_requests", "parcelot_get_scan_request", "parcelot_list_scan_findings", "parcelot_list_scan_packages",
 		"parcelot_list_project_findings", "parcelot_get_scan_diff", "parcelot_list_scan_artifacts",
 		"parcelot_list_intelligence_sources", "parcelot_list_intelligence_items", "parcelot_list_intelligence_matches", "parcelot_list_finding_assessments",
@@ -193,8 +193,8 @@ func TestToolsListSchemas(t *testing.T) {
 	writeSrv := NewServerWithOptions(NewClient("http://127.0.0.1:9", "test-secret"), ServerOptions{EnableWrite: true})
 	writeResponses := serveInput(t, writeSrv, input)
 	writeList := writeResponses[1]["result"].(map[string]any)["tools"].([]any)
-	if len(writeList) != 52 {
-		t.Fatalf("write-enabled tool count = %d, want 52", len(writeList))
+	if len(writeList) != 54 {
+		t.Fatalf("write-enabled tool count = %d, want 54", len(writeList))
 	}
 	foundWrite := map[string]bool{}
 	for _, item := range writeList {

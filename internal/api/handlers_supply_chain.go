@@ -95,11 +95,19 @@ func (s *Server) refreshProjectSupplyChainSignals(c *gin.Context) {
 		}
 	}
 
+	eolBase := ""
+	offline := false
+	if s.Cfg != nil {
+		eolBase = s.Cfg.EOLAPIURL
+		offline = s.Cfg.OfflineMode
+	}
 	signals := supplychain.Evaluate(ctx, supplychain.Input{
 		Packages:         pkgRefs,
 		Files:            files,
 		RepoFullName:     project.RepoFullName,
 		IncludeScorecard: req.IncludeScorecard,
+		EOLBaseURL:       eolBase,
+		Offline:          offline,
 		Now:              time.Now().UTC(),
 	})
 	persisted, summary, err := s.Store.ReplaceProjectSupplyChainSignals(ctx, user.OrgID, projectID, signals)

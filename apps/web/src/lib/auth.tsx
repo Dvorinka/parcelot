@@ -29,10 +29,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		loading,
 		login: async (email, password) => {
 			await api.post("/auth/login", { email, password });
+			api.clearCache();
 			await qc.invalidateQueries({ queryKey: ["me"] });
 		},
 		logout: async () => {
 			await api.post("/auth/logout");
+			api.clearCache();
 			qc.clear();
 		},
 	};

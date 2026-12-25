@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/dvorinka/parcelot/internal/egress"
 )
 
 // ReleaseInfo is the factual release timestamp of one package version as
@@ -22,18 +24,79 @@ type ReleaseInfo struct {
 	Source      string     `json:"source"` // registry host that answered, or ""
 }
 
-// registryFetcher fetches release timestamps from public package registries
-// with a bounded timeout and response size. It performs no authentication and
-// sends no credentials.
+// RegistryURLs are the base URLs of the package registries used for release
+// timestamp lookups. Empty fields fall back to the public defaults. Private
+// mirrors can be configured with PARCELOT_*_URL environment variables.
+type RegistryURLs struct {
+	NPM       string
+	PyPI      string
+	Go        string
+	CratesIO  string
+	RubyGems  string
+	Packagist string
+	NuGet     string
+	Pub       string
+	Maven     string
+}
+
+// DefaultRegistryURLs returns the public default base URL for each registry.
+func DefaultRegistryURLs() RegistryURLs {
+	return RegistryURLs{
+		NPM:       "https://registry.npmjs.org",
+		PyPI:      "https://pypi.org",
+		Go:        "https://proxy.golang.org",
+		CratesIO:  "https://crates.io",
+		RubyGems:  "https://rubygems.org",
+		Packagist: "https://repo.packagist.org",
+		NuGet:     "https://api.nuget.org",
+		Pub:       "https://pub.dev",
+		Maven:     "https://search.maven.org",
+	}
+}
+
+func (r RegistryURLs) withDefaults() RegistryURLs {
+	d := DefaultRegistryURLs()
+	pick := func(v, def string) string {
+		v = strings.TrimRight(strings.TrimSpace(v), "/")
+		if v == "" {
+			return def
+		}
+		return v
+	}
+	return RegistryURLs{
+		NPM:       pick(r.NPM, d.NPM),
+		PyPI:      pick(r.PyPI, d.PyPI),
+		Go:        pick(r.Go, d.Go),
+		CratesIO:  pick(r.CratesIO, d.CratesIO),
+		RubyGems:  pick(r.RubyGems, d.RubyGems),
+		Packagist: pick(r.Packagist, d.Packagist),
+		NuGet:     pick(r.NuGet, d.NuGet),
+		Pub:       pick(r.Pub, d.Pub),
+		Maven:     pick(r.Maven, d.Maven),
+	}
+}
+
+// registryFetcher fetches release timestamps from package registries with a
+// bounded timeout and response size. It performs no authentication and sends
+// no credentials.
 type registryFetcher struct {
 	client  *http.Client
 	maxBody int64
+	urls    RegistryURLs
 }
 
-// NewRegistryFetcher returns a fetcher with a 10s timeout and 4MiB body cap.
+// NewRegistryFetcher returns a fetcher with a 10s timeout, 4MiB body cap, and
+// public registry defaults.
 func NewRegistryFetcher() *registryFetcher {
+	return NewRegistryFetcherWithURLs(DefaultRegistryURLs())
+}
+
+// NewRegistryFetcherWithURLs returns a fetcher using the supplied registry
+// base URLs. Empty fields use public defaults. The HTTP client carries the
+// offline-mode egress guard.
+func NewRegistryFetcherWithURLs(urls RegistryURLs) *registryFetcher {
 	return &registryFetcher{
-		client: &http.Client{
+		client: egress.WrapClient(&http.Client{
 			Timeout: 10 * time.Second,
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
 				if len(via) >= 3 {
@@ -45,8 +108,9 @@ func NewRegistryFetcher() *registryFetcher {
 				}
 				return nil
 			},
-		},
+		}),
 		maxBody: 4 << 20,
+		urls:    urls.withDefaults(),
 	}
 }
 
@@ -56,8 +120,17 @@ func (f *registryFetcher) fetchGET(ctx context.Context, rawURL string, out any) 
 	if err != nil {
 		return "", fmt.Errorf("invalid registry url: %w", err)
 	}
-	if parsed.Scheme != "https" {
-		return "", fmt.Errorf("registry url must be https")
+	if parsed.Hostname() == "" || parsed.User != nil || parsed.Fragment != "" {
+		return "", fmt.Errorf("registry url must be an http(s) URL without credentials or fragment")
+	}
+	switch strings.ToLower(parsed.Scheme) {
+	case "https":
+	case "http":
+		if !egress.IsLocalHost(parsed.Hostname()) {
+			return "", fmt.Errorf("registry url must use https unless the host is a loopback or private mirror")
+		}
+	default:
+		return "", fmt.Errorf("registry url must use http or https")
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, parsed.String(), nil)
 	if err != nil {
@@ -142,7 +215,7 @@ func (f *registryFetcher) FetchReleaseInfo(ctx context.Context, ecosystem, packa
 func (f *registryFetcher) fetchNPM(ctx context.Context, name, version string) (*time.Time, string, error) {
 	// Scoped packages need the @scope%2fname encoding.
 	escaped := url.PathEscape(name)
-	rawURL := "https://registry.npmjs.org/" + escaped
+	rawURL := f.urls.NPM + "/" + escaped
 	var doc struct {
 		Time map[string]string `json:"time"`
 	}
@@ -163,7 +236,7 @@ func (f *registryFetcher) fetchNPM(ctx context.Context, name, version string) (*
 
 // fetchPyPI reads the upload time from the PyPI JSON API for one release.
 func (f *registryFetcher) fetchPyPI(ctx context.Context, name, version string) (*time.Time, string, error) {
-	rawURL := "https://pypi.org/pypi/" + url.PathEscape(name) + "/" + url.PathEscape(version) + "/json"
+	rawURL := f.urls.PyPI + "/pypi/" + url.PathEscape(name) + "/" + url.PathEscape(version) + "/json"
 	var doc struct {
 		URLs []struct {
 			UploadTimeISO8601 string `json:"upload_time_iso_8601"`
@@ -208,7 +281,7 @@ func escapeGoModulePath(name string) string {
 
 // fetchGo reads the version info from the Go module proxy.
 func (f *registryFetcher) fetchGo(ctx context.Context, name, version string) (*time.Time, string, error) {
-	rawURL := "https://proxy.golang.org/" + escapeGoModulePath(name) + "/@v/" + url.PathEscape(version) + ".info"
+	rawURL := f.urls.Go + "/" + escapeGoModulePath(name) + "/@v/" + url.PathEscape(version) + ".info"
 	var doc struct {
 		Time time.Time `json:"Time"`
 	}
@@ -224,7 +297,7 @@ func (f *registryFetcher) fetchGo(ctx context.Context, name, version string) (*t
 
 // fetchCratesIO reads the creation time from the crates.io API.
 func (f *registryFetcher) fetchCratesIO(ctx context.Context, name, version string) (*time.Time, string, error) {
-	rawURL := "https://crates.io/api/v1/crates/" + url.PathEscape(name) + "/" + url.PathEscape(version)
+	rawURL := f.urls.CratesIO + "/api/v1/crates/" + url.PathEscape(name) + "/" + url.PathEscape(version)
 	var doc struct {
 		Version struct {
 			CreatedAt string `json:"created_at"`
@@ -244,7 +317,7 @@ func (f *registryFetcher) fetchCratesIO(ctx context.Context, name, version strin
 // fetchRubyGems reads the created_at time from the RubyGems versions API, falling
 // back to built_at only when created_at is absent (reproducible builds pin built_at to 1980-01-02).
 func (f *registryFetcher) fetchRubyGems(ctx context.Context, name, version string) (*time.Time, string, error) {
-	rawURL := "https://rubygems.org/api/v1/versions/" + url.PathEscape(name) + ".json"
+	rawURL := f.urls.RubyGems + "/api/v1/versions/" + url.PathEscape(name) + ".json"
 	var doc []struct {
 		Number    string `json:"number"`
 		BuiltAt   string `json:"built_at"`
@@ -277,7 +350,7 @@ func (f *registryFetcher) fetchPackagist(ctx context.Context, name, version stri
 	for i := range segments {
 		segments[i] = url.PathEscape(segments[i])
 	}
-	rawURL := "https://repo.packagist.org/p2/" + strings.Join(segments, "/") + ".json"
+	rawURL := f.urls.Packagist + "/p2/" + strings.Join(segments, "/") + ".json"
 	var doc struct {
 		Packages map[string][]struct {
 			Version string `json:"version"`
@@ -308,7 +381,7 @@ func (f *registryFetcher) fetchPackagist(ctx context.Context, name, version stri
 // fetchNuGet reads the published time from the NuGet registration API.
 func (f *registryFetcher) fetchNuGet(ctx context.Context, name, version string) (*time.Time, string, error) {
 	lower := strings.ToLower(name)
-	rawURL := "https://api.nuget.org/v3/registration5-gz-semver2/" + url.PathEscape(lower) + "/" + url.PathEscape(strings.ToLower(version)) + ".json"
+	rawURL := f.urls.NuGet + "/v3/registration5-gz-semver2/" + url.PathEscape(lower) + "/" + url.PathEscape(strings.ToLower(version)) + ".json"
 	var doc struct {
 		CatalogEntry struct {
 			Published string `json:"published"`
@@ -330,7 +403,7 @@ func (f *registryFetcher) fetchNuGet(ctx context.Context, name, version string) 
 
 // fetchPub reads the published time for one version from the pub.dev package API.
 func (f *registryFetcher) fetchPub(ctx context.Context, name, version string) (*time.Time, string, error) {
-	rawURL := "https://pub.dev/api/packages/" + url.PathEscape(name)
+	rawURL := f.urls.Pub + "/api/packages/" + url.PathEscape(name)
 	var doc struct {
 		Versions []struct {
 			Version   string `json:"version"`
@@ -370,7 +443,7 @@ func (f *registryFetcher) fetchMaven(ctx context.Context, name, version string) 
 	q.Set("q", fmt.Sprintf(`g:"%s" AND a:"%s" AND v:"%s"`, group, artifact, version))
 	q.Set("rows", "20")
 	q.Set("wt", "json")
-	rawURL := "https://search.maven.org/solrsearch/select?" + q.Encode()
+	rawURL := f.urls.Maven + "/solrsearch/select?" + q.Encode()
 	var doc struct {
 		Response struct {
 			Docs []struct {

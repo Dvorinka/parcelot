@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -48,13 +49,10 @@ func validateWorkerConcurrency(n int) (int, error) {
 	return n, nil
 }
 
-func (s *Server) getFleetStatus(c *gin.Context) {
-	user, _ := currentUser(c)
-	ctx := c.Request.Context()
-	pools, workers, err := s.Store.FleetStatus(ctx, user.OrgID)
+func (s *Server) loadFleetPayload(ctx context.Context, orgID uuid.UUID) (gin.H, error) {
+	pools, workers, err := s.Store.FleetStatus(ctx, orgID)
 	if err != nil {
-		s.internalError(c, err)
-		return
+		return nil, err
 	}
 
 	instanceID := s.Cfg.InstanceID
@@ -90,41 +88,47 @@ func (s *Server) getFleetStatus(c *gin.Context) {
 			"is_current_replica": false,
 		}
 	default:
-		s.internalError(c, err)
-		return
+		return nil, err
 	}
 
-	fleetCounts, err := s.Store.FleetWorkerCounts(ctx, user.OrgID)
+	fleetCounts, err := s.Store.FleetWorkerCounts(ctx, orgID)
+	if err != nil {
+		return nil, err
+	}
+	isLeader, _ := s.Metrics.SchedulerStatus()
+	return gin.H{
+		"instance": gin.H{
+			"instance_id":         instanceID,
+			"region":              s.Cfg.Region,
+			"job_concurrency":     jobConc,
+			"is_scheduler_leader": isLeader,
+		},
+		"scheduler_leader": leaderPayload,
+		"pools":            pools,
+		"workers":          workers,
+		"scan_workers":     workers,
+		"update_workers":   fleetCounts.UpdateWorkers,
+		"agent_workers":    fleetCounts.AgentWorkers,
+		"worker_counts": gin.H{
+			"scan_total":       len(workers),
+			"update_total":     fleetCounts.UpdateTotal,
+			"agent_total":      fleetCounts.AgentTotal,
+			"update_online":    fleetCounts.UpdateOnline,
+			"agent_online":     fleetCounts.AgentOnline,
+			"update_by_status": fleetCounts.UpdateByStatus,
+			"agent_by_status":  fleetCounts.AgentByStatus,
+		},
+	}, nil
+}
+
+func (s *Server) getFleetStatus(c *gin.Context) {
+	user, _ := currentUser(c)
+	payload, err := s.loadFleetPayload(c.Request.Context(), user.OrgID)
 	if err != nil {
 		s.internalError(c, err)
 		return
 	}
-	isLeader, _ := s.Metrics.SchedulerStatus()
-	c.JSON(http.StatusOK, gin.H{
-		"fleet": gin.H{
-			"instance": gin.H{
-				"instance_id":         instanceID,
-				"region":              s.Cfg.Region,
-				"job_concurrency":     jobConc,
-				"is_scheduler_leader": isLeader,
-			},
-			"scheduler_leader": leaderPayload,
-			"pools":            pools,
-			"workers":          workers,
-			"scan_workers":     workers,
-			"update_workers":   fleetCounts.UpdateWorkers,
-			"agent_workers":    fleetCounts.AgentWorkers,
-			"worker_counts": gin.H{
-				"scan_total":       len(workers),
-				"update_total":     fleetCounts.UpdateTotal,
-				"agent_total":      fleetCounts.AgentTotal,
-				"update_online":    fleetCounts.UpdateOnline,
-				"agent_online":     fleetCounts.AgentOnline,
-				"update_by_status": fleetCounts.UpdateByStatus,
-				"agent_by_status":  fleetCounts.AgentByStatus,
-			},
-		},
-	})
+	writeJSONETag(c, gin.H{"fleet": payload})
 }
 
 func (s *Server) drainScanWorker(c *gin.Context) {

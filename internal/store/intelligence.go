@@ -35,6 +35,8 @@ type IntelligenceSource struct {
 	LastError            string     `json:"last_error"`
 	LastStartedAt        *time.Time `json:"last_started_at"`
 	LastFinishedAt       *time.Time `json:"last_finished_at"`
+	LastSucceededAt      *time.Time `json:"last_succeeded_at"`
+	Stale                bool       `json:"stale"`
 	MatchedFindings      int        `json:"matched_findings"`
 	MatchedProjects      int        `json:"matched_projects"`
 	CreatedAt            time.Time  `json:"created_at"`
@@ -579,8 +581,24 @@ func (s *Store) IntelligenceMatchesFiltered(ctx context.Context, orgID uuid.UUID
 		args = append(args, eco)
 		ecoCond = fmt.Sprintf("ecosystem=$%d", len(args))
 	}
+	args = append(args, threshold)
+	thresholdPos := len(args)
 
-	baseCTE := `
+	signalCond := "1=1"
+	switch signal {
+	case "kev":
+		signalCond = "kev_exploited"
+	case "high_epss":
+		signalCond = fmt.Sprintf("max_epss IS NOT NULL AND max_epss >= $%d::double precision", thresholdPos)
+	case "crit_high":
+		signalCond = fmt.Sprintf("(upper(severity) IN ('CRITICAL', 'HIGH') OR kev_exploited OR (max_epss IS NOT NULL AND max_epss >= $%d::double precision))", thresholdPos)
+	}
+
+	queryArgs := append(append([]any(nil), args...), limit, offset)
+	limitPos := len(queryArgs) - 1
+	offsetPos := len(queryArgs)
+
+	querySQL := `
 		WITH latest AS (
 			SELECT DISTINCT ON (project_id) project_id, scan_run_id, finished_at
 			FROM scan_evidence WHERE org_id=$1 AND scan_type='dependency-vulnerabilities' AND on_default_branch
@@ -595,15 +613,6 @@ func (s *Store) IntelligenceMatchesFiltered(ctx context.Context, orgID uuid.UUID
 				f.vulnerability_id, f.summary, f.severity, f.package_purl, f.package_name, f.package_version,
 				` + normalizedEcosystemSQLExpr("f.ecosystem") + ` AS ecosystem, f.source_path,
 				array_agg(DISTINCT src.key ORDER BY src.key) AS source_keys,
-				jsonb_agg(jsonb_build_object(
-					'source_key', src.key, 'source_name', src.name, 'external_id', i.external_id,
-					'match_type', m.match_type, 'confidence', m.confidence,
-					'epss_score', i.epss_score, 'epss_percentile', i.epss_percentile,
-					'kev_exploited', i.kev_exploited, 'vulnerability_name', i.vulnerability_name,
-					'vendor_project', i.vendor_project, 'product', i.product, 'required_action', i.required_action,
-					'evidence_url', i.evidence_url, 'reference_urls', to_jsonb(i.reference_urls),
-					'date_added', i.date_added, 'due_date', i.due_date, 'upstream_revision', src.upstream_revision
-				) ORDER BY i.kev_exploited DESC, i.epss_score DESC NULLS LAST, src.key) AS signals,
 				max(i.epss_score) AS max_epss, max(i.epss_percentile) AS max_epss_percentile,
 				bool_or(i.kev_exploited) AS kev_exploited, latest.finished_at
 			FROM matched m
@@ -621,59 +630,133 @@ func (s *Store) IntelligenceMatchesFiltered(ctx context.Context, orgID uuid.UUID
 			SELECT * FROM grouped WHERE ` + sourceCond + `
 		), scoped AS (
 			SELECT * FROM source_scoped WHERE ` + ecoCond + `
-		)`
+		), summary_doc AS (
+			SELECT jsonb_build_object(
+				'total', COUNT(*)::int,
+				'kev', COUNT(*) FILTER (WHERE kev_exploited)::int,
+				'high_epss', COUNT(*) FILTER (WHERE max_epss IS NOT NULL AND max_epss >= $` + fmt.Sprint(thresholdPos) + `::double precision)::int,
+				'crit_high', COUNT(*) FILTER (WHERE upper(severity) IN ('CRITICAL', 'HIGH') OR kev_exploited OR (max_epss IS NOT NULL AND max_epss >= $` + fmt.Sprint(thresholdPos) + `::double precision))::int,
+				'epss_scored', COUNT(*) FILTER (WHERE max_epss IS NOT NULL)::int,
+				'ecosystems', COALESCE((
+					SELECT jsonb_agg(DISTINCT ecosystem ORDER BY ecosystem) FROM source_scoped WHERE ecosystem <> ''
+				), '[]'::jsonb)
+			) AS doc
+			FROM scoped
+		), paged AS (
+			SELECT s.*, ROW_NUMBER() OVER (ORDER BY ` + orderSQL + `) AS ord
+			FROM scoped s
+			WHERE ` + signalCond + `
+			ORDER BY ` + orderSQL + `
+			LIMIT $` + fmt.Sprint(limitPos) + ` OFFSET $` + fmt.Sprint(offsetPos) + `
+		), page_rows AS (
+			SELECT p.id, p.project_id, p.repo_full_name, p.scan_request_id, p.scan_run_id,
+				p.vulnerability_id, p.summary, p.severity, p.package_purl, p.package_name, p.package_version,
+				p.ecosystem, p.source_path,
+				COALESCE((
+					SELECT jsonb_agg(jsonb_build_object(
+						'source_key', src.key, 'source_name', src.name, 'external_id', i.external_id,
+						'match_type', m.match_type, 'confidence', m.confidence,
+						'epss_score', i.epss_score, 'epss_percentile', i.epss_percentile,
+						'kev_exploited', i.kev_exploited, 'vulnerability_name', i.vulnerability_name,
+						'vendor_project', i.vendor_project, 'product', i.product, 'required_action', i.required_action,
+						'evidence_url', i.evidence_url, 'reference_urls', to_jsonb(i.reference_urls),
+						'date_added', i.date_added, 'due_date', i.due_date, 'upstream_revision', src.upstream_revision
+					) ORDER BY i.kev_exploited DESC, i.epss_score DESC NULLS LAST, src.key)
+					FROM intelligence_matches m
+					JOIN intelligence_items i ON i.id=m.intelligence_item_id
+					JOIN intelligence_sources src ON src.id=i.source_id
+					WHERE m.org_id=$1 AND m.scan_finding_id=p.id
+				), '[]'::jsonb) AS signals,
+				p.max_epss, p.max_epss_percentile, p.kev_exploited, p.finished_at, p.ord
+			FROM paged p
+		)
+		SELECT 0 AS ord, 'summary' AS kind, (SELECT doc FROM summary_doc) AS payload
+		UNION ALL
+		SELECT r.ord, 'row' AS kind, to_jsonb(r) AS payload FROM page_rows r
+		ORDER BY ord`
 
-	sumArgs := append(append([]any(nil), args...), threshold)
-	threshPos := len(sumArgs)
-	summary := IntelligenceMatchSummary{Ecosystems: []string{}}
-	if err := s.pool.QueryRow(ctx, fmt.Sprintf(`%s
-		SELECT
-			COUNT(*)::int,
-			COUNT(*) FILTER (WHERE kev_exploited)::int,
-			COUNT(*) FILTER (WHERE max_epss IS NOT NULL AND max_epss >= $%d::double precision)::int,
-			COUNT(*) FILTER (WHERE upper(severity) IN ('CRITICAL', 'HIGH') OR kev_exploited OR (max_epss IS NOT NULL AND max_epss >= $%d::double precision))::int,
-			COUNT(*) FILTER (WHERE max_epss IS NOT NULL)::int
-		FROM scoped`, baseCTE, threshPos, threshPos), sumArgs...).Scan(
-		&summary.Total, &summary.KEV, &summary.HighEPSS, &summary.CritHigh, &summary.EPSSScored); err != nil {
-		return nil, IntelligenceMatchSummary{}, 0, err
-	}
-	ecoRows, err := s.pool.Query(ctx, baseCTE+` SELECT DISTINCT ecosystem FROM source_scoped ORDER BY ecosystem ASC`, args...)
+	rows, err := s.pool.Query(ctx, querySQL, queryArgs...)
 	if err != nil {
 		return nil, IntelligenceMatchSummary{}, 0, err
 	}
-	for ecoRows.Next() {
-		var eco string
-		if err := ecoRows.Scan(&eco); err != nil {
-			ecoRows.Close()
+	defer rows.Close()
+
+	type rawMatchRow struct {
+		ID                uuid.UUID       `json:"id"`
+		ProjectID         uuid.UUID       `json:"project_id"`
+		RepoFullName      string          `json:"repo_full_name"`
+		ScanRequestID     uuid.UUID       `json:"scan_request_id"`
+		ScanRunID         uuid.UUID       `json:"scan_run_id"`
+		VulnerabilityID   string          `json:"vulnerability_id"`
+		Summary           string          `json:"summary"`
+		Severity          string          `json:"severity"`
+		PackagePURL       string          `json:"package_purl"`
+		PackageName       string          `json:"package_name"`
+		PackageVersion    string          `json:"package_version"`
+		Ecosystem         string          `json:"ecosystem"`
+		SourcePath        string          `json:"source_path"`
+		Signals           json.RawMessage `json:"signals"`
+		MaxEPSS           *float64        `json:"max_epss"`
+		MaxEPSSPercentile *float64        `json:"max_epss_percentile"`
+		KEVExploited      bool            `json:"kev_exploited"`
+		FinishedAt        time.Time       `json:"finished_at"`
+	}
+	summary := IntelligenceMatchSummary{Ecosystems: []string{}}
+	out := []IntelligenceMatch{}
+	for rows.Next() {
+		var (
+			ord     int
+			kind    string
+			payload []byte
+		)
+		if err := rows.Scan(&ord, &kind, &payload); err != nil {
 			return nil, IntelligenceMatchSummary{}, 0, err
 		}
-		if eco != "" {
-			summary.Ecosystems = append(summary.Ecosystems, eco)
+		switch kind {
+		case "summary":
+			if err := json.Unmarshal(payload, &summary); err != nil {
+				return nil, IntelligenceMatchSummary{}, 0, fmt.Errorf("decode intelligence match summary: %w", err)
+			}
+			if summary.Ecosystems == nil {
+				summary.Ecosystems = []string{}
+			}
+		case "row":
+			var rv rawMatchRow
+			if err := json.Unmarshal(payload, &rv); err != nil {
+				return nil, IntelligenceMatchSummary{}, 0, fmt.Errorf("decode intelligence match row: %w", err)
+			}
+			signals := rv.Signals
+			if len(signals) == 0 {
+				signals = json.RawMessage(`[]`)
+			}
+			out = append(out, IntelligenceMatch{
+				ScanFindingID:     rv.ID,
+				ProjectID:         rv.ProjectID,
+				ProjectName:       rv.RepoFullName,
+				ScanRequestID:     rv.ScanRequestID,
+				ScanRunID:         rv.ScanRunID,
+				VulnerabilityID:   rv.VulnerabilityID,
+				Summary:           rv.Summary,
+				Severity:          rv.Severity,
+				PackagePURL:       rv.PackagePURL,
+				PackageName:       rv.PackageName,
+				PackageVersion:    rv.PackageVersion,
+				Ecosystem:         rv.Ecosystem,
+				SourcePath:        rv.SourcePath,
+				Signals:           signals,
+				MaxEPSS:           rv.MaxEPSS,
+				MaxEPSSPercentile: rv.MaxEPSSPercentile,
+				KEVExploited:      rv.KEVExploited,
+				FinishedAt:        rv.FinishedAt,
+			})
 		}
 	}
-	if err := ecoRows.Err(); err != nil {
-		ecoRows.Close()
+	if err := rows.Err(); err != nil {
 		return nil, IntelligenceMatchSummary{}, 0, err
 	}
-	ecoRows.Close()
 
-	queryArgs := append([]any(nil), args...)
-	signalCond := "1=1"
+	total := summary.Total
 	switch signal {
-	case "kev":
-		signalCond = "kev_exploited"
-	case "high_epss":
-		queryArgs = append(queryArgs, threshold)
-		signalCond = fmt.Sprintf("max_epss IS NOT NULL AND max_epss >= $%d::double precision", len(queryArgs))
-	case "crit_high":
-		queryArgs = append(queryArgs, threshold)
-		signalCond = fmt.Sprintf("(upper(severity) IN ('CRITICAL', 'HIGH') OR kev_exploited OR (max_epss IS NOT NULL AND max_epss >= $%d::double precision))", len(queryArgs))
-	}
-
-	var total int
-	switch signal {
-	case "", "all":
-		total = summary.Total
 	case "kev":
 		total = summary.KEV
 	case "high_epss":
@@ -681,33 +764,7 @@ func (s *Store) IntelligenceMatchesFiltered(ctx context.Context, orgID uuid.UUID
 	case "crit_high":
 		total = summary.CritHigh
 	}
-
-	queryArgs = append(queryArgs, limit, offset)
-	limitPos := len(queryArgs) - 1
-	offsetPos := len(queryArgs)
-	rows, err := s.pool.Query(ctx, baseCTE+`
-		SELECT id, project_id, repo_full_name, scan_request_id, scan_run_id,
-			vulnerability_id, summary, severity, package_purl, package_name, package_version,
-			ecosystem, source_path, signals, max_epss, max_epss_percentile, kev_exploited, finished_at
-		FROM scoped
-		WHERE `+signalCond+`
-		ORDER BY `+orderSQL+`
-		LIMIT $`+fmt.Sprint(limitPos)+` OFFSET $`+fmt.Sprint(offsetPos), queryArgs...)
-	if err != nil {
-		return nil, IntelligenceMatchSummary{}, 0, err
-	}
-	defer rows.Close()
-	out := []IntelligenceMatch{}
-	for rows.Next() {
-		var row IntelligenceMatch
-		if err := rows.Scan(&row.ScanFindingID, &row.ProjectID, &row.ProjectName, &row.ScanRequestID, &row.ScanRunID,
-			&row.VulnerabilityID, &row.Summary, &row.Severity, &row.PackagePURL, &row.PackageName, &row.PackageVersion,
-			&row.Ecosystem, &row.SourcePath, &row.Signals, &row.MaxEPSS, &row.MaxEPSSPercentile, &row.KEVExploited, &row.FinishedAt); err != nil {
-			return nil, IntelligenceMatchSummary{}, 0, err
-		}
-		out = append(out, row)
-	}
-	return out, summary, total, rows.Err()
+	return out, summary, total, nil
 }
 
 // DueIntelligenceSources returns intelligence mirror rows matching any of keys

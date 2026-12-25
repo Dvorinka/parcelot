@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const EMAIL = process.env.E2E_EMAIL ?? "refresh@local.test";
-const PASSWORD = process.env.E2E_PASSWORD ?? "refresh-local-password";
+const EMAIL = process.env.E2E_EMAIL ?? "admin@parcelot.local";
+const PASSWORD = process.env.E2E_PASSWORD ?? "parcelot-admin-password";
 
 async function login(page: Page) {
 	const res = await page.request.post("/api/v1/auth/login", {
@@ -54,24 +54,23 @@ test.describe("projects page: tiles with mini-maps", () => {
 				// Tiles render in a grid.
 				const tiles = page.locator(".pn-tile");
 				const tileCount = await tiles.count();
-				if (tileCount > 0) {
-					await expect(tiles.first()).toBeVisible();
+				expect(tileCount, "seeded project tiles required").toBeGreaterThan(0);
+				await expect(tiles.first()).toBeVisible();
 
-					// Each tile with findings holds a mini-map (thumb) of its own packages.
-					const firstMap = tiles.first().locator(".pn-tile-map");
-					await expect(firstMap).toBeVisible();
+				// Each tile with findings holds a mini-map (thumb) of its own packages.
+				const firstMap = tiles.first().locator(".pn-tile-map");
+				await expect(firstMap).toBeVisible();
 
-					// Tiles with findings have severity-colored cells; the coral block
-					// (pn-go) marks the best next upgrade when a fixable package exists.
-					const cells = firstMap.locator("u");
-					const cellCount = await cells.count();
-					if (cellCount > 0) {
-						await expect(cells.first()).toBeVisible();
-					}
-
-					// Tile footer shows the repository name.
-					await expect(tiles.first().locator(".pn-tile-foot b")).toBeVisible();
+				// Tiles with findings have severity-colored cells; the coral block
+				// (pn-go) marks the best next upgrade when a fixable package exists.
+				const cells = firstMap.locator("u");
+				const cellCount = await cells.count();
+				if (cellCount > 0) {
+					await expect(cells.first()).toBeVisible();
 				}
+
+				// Tile footer shows the repository name.
+				await expect(tiles.first().locator(".pn-tile-foot b")).toBeVisible();
 
 				await assertHealthy(page, `projects ${width} ${theme}`, errors);
 			});
@@ -86,7 +85,7 @@ test.describe("projects page: tiles with mini-maps", () => {
 		// Find a tile that has a mini-map with cells (a repo with findings).
 		const tiles = page.locator(".pn-tile");
 		const count = await tiles.count();
-		test.skip(count === 0, "no projects in the seeded database");
+		expect(count, "seeded projects required").toBeGreaterThan(0);
 
 		let foundCoral = false;
 		for (let i = 0; i < count; i++) {
@@ -122,22 +121,21 @@ test.describe("projects page: tiles with mini-maps", () => {
 		await expect(tabs).toBeVisible();
 
 		const allTiles = await page.locator(".pn-tile").count();
-		test.skip(allTiles === 0, "no projects in the seeded database");
+		expect(allTiles, "seeded projects required").toBeGreaterThan(0);
 
 		// "Clean" tab shows only clean repositories (or empty state).
 		const cleanTab = tabs.getByRole("button", { name: /^Clean/ });
-		if ((await cleanTab.count()) > 0) {
-			await cleanTab.click();
-			await page.waitForLoadState("networkidle");
-			// Either clean tiles appear or the empty state shows.
-			const cleanTiles = await page.locator(".pn-tile").count();
-			const emptyState = await page.getByText("No repository with that name").count();
-			expect(cleanTiles > 0 || emptyState > 0).toBe(true);
-			// Go back to All.
-			await tabs.getByRole("button", { name: /^All/ }).click();
-			await page.waitForLoadState("networkidle");
-			await expect(page.locator(".pn-tile").first()).toBeVisible();
-		}
+		await expect(cleanTab).toBeVisible();
+		await cleanTab.click();
+		await page.waitForLoadState("networkidle");
+		// Either clean tiles appear or the empty state shows.
+		const cleanTiles = await page.locator(".pn-tile").count();
+		const emptyState = await page.getByText("No repository with that name").count();
+		expect(cleanTiles > 0 || emptyState > 0).toBe(true);
+		// Go back to All.
+		await tabs.getByRole("button", { name: /^All/ }).click();
+		await page.waitForLoadState("networkidle");
+		await expect(page.locator(".pn-tile").first()).toBeVisible();
 	});
 
 	test("search filters tiles by repository name", async ({ page }) => {
@@ -149,7 +147,7 @@ test.describe("projects page: tiles with mini-maps", () => {
 		await expect(search).toBeVisible();
 
 		const before = await page.locator(".pn-tile").count();
-		test.skip(before === 0, "no projects in the seeded database");
+		expect(before, "seeded projects required").toBeGreaterThan(0);
 
 		// Search for something that cannot match.
 		await search.fill("zzz-no-such-repo-zzz");
@@ -167,9 +165,7 @@ test.describe("projects page: tiles with mini-maps", () => {
 		await page.goto("/projects", { waitUntil: "networkidle" });
 
 		const tile = page.locator(".pn-tile a").first();
-		if ((await tile.count()) === 0) {
-			test.skip(true, "no projects in the seeded database");
-		}
+		await expect(tile).toBeVisible();
 		await tile.click();
 		await expect(page).toHaveURL(/\/projects\/[a-f0-9-]+/);
 		// Project detail page loads without errors.
@@ -207,9 +203,8 @@ test.describe("projects page: tiles with mini-maps", () => {
 
 		// Tile links are focusable.
 		const tileLink = page.locator(".pn-tile a").first();
-		if ((await tileLink.count()) > 0) {
-			await tileLink.focus();
-			await expect(tileLink).toBeFocused();
-		}
+		await expect(tileLink).toBeVisible();
+		await tileLink.focus();
+		await expect(tileLink).toBeFocused();
 	});
 });

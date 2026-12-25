@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/dvorinka/parcelot/internal/egress"
 	"io"
 	"net/http"
 	"net/url"
@@ -23,7 +24,7 @@ type Client struct {
 }
 
 func NewClient(server, token string) *Client {
-	return &Client{base: strings.TrimRight(server, "/"), token: token, http: &http.Client{Timeout: 20 * time.Second}}
+	return &Client{base: strings.TrimRight(server, "/"), token: token, http: egress.WrapClient(&http.Client{Timeout: 20 * time.Second})}
 }
 
 func (c *Client) get(ctx context.Context, path string, query url.Values) (map[string]any, error) {

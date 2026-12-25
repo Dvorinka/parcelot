@@ -18,6 +18,7 @@ import (
 
 	"github.com/dvorinka/parcelot/internal/buildinfo"
 	"github.com/dvorinka/parcelot/internal/ciscan"
+	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/dvorinka/parcelot/internal/intel"
 	"github.com/dvorinka/parcelot/internal/osvmirror"
 	"github.com/dvorinka/parcelot/internal/scancontract"
@@ -148,6 +149,7 @@ func (s *Server) performProjectQuickScan(ctx context.Context, orgID, projectID, 
 	}
 	var refs []store.SnapshotPackageRef
 	var fallbackEvidence *store.ScanEvidence
+	var priorFindings []store.ScanFinding
 	var err error
 	snap, snapErr := s.Store.LatestRepositorySnapshot(ctx, orgID, projectID)
 	if snapErr == nil {
@@ -175,6 +177,12 @@ func (s *Server) performProjectQuickScan(ctx context.Context, orgID, projectID, 
 			refs = append(refs, store.SnapshotPackageRef(p))
 		}
 		fallbackEvidence = &ev
+		if ev.FindingCount > 0 {
+			priorFindings, err = s.Store.ScanFindings(ctx, orgID, ev.ScanRunID, ev.FindingCount, 0)
+			if err != nil {
+				return fmt.Errorf("load previous scan reachability evidence: %w", err)
+			}
+		}
 	} else {
 		return fmt.Errorf("load latest snapshot: %w", snapErr)
 	}
@@ -198,7 +206,7 @@ func (s *Server) performProjectQuickScan(ctx context.Context, orgID, projectID, 
 			if resolved, rErr := s.Store.ResolveAdvisorySeverities(ctx, orgID, unknownIDs); rErr == nil && len(resolved) > 0 {
 				applyResolvedSeverities(osvFindings, resolved)
 			}
-			if isPublicOSVEndpoint(s.Cfg.OSVBaseURL) {
+			if isPublicOSVEndpoint(s.Cfg.OSVBaseURL) && !egress.Offline() && !s.Cfg.OfflineMode {
 				if extResolved := s.resolveExternalAdvisorySeverities(ctx, osvFindings); len(extResolved) > 0 {
 					applyResolvedSeverities(osvFindings, extResolved)
 				}
@@ -208,6 +216,7 @@ func (s *Server) performProjectQuickScan(ctx context.Context, orgID, projectID, 
 
 	storePkgs, normPkgs := convertQuickScanPackages(refs)
 	storeFindings, normFindings := convertQuickScanFindings(osvFindings)
+	carryQuickScanReachability(storeFindings, normFindings, priorFindings)
 
 	now := time.Now().UTC()
 	engine, isolation := quickScanEngineAndIsolation(s.Cfg.OSVBaseURL, localOnly)
@@ -365,6 +374,50 @@ func convertQuickScanFindings(findings []ciscan.Finding) ([]store.ScanFinding, [
 	return storeFindings, normFindings
 }
 
+// carryQuickScanReachability keeps prior CI evidence when a server-side quick
+// scan re-evaluates the same uploaded dependency evidence without source code.
+// Package version, source path, and at least one advisory id/alias must match;
+// reachability from a different package or advisory is never copied.
+func carryQuickScanReachability(storeFindings []store.ScanFinding, normFindings []evidence.NormalizedFinding, prior []store.ScanFinding) {
+	if len(prior) == 0 {
+		return
+	}
+	type key struct{ purl, source, id string }
+	index := map[key]store.ScanFinding{}
+	for _, f := range prior {
+		if strings.TrimSpace(f.Reachability) == "" {
+			continue
+		}
+		for _, id := range append([]string{f.VulnerabilityID}, f.Aliases...) {
+			if id != "" {
+				index[key{f.PackagePURL, f.SourcePath, id}] = f
+			}
+		}
+	}
+	for i := range storeFindings {
+		f := &storeFindings[i]
+		var prev *store.ScanFinding
+		for _, id := range append([]string{f.VulnerabilityID}, f.Aliases...) {
+			if p, ok := index[key{f.PackagePURL, f.SourcePath, id}]; ok {
+				copied := p
+				prev = &copied
+				break
+			}
+		}
+		if prev == nil {
+			continue
+		}
+		f.Reachability = prev.Reachability
+		f.ReachabilitySource = prev.ReachabilitySource
+		f.Called = prev.Called
+		if i < len(normFindings) {
+			normFindings[i].Reachability = prev.Reachability
+			normFindings[i].ReachabilitySource = prev.ReachabilitySource
+			normFindings[i].Called = prev.Called
+		}
+	}
+}
+
 func nonNilRanges(ranges []evidence.AffectedRange) []evidence.AffectedRange {
 	if ranges == nil {
 		return []evidence.AffectedRange{}
@@ -451,11 +504,15 @@ func (s *Server) quickScanOSVFindings(ctx context.Context, refs []store.Snapshot
 		}
 	}
 	if len(externalPkgs) > 0 {
-		external, err := ciscan.QueryOSVBatch(ctx, s.osvHTTPClient(), s.Cfg.OSVBaseURL, externalPkgs, warnings)
-		if err != nil {
-			return nil, false, fmt.Errorf("query OSV batch: %w", err)
+		if egress.Offline() || (s.Cfg != nil && s.Cfg.OfflineMode) {
+			*warnings = append(*warnings, fmt.Sprintf("offline mode enabled: skipped live OSV lookups for %d package(s) not covered by the local mirror", len(externalPkgs)))
+		} else {
+			external, err := ciscan.QueryOSVBatch(ctx, s.osvHTTPClient(), s.Cfg.OSVBaseURL, externalPkgs, warnings)
+			if err != nil {
+				return nil, false, fmt.Errorf("query OSV batch: %w", err)
+			}
+			findings = append(findings, external...)
 		}
-		findings = append(findings, external...)
 	}
 	findings = ciscan.DeduplicateFindingsByAlias(findings)
 	return findings, len(localRefs) > 0 && len(externalPkgs) == 0, nil
@@ -528,7 +585,7 @@ func applyResolvedSeverities(findings []ciscan.Finding, resolved map[string]stri
 }
 
 func (s *Server) resolveExternalAdvisorySeverities(ctx context.Context, findings []ciscan.Finding) map[string]string {
-	return s.resolveExternalAdvisorySeveritiesWithURLs(ctx, findings, &http.Client{Timeout: 6 * time.Second}, defaultGitHubAdvisoryAPI, defaultNVDAdvisoryAPI)
+	return s.resolveExternalAdvisorySeveritiesWithURLs(ctx, findings, egress.WrapClient(&http.Client{Timeout: 6 * time.Second}), defaultGitHubAdvisoryAPI, defaultNVDAdvisoryAPI)
 }
 
 func (s *Server) resolveExternalAdvisorySeveritiesWithURLs(ctx context.Context, findings []ciscan.Finding, client *http.Client, ghBase, nvdBase string) map[string]string {

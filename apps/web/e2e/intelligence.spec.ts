@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const EMAIL = process.env.E2E_EMAIL ?? "refresh@local.test";
-const PASSWORD = process.env.E2E_PASSWORD ?? "refresh-local-password";
+const EMAIL = process.env.E2E_EMAIL ?? "admin@parcelot.local";
+const PASSWORD = process.env.E2E_PASSWORD ?? "parcelot-admin-password";
 
 async function login(page: Page) {
 	const res = await page.request.post("/api/v1/auth/login", {
@@ -94,7 +94,7 @@ test.describe("intelligence getting-started state", () => {
 				s.status === "idle" && s.key !== "osv" && s.key !== "community-research",
 		) as { key: string; name: string } | undefined;
 
-		test.skip(!idleSource, "no idle lightweight feed to sync");
+		if (!idleSource) throw new Error("no idle lightweight feed to sync");
 
 		// Find the sync button on the getting-started grid or in the mirrors tab.
 		const grid = page.getByTestId("intelligence-getting-started");
@@ -134,7 +134,7 @@ test.describe("intelligence tabs and inspection", () => {
 		const synced = (sourcesData.sources ?? []).filter(
 			(s: { status: string }) => s.status === "succeeded",
 		);
-		test.skip(synced.length === 0, "feeds not synced; getting-started state has no tabs");
+		if (synced.length === 0) throw new Error("feeds not synced; getting-started state has no tabs");
 
 		const tabs = page.getByRole("group", { name: "Intelligence workspace tabs" });
 		await expect(tabs).toBeVisible();
@@ -174,10 +174,9 @@ test.describe("intelligence tabs and inspection", () => {
 
 		const matchesRes = await page.request.get("/api/v1/intelligence/matches?limit=1");
 		const matchesData = await matchesRes.json();
-		test.skip(
-			(matchesData.matches ?? []).length === 0,
-			"no intelligence matches in the seeded database",
-		);
+		if ((matchesData.matches ?? []).length === 0) {
+			throw new Error("no intelligence matches in the seeded database");
+		}
 
 		const inspectButton = page.locator("[data-testid^='inspect-match-']").first();
 		await inspectButton.click();
@@ -192,7 +191,9 @@ test.describe("intelligence tabs and inspection", () => {
 
 		const itemsRes = await page.request.get("/api/v1/intelligence/items?limit=1");
 		const itemsData = await itemsRes.json();
-		test.skip((itemsData.items ?? []).length === 0, "no feed items in the seeded database");
+		if ((itemsData.items ?? []).length === 0) {
+			throw new Error("no feed items in the seeded database");
+		}
 
 		const inspectButton = page.locator("[data-testid^='inspect-feed-']").first();
 		await inspectButton.click();
@@ -208,7 +209,7 @@ test.describe("intelligence tabs and inspection", () => {
 		const matchesRes = await page.request.get("/api/v1/intelligence/matches?limit=1");
 		const matchesData = await matchesRes.json();
 		const kevCount = matchesData.summary?.kev ?? 0;
-		test.skip(kevCount === 0, "no KEV matches in the seeded database");
+		if (kevCount === 0) throw new Error("no KEV matches in the seeded database");
 
 		// The KEV signal filter should be the active one by default.
 		const kevFilter = page.getByRole("group", { name: "Filter matches by risk signal" });

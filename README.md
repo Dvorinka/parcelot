@@ -33,7 +33,7 @@ Parcelot orchestrates proven tools instead of reimplementing them: OSV-Scanner,
 Syft, Grype, Trivy, and Renovate execute strictly outside `parcelot-api` in
 leased, sandboxed workers with zero PostgreSQL credentials.
 
-Status: build `2.0.1`, schema `0001`..`0060`. The full product roadmap and
+Status: build `2.0.1`, schema `0001`..`0063`. The full product roadmap and
 release history live in [docs/product/roadmap.md](docs/product/roadmap.md) and
 [CHANGELOG.md](CHANGELOG.md).
 
@@ -49,8 +49,10 @@ release history live in [docs/product/roadmap.md](docs/product/roadmap.md) and
   run out of process under leased jobs, heartbeats, cancellation, seccomp, zero
   capabilities, default-drop egress, and cgroup limits.
 - **Self-hosted and offline-ready** - Go API, PostgreSQL 16, React 19 console,
-  local streaming OSV mirror, Ed25519-signed air-gap bundles, and offline
-  searchable `/docs`. Zero mandatory SaaS accounts or telemetry.
+  `PARCELOT_OFFLINE_MODE` hard egress guard, local streaming OSV mirror with
+  one-shot bootstrap, Ed25519-signed air-gap bundles and admin export/import
+  APIs, and offline searchable `/docs`. Zero mandatory SaaS accounts or
+  telemetry.
 - **No synthetic findings** - unimplemented surfaces stay explicit rather than
   showing fake rows or inert controls.
 
@@ -92,12 +94,12 @@ zero serious or critical axe violations.
 | Binary | Source | Role & trust boundary |
 | --- | --- | --- |
 | `parcelot-api` | `cmd/parcelot-api` | Control-plane HTTP API, embedded SPA, `/welcome`, offline `/docs`, auth/OIDC/SAML/SCIM, provider sync, PostgreSQL queue (`LISTEN`/`NOTIFY`), policy engine, and orchestration. Executes zero scanner, updater, or agent code. |
-| `parcelot` | `cmd/parcelot` | Dual-mode CLI: standalone serverless CI scanning (`parcelot ci scan`), browser device login (`parcelot connect`), and Ed25519 air-gap bundles (`parcelot airgap`). |
+| `parcelot` | `cmd/parcelot` | Dual-mode CLI: standalone serverless CI scanning (`parcelot ci scan`), browser device login (`parcelot connect`), Ed25519 air-gap bundles (`parcelot airgap`), scheduled Kubernetes workload sync (`parcelot cluster-sync`), and `parcelot fix-week`. |
 | `parcelot-scan-worker` | `cmd/parcelot-scan-worker` | External worker running pinned OSV-Scanner, Syft, Grype, and Trivy over HTTPS leases. Zero PostgreSQL credentials. |
 | `parcelot-sandbox` | `cmd/parcelot-sandbox` | Default rootless Linux `bubblewrap` supervisor enforcing namespaces, cBPF seccomp, zero capabilities, bounded `noexec` tmpfs, and cgroup resource limits. |
 | `parcelot-update-worker` | `cmd/parcelot-update-worker` | External MIT update worker running isolated Renovate `parcelot.update.v1` plan/apply (ADR 0002) and the MIT `lockfile-regen` engine (`ALLOW_APPLY=false` default). |
 | `parcelot-agent-worker` | `cmd/parcelot-agent-worker` | External propose-first remediation agent runner (`command`, `claude-code`, `codex` adapters) with zero credentials in propose phase. |
-| `parcelot-mcp` | `cmd/parcelot-mcp` | Official stdio MCP server speaking revision `2025-11-25` (52 tools: 45 read-only + 7 opt-in write behind `PARCELOT_MCP_ENABLE_WRITE=true`). |
+| `parcelot-mcp` | `cmd/parcelot-mcp` | Official stdio MCP server speaking revision `2025-11-25` (54 tools: 47 read-only + 7 opt-in write behind `PARCELOT_MCP_ENABLE_WRITE=true`). |
 
 ## Capabilities
 
@@ -105,11 +107,11 @@ zero serious or critical axe violations.
 | --- | --- |
 | Dependency parsing (`parcelot-dependency-parser/5`) | npm, pnpm, Yarn (Classic/Berry), Bun, Go, Python (pip/Poetry/uv/Pipenv/PDM), Cargo, Ruby/Bundler, PHP/Composer, Maven/Gradle, NuGet, Dart/Pub, Terraform lock, GitHub Actions, Dockerfile/Compose - normalized to Package URL rows with graph-derived scope/exposure |
 | Scanning & reachability | Pinned OSV-Scanner 2.3.1, Grype 0.122.1, Trivy 0.76.2, Syft 1.57.2; manifest-only, sanitized full-repository archive, and digest-pinned container-image scans (`TargetContainerImage`, brokered private registry auth); server-side OSV quick scans; `govulncheck` + Go/JS/Python AST reachability; incomplete-scan gating for corrupt lockfiles; incremental monorepo rescans (`--incremental`) |
-| Intelligence & ownership | Customer-local KEV, EPSS, OSV, GHSA, NVD, RustSec, Go vuln DB, OpenSSF malicious, and PyPA mirrors; streaming local OSV mirror; CODEOWNERS parsing, owner display, and owner-based notification routing; Compose/Kubernetes deployment linking for production-first sorting and filtering |
+| Intelligence & ownership | Customer-local KEV, EPSS, OSV, GHSA, NVD, RustSec, Go vuln DB, OpenSSF malicious, and PyPA mirrors; streaming local OSV mirror with one-shot bootstrap and private registry/EOL overrides; signed air-gap export/import APIs; per-feed last-success and staleness in Intelligence and Settings -> Autonomy; CODEOWNERS parsing, owner display, and owner-based notification routing; Compose/Kubernetes deployment linking plus scheduled `parcelot cluster-sync` workload snapshots and runtime-live KEV correlation |
 | SBOM & compliance | Deterministic CycloneDX 1.6 and SPDX 2.3 export with NTIA/CRA enrichment, external CycloneDX/SPDX import, cross-scan diff, OpenVEX 0.2.0 lifecycle, and compliance profiles (`cra`, `nis2`, `soc2`, `iso27001`, `ntia`) |
 | Updates & automation | Approval-gated Renovate `parcelot.update.v1` boundary plus MIT `lockfile-regen` covering npm, pnpm, Yarn, Bun, Go, Cargo, uv, Poetry, PDM, Pipenv, Bundler, Composer, NuGet, and Pub (draft PRs, scripts disabled, `ALLOW_APPLY=false` default); factual upgrade confidence (semver distance, registry release age, cross-repo PR outcomes); confidential-by-default PRs/issues and native Check Run/commit-status gating |
 | Remediation & enterprise | Governed remediation plans with verification scans, dual-control bulk risk acceptances, propose-first agent tasks, OIDC PKCE SSO, SAML 2.0 SP, SCIM 2.0 provisioning, org/team/project ACLs, central Org Policy Engine, audit CSV export, HA leader-fenced SIEM streaming (`webhook`/`syslog_tls`/`otlp_logs`), posture trends, and executive reports |
-| Operations & access | HA scheduler leases, `LISTEN`/`NOTIFY` job wakeups, worker-pool drain/enable/disable, Prometheus `/metrics`, OTLP/HTTP tracing, opt-in Sentry, 8 notification modes with event alerts and digests, Ed25519 air-gap bundles, Compose/systemd/Helm charts, React 19 console, CLI, OpenAPI, and 52-tool MCP server |
+| Operations & access | HA scheduler leases, `LISTEN`/`NOTIFY` job wakeups, worker-pool drain/enable/disable, Prometheus `/metrics`, OTLP/HTTP tracing, opt-in Sentry, 8 notification modes with event alerts and digests, `PARCELOT_OFFLINE_MODE` egress guard, ETag/304 conditional hot reads, streamed CSV/SBOM/SARIF exports, Ed25519 air-gap bundles, Compose/systemd/Helm charts, React 19 console with persisted Board plans, "Fix this week" ranked actions and inline triage, CLI, OpenAPI, and 54-tool MCP server |
 
 ## Provider Support
 
@@ -166,13 +168,14 @@ Requires Go 1.27+, Node 24+, pnpm 12+, PostgreSQL 16+, Docker, and `just`:
 ```sh
 cp .env.example .env
 just compose-up    # PostgreSQL on localhost:15432
-just api           # terminal 1 - http://localhost:18080
+just api           # terminal 1 - http://localhost:18080 (loads .env)
 just web           # terminal 2 - http://localhost:5173
 ```
 
-Development bootstrap credentials default to `admin@parcelot.local` /
-`parcelot-admin-password`; always override them via `PARCELOT_BOOTSTRAP_EMAIL`
-and `PARCELOT_BOOTSTRAP_PASSWORD` outside local development.
+`just` loads `.env` into every recipe. Development bootstrap credentials
+default to `admin@parcelot.local` / `parcelot-admin-password`; always override
+them via `PARCELOT_BOOTSTRAP_EMAIL` and `PARCELOT_BOOTSTRAP_PASSWORD` outside
+local development.
 
 Verify the repository:
 
@@ -220,8 +223,8 @@ guides: [production runbook](docs/operations/production-runbook.md),
 | Category | Guides |
 | --- | --- |
 | Operations | [Production runbook](docs/operations/production-runbook.md) · [Workers](docs/operations/workers.md) · [Enterprise (SSO/SAML/SCIM/SIEM)](docs/operations/enterprise.md) · [Performance](docs/operations/performance.md) |
-| Integrations | [CI/CD & CLI](docs/integrations/ci-cd.md) · [Providers & registries](docs/integrations/providers.md) · [GitHub automation](docs/integrations/github-automation.md) · [Notifications](docs/integrations/notifications.md) · [Upgrade confidence](docs/integrations/upgrade-confidence.md) · [MCP server (52 tools)](docs/integrations/mcp.md) |
-| Architecture | [Overview](docs/architecture/overview.md) · [Scanner adapters](docs/architecture/scanner-adapters.md) · [Scan worker](docs/architecture/scan-worker.md) · [Scan contract](docs/architecture/scan-worker-contract.md) · [Scan runtime](docs/architecture/scan-runtime.md) · [Findings](docs/architecture/scan-findings.md) · [SBOM export](docs/architecture/sbom-export.md) · [Intelligence](docs/architecture/vulnerability-intelligence.md) · [Compliance reports](docs/architecture/compliance-reports.md) · [Update worker](docs/architecture/update-worker.md) · [Agent worker](docs/architecture/agent-worker.md) · [Renovate boundary](docs/architecture/renovate-boundary.md) |
+| Integrations | [CI/CD & CLI](docs/integrations/ci-cd.md) · [Providers & registries](docs/integrations/providers.md) · [GitHub automation](docs/integrations/github-automation.md) · [Notifications](docs/integrations/notifications.md) · [Upgrade confidence](docs/integrations/upgrade-confidence.md) · [MCP server (54 tools)](docs/integrations/mcp.md) |
+| Architecture | [Overview](docs/architecture/overview.md) · [External dependencies](docs/architecture/external-dependencies.md) · [Lockfile parity vs osv-scanner](docs/development/lockfile-parity.md) · [Scanner adapters](docs/architecture/scanner-adapters.md) · [Scan worker](docs/architecture/scan-worker.md) · [Scan contract](docs/architecture/scan-worker-contract.md) · [Scan runtime](docs/architecture/scan-runtime.md) · [Findings](docs/architecture/scan-findings.md) · [SBOM export](docs/architecture/sbom-export.md) · [Intelligence](docs/architecture/vulnerability-intelligence.md) · [Compliance reports](docs/architecture/compliance-reports.md) · [Update worker](docs/architecture/update-worker.md) · [Agent worker](docs/architecture/agent-worker.md) · [Renovate boundary](docs/architecture/renovate-boundary.md) |
 | Security & research | [Hardening invariants](docs/development/security.md) · [Sandbox isolation proof](docs/development/scan-isolation-design.md) · [Licensing constraints](docs/research/licensing.md) · [Competitive analysis](docs/research/competitive-analysis.md) |
 | Product & brand | [Roadmap](docs/product/roadmap.md) · [Design system](docs/product/visual-system.md) · [Identity](docs/product/visual-identity.md) · [Changelog](CHANGELOG.md) |
 

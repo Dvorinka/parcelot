@@ -1,7 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { api, type ResponseOf } from "../lib/api";
+import { api, apiErrorMessage, type ResponseOf } from "../lib/api";
 import { ecosystemLabel } from "../components/telemetry";
 import { useDebouncedValue } from "../lib/hooks";
 import { Severity } from "../components/findings";
@@ -11,10 +11,12 @@ import {
 	CopyButton,
 	EmptyState,
 	KV,
+	Notice,
 	PageHeader,
 	PageLoading,
 	Pager,
 	SlideDrawer,
+	StatusTag,
 	Tag,
 	Time,
 } from "../components/ui";
@@ -27,9 +29,46 @@ import {
 
 type Projects = ResponseOf<"/projects", "get">;
 type PackagesResponse = ResponseOf<"/dependency-packages", "get">;
+type ConsolidateResponse = ResponseOf<"/updates/portfolio/consolidate", "post">;
 type PackageGroup = PackagesResponse["packages"][number];
 type VersionEntry = PackageGroup["versions"][number];
+type ConsolidateEcosystem =
+	| "npm"
+	| "golang"
+	| "pypi"
+	| "cargo"
+	| "gem"
+	| "composer"
+	| "maven"
+	| "nuget"
+	| "pub"
+	| "docker"
+	| "githubactions"
+	| "terraform";
+const CONSOLIDATE_ECOSYSTEMS: Record<string, ConsolidateEcosystem> = {
+	npm: "npm",
+	golang: "golang",
+	go: "golang",
+	pypi: "pypi",
+	cargo: "cargo",
+	"crates.io": "cargo",
+	gem: "gem",
+	rubygems: "gem",
+	bundler: "gem",
+	composer: "composer",
+	packagist: "composer",
+	maven: "maven",
+	nuget: "nuget",
+	pub: "pub",
+	docker: "docker",
+	githubactions: "githubactions",
+	terraform: "terraform",
+};
 const PAGE_OPTIONS = [25, 50, 100];
+
+function consolidateEcosystem(raw: string): ConsolidateEcosystem | null {
+	return CONSOLIDATE_ECOSYSTEMS[raw.trim().toLowerCase()] ?? null;
+}
 
 function packageFullName(group: PackageGroup): string {
 	return group.namespace ? `${group.namespace}/${group.name}` : group.name;
@@ -52,6 +91,52 @@ function versionLabel(version: VersionEntry): string {
 	const raw = version.package.version;
 	const shown = raw ? (raw.length > 24 ? raw.slice(0, 7) : raw) : "any";
 	return version.vuln_count > 0 ? `${shown} (${version.vuln_count})` : shown;
+}
+
+function compareVersionStrings(a: string, b: string): number {
+	const pa = (a.match(/\d+/g) ?? []).map(Number);
+	const pb = (b.match(/\d+/g) ?? []).map(Number);
+	const len = Math.max(pa.length, pb.length);
+	for (let i = 0; i < len; i++) {
+		const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+		if (diff !== 0) return diff;
+	}
+	return a.localeCompare(b);
+}
+
+function consolidationPlan(group: PackageGroup): {
+	target: VersionEntry;
+	laggingVersions: number;
+	laggingRepos: number;
+	command: string;
+} | null {
+	if (!group.sprawled || group.versions.length < 2) return null;
+	const sorted = [...group.versions].sort((a, b) => {
+		const cleanA = a.vuln_count === 0 ? 1 : 0;
+		const cleanB = b.vuln_count === 0 ? 1 : 0;
+		if (cleanA !== cleanB) return cleanB - cleanA;
+		return compareVersionStrings(b.package.version, a.package.version);
+	});
+	const target = sorted[0];
+	if (!target) return null;
+	const ver = target.package.version || "latest";
+	const name = packageFullName(group);
+	const eco = group.ecosystem.toLowerCase();
+	let command = `Update ${name} to ${ver}`;
+	if (eco === "npm") command = `npm install ${name}@${ver}`;
+	else if (eco === "go" || eco === "golang") command = `go get ${name}@v${ver.replace(/^v/, "")}`;
+	else if (eco === "cargo" || eco === "crates.io")
+		command = `cargo update -p ${name} --precise ${ver}`;
+	else if (eco === "pypi") command = `pip install "${name}==${ver}"`;
+	else if (eco === "rubygems" || eco === "gem" || eco === "bundler")
+		command = `bundle update ${name}`;
+	else if (eco === "composer" || eco === "packagist") command = `composer require ${name}:${ver}`;
+	return {
+		target,
+		laggingVersions: Math.max(0, group.version_count - 1),
+		laggingRepos: Math.max(0, group.project_count - target.project_count),
+		command,
+	};
 }
 
 function versionTitle(version: VersionEntry): string {
@@ -80,6 +165,34 @@ export function DependenciesPage() {
 	const [sortBy, setSortBy] = useState<DependencySort>("projects");
 	const [pageSize, setPageSize] = useState(25);
 	const [offset, setOffset] = useState(0);
+	const [sweepResult, setSweepResult] = useState<{
+		key: string;
+		response: ConsolidateResponse;
+	} | null>(null);
+	const qc = useQueryClient();
+
+	const sweep = useMutation({
+		mutationFn: (input: {
+			key: string;
+			package_name: string;
+			namespace: string;
+			ecosystem: ConsolidateEcosystem;
+			target_version: string;
+		}) =>
+			api.post<ConsolidateResponse>("/updates/portfolio/consolidate", {
+				package_name: input.package_name,
+				namespace: input.namespace,
+				ecosystem: input.ecosystem,
+				target_version: input.target_version,
+			}),
+		onSuccess: (response, input) => {
+			setSweepResult({ key: input.key, response });
+			void qc.invalidateQueries({ queryKey: ["update-requests"] });
+			void qc.invalidateQueries({ queryKey: ["automation-items"] });
+			void qc.invalidateQueries({ queryKey: ["portfolio-update-campaigns"] });
+			void qc.invalidateQueries({ queryKey: ["jobs"] });
+		},
+	});
 
 	const projectsQuery = useQuery({
 		queryKey: ["projects"],
@@ -163,6 +276,19 @@ export function DependenciesPage() {
 	const vulnerabilityHref = selected
 		? `/vulnerabilities?q=${encodeURIComponent(selectedName)}&ecosystem=${encodeURIComponent(selected.ecosystem)}`
 		: "/vulnerabilities";
+	const selectedPlan = selected ? consolidationPlan(selected) : null;
+	const selectedKey = selected
+		? `${selected.ecosystem}\0${selected.namespace}\0${selected.name}`
+		: "";
+	const sweepEcosystem = selected ? consolidateEcosystem(selected.ecosystem) : null;
+	const sweepTargetVersion = selectedPlan?.target.package.version ?? "";
+	const sweepReady = Boolean(selected && sweepEcosystem && sweepTargetVersion);
+	const sweepPending = sweep.isPending && sweep.variables?.key === selectedKey;
+	const sweepError =
+		sweep.isError && sweep.variables?.key === selectedKey
+			? apiErrorMessage(sweep.error, "Could not queue the consolidation sweep.")
+			: null;
+	const activeSweepResult = sweepResult?.key === selectedKey ? sweepResult.response : null;
 	const selectedRepos = new Map<string, string>();
 	if (selected) {
 		for (const version of selected.versions) {
@@ -424,6 +550,122 @@ export function DependenciesPage() {
 								</div>
 							))}
 						</div>
+						{selectedPlan && (
+							<div className="pn-parcel dep-consolidate" data-testid="dependency-consolidation">
+								<div className="row-actions" style={{ justifyContent: "space-between" }}>
+									<b>Version consolidation</b>
+									<Tag tone={selectedPlan.target.vuln_count === 0 ? "ok" : "warn"}>
+										{selectedPlan.target.vuln_count === 0 ? "Clean target" : "Lowest-risk target"}
+									</Tag>
+								</div>
+								<p className="muted text-[12.5px]">
+									Align {selectedPlan.laggingRepos}{" "}
+									{selectedPlan.laggingRepos === 1 ? "repository" : "repositories"} across{" "}
+									{selectedPlan.laggingVersions}{" "}
+									{selectedPlan.laggingVersions === 1 ? "older version" : "older versions"} to{" "}
+									<code className="pn-mono">{selectedPlan.target.package.version || "latest"}</code>
+									.
+								</p>
+								<div className="dep-consolidate-cmd">
+									<code className="pn-mono">{selectedPlan.command}</code>
+									<CopyButton value={selectedPlan.command} label="Copy command" />
+								</div>
+								<div className="dep-consolidate-sweep">
+									<Button
+										size="sm"
+										variant="primary"
+										data-testid="queue-consolidation-sweep"
+										disabled={!sweepReady || sweepPending}
+										title={
+											sweepReady
+												? "Queue lockfile-regen security-fix updates in every visible repository lagging behind the target version"
+												: !sweepEcosystem
+													? "This ecosystem is not supported for automatic consolidation sweeps."
+													: "A concrete target version is required to queue updates."
+										}
+										onClick={() => {
+											if (!selected || !sweepEcosystem || !sweepTargetVersion) return;
+											sweep.mutate({
+												key: selectedKey,
+												package_name: selected.name,
+												namespace: selected.namespace,
+												ecosystem: sweepEcosystem,
+												target_version: sweepTargetVersion,
+											});
+										}}
+									>
+										{sweepPending ? "Queueing sweep…" : "Queue consolidation sweep"}
+									</Button>
+									{!sweepReady && (
+										<span className="cell-sub">
+											{!sweepEcosystem
+												? "Automatic sweeps are unavailable for this ecosystem."
+												: "A concrete target version is required to queue updates."}
+										</span>
+									)}
+								</div>
+								{sweepError && <Notice tone="err">{sweepError}</Notice>}
+								{activeSweepResult && (
+									<div className="dep-sweep-results" data-testid="dependency-sweep-results">
+										<div className="row-actions">
+											<b>Sweep results</b>
+											<Tag tone={activeSweepResult.totals.queued > 0 ? "ok" : "outline"}>
+												{activeSweepResult.totals.queued} queued
+											</Tag>
+											<Tag tone={activeSweepResult.totals.skipped > 0 ? "warn" : "outline"}>
+												{activeSweepResult.totals.skipped} skipped
+											</Tag>
+											<span className="muted text-[12px] num">
+												{activeSweepResult.totals.matched} matched
+											</span>
+										</div>
+										{activeSweepResult.truncated && (
+											<Notice tone="warn">
+												Only the first {activeSweepResult.results.length} repositories were
+												evaluated. Narrow the sweep with filters or run it again after these updates
+												finish.
+											</Notice>
+										)}
+										{activeSweepResult.results.length === 0 ? (
+											<p className="cell-sub">
+												No visible repository uses a version older than{" "}
+												<code className="pn-mono">{activeSweepResult.target_version}</code>.
+											</p>
+										) : (
+											<ul className="dep-sweep-list">
+												{activeSweepResult.results.map((r) => (
+													<li key={r.project_id} className="dep-sweep-row">
+														<div className="row-actions">
+															<Link className="link" to={`/projects/${r.project_id}`}>
+																{r.repo_full_name}
+															</Link>
+															<StatusTag status={r.status} />
+															{r.status === "queued" && r.update_request_id && (
+																<Link
+																	className="link text-(--text-2)"
+																	to={`/updates?project=${r.project_id}`}
+																>
+																	Review update
+																</Link>
+															)}
+														</div>
+														<div className="cell-sub">
+															{r.reason}
+															{r.from_versions.length > 0
+																? ` · from ${r.from_versions.join(", ")}`
+																: ""}
+															{r.target_paths.length > 0
+																? ` · targets ${r.target_paths.join(", ")}`
+																: ""}
+														</div>
+													</li>
+												))}
+											</ul>
+										)}
+									</div>
+								)}
+							</div>
+						)}
 						<div className="row-actions">
 							<Link className="btn btn-sm" to={vulnerabilityHref}>
 								Open in vulnerabilities

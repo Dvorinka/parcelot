@@ -6,10 +6,10 @@ import { api, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { BRAND, BrandMark } from "./brand";
 import { Glyph, type GlyphName } from "./glyph";
-const CommandPalette = lazy(() =>
-	import("./command-palette").then((m) => ({ default: m.CommandPalette })),
-);
+import { loadCommandPalette, preloadCommandPalette, preloadRoute } from "../lib/routes-loader";
+const CommandPalette = lazy(loadCommandPalette);
 import { useTheme } from "./ui";
+import { ShortcutSheet } from "./shortcut-sheet";
 
 type NavItem = {
 	to: string;
@@ -60,6 +60,7 @@ export function Layout() {
 	const [theme, toggleTheme] = useTheme();
 	const [menuOpen, setMenuOpen] = useState(false);
 	const [paletteOpen, setPaletteOpen] = useState(false);
+	const [shortcutsOpen, setShortcutsOpen] = useState(false);
 	const [collapsed, setCollapsed] = useState(readCollapsed);
 
 	useEffect(() => {
@@ -83,7 +84,8 @@ export function Layout() {
 			const o = q.state.data?.overview;
 			return (o?.jobs_running ?? 0) > 0 || (o?.jobs_queued ?? 0) > 0 ? 15000 : 60000;
 		},
-		enabled: !!user,
+		// OverviewPage fetches /board/bootstrap and seeds ["overview"] directly on "/".
+		enabled: !!user && pathname !== "/",
 	});
 
 	useEffect(() => {
@@ -106,12 +108,27 @@ export function Layout() {
 	useEffect(() => {
 		const onGlobalKey = (e: KeyboardEvent) => {
 			if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+				if (document.querySelector('[data-testid="shortcut-sheet"]')) return;
 				e.preventDefault();
 				setPaletteOpen((open) => !open);
 			}
 			if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
 				e.preventDefault();
 				setCollapsed((c) => !c);
+			}
+			if (e.key === "?" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+				if (e.defaultPrevented) return;
+				const inField = (node: EventTarget | null) => {
+					if (!(node instanceof HTMLElement)) return false;
+					if (node.isContentEditable) return true;
+					return Boolean(
+						node.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]'),
+					);
+				};
+				if (inField(e.target) || inField(document.activeElement)) return;
+				if (document.querySelector('[role="dialog"], .drawer-layer, .cmdk-backdrop')) return;
+				e.preventDefault();
+				setShortcutsOpen(true);
 			}
 		};
 		window.addEventListener("keydown", onGlobalKey);
@@ -146,7 +163,7 @@ export function Layout() {
 				.filter(Boolean)
 				.join(" · ")
 		: undefined;
-	const userInitial = (user.name || user.email || "H").trim().slice(0, 1).toUpperCase();
+	const userInitial = (user.name || user.email || "P").trim().slice(0, 1).toUpperCase();
 
 	const renderNavItem = (item: NavItem) => {
 		return (
@@ -156,6 +173,8 @@ export function Layout() {
 				end={item.end}
 				className="rail-link"
 				title={collapsed ? item.label : undefined}
+				onMouseEnter={() => preloadRoute(item.to)}
+				onFocus={() => preloadRoute(item.to)}
 			>
 				<Glyph name={item.icon} />
 				<span>{item.label}</span>
@@ -234,6 +253,8 @@ export function Layout() {
 					type="button"
 					className="rail-search"
 					title="Search routes and repositories"
+					onMouseEnter={preloadCommandPalette}
+					onFocus={preloadCommandPalette}
 					onClick={() => setPaletteOpen(true)}
 				>
 					<Search size={13.5} strokeWidth={1.8} aria-hidden="true" />
@@ -314,6 +335,8 @@ export function Layout() {
 							type="button"
 							className="cmdk-trigger topbar-cmdk"
 							title="Command palette (Ctrl+K / Cmd+K)"
+							onMouseEnter={preloadCommandPalette}
+							onFocus={preloadCommandPalette}
 							onClick={() => setPaletteOpen(true)}
 						>
 							<Search size={13.5} strokeWidth={1.8} aria-hidden="true" />
@@ -345,9 +368,11 @@ export function Layout() {
 						open={paletteOpen}
 						onClose={() => setPaletteOpen(false)}
 						onToggleTheme={toggleTheme}
+						onToggleRail={() => setCollapsed((c) => !c)}
 					/>
 				</Suspense>
 			)}
+			<ShortcutSheet open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
 		</div>
 	);
 }

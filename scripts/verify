@@ -2,7 +2,8 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-mkdir -p .cache/go-tmp bin
+mkdir -p .cache/tmp .cache/go-tmp bin
+export TMPDIR="$PWD/.cache/tmp"
 
 mode="${1:-static}"
 

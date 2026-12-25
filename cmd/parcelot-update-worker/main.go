@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/dvorinka/parcelot/internal/updateworker"
 )
 
@@ -22,6 +23,9 @@ func main() {
 }
 
 func run() error {
+	if err := egress.InstallFromEnv(); err != nil {
+		return err
+	}
 	cfg, err := updateworker.LoadConfig()
 	if err != nil {
 		return err

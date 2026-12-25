@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Seed a scratch Parcelot database with a realistic large portfolio.
+
+Generates deterministic synthetic projects, scan evidence, findings and package
+evidence so performance and scale tests do not run against the tiny dev seed.
+Refuses the shared `parcelot` database; pass an explicit scratch database name.
+"""
+import argparse
+import subprocess
+import sys
+import uuid
+from pathlib import Path
+
+
+def psql(db: str, sql: str, capture: bool = False) -> str:
+    cmd = ["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", db, "-v", "ON_ERROR_STOP=1", "-qAt"]
+    proc = subprocess.run(cmd, input=sql, text=True, capture_output=True)
+    if proc.returncode != 0:
+        sys.stderr.write(proc.stderr)
+        raise SystemExit(f"psql failed on database {db}")
+    return proc.stdout.strip() if capture else ""
+
+
+def det_uuid(label: str) -> str:
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, "https://parcelot.invalid/perf/" + label))
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--database", required=True, help="scratch database name (never the default parcelot database)")
+    ap.add_argument("--projects", type=int, default=200)
+    ap.add_argument("--findings", type=int, default=100_000)
+    ap.add_argument("--org-id", default="", help="organization UUID; defaults to the first organization")
+    args = ap.parse_args()
+    db = args.database.strip()
+    if db in ("parcelot", "postgres", "template0", "template1", "parcelot_dbtest") or not db.startswith("parcelot"):
+        raise SystemExit("refusing to seed a shared database; pass a parcelot_* scratch database")
+    if args.projects < 1 or args.findings < args.projects:
+        raise SystemExit("projects must be >= 1 and findings >= projects")
+    org = args.org_id.strip() or psql(db, "SELECT id FROM orgs ORDER BY created_at LIMIT 1;", capture=True)
+    if not org:
+        raise SystemExit("target database has no organization; migrate and bootstrap it first")
+
+    per_project = args.findings // args.projects
+    total = per_project * args.projects
+    # One transaction per phase keeps the seed atomic and fast.
+    sql = ["BEGIN;"]
+    sql.append(f"DELETE FROM projects WHERE org_id='{org}' AND slug LIKE 'perf-%';")
+    # Project rows with generated deterministic ids
+    project_sql = []
+    for i in range(args.projects):
+        pid = det_uuid(f"project-{i}")
+        slug = f"perf-{i:03d}"
+        project_sql.append(
+            f"INSERT INTO projects (id, org_id, slug, name, provider, repo_full_name, repo_url, default_branch, status) "
+            f"VALUES ('{pid}','{org}','{slug}','Perf repository {i:03d}','github','perf/{slug}','https://example.invalid/perf/{slug}','main','active');"
+        )
+    sql.extend(project_sql)
+    # One scan request/run/evidence per project
+    scan_sql = []
+    for i in range(args.projects):
+        pid = det_uuid(f"project-{i}")
+        rid = det_uuid(f"request-{i}")
+        run = det_uuid(f"run-{i}")
+        scan_sql.append(f"""
+INSERT INTO scan_requests (id, org_id, project_id, scan_type, status, target, engine, isolation, input_digest, idempotency_key, priority, timeout_seconds, worker_pool)
+VALUES ('{rid}','{org}','{pid}','dependency-vulnerabilities','succeeded','{{"kind":"repository","repository":"perf/perf-{i:03d}"}}','{{}}','{{}}',
+        repeat('{i % 16:x}', 64), 'perf-request-{i}', 50, 900, 'default');
+INSERT INTO scan_runs (id, org_id, scan_request_id, project_id, attempt, status, input_digest, lease_id, lease_expires_at, work_envelope, started_at, finished_at)
+VALUES ('{run}','{org}','{rid}','{pid}', 1, 'succeeded', repeat('{i % 16:x}', 64), '{det_uuid(f"lease-{i}")}', now(), '{{}}', now() - interval '10 minutes', now() - interval '5 minutes');
+INSERT INTO scan_evidence (scan_run_id, org_id, project_id, scan_request_id, scan_type, schema, normalized_sha256, package_count, finding_count, truncated, finished_at, on_default_branch)
+VALUES ('{run}','{org}','{pid}','{rid}','dependency-vulnerabilities','parcelot.scan.v1', repeat('{i % 16:x}', 64), 500, {per_project}, false, now() - interval '5 minutes', true);
+""")
+    sql.extend(scan_sql)
+    sql.append("CREATE TEMP TABLE perf_runs (pidx int primary key, project_id uuid, run_id uuid) ON COMMIT DROP;")
+    run_values = ",".join(
+        f"({i},'{det_uuid(f'project-{i}')}','{det_uuid(f'run-{i}')}')" for i in range(args.projects)
+    )
+    sql.append(f"INSERT INTO perf_runs VALUES {run_values};")
+    sql.append(f"""
+WITH nums AS (
+  SELECT gs AS n FROM generate_series(0, {total} - 1) gs
+), shaped AS (
+  SELECT
+    (n % {args.projects}) AS pidx,
+    (n / {args.projects}) AS fidx
+  FROM nums
+)
+INSERT INTO scan_findings (scan_run_id, org_id, vulnerability_id, summary, severity, severity_source, fixed_versions, package_purl, package_name, package_version, ecosystem, source_path, reachability, reachability_source)
+SELECT
+  r.run_id, '{org}', 'CVE-PERF-' || s.fidx, 'Synthetic performance finding ' || s.fidx,
+  CASE (s.fidx % 5) WHEN 0 THEN 'CRITICAL' WHEN 1 THEN 'HIGH' WHEN 2 THEN 'MEDIUM' WHEN 3 THEN 'LOW' ELSE 'HIGH' END,
+  'evidence',
+  CASE WHEN s.fidx % 3 = 0 THEN ARRAY['2.0.0']::text[] ELSE '{{}}'::text[] END,
+  'pkg:npm/pkg-' || (s.fidx % 60) || '@1.' || (s.fidx % 10) || '.' || (s.fidx % 5),
+  'pkg-' || (s.fidx % 60), '1.' || (s.fidx % 10) || '.' || (s.fidx % 5), 'npm',
+  'lock-' || (s.fidx % 7) || '.json',
+  CASE (s.fidx % 4) WHEN 0 THEN 'reachable' WHEN 1 THEN 'imported' WHEN 2 THEN 'unreachable' ELSE 'unknown' END,
+  'perf-seed'
+FROM shaped s JOIN perf_runs r ON r.pidx = s.pidx;
+""")
+    sql.append("""
+INSERT INTO scan_packages (scan_run_id, org_id, ecosystem, name, version, purl, source_path, source_type, dependency_groups)
+SELECT DISTINCT f.scan_run_id, f.org_id, f.ecosystem, f.package_name, f.package_version, f.package_purl, f.source_path, 'lockfile',
+  CASE WHEN (f.package_version || f.source_path) ~ '[02468]$' THEN ARRAY['development']::text[] ELSE ARRAY['runtime']::text[] END
+FROM scan_findings f
+JOIN perf_runs r ON r.run_id = f.scan_run_id
+ON CONFLICT DO NOTHING;
+""")
+    # Keep evidence counts in sync with generated findings
+    sql.append("""
+UPDATE scan_evidence e SET finding_count = x.c, package_count = p.c
+FROM (SELECT scan_run_id, count(*)::int c FROM scan_findings GROUP BY scan_run_id) x,
+     (SELECT scan_run_id, count(*)::int c FROM scan_packages GROUP BY scan_run_id) p
+WHERE e.scan_run_id = x.scan_run_id AND e.scan_run_id = p.scan_run_id;
+""")
+    sql.append("COMMIT;")
+    psql(db, "\n".join(sql))
+    psql(db, "ANALYZE;")
+    print(f"seeded {args.projects} projects, {total} findings in database {db} for org {org}")
+
+
+if __name__ == "__main__":
+    main()

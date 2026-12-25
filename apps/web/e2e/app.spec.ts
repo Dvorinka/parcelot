@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const EMAIL = process.env.E2E_EMAIL ?? "refresh@local.test";
-const PASSWORD = process.env.E2E_PASSWORD ?? "refresh-local-password";
+const EMAIL = process.env.E2E_EMAIL ?? "admin@parcelot.local";
+const PASSWORD = process.env.E2E_PASSWORD ?? "parcelot-admin-password";
 
 const ROUTES = [
 	"/",
@@ -46,7 +46,6 @@ test.describe("every route stays healthy", () => {
 	for (const theme of ["ink", "paper"] as const) {
 		for (const width of [1440, 390] as const) {
 			test(`${theme} at ${width}px`, async ({ page }) => {
-				test.skip(width === 390 && theme === "ink", "covered by the theme toggle flow");
 				await login(page);
 				await page.setViewportSize({ width, height: width > 800 ? 900 : 844 });
 				await page.addInitScript((t) => {
@@ -66,9 +65,10 @@ test.describe("every route stays healthy", () => {
 		await login(page);
 		const projects = await (await page.request.get("/api/v1/projects")).json();
 		const projectId = projects.projects?.[0]?.id as string | undefined;
-		test.skip(!projectId, "no projects in the seeded database");
+		if (!projectId) throw new Error("no projects in the seeded database");
 		const scans = await (await page.request.get("/api/v1/scan-requests?limit=1")).json();
 		const scanId = scans.scan_requests?.[0]?.id as string | undefined;
+		if (!scanId) throw new Error("no scans in the seeded database");
 		const errors = await attachErrorWatch(page);
 		await page.goto(`/projects/${projectId}`, { waitUntil: "networkidle" });
 		await assertHealthy(page, "project detail", errors);
@@ -76,10 +76,8 @@ test.describe("every route stays healthy", () => {
 		await expect(page.getByRole("button", { name: /^Fixes/ })).toBeVisible();
 		await page.getByRole("button", { name: /^Packages/ }).click();
 		await expect(page.getByTestId("normalized-dependencies")).toBeVisible();
-		if (scanId) {
-			await page.goto(`/scans/${scanId}`, { waitUntil: "networkidle" });
-			await assertHealthy(page, "scan detail", errors);
-		}
+		await page.goto(`/scans/${scanId}`, { waitUntil: "networkidle" });
+		await assertHealthy(page, "scan detail", errors);
 	});
 });
 

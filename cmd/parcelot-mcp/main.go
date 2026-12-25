@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/dvorinka/parcelot/internal/mcp"
 )
 
@@ -17,6 +18,9 @@ func main() {
 }
 
 func run() error {
+	if err := egress.InstallFromEnv(); err != nil {
+		return err
+	}
 	cfg, err := mcp.LoadConfig()
 	if err != nil {
 		return err

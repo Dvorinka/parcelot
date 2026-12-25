@@ -13,7 +13,7 @@ import (
 
 // osvMirrorLockKey is the PostgreSQL advisory lock that keeps one OSV mirror
 // sync running across control-plane replicas.
-const osvMirrorLockKey int64 = 0x6865787573766d31 // "parcelotsvm1"
+const osvMirrorLockKey int64 = 0x6865787573766d31 // immutable advisory lock ID shared by HA replicas
 
 // ErrOSVRecordData marks a write PostgreSQL refused because of the data
 // itself (SQLSTATE class 22), such as text jsonb cannot hold. The batch can be
@@ -282,6 +282,35 @@ func (s *Store) LookupOSVMirrorPackages(ctx context.Context, ecosystem string, n
 		}
 		row.Raw = []byte(raw)
 		out[name] = append(out[name], row)
+	}
+	return out, rows.Err()
+}
+
+// OSVMirrorRecordsForEcosystem returns every stored OSV record indexed under
+// ecosystem ordered by id, for signed air-gap export. Raw is the stored JSONB
+// text; callers re-validate records on import.
+func (s *Store) OSVMirrorRecordsForEcosystem(ctx context.Context, ecosystem string) ([]OSVRecordRow, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT r.id, r.modified, r.withdrawn, r.record::text, r.record_sha256
+		FROM osv_records r
+		WHERE EXISTS (
+			SELECT 1 FROM osv_record_packages p
+			WHERE p.record_id = r.id AND p.ecosystem = $1
+		)
+		ORDER BY r.id`, ecosystem)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []OSVRecordRow{}
+	for rows.Next() {
+		var row OSVRecordRow
+		var raw string
+		if err := rows.Scan(&row.ID, &row.Modified, &row.Withdrawn, &raw, &row.SHA256); err != nil {
+			return nil, err
+		}
+		row.Raw = []byte(raw)
+		out = append(out, row)
 	}
 	return out, rows.Err()
 }

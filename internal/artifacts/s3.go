@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/dvorinka/parcelot/internal/scancontract"
 )
 
@@ -152,6 +153,7 @@ func newS3Backend(cfg S3Config) (*s3Backend, error) {
 		client = &copied
 	}
 
+	client = egress.WrapClient(client)
 	nowFn := cfg.Now
 	if nowFn == nil {
 		nowFn = time.Now

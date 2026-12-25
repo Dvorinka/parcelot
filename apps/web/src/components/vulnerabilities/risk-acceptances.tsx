@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck } from "lucide-react";
-import { api, APIError, type ResponseOf } from "../../lib/api";
+import { api, apiErrorMessage, type ResponseOf } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { shortSHA } from "../../lib/format";
 import { Button, Card, EmptyState, Notice, PageLoading, Tag, Time, type Tone } from "../ui";
@@ -28,9 +28,7 @@ export function assessmentTone(state?: string) {
 	return "outline" as const;
 }
 
-export function apiErrorMessage(err: unknown, fallback = "Request failed."): string {
-	return err instanceof APIError ? err.message : err instanceof Error ? err.message : fallback;
-}
+export { apiErrorMessage };
 
 export function findingKey(f: Finding): string {
 	return `${f.package_purl}\0${f.vulnerability_id}\0${f.source_path}`;

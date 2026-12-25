@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
+	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/dvorinka/parcelot/internal/store"
 	"github.com/dvorinka/parcelot/internal/updatecontract"
 )
@@ -112,7 +113,8 @@ func (s *Server) ProcessDueSchedules(ctx context.Context) error {
 	autoErr := s.ProcessDueAutomationMaintenance(ctx)
 	siemErr := s.ProcessDueSIEMFlush(ctx)
 	var intelErr error
-	if s.Cfg != nil && s.Cfg.AutoSyncIntelligence {
+	offline := egress.Offline() || (s.Cfg != nil && s.Cfg.OfflineMode)
+	if s.Cfg != nil && s.Cfg.AutoSyncIntelligence && !offline {
 		intelErr = s.ProcessDueIntelligenceSync(ctx)
 	}
 	return errors.Join(scanErr, updateErr, agentErr, credErr, autoErr, siemErr, intelErr)
@@ -143,7 +145,8 @@ func (s *Server) ProcessDueAutomationMaintenance(ctx context.Context) error {
 
 	nowUnix := time.Now().UTC().Unix()
 	last := s.lastAutomationSync.Load()
-	if nowUnix-last >= 15*60 && s.lastAutomationSync.CompareAndSwap(last, nowUnix) {
+	offline := egress.Offline() || (s.Cfg != nil && s.Cfg.OfflineMode)
+	if !offline && nowUnix-last >= 15*60 && s.lastAutomationSync.CompareAndSwap(last, nowUnix) {
 		orgIDs, err := s.Store.OrgsWithOpenGitHubAutomationItems(ctx, 20)
 		if err != nil && firstErr == nil {
 			firstErr = err

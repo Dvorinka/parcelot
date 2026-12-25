@@ -23,6 +23,9 @@ const (
 	ctxUser      = "parcelot.user"
 	ctxAuthKind  = "parcelot.auth_kind"
 	ctxAPIScopes = "parcelot.api_scopes"
+
+	authKindAPIToken = "api_token"
+	authKindSession  = "session"
 )
 
 func fail(c *gin.Context, status int, code, message string) {
@@ -30,58 +33,67 @@ func fail(c *gin.Context, status int, code, message string) {
 }
 
 func bearer(c *gin.Context) string {
-	h := c.GetHeader("Authorization")
-	if len(h) > 7 && strings.EqualFold(h[:7], "bearer ") {
-		return strings.TrimSpace(h[7:])
+	header := c.GetHeader("Authorization")
+	if len(header) <= len("bearer ") || !strings.EqualFold(header[:len("bearer ")], "bearer ") {
+		return ""
 	}
-	return ""
+	return strings.TrimSpace(header[len("bearer "):])
 }
 
 func currentUser(c *gin.Context) (store.User, bool) {
-	v, ok := c.Get(ctxUser)
-	if !ok {
+	raw, exists := c.Get(ctxUser)
+	if !exists {
 		return store.User{}, false
 	}
-	u, ok := v.(store.User)
-	return u, ok
+	user, ok := raw.(store.User)
+	return user, ok
+}
+
+// attachUser stores the resolved identity and narrows project-scoped queries
+// for organisation members. Admins and owners keep org-wide visibility.
+func attachUser(c *gin.Context, user store.User, kind string, scopes json.RawMessage) {
+	c.Set(ctxUser, user)
+	c.Set(ctxAuthKind, kind)
+	if len(scopes) > 0 {
+		c.Set(ctxAPIScopes, scopes)
+	}
+	if roleRank(user.Role) < roleRank("admin") {
+		c.Request = c.Request.WithContext(store.WithProjectViewer(c.Request.Context(), user.ID))
+	}
+}
+
+func isReadMethod(method string) bool {
+	return method == http.MethodGet || method == http.MethodHead
 }
 
 func (s *Server) requireAuth() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		ctx := c.Request.Context()
 		if token := bearer(c); token != "" {
-			user, grant, err := s.Store.UserAndTokenByAPIToken(c.Request.Context(), auth.HashToken(token))
+			user, grant, err := s.Store.UserAndTokenByAPIToken(ctx, auth.HashToken(token))
 			if err != nil {
 				s.authLookup(c, err, "API token is invalid or expired")
 				return
 			}
-			c.Set(ctxUser, user)
-			c.Set(ctxAuthKind, "api_token")
-			c.Set(ctxAPIScopes, grant.Scopes)
-			if roleRank(user.Role) < roleRank("admin") {
-				c.Request = c.Request.WithContext(store.WithProjectViewer(c.Request.Context(), user.ID))
-			}
-			if (c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead) && !hasTokenScope(c, "read") {
+			attachUser(c, user, authKindAPIToken, grant.Scopes)
+			if isReadMethod(c.Request.Method) && !hasTokenScope(c, "read") {
 				fail(c, http.StatusForbidden, "insufficient_scope", "API token requires the read scope")
 				return
 			}
 			c.Next()
 			return
 		}
-		if cookie, err := c.Cookie(auth.SessionCookie); err == nil && cookie != "" {
-			user, err := s.Store.UserBySession(c.Request.Context(), auth.HashToken(cookie))
-			if err != nil {
-				s.authLookup(c, err, "session is invalid or expired")
+		if sessionToken, err := c.Cookie(auth.SessionCookie); err == nil && sessionToken != "" {
+			user, lookupErr := s.Store.UserBySession(ctx, auth.HashToken(sessionToken))
+			if lookupErr != nil {
+				s.authLookup(c, lookupErr, "session is invalid or expired")
 				return
 			}
-			if c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead && !s.originAllowed(c.GetHeader("Origin")) {
+			if !isReadMethod(c.Request.Method) && !s.originAllowed(c.GetHeader("Origin")) {
 				fail(c, http.StatusForbidden, "csrf", "request origin is not allowed")
 				return
 			}
-			c.Set(ctxUser, user)
-			c.Set(ctxAuthKind, "session")
-			if roleRank(user.Role) < roleRank("admin") {
-				c.Request = c.Request.WithContext(store.WithProjectViewer(c.Request.Context(), user.ID))
-			}
+			attachUser(c, user, authKindSession, nil)
 			c.Next()
 			return
 		}
@@ -89,32 +101,38 @@ func (s *Server) requireAuth() gin.HandlerFunc {
 	}
 }
 
-func tokenScopes(c *gin.Context) []string {
-	value, ok := c.Get(ctxAPIScopes)
-	if !ok {
-		return nil
-	}
-	raw, ok := value.(json.RawMessage)
-	if !ok {
-		return nil
-	}
-	return scopesFrom(raw)
+func scopesFrom(raw json.RawMessage) []string {
+	var scopes []string
+	_ = json.Unmarshal(raw, &scopes)
+	return scopes
 }
 
-func hasTokenScope(c *gin.Context, scope string) bool {
+func tokenScopes(c *gin.Context) []string {
+	raw, ok := c.Get(ctxAPIScopes)
+	if !ok {
+		return nil
+	}
+	encoded, ok := raw.(json.RawMessage)
+	if !ok {
+		return nil
+	}
+	return scopesFrom(encoded)
+}
+
+func hasTokenScope(c *gin.Context, wanted string) bool {
 	for _, granted := range tokenScopes(c) {
-		if granted == scope {
+		if granted == wanted {
 			return true
 		}
 	}
 	return false
 }
 
-// requireScope constrains API tokens without weakening interactive sessions.
-// Sessions already enforce same-site cookies plus Origin checks for mutations.
+// requireScope limits API tokens without changing interactive session access.
+// Sessions rely on same-site cookies and Origin validation for mutations.
 func (s *Server) requireScope(scope string) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if c.GetString(ctxAuthKind) != "api_token" {
+		if c.GetString(ctxAuthKind) != authKindAPIToken {
 			c.Next()
 			return
 		}
@@ -126,9 +144,9 @@ func (s *Server) requireScope(scope string) gin.HandlerFunc {
 	}
 }
 
-func (s *Server) authLookup(c *gin.Context, err error, notFoundMsg string) {
+func (s *Server) authLookup(c *gin.Context, err error, notFoundMessage string) {
 	if errors.Is(err, store.ErrNotFound) {
-		fail(c, http.StatusUnauthorized, "invalid_token", notFoundMsg)
+		fail(c, http.StatusUnauthorized, "invalid_token", notFoundMessage)
 		return
 	}
 	s.internalError(c, err)
@@ -147,24 +165,24 @@ func roleRank(role string) int {
 	}
 }
 
-func (s *Server) requireRole(min string) gin.HandlerFunc {
-	need := roleRank(min)
+func (s *Server) requireRole(minimum string) gin.HandlerFunc {
+	required := roleRank(minimum)
 	return func(c *gin.Context) {
 		user, ok := currentUser(c)
 		if !ok {
 			fail(c, http.StatusUnauthorized, "unauthenticated", "authentication required")
 			return
 		}
-		if roleRank(user.Role) < need {
-			fail(c, http.StatusForbidden, "forbidden", "requires the "+min+" role")
+		if roleRank(user.Role) < required {
+			fail(c, http.StatusForbidden, "forbidden", "requires the "+minimum+" role")
 			return
 		}
 		c.Next()
 	}
 }
 
-// ensureProjectPermission enforces per-repository team ACLs for non-admin
-// organization members while org admins/owners retain org-wide authority.
+// ensureProjectPermission checks team repository ACLs for members. Org
+// admins and owners retain org-wide access.
 func (s *Server) ensureProjectPermission(c *gin.Context, user store.User, projectID uuid.UUID, minPerm string) bool {
 	if roleRank(user.Role) >= roleRank("admin") {
 		return true
@@ -185,8 +203,6 @@ func (s *Server) ensureProjectPermission(c *gin.Context, user store.User, projec
 	return true
 }
 
-// requireProjectPermission enforces per-repository team ACLs for non-admin
-// organization members while org admins/owners retain org-wide authority.
 func (s *Server) requireProjectPermission(minPerm string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		user, ok := currentUser(c)
@@ -213,13 +229,13 @@ func (s *Server) ensureOptionalProjectRead(c *gin.Context, user store.User, proj
 	return s.ensureProjectPermission(c, user, *projectID, "read")
 }
 
-// sentryConnectOrigin returns the single origin allowed in connect-src, if any.
+// sentryConnectOrigin returns the single origin allowed in connect-src.
 func (s *Server) sentryConnectOrigin() string {
 	if s == nil || s.Cfg == nil {
 		return ""
 	}
-	if origin := strings.TrimSpace(s.Cfg.SentryConnectOrigin); origin != "" && telemetry.IsValidConnectOrigin(origin) {
-		return telemetry.SentryOrigin(origin)
+	if explicit := strings.TrimSpace(s.Cfg.SentryConnectOrigin); explicit != "" && telemetry.IsValidConnectOrigin(explicit) {
+		return telemetry.SentryOrigin(explicit)
 	}
 	if dsn := strings.TrimSpace(s.Cfg.SentryDSN); dsn != "" {
 		if _, err := telemetry.ParseSentryDSN(dsn); err == nil {
@@ -229,24 +245,33 @@ func (s *Server) sentryConnectOrigin() string {
 	return ""
 }
 
+func captureHeaders(c *gin.Context) map[string]string {
+	headers := make(map[string]string, len(c.Request.Header))
+	for key, values := range c.Request.Header {
+		if len(values) > 0 {
+			headers[key] = values[0]
+		}
+	}
+	return headers
+}
+
 func (s *Server) sentryRecovery() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		defer func() {
-			if rec := recover(); rec != nil {
-				if s != nil && s.sentry != nil {
-					headers := map[string]string{}
-					for k, vs := range c.Request.Header {
-						if len(vs) > 0 {
-							headers[k] = vs[0]
-						}
-					}
-					s.sentry.Capture(telemetry.Event{
-						TraceID: telemetry.TraceIDFromContext(c.Request.Context()),
-						URLPath: c.Request.URL.Path, Query: c.Request.URL.RawQuery, Headers: headers, Recovered: rec,
-					})
-				}
-				c.AbortWithStatus(http.StatusInternalServerError)
+			recovered := recover()
+			if recovered == nil {
+				return
 			}
+			if s != nil && s.sentry != nil {
+				s.sentry.Capture(telemetry.Event{
+					TraceID:   telemetry.TraceIDFromContext(c.Request.Context()),
+					URLPath:   c.Request.URL.Path,
+					Query:     c.Request.URL.RawQuery,
+					Headers:   captureHeaders(c),
+					Recovered: recovered,
+				})
+			}
+			c.AbortWithStatus(http.StatusInternalServerError)
 		}()
 		c.Next()
 	}
@@ -257,38 +282,50 @@ func (s *Server) sentryCapture(c *gin.Context, err error) {
 		return
 	}
 	headers := map[string]string{}
+	var path, query, traceID string
 	if c != nil && c.Request != nil {
-		for k, vs := range c.Request.Header {
-			if len(vs) > 0 {
-				headers[k] = vs[0]
-			}
-		}
-		s.sentry.Capture(telemetry.Event{
-			Message: err.Error(), TraceID: telemetry.TraceIDFromContext(c.Request.Context()),
-			URLPath: c.Request.URL.Path, Query: c.Request.URL.RawQuery, Headers: headers, Level: "error",
-		})
+		headers = captureHeaders(c)
+		path = c.Request.URL.Path
+		query = c.Request.URL.RawQuery
+		traceID = telemetry.TraceIDFromContext(c.Request.Context())
 	}
+	s.sentry.Capture(telemetry.Event{
+		Message: err.Error(),
+		TraceID: traceID,
+		URLPath: path,
+		Query:   query,
+		Headers: headers,
+		Level:   "error",
+	})
 }
 
 func (s *Server) securityHeaders() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		c.Header("X-Content-Type-Options", "nosniff")
-		c.Header("X-Frame-Options", "DENY")
-		c.Header("Referrer-Policy", "no-referrer")
+		h := c.Writer.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "no-referrer")
+
 		connectSrc := "connect-src 'self'"
 		if origin := s.sentryConnectOrigin(); origin != "" {
 			connectSrc += " " + origin
 		}
-		c.Header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data:; "+connectSrc+"; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://github.com")
-		c.Header("Permissions-Policy", "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()")
-		c.Header("Cross-Origin-Opener-Policy", "same-origin")
-		c.Header("X-Permitted-Cross-Domain-Policies", "none")
+		h.Set("Content-Security-Policy",
+			"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "+
+				"font-src 'self' data:; img-src 'self' data:; "+connectSrc+
+				"; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://github.com")
+		h.Set("Permissions-Policy",
+			"accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()")
+		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		h.Set("X-Permitted-Cross-Domain-Policies", "none")
+
 		if strings.HasPrefix(c.Request.URL.Path, "/api/") {
-			c.Header("Cache-Control", "no-store")
-			c.Header("Pragma", "no-cache")
+			h.Set("Cache-Control", "no-store")
+			h.Set("Pragma", "no-cache")
 		}
-		if s.Cfg != nil && s.Cfg.Env == "production" && (c.Request.TLS != nil || strings.HasPrefix(strings.ToLower(s.Cfg.PublicBaseURL), "https://")) {
-			c.Header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		if s.Cfg != nil && s.Cfg.Env == "production" &&
+			(c.Request.TLS != nil || strings.HasPrefix(strings.ToLower(s.Cfg.PublicBaseURL), "https://")) {
+			h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 		}
 		c.Next()
 	}
@@ -316,11 +353,12 @@ func (s *Server) cors() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		origin := c.GetHeader("Origin")
 		if origin != "" && s.originAllowed(origin) {
-			c.Header("Access-Control-Allow-Origin", origin)
-			c.Header("Vary", "Origin")
-			c.Header("Access-Control-Allow-Credentials", "true")
-			c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type")
-			c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+			h := c.Writer.Header()
+			h.Set("Access-Control-Allow-Origin", origin)
+			h.Set("Vary", "Origin")
+			h.Set("Access-Control-Allow-Credentials", "true")
+			h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+			h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 		}
 		if c.Request.Method == http.MethodOptions {
 			c.AbortWithStatus(http.StatusNoContent)
@@ -330,20 +368,20 @@ func (s *Server) cors() gin.HandlerFunc {
 	}
 }
 
-// staticCacheHeaders gives fingerprinted /assets/* files a one-year immutable
-// cache lifetime. API responses keep their no-store policy from securityHeaders.
+// staticCacheHeaders marks fingerprinted asset responses immutable; API
+// responses keep the no-store policy applied by securityHeaders.
 func (s *Server) staticCacheHeaders() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if strings.HasPrefix(c.Request.URL.Path, "/assets/") {
-			c.Header("Cache-Control", "public, max-age=31536000, immutable")
+			c.Writer.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		}
 		c.Next()
 	}
 }
 
-var gzipWriterPool = sync.Pool{New: func() any { return gzip.NewWriter(io.Discard) }}
-
 const gzipMinBytes = 1024
+
+var gzipWriterPool = sync.Pool{New: func() any { return gzip.NewWriter(io.Discard) }}
 
 func acceptsGzip(header string) bool {
 	for _, part := range strings.Split(header, ",") {
@@ -351,20 +389,21 @@ func acceptsGzip(header string) bool {
 		if token == "" {
 			continue
 		}
-		name, params, _ := strings.Cut(token, ";")
-		if !strings.EqualFold(strings.TrimSpace(name), "gzip") {
+		coding, params, _ := strings.Cut(token, ";")
+		if !strings.EqualFold(strings.TrimSpace(coding), "gzip") {
 			continue
 		}
-		q := 1.0
-		for _, param := range strings.Split(params, ";") {
-			k, v, ok := strings.Cut(strings.TrimSpace(param), "=")
-			if ok && strings.EqualFold(strings.TrimSpace(k), "q") {
-				if parsed, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil {
-					q = parsed
-				}
+		quality := 1.0
+		for _, rawParam := range strings.Split(params, ";") {
+			name, value, ok := strings.Cut(strings.TrimSpace(rawParam), "=")
+			if !ok || !strings.EqualFold(strings.TrimSpace(name), "q") {
+				continue
+			}
+			if parsed, err := strconv.ParseFloat(strings.TrimSpace(value), 64); err == nil {
+				quality = parsed
 			}
 		}
-		return q > 0
+		return quality > 0
 	}
 	return false
 }
@@ -381,14 +420,14 @@ func compressibleContentType(contentType string) bool {
 		return true
 	case mediaType == "image/svg+xml" || strings.HasSuffix(mediaType, "+xml"):
 		return true
+	default:
+		return false
 	}
-	return false
 }
 
-// gzipResponseWriter buffers the start of a response so the compression
-// decision can use the real Content-Type and body size: compressible bodies
-// of at least 1 KiB are gzipped when the client accepts it; everything else
-// (small bodies, binary downloads, already-encoded responses) passes through.
+// gzipResponseWriter holds back the first bytes of a response so the final
+// Content-Type and size decide whether compression applies. Bodies below the
+// 1 KiB threshold and already-encoded/binary responses pass through untouched.
 type gzipResponseWriter struct {
 	gin.ResponseWriter
 	buf         bytes.Buffer
@@ -402,12 +441,12 @@ type gzipResponseWriter struct {
 
 func (w *gzipResponseWriter) WriteHeader(status int) {
 	w.status = status
-	// Defer the real header until the first body byte (or handler end) so the
-	// Content-Type peek and the 1 KiB threshold can still change the outcome.
 }
 
-// WriteHeaderNow is called by gin after the body render; by then the buffered
-// bytes decide compression exactly like a threshold-crossing Write would.
+func (w *gzipResponseWriter) WriteString(s string) (int, error) {
+	return w.Write([]byte(s))
+}
+
 func (w *gzipResponseWriter) WriteHeaderNow() {
 	if !w.decided {
 		w.finishDecision()
@@ -440,17 +479,17 @@ func (w *gzipResponseWriter) finishDecision() {
 	header := w.Header()
 	compress := w.acceptsGzip && w.buf.Len() >= gzipMinBytes
 	if compress && w.status != http.StatusNoContent && w.status != http.StatusNotModified {
-		compress = compressibleContentType(header.Get("Content-Type")) &&
-			header.Get("Content-Encoding") == ""
+		compress = compressibleContentType(header.Get("Content-Type")) && header.Get("Content-Encoding") == ""
 	}
 	w.compress = compress
 	if compress {
 		header.Set("Content-Encoding", "gzip")
 		header.Del("Content-Length")
 		vary := header.Get("Vary")
-		if vary == "" {
+		switch {
+		case vary == "":
 			header.Set("Vary", "Accept-Encoding")
-		} else if !strings.Contains(strings.ToLower(vary), "accept-encoding") {
+		case !strings.Contains(strings.ToLower(vary), "accept-encoding"):
 			header.Set("Vary", vary+", Accept-Encoding")
 		}
 		w.gz = gzipWriterPool.Get().(*gzip.Writer)
@@ -459,19 +498,19 @@ func (w *gzipResponseWriter) finishDecision() {
 	w.ResponseWriter.WriteHeader(w.status)
 	w.wroteHead = true
 	if w.buf.Len() > 0 {
-		buf := w.buf.Bytes()
+		buffered := w.buf.Bytes()
 		w.buf.Reset()
 		if w.compress {
-			_, _ = w.gz.Write(buf)
+			_, _ = w.gz.Write(buffered)
 		} else {
-			_, _ = w.ResponseWriter.Write(buf)
+			_, _ = w.ResponseWriter.Write(buffered)
 		}
 	}
 }
 
 func (w *gzipResponseWriter) Flush() {
 	if !w.decided {
-		// Streaming responses flush uncompressed rather than buffering forever.
+		// Stream data immediately instead of holding it until the threshold.
 		w.finishDecision()
 	}
 	if w.compress && w.gz != nil {
@@ -481,30 +520,28 @@ func (w *gzipResponseWriter) Flush() {
 }
 
 func (w *gzipResponseWriter) Close() error {
-	if w.gz != nil {
-		err := w.gz.Close()
-		gzipWriterPool.Put(w.gz)
-		w.gz = nil
-		return err
+	if w.gz == nil {
+		return nil
 	}
-	return nil
+	err := w.gz.Close()
+	gzipWriterPool.Put(w.gz)
+	w.gz = nil
+	return err
 }
 
-// gzipMiddleware compresses eligible responses. It is a thin wrapper used via
-// gzipMiddlewareHandler below; see gzipResponseWriter for the decision rules.
 func (s *Server) gzipMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if !acceptsGzip(c.GetHeader("Accept-Encoding")) {
 			c.Next()
 			return
 		}
-		w := &gzipResponseWriter{ResponseWriter: c.Writer, acceptsGzip: true}
-		c.Writer = w
+		writer := &gzipResponseWriter{ResponseWriter: c.Writer, acceptsGzip: true}
+		c.Writer = writer
 		c.Next()
-		if !w.decided {
-			w.finishDecision()
+		if !writer.decided {
+			writer.finishDecision()
 		}
-		_ = w.Close()
-		c.Writer = w.ResponseWriter
+		_ = writer.Close()
+		c.Writer = writer.ResponseWriter
 	}
 }

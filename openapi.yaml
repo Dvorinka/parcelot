@@ -458,11 +458,154 @@ paths:
       operationId: getOverview
       responses:
         '200': { description: Dashboard counts, content: { application/json: { schema: { $ref: '#/components/schemas/OverviewResponse' } } } }
+  /board/bootstrap:
+    get:
+      operationId: getBoardBootstrap
+      description: Batched Overview/Board initial state combining overview counts, recent scans, portfolio report, posture trends, fleet status, connections, top intelligence matches, and package groups in one concurrent response.
+      parameters:
+        - { name: trend_days, in: query, required: false, schema: { type: integer, minimum: 7, maximum: 365, default: 30 } }
+      responses:
+        '200':
+          description: Batched Board bootstrap payload
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [overview, scans, portfolio, trends, fleet, connections, intelligence, packages, runtime_kev]
+                properties:
+                  overview: { $ref: '#/components/schemas/OverviewResponse' }
+                  scans:
+                    type: object
+                    required: [scan_requests, summary, page]
+                    properties:
+                      scan_requests: { type: array, items: { $ref: '#/components/schemas/ScanRequest' } }
+                      summary: { $ref: '#/components/schemas/ScanRequestsSummary' }
+                      page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } }
+                  portfolio: { $ref: '#/components/schemas/PortfolioReport' }
+                  trends: { $ref: '#/components/schemas/PostureTrendsReport' }
+                  fleet:
+                    type: object
+                    required: [fleet]
+                    properties:
+                      fleet: { $ref: '#/components/schemas/FleetStatus' }
+                  connections:
+                    type: object
+                    required: [connections]
+                    properties:
+                      connections: { type: array, items: { $ref: '#/components/schemas/Connection' } }
+                  intelligence:
+                    type: object
+                    required: [matches, summary, policy, page]
+                    properties:
+                      matches: { type: array, items: { $ref: '#/components/schemas/IntelligenceMatch' } }
+                      summary: { $ref: '#/components/schemas/IntelligenceMatchSummary' }
+                      policy: { $ref: '#/components/schemas/SeverityPolicy' }
+                      page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } }
+                  packages:
+                    type: object
+                    required: [packages, summary, page]
+                    properties:
+                      packages: { type: array, items: { $ref: '#/components/schemas/BoardPackageGroup' } }
+                      summary: { $ref: '#/components/schemas/BoardPackagesSummary' }
+                      page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } }
+                  runtime_kev: { $ref: '#/components/schemas/RuntimeKEVReport' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /board/fix-this-week:
+    get:
+      operationId: getFixThisWeek
+      description: Short ranked list of exploited-in-the-wild, reachable and fixable findings, each with one safe action and the reason it ranks there.
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 10, default: 5 } }
+      responses:
+        '200':
+          description: Ranked Fix this week items
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/FixThisWeekItem' } }
+                  total: { type: integer }
+                  scope: { type: string }
+        '400': { description: Invalid limit, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /board/plan:
+    get:
+      operationId: getBoardPlan
+      description: Return the authenticated user's persisted Board remediation plan. A user with no saved plan receives an empty items array.
+      responses:
+        '200': { description: Stored Board plan, content: { application/json: { schema: { $ref: '#/components/schemas/BoardPlanResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: putBoardPlan
+      description: Replace all items in the authenticated user's Board plan. Items are bounded to 50 with unique keys, required fields, string length limits, valid project UUIDs, and project read visibility under existing RBAC. API tokens require the write scope.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/BoardPlanReplaceRequest' } } }
+      responses:
+        '200': { description: Stored Board plan, content: { application/json: { schema: { $ref: '#/components/schemas/BoardPlanResponse' } } } }
+        '400': { description: Invalid Board plan input, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing write scope or project visibility, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Referenced project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+    delete:
+      operationId: deleteBoardPlan
+      description: Clear the authenticated user's persisted Board plan idempotently. API tokens require the write scope.
+      responses:
+        '200': { description: Cleared Board plan, content: { application/json: { schema: { $ref: '#/components/schemas/BoardPlanResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /observability/status:
     get:
       operationId: getObservabilityStatus
       responses:
         '200': { description: Secret-free OTLP/HTTP trace and Prometheus runtime observability status, content: { application/json: { schema: { type: object, required: [observability], properties: { observability: { $ref: '#/components/schemas/ObservabilityStatus' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /system/autonomy:
+    get:
+      operationId: getSystemAutonomy
+      description: Secret-free live inventory of self-hosted, hybrid-cached, and external component boundaries for the authenticated organization.
+      responses:
+        '200':
+          description: Live platform sovereignty and external dependency status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [components, freshness, summary, offline_mode]
+                properties:
+                  freshness:
+                    type: array
+                    items: { $ref: '#/components/schemas/ExternalFreshnessEntry' }
+                  components:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, layer, control, active, detail, offline_fallback]
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        layer: { type: string }
+                        control: { type: string, enum: [self_hosted, hybrid_cached, external_default, external_opt_in] }
+                        active: { type: boolean }
+                        target: { type: string }
+                        detail: { type: string }
+                        offline_fallback: { type: string }
+                        remediation_hint: { type: string }
+                  summary:
+                    type: object
+                    required: [self_hosted_count, hybrid_cached_count, external_active_count, external_optional_inactive_count, airgap_ready_pct, next_action, offline_mode]
+                    properties:
+                      self_hosted_count: { type: integer }
+                      hybrid_cached_count: { type: integer }
+                      external_active_count: { type: integer }
+                      external_optional_inactive_count: { type: integer }
+                      airgap_ready_pct: { type: integer }
+                      next_action: { type: string }
+                      offline_mode: { type: boolean }
+                  offline_mode: { type: boolean }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /fleet/status:
     get:
@@ -869,6 +1012,31 @@ paths:
         - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
       responses:
         '200': { description: Deployments, content: { application/json: { schema: { $ref: '#/components/schemas/DeploymentListResponse' } } } }
+        '400': { description: Invalid filter or pagination, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /deployments/cluster-sync:
+    post:
+      operationId: syncClusterWorkloads
+      description: Persist one bounded live-cluster workload snapshot (max 500 workloads) atomically, parsing image repository/tag/digest safely. With prune true (default), stale rows for the same org, cluster, and source(s) are removed. Invalid input returns 400 with no partial writes. API tokens require the write scope.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ClusterWorkloadSyncRequest' } } }
+      responses:
+        '200': { description: Synced cluster workloads, content: { application/json: { schema: { $ref: '#/components/schemas/ClusterWorkloadSyncResponse' } } } }
+        '400': { description: Invalid cluster sync payload, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /deployments/cluster-workloads:
+    get:
+      operationId: listClusterWorkloads
+      description: List org-visible live cluster workloads enriched with their matched registry image digest, linked project, and latest container-vulnerability finding/KEV counts.
+      parameters:
+        - { name: cluster, in: query, required: false, schema: { type: string, maxLength: 128 } }
+        - { name: environment, in: query, required: false, schema: { type: string, enum: [production, staging, development, unknown] } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200': { description: Cluster workloads, content: { application/json: { schema: { $ref: '#/components/schemas/ClusterWorkloadListResponse' } } } }
         '400': { description: Invalid filter or pagination, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /connections/registries/{id}/images:
@@ -1433,6 +1601,21 @@ paths:
         '404': { description: Scan or evidence not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '409': { description: Scan has not succeeded, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '422': { description: Persisted evidence is incomplete or truncated, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /scan-requests/{id}/sarif:
+    get:
+      operationId: downloadScanSARIF
+      description: Stream persisted normalized scan findings and redacted observations as SARIF 2.1.0 for code-scanning upload.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: SARIF 2.1.0 report generated from persisted scan evidence
+          content:
+            application/sarif+json:
+              schema: { type: string, format: binary }
+        '400': { description: Invalid scan request id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Scan or persisted evidence not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '409': { description: Scan has not succeeded, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /scan-requests/{id}/sbom/diff:
     get:
       operationId: scanRequestSBOMDiff
@@ -2261,9 +2444,119 @@ paths:
   /intelligence/osv-mirror:
     get:
       operationId: getOSVMirrorStatus
-      description: Settings and per-ecosystem sync state of the opt-in local OSV mirror (PARCELOT_OSV_MIRROR_ECOSYSTEMS). The mirror holds public advisory data shared by every organisation.
+      description: Settings and per-ecosystem sync state of the opt-in local OSV mirror (PARCELOT_OSV_MIRROR_ECOSYSTEMS), including runtime-mirrored ecosystems, offline-mode blocking state, and whether mirror downloads are allowed. The mirror holds public advisory data shared by every organisation.
       responses:
         '200': { description: Local OSV mirror status, content: { application/json: { schema: { $ref: '#/components/schemas/OSVMirrorStatus' } } } }
+  /intelligence/osv-mirror/bootstrap:
+    post:
+      operationId: bootstrapOSVMirror
+      description: Start a one-shot local OSV mirror sync for the configured or supplied ecosystems. Offline mode only permits a file:// mirror source; concurrent starts are rejected by the shared mirror lock. Admin role and write scope required.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ecosystems:
+                  type: array
+                  items: { type: string }
+                  description: Optional OSV ecosystem names; defaults to PARCELOT_OSV_MIRROR_ECOSYSTEMS
+      responses:
+        '202':
+          description: OSV mirror bootstrap started
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, ecosystems, offline_mode]
+                properties:
+                  status: { type: string, enum: [started] }
+                  ecosystems: { type: array, items: { type: string } }
+                  offline_mode: { type: boolean }
+        '400': { description: Invalid JSON or ecosystems, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: Mirror disabled, already running, or blocked by offline mode, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '413': { description: Request body too large, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /airgap/export:
+    post:
+      operationId: exportAirgapBundle
+      description: Export factual local OSV mirror records as an Ed25519-signed tar.gz bundle (manifest.json, signature.json, files/osv_mirror/<ecosystem>.jsonl). Admin role and write scope required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [private_key_pem]
+              properties:
+                private_key_pem: { type: string }
+                ecosystems: { type: array, items: { type: string } }
+      responses:
+        '200':
+          description: Signed air-gap OSV mirror bundle
+          headers:
+            X-Parcelot-Airgap-Key-Id: { schema: { type: string } }
+            X-Parcelot-Airgap-Files: { schema: { type: integer } }
+          content:
+            application/gzip:
+              schema: { type: string, format: binary }
+        '400': { description: Invalid JSON, private key, or ecosystems, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: No OSV mirror records stored for export, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '413': { description: Request or bundle exceeds size limit, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /airgap/import:
+    post:
+      operationId: importAirgapBundle
+      description: Verify a signed Ed25519 air-gap OSV mirror bundle and import its records idempotently before trusting any payload. Admin role and write scope required.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [bundle, public_key_pem]
+              properties:
+                bundle: { type: string, format: binary }
+                public_key_pem: { type: string }
+      responses:
+        '200':
+          description: Verified air-gap bundle imported
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, manifest, ecosystems]
+                properties:
+                  status: { type: string, enum: [imported] }
+                  manifest:
+                    type: object
+                    required: [schema, created_at, key_id, files]
+                    properties:
+                      schema: { type: string }
+                      created_at: { type: string, format: date-time }
+                      key_id: { type: string }
+                      files:
+                        type: array
+                        items:
+                          type: object
+                          required: [path, size_bytes, sha256]
+                          properties:
+                            path: { type: string }
+                            size_bytes: { type: integer }
+                            sha256: { type: string }
+                  ecosystems:
+                    type: array
+                    items:
+                      type: object
+                      required: [ecosystem, records]
+                      properties:
+                        ecosystem: { type: string }
+                        records: { type: integer }
+                        last_modified: { type: string, format: date-time, nullable: true }
+        '400': { description: Invalid multipart form, keys, or unverified bundle, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { description: Bundle exceeds size limit, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /intelligence/sources/{key}/sync:
     post:
       operationId: syncIntelligenceSource
@@ -2643,6 +2936,20 @@ paths:
                   decisions: { type: array, items: { $ref: '#/components/schemas/PortfolioUpdateDecision' } }
                   sanitization_warnings: { type: array, items: { type: string } }
         '400': { description: Invalid portfolio planning input or unsafe update policy, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /updates/portfolio/consolidate:
+    post:
+      operationId: consolidatePortfolioSprawl
+      description: Queue real lockfile-regen security-fix update requests for visible active repositories whose latest inventory uses a version of the package older than target_version. Bounded to 100 repositories; each repository requires maintain permission and is reported honestly as queued or skipped with a reason. No pull requests are fabricated. API tokens require the write scope.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PortfolioConsolidateRequest' } } }
+      responses:
+        '200': { description: Per-repository consolidation results and totals, content: { application/json: { schema: { $ref: '#/components/schemas/PortfolioConsolidateResponse' } } } }
+        '400': { description: Invalid consolidation input, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /update-requests:
     get:
       operationId: listUpdateRequests
@@ -3118,13 +3425,14 @@ components:
           properties: { code: { type: string }, message: { type: string } }
     MetaResponse:
       type: object
-      required: [name, version, api]
+      required: [name, version, api, offline_mode]
       properties:
         name: { type: string }
         version: { type: string }
         commit: { type: string }
         built_at: { type: string }
         api: { type: string }
+        offline_mode: { type: boolean, description: Whether PARCELOT_OFFLINE_MODE blocks public outbound HTTP(S) }
     LoginRequest:
       type: object
       required: [email, password]
@@ -3853,9 +4161,95 @@ components:
         impact_statement: { type: string }
         action_statement: { type: string }
         expires_at: { type: string, format: date-time, nullable: true }
+    BoardPackageGroup:
+      type: object
+      required: [key, project_id, project_name, ecosystem, package_name, package_version, source_path, exposure, finding_count, critical, high, medium, low, unknown, fixable_count, max_severity, effective_severity, kev_exploited, vulnerability_ids, can_try_pr, pr_blocker, can_track_issue, can_plan_update, open_pr_url, open_pr_number, open_issue_url, open_issue_number]
+      properties:
+        key: { type: string }
+        project_id: { type: string, format: uuid }
+        project_name: { type: string }
+        ecosystem: { type: string }
+        package_name: { type: string }
+        package_version: { type: string }
+        source_path: { type: string }
+        exposure: { type: string }
+        finding_count: { type: integer }
+        critical: { type: integer }
+        high: { type: integer }
+        medium: { type: integer }
+        low: { type: integer }
+        unknown: { type: integer }
+        fixable_count: { type: integer }
+        max_severity: { type: string }
+        effective_severity: { type: string }
+        kev_exploited: { type: boolean }
+        vulnerability_ids: { type: array, items: { type: string } }
+        suggested_version: { type: string }
+        can_try_pr: { type: boolean }
+        pr_blocker: { type: string }
+        can_track_issue: { type: boolean }
+        can_plan_update: { type: boolean }
+        open_pr_url: { type: string }
+        open_pr_number: { type: integer }
+        open_issue_url: { type: string }
+        open_issue_number: { type: integer }
+    BoardPackagesSummary:
+      type: object
+      required: [total]
+      properties:
+        total: { type: integer, description: Total findings represented by the Board package groups before the 200-row board limit }
+    FixThisWeekAction:
+      type: object
+      required: [kind, label]
+      properties:
+        kind: { type: string, enum: [queue_security_fix, review_pr, review] }
+        label: { type: string }
+        method: { type: string }
+        path: { type: string }
+        body: { type: object, additionalProperties: true }
+        href: { type: string }
+    FixThisWeekItem:
+      type: object
+      required: [rank, project_id, project_name, ecosystem, package_name, package_version, source_path, vulnerability_ids, max_severity, effective_severity, kev_exploited, max_epss, reachability, finding_count, critical, high, medium, low, reason, rank_reason, action]
+      properties:
+        rank: { type: integer }
+        project_id: { type: string, format: uuid }
+        project_name: { type: string }
+        ecosystem: { type: string }
+        package_name: { type: string }
+        package_version: { type: string }
+        source_path: { type: string }
+        vulnerability_ids: { type: array, items: { type: string } }
+        suggested_version: { type: string }
+        max_severity: { type: string }
+        effective_severity: { type: string }
+        kev_exploited: { type: boolean }
+        max_epss: { type: number, nullable: true }
+        reachability: { type: string }
+        finding_count: { type: integer }
+        critical: { type: integer }
+        high: { type: integer }
+        medium: { type: integer }
+        low: { type: integer }
+        open_pr_url: { type: string }
+        reason: { type: string }
+        rank_reason: { type: string }
+        action: { $ref: '#/components/schemas/FixThisWeekAction' }
+    ExternalFreshnessEntry:
+      type: object
+      required: [key, name, category, required, stale, stale_after_seconds, detail]
+      properties:
+        key: { type: string }
+        name: { type: string }
+        category: { type: string, enum: [feed, registry, worker, forge, notification] }
+        required: { type: boolean }
+        last_success_at: { type: string, format: date-time, nullable: true }
+        stale: { type: boolean }
+        stale_after_seconds: { type: integer, format: int64 }
+        detail: { type: string }
     IntelligenceSource:
       type: object
-      required: [id, org_id, key, name, upstream_url, license, attribution, redistribution_class, transformer, normalization_version, status, item_count, raw_sha256, upstream_revision, last_error, last_started_at, last_finished_at, matched_findings, matched_projects, created_at, updated_at]
+      required: [id, org_id, key, name, upstream_url, license, attribution, redistribution_class, transformer, normalization_version, status, item_count, raw_sha256, upstream_revision, last_error, last_started_at, last_finished_at, last_succeeded_at, stale, matched_findings, matched_projects, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
         org_id: { type: string, format: uuid }
@@ -3874,19 +4268,23 @@ components:
         last_error: { type: string }
         last_started_at: { type: string, format: date-time, nullable: true }
         last_finished_at: { type: string, format: date-time, nullable: true }
+        last_succeeded_at: { type: string, format: date-time, nullable: true }
+        stale: { type: boolean }
         matched_findings: { type: integer }
         matched_projects: { type: integer }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     OSVMirrorStatus:
       type: object
-      required: [enabled, source, interval_seconds, full_refresh_seconds, ecosystems]
+      required: [enabled, source, interval_seconds, full_refresh_seconds, ecosystems, offline_mode, sync_allowed]
       properties:
         enabled: { type: boolean }
         source: { type: string, description: Scheme, host and path of the OSV export; empty when the mirror is off }
         interval_seconds: { type: integer }
         full_refresh_seconds: { type: integer }
         ecosystems: { type: array, items: { $ref: '#/components/schemas/OSVMirrorEcosystem' } }
+        offline_mode: { type: boolean, description: Whether PARCELOT_OFFLINE_MODE is active }
+        sync_allowed: { type: boolean, description: Whether background OSV mirror downloads are permitted (file:// sources only in offline mode) }
     OSVMirrorEcosystem:
       type: object
       required: [ecosystem, configured, status, record_count, skipped_count, cursor_modified, bootstrapped_at, last_started_at, last_synced_at, last_error]
@@ -6342,3 +6740,204 @@ components:
         skipped: { type: integer }
         redacted: { type: integer, description: Open Parcelot issues closed and PRs neutralized because the project is confidential }
         errors: { type: array, items: { type: string } }
+    BoardPlanItem:
+      type: object
+      required: [key, project_id, package_name, package_version, ecosystem, source_path, suggested_version, vulnerability_ids]
+      properties:
+        key: { type: string }
+        project_id: { type: string, format: uuid }
+        package_name: { type: string }
+        package_version: { type: string }
+        ecosystem: { type: string }
+        source_path: { type: string }
+        suggested_version: { type: string }
+        vulnerability_ids: { type: array, items: { type: string } }
+        target_route: { type: string }
+    BoardPlanResponse:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/BoardPlanItem' } }
+    BoardPlanReplaceRequest:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/BoardPlanItem' } }
+    PortfolioConsolidateRequest:
+      type: object
+      required: [package_name, ecosystem, target_version]
+      properties:
+        package_name: { type: string }
+        namespace: { type: string }
+        ecosystem: { type: string, enum: [npm, golang, pypi, cargo, gem, composer, maven, nuget, pub, docker, githubactions, terraform] }
+        target_version: { type: string }
+        project_ids: { type: array, maxItems: 100, items: { type: string, format: uuid } }
+        engine_version: { type: string }
+    PortfolioConsolidateResult:
+      type: object
+      required: [project_id, repo_full_name, status, reason, from_versions, source_paths, target_paths]
+      properties:
+        project_id: { type: string, format: uuid }
+        repo_full_name: { type: string }
+        status: { type: string, enum: [queued, skipped] }
+        reason: { type: string }
+        from_versions: { type: array, items: { type: string } }
+        source_paths: { type: array, items: { type: string } }
+        update_request_id: { type: string, format: uuid, nullable: true }
+        target_paths: { type: array, items: { type: string } }
+    PortfolioConsolidateTotals:
+      type: object
+      required: [matched, queued, skipped]
+      properties:
+        matched: { type: integer }
+        queued: { type: integer }
+        skipped: { type: integer }
+    PortfolioConsolidateResponse:
+      type: object
+      required: [package_name, namespace, ecosystem, target_version, results, totals, truncated]
+      properties:
+        package_name: { type: string }
+        namespace: { type: string }
+        ecosystem: { type: string }
+        target_version: { type: string }
+        results: { type: array, items: { $ref: '#/components/schemas/PortfolioConsolidateResult' } }
+        totals: { $ref: '#/components/schemas/PortfolioConsolidateTotals' }
+        truncated: { type: boolean }
+    ClusterWorkload:
+      type: object
+      required: [id, org_id, cluster, namespace, workload, kind, image_reference, repository, tag, digest, environment, node, source, observed_at, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        cluster: { type: string }
+        namespace: { type: string }
+        workload: { type: string }
+        kind: { type: string }
+        image_reference: { type: string }
+        repository: { type: string }
+        tag: { type: string }
+        digest: { type: string }
+        environment: { type: string, enum: [production, staging, development, unknown] }
+        node: { type: string }
+        source: { type: string }
+        observed_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ClusterWorkloadInput:
+      type: object
+      required: [workload, image_reference]
+      properties:
+        namespace: { type: string }
+        workload: { type: string }
+        kind: { type: string }
+        image_reference: { type: string }
+        tag: { type: string }
+        digest: { type: string }
+        environment: { type: string, enum: [production, staging, development, unknown], default: unknown }
+        node: { type: string }
+        source: { type: string }
+        observed_at: { type: string, format: date-time }
+    ClusterWorkloadSyncRequest:
+      type: object
+      required: [cluster]
+      properties:
+        cluster: { type: string }
+        source: { type: string, default: kubernetes }
+        prune: { type: boolean, default: true }
+        workloads: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/ClusterWorkloadInput' } }
+    ClusterWorkloadSyncResponse:
+      type: object
+      required: [cluster, synced_count, pruned_count, workloads]
+      properties:
+        cluster: { type: string }
+        synced_count: { type: integer }
+        pruned_count: { type: integer }
+        workloads: { type: array, items: { $ref: '#/components/schemas/ClusterWorkload' } }
+    ClusterWorkloadRow:
+      type: object
+      required: [id, org_id, cluster, namespace, workload, kind, image_reference, repository, tag, digest, environment, node, source, observed_at, created_at, updated_at, finding_count, kev_finding_count, kev_exploited]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        cluster: { type: string }
+        namespace: { type: string }
+        workload: { type: string }
+        kind: { type: string }
+        image_reference: { type: string }
+        repository: { type: string }
+        tag: { type: string }
+        digest: { type: string }
+        environment: { type: string, enum: [production, staging, development, unknown] }
+        node: { type: string }
+        source: { type: string }
+        observed_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        matched_digest: { type: string }
+        matched_tag: { type: string }
+        registry_image_digest_id: { type: string, format: uuid, nullable: true }
+        project_id: { type: string, format: uuid, nullable: true }
+        project_name: { type: string }
+        scan_request_id: { type: string, format: uuid, nullable: true }
+        scan_run_id: { type: string, format: uuid, nullable: true }
+        finding_count: { type: integer }
+        kev_finding_count: { type: integer }
+        kev_exploited: { type: boolean }
+        max_severity: { type: string }
+    ClusterWorkloadListResponse:
+      type: object
+      required: [workloads, page]
+      properties:
+        workloads: { type: array, items: { $ref: '#/components/schemas/ClusterWorkloadRow' } }
+        page:
+          type: object
+          required: [limit, offset, total]
+          properties:
+            limit: { type: integer }
+            offset: { type: integer }
+            total: { type: integer }
+    RuntimeKEVSummary:
+      type: object
+      required: [workloads, matched_digests, kev_findings]
+      properties:
+        workloads: { type: integer }
+        matched_digests: { type: integer }
+        kev_findings: { type: integer }
+        last_synced_at: { type: string, format: date-time }
+        sources: { type: array, items: { type: string } }
+    RuntimeKEVFinding:
+      type: object
+      required: [workload_id, cluster, namespace, workload, kind, environment, image_reference, observed_at, matched_digest, scan_request_id, scan_run_id, scan_finding_id, vulnerability_id, summary, severity, package_name, package_version, ecosystem, kev_exploited, kev_external_ids, scan_finished_at]
+      properties:
+        workload_id: { type: string, format: uuid }
+        cluster: { type: string }
+        namespace: { type: string }
+        workload: { type: string }
+        kind: { type: string }
+        environment: { type: string, enum: [production, staging, development, unknown] }
+        image_reference: { type: string }
+        observed_at: { type: string, format: date-time }
+        matched_digest: { type: string }
+        matched_tag: { type: string }
+        project_id: { type: string, format: uuid, nullable: true }
+        project_name: { type: string }
+        scan_request_id: { type: string, format: uuid }
+        scan_run_id: { type: string, format: uuid }
+        scan_finding_id: { type: string, format: uuid }
+        vulnerability_id: { type: string }
+        summary: { type: string }
+        severity: { type: string }
+        package_name: { type: string }
+        package_version: { type: string }
+        ecosystem: { type: string }
+        kev_exploited: { type: boolean }
+        max_epss: { type: number, nullable: true }
+        kev_external_ids: { type: array, items: { type: string } }
+        scan_finished_at: { type: string, format: date-time }
+    RuntimeKEVReport:
+      type: object
+      required: [summary, findings, truncated]
+      properties:
+        summary: { $ref: '#/components/schemas/RuntimeKEVSummary' }
+        findings: { type: array, items: { $ref: '#/components/schemas/RuntimeKEVFinding' } }
+        truncated: { type: boolean }
