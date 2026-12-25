@@ -184,20 +184,3 @@ type APIToken struct {
 	CreatedAt  time.Time       `json:"created_at"`
 	RevokedAt  *time.Time      `json:"revoked_at"`
 }
-
-// Audit writes one tenant-scoped audit event. Auditing must not fail the
-// primary operation, so callers deliberately discard the error only at the edge.
-func (s *Store) Audit(ctx context.Context, orgID uuid.UUID, userID *uuid.UUID, action, subject string) {
-	s.AuditWithMeta(ctx, orgID, userID, action, subject, nil)
-}
-
-// AuditWithMeta writes one tenant-scoped audit event with structured metadata.
-func (s *Store) AuditWithMeta(ctx context.Context, orgID uuid.UUID, userID *uuid.UUID, action, subject string, meta map[string]any) {
-	if meta == nil {
-		meta = map[string]any{}
-	}
-	metadata, _ := json.Marshal(meta)
-	_, _ = s.pool.Exec(ctx, `
-		INSERT INTO audit_events (org_id, user_id, action, subject, metadata)
-		VALUES ($1,$2,$3,$4,$5)`, orgID, userID, action, subject, string(metadata))
-}

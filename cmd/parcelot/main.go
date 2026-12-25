@@ -26,10 +26,10 @@ func (e *exitError) Error() string { return e.msg }
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
-		var ee *exitError
-		if errors.As(err, &ee) {
-			fmt.Fprintln(os.Stderr, ee.msg)
-			os.Exit(ee.code)
+		var exit *exitError
+		if errors.As(err, &exit) {
+			fmt.Fprintln(os.Stderr, exit.msg)
+			os.Exit(exit.code)
 		}
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -41,15 +41,16 @@ func run(args []string) error {
 		usage()
 		return nil
 	}
-	switch args[0] {
+	command, rest := args[0], args[1:]
+	switch command {
 	case "connect":
-		return runConnect(args[1:])
+		return runConnect(rest)
 	case "login":
-		return login(args[1:])
+		return login(rest)
 	case "ci":
-		return runCI(args[1:])
+		return runCI(rest)
 	case "github-app", "app":
-		return runGitHubApp(args[1:])
+		return runGitHubApp(rest)
 	case "whoami":
 		return authed("/auth/me")
 	case "status":
@@ -61,23 +62,23 @@ func run(args []string) error {
 	case "scans":
 		return authed("/scan-requests")
 	case "airgap":
-		return runAirgap(args[1:])
+		return runAirgap(rest)
 	case "findings":
-		return runFindingsCLI(args[1:])
+		return runFindingsCLI(rest)
 	case "quick-scan":
-		return runQuickScanCLI(args[1:])
+		return runQuickScanCLI(rest)
 	case "automation":
-		return runAutomationCLI(args[1:])
+		return runAutomationCLI(rest)
 	case "sbom":
-		if len(args) < 2 {
+		if len(rest) < 1 {
 			return fmt.Errorf("usage: parcelot sbom <scan-id>")
 		}
-		return printRaw("/api/v1/scan-requests/" + strings.TrimSpace(args[1]) + "/sbom")
+		return printRaw("/api/v1/scan-requests/" + strings.TrimSpace(rest[0]) + "/sbom")
 	case "vex":
-		if len(args) < 2 {
+		if len(rest) < 1 {
 			return fmt.Errorf("usage: parcelot vex <project-id>")
 		}
-		return printRaw("/api/v1/projects/" + strings.TrimSpace(args[1]) + "/vex")
+		return printRaw("/api/v1/projects/" + strings.TrimSpace(rest[0]) + "/vex")
 	case "intel":
 		return authed("/intelligence/matches")
 	case "fleet":
@@ -87,36 +88,44 @@ func run(args []string) error {
 	case "connections":
 		return authed("/connections")
 	case "mcp-config":
-		cl := resolveClient("", "", "")
-		cfg := map[string]any{
-			"mcpServers": map[string]any{
-				"parcelot": map[string]any{
-					"command": "parcelot-mcp",
-					"env": map[string]string{
-						"PARCELOT_SERVER":    cl.base,
-						"PARCELOT_API_TOKEN": "${PARCELOT_TOKEN}",
-					},
-				},
-			},
-		}
-		b, _ := json.MarshalIndent(cfg, "", "  ")
-		fmt.Println(string(b))
-		return nil
+		return printMCPConfig()
 	case "version", "-v", "--version":
-		info := buildinfo.Current()
-		fmt.Printf("parcelot %s", info.Display())
-		if info.BuildTime != "" {
-			fmt.Printf(" built %s", info.BuildTime)
-		}
-		fmt.Println()
+		printVersion()
 		return nil
 	case "help", "-h", "--help":
 		usage()
 		return nil
 	default:
 		usage()
-		return fmt.Errorf("unknown command %q", args[0])
+		return fmt.Errorf("unknown command %q", command)
 	}
+}
+
+func printMCPConfig() error {
+	resolved := resolveClient("", "", "")
+	cfg := map[string]any{
+		"mcpServers": map[string]any{
+			"parcelot": map[string]any{
+				"command": "parcelot-mcp",
+				"env": map[string]string{
+					"PARCELOT_SERVER":    resolved.base,
+					"PARCELOT_API_TOKEN": "${PARCELOT_TOKEN}",
+				},
+			},
+		},
+	}
+	encoded, _ := json.MarshalIndent(cfg, "", "  ")
+	fmt.Println(string(encoded))
+	return nil
+}
+
+func printVersion() {
+	info := buildinfo.Current()
+	fmt.Printf("parcelot %s", info.Display())
+	if info.BuildTime != "" {
+		fmt.Printf(" built %s", info.BuildTime)
+	}
+	fmt.Println()
 }
 
 func usage() {
@@ -148,6 +157,8 @@ Usage:
 `)
 }
 
+// flagVal returns the value following the first occurrence of name. It is used
+// by the small login flow; richer commands use flag.FlagSet.
 func flagVal(args []string, name, def string) string {
 	for i := 0; i < len(args); i++ {
 		if args[i] == name && i+1 < len(args) {
@@ -158,7 +169,7 @@ func flagVal(args []string, name, def string) string {
 }
 
 func login(args []string) error {
-	url := strings.TrimRight(flagVal(args, "--url", env("PARCELOT_URL", "http://localhost:18080")), "/")
+	base := strings.TrimRight(flagVal(args, "--url", env("PARCELOT_URL", defaultCLIBaseURL)), "/")
 	email := flagVal(args, "--email", "")
 	name := flagVal(args, "--name", "parcelot-cli")
 	profile := flagVal(args, "--profile", env("PARCELOT_PROFILE", "default"))
@@ -169,33 +180,33 @@ func login(args []string) error {
 	}
 	if password == "" {
 		fmt.Print("Password: ")
-		b, err := term.ReadPassword(int(os.Stdin.Fd()))
+		raw, err := term.ReadPassword(int(os.Stdin.Fd()))
 		fmt.Println()
 		if err != nil {
 			return err
 		}
-		password = string(b)
+		password = string(raw)
 	}
-	cl := client{base: url}
-	var out struct {
+	cl := client{base: base}
+	var response struct {
 		Token string `json:"token"`
 	}
 	if _, _, err := cl.doJSON(context.Background(), http.MethodPost, "/api/v1/auth/token", map[string]string{
 		"email": email, "password": password, "name": name,
-	}, false, &out); err != nil {
+	}, false, &response); err != nil {
 		return err
 	}
-	if err := saveProfileConfig(profile, url, out.Token); err != nil {
+	if err := saveProfileConfig(profile, base, response.Token); err != nil {
 		return err
 	}
-	p, _ := configFilePath()
-	fmt.Printf("Logged in (%s) and stored API token in %s\n", profile, p)
+	path, _ := configFilePath()
+	fmt.Printf("Logged in (%s) and stored API token in %s\n", profile, path)
 	return nil
 }
 
 func env(key, def string) string {
-	if v, ok := lookupEnv(key); ok {
-		return v
+	if value, ok := lookupEnv(key); ok {
+		return value
 	}
 	return def
 }

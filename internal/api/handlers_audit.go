@@ -20,12 +20,45 @@ func parseAuditTime(c *gin.Context, key string) (*time.Time, bool) {
 	if raw == "" {
 		return nil, true
 	}
-	t, err := time.Parse(time.RFC3339, raw)
+	parsed, err := time.Parse(time.RFC3339, raw)
 	if err != nil {
 		fail(c, http.StatusBadRequest, "invalid_param", key+" must be an RFC3339 timestamp")
 		return nil, false
 	}
-	return &t, true
+	return &parsed, true
+}
+
+func auditCSV(events []store.AuditEvent) ([]byte, error) {
+	var buf bytes.Buffer
+	writer := csv.NewWriter(&buf)
+	header := []string{"id", "created_at", "action", "subject", "actor_email", "actor_name", "user_id", "metadata"}
+	if err := writer.Write(header); err != nil {
+		return nil, err
+	}
+	for _, event := range events {
+		userID := ""
+		if event.UserID != nil {
+			userID = event.UserID.String()
+		}
+		row := []string{
+			event.ID.String(),
+			event.CreatedAt.UTC().Format(time.RFC3339),
+			reports.NeutralizeCSVCell(event.Action),
+			reports.NeutralizeCSVCell(event.Subject),
+			reports.NeutralizeCSVCell(event.ActorEmail),
+			reports.NeutralizeCSVCell(event.ActorName),
+			userID,
+			reports.NeutralizeCSVCell(string(event.Metadata)),
+		}
+		if err := writer.Write(row); err != nil {
+			return nil, err
+		}
+	}
+	writer.Flush()
+	if err := writer.Error(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
 }
 
 func (s *Server) listAuditEvents(c *gin.Context) {
@@ -56,7 +89,7 @@ func (s *Server) listAuditEvents(c *gin.Context) {
 	if !ok {
 		return
 	}
-	events, total, err := s.Store.AuditEvents(c.Request.Context(), user.OrgID, store.AuditFilter{
+	filter := store.AuditFilter{
 		Action:  strings.TrimSpace(c.Query("action")),
 		UserID:  userID,
 		Subject: strings.TrimSpace(c.Query("subject")),
@@ -65,39 +98,21 @@ func (s *Server) listAuditEvents(c *gin.Context) {
 		Until:   until,
 		Limit:   limit,
 		Offset:  offset,
-	})
+	}
+	events, total, err := s.Store.AuditEvents(c.Request.Context(), user.OrgID, filter)
 	if err != nil {
 		s.internalError(c, err)
 		return
 	}
 	if format == "csv" {
-		var buf bytes.Buffer
-		w := csv.NewWriter(&buf)
-		_ = w.Write([]string{"id", "created_at", "action", "subject", "actor_email", "actor_name", "user_id", "metadata"})
-		for _, e := range events {
-			uid := ""
-			if e.UserID != nil {
-				uid = e.UserID.String()
-			}
-			_ = w.Write([]string{
-				e.ID.String(),
-				e.CreatedAt.UTC().Format(time.RFC3339),
-				reports.NeutralizeCSVCell(e.Action),
-				reports.NeutralizeCSVCell(e.Subject),
-				reports.NeutralizeCSVCell(e.ActorEmail),
-				reports.NeutralizeCSVCell(e.ActorName),
-				uid,
-				reports.NeutralizeCSVCell(string(e.Metadata)),
-			})
-		}
-		w.Flush()
-		if err := w.Error(); err != nil {
+		encoded, err := auditCSV(events)
+		if err != nil {
 			s.internalError(c, err)
 			return
 		}
 		c.Header("Content-Disposition", "attachment; filename="+strconv.Quote("parcelot-audit-events.csv"))
 		c.Header("Cache-Control", "private, no-store")
-		c.Data(http.StatusOK, "text/csv; charset=utf-8", buf.Bytes())
+		c.Data(http.StatusOK, "text/csv; charset=utf-8", encoded)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{

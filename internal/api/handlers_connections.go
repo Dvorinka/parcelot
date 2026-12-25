@@ -1311,72 +1311,88 @@ func validateConnectionInventoryTarget(target *connectionInventoryTarget) error 
 }
 
 func connectionInventoryTargetCommit(target *connectionInventoryTarget, project store.Project) string {
-	if target == nil || !strings.EqualFold(target.RepoFullName, project.RepoFullName) || target.Branch != project.DefaultBranch {
+	if target == nil ||
+		!strings.EqualFold(target.RepoFullName, project.RepoFullName) ||
+		target.Branch != project.DefaultBranch {
 		return ""
 	}
 	return target.TargetCommitSHA
+}
+
+func connectionProjectSlug(provider, instanceKey, repoFullName string) string {
+	switch {
+	case provider != "github":
+		return slugify(provider + "-" + instanceKey + "-" + repoFullName)
+	case instanceKey != "github.com":
+		return slugify(instanceKey + "-" + repoFullName)
+	default:
+		return slugify(repoFullName)
+	}
 }
 
 func (s *Server) performConnectionSync(ctx context.Context, orgID, connectionID uuid.UUID, inventoryTarget *connectionInventoryTarget) error {
 	if err := validateConnectionInventoryTarget(inventoryTarget); err != nil {
 		return err
 	}
-	conn, err := s.Store.ConnectionByID(ctx, orgID, connectionID)
+	connection, err := s.Store.ConnectionByID(ctx, orgID, connectionID)
 	if err != nil {
 		return err
 	}
-	client, err := s.providerClient(ctx, orgID, conn)
+	client, err := s.providerClient(ctx, orgID, connection)
 	if err != nil {
-		_ = s.Store.SetConnectionState(ctx, conn.ID, "error", err.Error(), false)
+		_ = s.Store.SetConnectionState(ctx, connection.ID, "error", err.Error(), false)
 		return err
 	}
-	repos, err := client.ListInstallationRepositories(ctx)
+	repositories, err := client.ListInstallationRepositories(ctx)
 	if err != nil {
-		_ = s.Store.SetConnectionState(ctx, conn.ID, "error", err.Error(), false)
+		_ = s.Store.SetConnectionState(ctx, connection.ID, "error", err.Error(), false)
 		return err
 	}
-	providerName := conn.Provider
+	providerName := connection.Provider
 	if providerName == "" {
 		providerName = "github"
 	}
-	seen := make([]string, 0, len(repos))
-	projects := make([]store.Project, 0, len(repos))
-	for _, repo := range repos {
-		seen = append(seen, repo.FullName)
-		branch := repo.DefaultBranch
+	instanceKey := store.InstanceKeyForConnection(providerName, connection.BaseURL)
+	seen := make([]string, 0, len(repositories))
+	projects := make([]store.Project, 0, len(repositories))
+	for _, repository := range repositories {
+		seen = append(seen, repository.FullName)
+		branch := repository.DefaultBranch
 		if branch == "" {
 			branch = "main"
 		}
-		instanceKey := store.InstanceKeyForConnection(providerName, conn.BaseURL)
-		slugInput := repo.FullName
-		if providerName != "github" {
-			slugInput = providerName + "-" + instanceKey + "-" + repo.FullName
-		} else if instanceKey != "github.com" {
-			slugInput = instanceKey + "-" + repo.FullName
-		}
-		extID := ""
-		if repo.ID != 0 {
-			extID = strconv.FormatInt(repo.ID, 10)
+		externalID := ""
+		if repository.ID != 0 {
+			externalID = strconv.FormatInt(repository.ID, 10)
 		}
 		project, err := s.Store.UpsertProject(ctx, store.Project{
-			OrgID: orgID, ConnectionID: &conn.ID, Slug: slugify(slugInput), Name: repo.Name,
-			Provider: providerName, InstanceKey: instanceKey, ExternalRepoID: extID,
-			RepoFullName: repo.FullName, RepoURL: repo.HTMLURL,
-			DefaultBranch: branch, Private: repo.Private, Archived: repo.Archived, Status: "active",
+			OrgID:          orgID,
+			ConnectionID:   &connection.ID,
+			Slug:           connectionProjectSlug(providerName, instanceKey, repository.FullName),
+			Name:           repository.Name,
+			Provider:       providerName,
+			InstanceKey:    instanceKey,
+			ExternalRepoID: externalID,
+			RepoFullName:   repository.FullName,
+			RepoURL:        repository.HTMLURL,
+			DefaultBranch:  branch,
+			Private:        repository.Private,
+			Archived:       repository.Archived,
+			Status:         "active",
 		})
 		if err != nil {
 			return err
 		}
 		projects = append(projects, project)
 	}
-	// Guard against wiping all active projects on transient empty provider listings
-	// (explicit installation_repositories.removed webhooks handle targeted removals).
+	// An empty listing can be a transient provider response, so only explicit
+	// installation_repositories.removed webhooks retire projects in that case.
 	if len(seen) > 0 {
-		if err := s.Store.MarkMissingProjects(ctx, orgID, conn.ID, seen); err != nil {
+		if err := s.Store.MarkMissingProjects(ctx, orgID, connection.ID, seen); err != nil {
 			return err
 		}
 	}
-	if err := s.Store.SetConnectionState(ctx, conn.ID, "connected", "", true); err != nil {
+	if err := s.Store.SetConnectionState(ctx, connection.ID, "connected", "", true); err != nil {
 		return err
 	}
 	for _, project := range projects {
