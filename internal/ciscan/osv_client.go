@@ -21,8 +21,9 @@ const (
 	// DefaultOSVBaseURL is the public Open Source Vulnerabilities API endpoint.
 	DefaultOSVBaseURL     = "https://api.osv.dev"
 	osvBatchSize          = 500
+	osvBatchWorkers       = 4
 	maxOSVResponseBytes   = 16 << 20
-	osvFetchWorkers       = 8
+	osvFetchWorkers       = 12
 	osvDefaultHTTPTimeout = 20 * time.Second
 	maxOSVPagesPerQuery   = 50
 	maxOSVDetailBytes     = 4 << 20
@@ -143,76 +144,118 @@ func QueryOSVBatch(ctx context.Context, client *http.Client, baseURL string, pkg
 	// Accumulated vulns per unique query, across continuation pages.
 	vulnsByUnique := make([][]osvVulnRecord, len(uniquePkgs))
 
+	// Partition unique packages into bounded chunks and query up to
+	// osvBatchWorkers chunks concurrently while writing disjoint indices.
+	type batchRange struct{ start, end int }
+	ranges := make([]batchRange, 0, (len(uniquePkgs)+osvBatchSize-1)/osvBatchSize)
 	for start := 0; start < len(uniquePkgs); start += osvBatchSize {
 		end := start + osvBatchSize
 		if end > len(uniquePkgs) {
 			end = len(uniquePkgs)
 		}
-		// Pending continuation pages for this chunk: unique index + token.
-		type pendingPage struct {
-			idx   int
-			token string
-		}
-		pending := make([]pendingPage, 0, end-start)
-		for i := start; i < end; i++ {
-			pending = append(pending, pendingPage{idx: i})
-		}
-		pageCounts := map[int]int{}
-		for len(pending) > 0 {
-			queries := make([]osvBatchQuery, len(pending))
-			for i, pg := range pending {
-				queries[i] = osvBatchQuery{Package: osvPackageRef{PURL: uniquePkgs[pg.idx].PURL}, PageToken: pg.token}
-			}
-			reqBytes, err := json.Marshal(osvBatchRequest{Queries: queries})
-			if err != nil {
-				return nil, fmt.Errorf("encode OSV querybatch: %w", err)
-			}
-			req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/v1/querybatch", bytes.NewReader(reqBytes))
-			if err != nil {
-				return nil, err
-			}
-			req.Header.Set("Content-Type", "application/json")
-			req.Header.Set("Accept", "application/json")
+		ranges = append(ranges, batchRange{start: start, end: end})
+	}
+	batchWorkers := osvBatchWorkers
+	if len(ranges) < batchWorkers {
+		batchWorkers = len(ranges)
+	}
+	rangeCh := make(chan batchRange, len(ranges))
+	for _, br := range ranges {
+		rangeCh <- br
+	}
+	close(rangeCh)
 
-			resp, err := client.Do(req)
-			if err != nil {
-				return nil, fmt.Errorf("request OSV querybatch: %w", err)
-			}
-			body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxOSVResponseBytes+1))
-			_ = resp.Body.Close()
-			if readErr != nil {
-				return nil, fmt.Errorf("read OSV querybatch response: %w", readErr)
-			}
-			if int64(len(body)) > maxOSVResponseBytes {
-				return nil, fmt.Errorf("OSV querybatch response exceeds %d bytes", maxOSVResponseBytes)
-			}
-			if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-				return nil, fmt.Errorf("OSV querybatch returned HTTP %d", resp.StatusCode)
-			}
-
-			var decoded osvBatchResponse
-			if err := json.Unmarshal(body, &decoded); err != nil {
-				return nil, fmt.Errorf("decode OSV querybatch: %w", err)
-			}
-			// Fail closed: a partial/truncated page must never read as a
-			// clean (unaffected) answer for the missing queries.
-			if len(decoded.Results) != len(queries) {
-				return nil, fmt.Errorf("OSV querybatch returned %d results for %d queries", len(decoded.Results), len(queries))
-			}
-			nextPending := make([]pendingPage, 0)
-			for i, res := range decoded.Results {
-				idx := pending[i].idx
-				vulnsByUnique[idx] = append(vulnsByUnique[idx], res.Vulns...)
-				if res.NextPageToken != "" {
-					pageCounts[idx]++
-					if pageCounts[idx] > maxOSVPagesPerQuery {
-						return nil, fmt.Errorf("OSV querybatch page token chain for %s exceeds %d pages", uniquePkgs[idx].PURL, maxOSVPagesPerQuery)
+	batchCtx, cancelBatch := context.WithCancel(ctx)
+	defer cancelBatch()
+	var (
+		batchErr error
+		errOnce  sync.Once
+		batchWG  sync.WaitGroup
+	)
+	for w := 0; w < batchWorkers; w++ {
+		batchWG.Add(1)
+		go func() {
+			defer batchWG.Done()
+			for br := range rangeCh {
+				type pendingPage struct {
+					idx   int
+					token string
+				}
+				pending := make([]pendingPage, 0, br.end-br.start)
+				for i := br.start; i < br.end; i++ {
+					pending = append(pending, pendingPage{idx: i})
+				}
+				pageCounts := map[int]int{}
+				for len(pending) > 0 {
+					queries := make([]osvBatchQuery, len(pending))
+					for i, pg := range pending {
+						queries[i] = osvBatchQuery{Package: osvPackageRef{PURL: uniquePkgs[pg.idx].PURL}, PageToken: pg.token}
 					}
-					nextPending = append(nextPending, pendingPage{idx: idx, token: res.NextPageToken})
+					reqBytes, err := json.Marshal(osvBatchRequest{Queries: queries})
+					if err != nil {
+						errOnce.Do(func() { batchErr = fmt.Errorf("encode OSV querybatch: %w", err); cancelBatch() })
+						return
+					}
+					req, err := http.NewRequestWithContext(batchCtx, http.MethodPost, base+"/v1/querybatch", bytes.NewReader(reqBytes))
+					if err != nil {
+						errOnce.Do(func() { batchErr = err; cancelBatch() })
+						return
+					}
+					req.Header.Set("Content-Type", "application/json")
+					req.Header.Set("Accept", "application/json")
+
+					resp, err := client.Do(req)
+					if err != nil {
+						errOnce.Do(func() { batchErr = fmt.Errorf("request OSV querybatch: %w", err); cancelBatch() })
+						return
+					}
+					body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxOSVResponseBytes+1))
+					_ = resp.Body.Close()
+					if readErr != nil {
+						errOnce.Do(func() { batchErr = fmt.Errorf("read OSV querybatch response: %w", readErr); cancelBatch() })
+						return
+					}
+					if int64(len(body)) > maxOSVResponseBytes {
+						errOnce.Do(func() { batchErr = fmt.Errorf("OSV querybatch response exceeds %d bytes", maxOSVResponseBytes); cancelBatch() })
+						return
+					}
+					if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+						errOnce.Do(func() { batchErr = fmt.Errorf("OSV querybatch returned HTTP %d", resp.StatusCode); cancelBatch() })
+						return
+					}
+
+					var decoded osvBatchResponse
+					if err := json.Unmarshal(body, &decoded); err != nil {
+						errOnce.Do(func() { batchErr = fmt.Errorf("decode OSV querybatch: %w", err); cancelBatch() })
+						return
+					}
+					// Fail closed: a partial/truncated page must never read as a
+					// clean (unaffected) answer for the missing queries.
+					if len(decoded.Results) != len(queries) {
+						errOnce.Do(func() { batchErr = fmt.Errorf("OSV querybatch returned %d results for %d queries", len(decoded.Results), len(queries)); cancelBatch() })
+						return
+					}
+					nextPending := make([]pendingPage, 0)
+					for i, res := range decoded.Results {
+						idx := pending[i].idx
+						vulnsByUnique[idx] = append(vulnsByUnique[idx], res.Vulns...)
+						if res.NextPageToken != "" {
+							pageCounts[idx]++
+							if pageCounts[idx] > maxOSVPagesPerQuery {
+								errOnce.Do(func() { batchErr = fmt.Errorf("OSV querybatch page token chain for %s exceeds %d pages", uniquePkgs[idx].PURL, maxOSVPagesPerQuery); cancelBatch() })
+								return
+							}
+							nextPending = append(nextPending, pendingPage{idx: idx, token: res.NextPageToken})
+						}
+					}
+					pending = nextPending
 				}
 			}
-			pending = nextPending
-		}
+		}()
+	}
+	batchWG.Wait()
+	if batchErr != nil {
+		return nil, batchErr
 	}
 
 	type pkgHit struct {

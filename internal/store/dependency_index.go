@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -158,6 +159,8 @@ func (s *Store) buildDependencyIndexQuery(ctx context.Context, orgID uuid.UUID, 
 		), kev_by_finding AS (
 			SELECT m.scan_finding_id, bool_or(i.kev_exploited) AS kev_exploited
 			FROM intelligence_matches m
+			JOIN scan_findings sf ON sf.id=m.scan_finding_id AND sf.org_id=$1
+			JOIN latest_vuln lv ON lv.scan_run_id=sf.scan_run_id
 			JOIN intelligence_items i ON i.id=m.intelligence_item_id
 			WHERE m.org_id=$1
 			GROUP BY m.scan_finding_id
@@ -315,74 +318,100 @@ func (s *Store) DependencyIndexFiltered(ctx context.Context, orgID uuid.UUID, fi
 		return nil, DependencyIndexSummary{}, 0, err
 	}
 
-	summary := DependencyIndexSummary{Ecosystems: []DependencyEcosystemCount{}}
-	ecoRows, err := s.pool.Query(ctx, base.baseCTE+`
-		SELECT ecosystem, COUNT(*)::int AS packages, COUNT(*) FILTER (WHERE vuln_count > 0)::int AS vulnerable
-		FROM enriched
-		GROUP BY ecosystem
-		ORDER BY packages DESC, ecosystem ASC`, base.baseArgs...)
-	if err != nil {
-		return nil, DependencyIndexSummary{}, 0, err
-	}
-	for ecoRows.Next() {
-		var ec DependencyEcosystemCount
-		if err := ecoRows.Scan(&ec.Ecosystem, &ec.Packages, &ec.Vulnerable); err != nil {
-			ecoRows.Close()
-			return nil, DependencyIndexSummary{}, 0, err
-		}
-		summary.TotalPackages += ec.Packages
-		summary.VulnerablePackages += ec.Vulnerable
-		summary.Ecosystems = append(summary.Ecosystems, ec)
-	}
-	if err := ecoRows.Err(); err != nil {
-		ecoRows.Close()
-		return nil, DependencyIndexSummary{}, 0, err
-	}
-	ecoRows.Close()
+	var (
+		summary = DependencyIndexSummary{Ecosystems: []DependencyEcosystemCount{}}
+		out     = []DependencyIndexEntry{}
+		total   int
+		ecoErr  error
+		pageErr error
+		wg      sync.WaitGroup
+	)
+	wg.Add(2)
 
-	queryArgs := append([]any(nil), base.filteredArgs...)
-	filteredConds := base.filteredConds
-	var total int
-	if err := s.pool.QueryRow(ctx, base.baseCTE+` SELECT count(*)::int FROM enriched WHERE `+strings.Join(filteredConds, " AND "), queryArgs...).Scan(&total); err != nil {
-		return nil, DependencyIndexSummary{}, 0, err
-	}
+	go func() {
+		defer wg.Done()
+		ecoRows, err := s.pool.Query(ctx, base.baseCTE+`
+			SELECT ecosystem, COUNT(*)::int AS packages, COUNT(*) FILTER (WHERE vuln_count > 0)::int AS vulnerable
+			FROM enriched
+			GROUP BY ecosystem
+			ORDER BY packages DESC, ecosystem ASC`, base.baseArgs...)
+		if err != nil {
+			ecoErr = err
+			return
+		}
+		defer ecoRows.Close()
+		for ecoRows.Next() {
+			var ec DependencyEcosystemCount
+			if err := ecoRows.Scan(&ec.Ecosystem, &ec.Packages, &ec.Vulnerable); err != nil {
+				ecoErr = err
+				return
+			}
+			summary.TotalPackages += ec.Packages
+			summary.VulnerablePackages += ec.Vulnerable
+			summary.Ecosystems = append(summary.Ecosystems, ec)
+		}
+		if err := ecoRows.Err(); err != nil {
+			ecoErr = err
+		}
+	}()
 
-	queryArgs = append(queryArgs, limit, offset)
-	limitPos := len(queryArgs) - 1
-	offsetPos := len(queryArgs)
-	rows, err := s.pool.Query(ctx, base.baseCTE+`
-		SELECT id, org_id, ecosystem, namespace, name, version, purl, created_at, updated_at,
-			project_count, occurrences, direct_count, transitive_count, projects_json, vuln_count, max_sev_rank, kev_exploited, last_updated_at
-		FROM enriched
-		WHERE `+strings.Join(filteredConds, " AND ")+`
-		ORDER BY `+orderSQL+`
-		LIMIT $`+fmt.Sprint(limitPos)+` OFFSET $`+fmt.Sprint(offsetPos), queryArgs...)
-	if err != nil {
-		return nil, DependencyIndexSummary{}, 0, err
-	}
-	defer rows.Close()
+	go func() {
+		defer wg.Done()
+		queryArgs := append(append([]any(nil), base.filteredArgs...), limit, offset)
+		limitPos := len(queryArgs) - 1
+		offsetPos := len(queryArgs)
+		rows, err := s.pool.Query(ctx, base.baseCTE+`
+			SELECT id, org_id, ecosystem, namespace, name, version, purl, created_at, updated_at,
+				project_count, occurrences, direct_count, transitive_count, projects_json, vuln_count, max_sev_rank, kev_exploited, last_updated_at,
+				COUNT(*) OVER()::int AS total_count
+			FROM enriched
+			WHERE `+strings.Join(base.filteredConds, " AND ")+`
+			ORDER BY `+orderSQL+`
+			LIMIT $`+fmt.Sprint(limitPos)+` OFFSET $`+fmt.Sprint(offsetPos), queryArgs...)
+		if err != nil {
+			pageErr = err
+			return
+		}
+		defer rows.Close()
+		list := []DependencyIndexEntry{}
+		for rows.Next() {
+			var entry DependencyIndexEntry
+			var projectsRaw json.RawMessage
+			var sevRank int
+			if err := rows.Scan(&entry.Package.ID, &entry.Package.OrgID, &entry.Package.Ecosystem,
+				&entry.Package.Namespace, &entry.Package.Name, &entry.Package.Version, &entry.Package.PURL,
+				&entry.Package.CreatedAt, &entry.Package.UpdatedAt, &entry.ProjectCount, &entry.Occurrences,
+				&entry.DirectCount, &entry.TransitiveCount, &projectsRaw, &entry.VulnCount, &sevRank, &entry.KEVExploited, &entry.LastUpdatedAt, &total); err != nil {
+				pageErr = err
+				return
+			}
+			if entry.VulnCount > 0 {
+				entry.MaxSeverity = severityFromRank(sevRank)
+			}
+			if unk := entry.Occurrences - entry.DirectCount - entry.TransitiveCount; unk > 0 {
+				entry.UnknownCount = unk
+			}
+			entry.ProjectIDs, entry.ProjectNames = decodeProjectRefs(projectsRaw)
+			list = append(list, entry)
+		}
+		if err := rows.Err(); err != nil {
+			pageErr = err
+			return
+		}
+		if len(list) == 0 && offset > 0 {
+			_ = s.pool.QueryRow(ctx, base.baseCTE+` SELECT count(*)::int FROM enriched WHERE `+strings.Join(base.filteredConds, " AND "), base.filteredArgs...).Scan(&total)
+		}
+		out = list
+	}()
 
-	out := []DependencyIndexEntry{}
-	for rows.Next() {
-		var entry DependencyIndexEntry
-		var projectsRaw json.RawMessage
-		var sevRank int
-		if err := rows.Scan(&entry.Package.ID, &entry.Package.OrgID, &entry.Package.Ecosystem,
-			&entry.Package.Namespace, &entry.Package.Name, &entry.Package.Version, &entry.Package.PURL,
-			&entry.Package.CreatedAt, &entry.Package.UpdatedAt, &entry.ProjectCount, &entry.Occurrences,
-			&entry.DirectCount, &entry.TransitiveCount, &projectsRaw, &entry.VulnCount, &sevRank, &entry.KEVExploited, &entry.LastUpdatedAt); err != nil {
-			return nil, DependencyIndexSummary{}, 0, err
-		}
-		if entry.VulnCount > 0 {
-			entry.MaxSeverity = severityFromRank(sevRank)
-		}
-		if unk := entry.Occurrences - entry.DirectCount - entry.TransitiveCount; unk > 0 {
-			entry.UnknownCount = unk
-		}
-		entry.ProjectIDs, entry.ProjectNames = decodeProjectRefs(projectsRaw)
-		out = append(out, entry)
+	wg.Wait()
+	if ecoErr != nil {
+		return nil, DependencyIndexSummary{}, 0, ecoErr
 	}
-	return out, summary, total, rows.Err()
+	if pageErr != nil {
+		return nil, DependencyIndexSummary{}, 0, pageErr
+	}
+	return out, summary, total, nil
 }
 
 // DependencyPackagesFiltered lists package identities across the latest
@@ -413,178 +442,216 @@ func (s *Store) DependencyPackagesFiltered(ctx context.Context, orgID uuid.UUID,
 		return nil, DependencyPackageIndexSummary{}, 0, err
 	}
 
-	summary := DependencyPackageIndexSummary{Ecosystems: []DependencyPackageEcosystemCount{}}
-	ecoRows, err := s.pool.Query(ctx, summaryBase.baseCTE+`
-		, grouped AS (
-			SELECT ecosystem, namespace, name,
-				COUNT(*)::int AS versions,
-				COUNT(*) FILTER (WHERE vuln_count > 0)::int AS vuln_versions
-			FROM enriched
-			GROUP BY ecosystem, namespace, name
-		)
-		SELECT ecosystem, COUNT(*)::int AS packages,
-			COALESCE(SUM(versions), 0)::int AS versions,
-			COUNT(*) FILTER (WHERE vuln_versions > 0)::int AS vulnerable,
-			COUNT(*) FILTER (WHERE versions > 1)::int AS sprawled
-		FROM grouped
-		GROUP BY ecosystem
-		ORDER BY versions DESC, ecosystem ASC`, summaryBase.baseArgs...)
-	if err != nil {
-		return nil, DependencyPackageIndexSummary{}, 0, err
-	}
-	for ecoRows.Next() {
-		var ec DependencyPackageEcosystemCount
-		if err := ecoRows.Scan(&ec.Ecosystem, &ec.Packages, &ec.Versions, &ec.Vulnerable, &ec.Sprawled); err != nil {
-			ecoRows.Close()
-			return nil, DependencyPackageIndexSummary{}, 0, err
-		}
-		summary.TotalPackages += ec.Packages
-		summary.TotalVersions += ec.Versions
-		summary.VulnerablePackages += ec.Vulnerable
-		summary.SprawledPackages += ec.Sprawled
-		summary.Ecosystems = append(summary.Ecosystems, ec)
-	}
-	if err := ecoRows.Err(); err != nil {
-		ecoRows.Close()
-		return nil, DependencyPackageIndexSummary{}, 0, err
-	}
-	ecoRows.Close()
-
 	whereSQL := strings.Join(base.filteredConds, " AND ")
 	havingSQL := ""
 	if filter.SprawlOnly {
 		havingSQL = " HAVING COUNT(*) > 1"
 	}
-	var total int
-	countSQL := base.baseCTE + `
-		SELECT COUNT(*)::int FROM (
-			SELECT ecosystem, namespace, name
-			FROM enriched
-			WHERE ` + whereSQL + `
-			GROUP BY ecosystem, namespace, name` + havingSQL + `
-		) grouped`
-	if err := s.pool.QueryRow(ctx, countSQL, base.filteredArgs...).Scan(&total); err != nil {
-		return nil, DependencyPackageIndexSummary{}, 0, err
-	}
 
-	pageArgs := append(append([]any(nil), base.filteredArgs...), limit, offset)
-	limitPos := len(pageArgs) - 1
-	offsetPos := len(pageArgs)
-	rows, err := s.pool.Query(ctx, base.baseCTE+`
-		SELECT ecosystem, namespace, name,
-			COUNT(*)::int AS version_count,
-			COALESCE(SUM(project_count), 0)::int AS project_count,
-			COALESCE(SUM(occurrences), 0)::int AS occurrences,
-			COALESCE(SUM(direct_count), 0)::int AS direct_count,
-			COALESCE(SUM(transitive_count), 0)::int AS transitive_count,
-			COALESCE(SUM(vuln_count), 0)::int AS vuln_count,
-			COALESCE(MAX(max_sev_rank), 0)::int AS max_sev_rank,
-			COALESCE(BOOL_OR(kev_exploited), false) AS kev_exploited,
-			MAX(last_updated_at) AS last_updated_at
-		FROM enriched
-		WHERE `+whereSQL+`
-		GROUP BY ecosystem, namespace, name`+havingSQL+`
-		ORDER BY `+groupOrderSQL+`
-		LIMIT $`+fmt.Sprint(limitPos)+` OFFSET $`+fmt.Sprint(offsetPos), pageArgs...)
-	if err != nil {
-		return nil, DependencyPackageIndexSummary{}, 0, err
-	}
+	var (
+		summary = DependencyPackageIndexSummary{Ecosystems: []DependencyPackageEcosystemCount{}}
+		groups  = []DependencyPackageGroup{}
+		total   int
+		ecoErr  error
+		pageErr error
+		wg      sync.WaitGroup
+	)
+	wg.Add(2)
 
-	groups := []DependencyPackageGroup{}
-	for rows.Next() {
-		var group DependencyPackageGroup
-		var sevRank int
-		if err := rows.Scan(&group.Ecosystem, &group.Namespace, &group.Name, &group.VersionCount,
-			&group.ProjectCount, &group.Occurrences, &group.DirectCount, &group.TransitiveCount,
-			&group.VulnCount, &sevRank, &group.KEVExploited, &group.LastUpdatedAt); err != nil {
-			rows.Close()
-			return nil, DependencyPackageIndexSummary{}, 0, err
-		}
-		if sevRank > 0 {
-			group.MaxSeverity = severityFromRank(sevRank)
-		}
-		if unk := group.Occurrences - group.DirectCount - group.TransitiveCount; unk > 0 {
-			group.UnknownCount = unk
-		}
-		group.Sprawled = group.VersionCount > 1
-		group.Versions = []DependencyIndexEntry{}
-		groups = append(groups, group)
-	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return nil, DependencyPackageIndexSummary{}, 0, err
-	}
-	rows.Close()
-
-	if len(groups) > 0 {
-		ecos := make([]string, len(groups))
-		namespaces := make([]string, len(groups))
-		names := make([]string, len(groups))
-		for i, group := range groups {
-			ecos[i] = group.Ecosystem
-			namespaces[i] = group.Namespace
-			names[i] = group.Name
-		}
-		versionArgs := append([]any(nil), base.filteredArgs...)
-		ecoPos := len(versionArgs) + 1
-		nsPos := ecoPos + 1
-		namePos := ecoPos + 2
-		versionArgs = append(versionArgs, ecos, namespaces, names)
-		versionRows, err := s.pool.Query(ctx, base.baseCTE+`
-			SELECT id, org_id, ecosystem, namespace, name, version, purl, created_at, updated_at,
-				project_count, occurrences, direct_count, transitive_count, projects_json, vuln_count, max_sev_rank, kev_exploited, last_updated_at
-			FROM enriched
-			JOIN unnest($`+fmt.Sprint(ecoPos)+`::text[], $`+fmt.Sprint(nsPos)+`::text[], $`+fmt.Sprint(namePos)+`::text[]) AS keys(eco_key, ns_key, name_key)
-				ON keys.eco_key = enriched.ecosystem AND keys.ns_key = enriched.namespace AND keys.name_key = enriched.name
-			WHERE `+whereSQL+`
-			ORDER BY ecosystem, namespace, name, project_count DESC, occurrences DESC, version ASC`, versionArgs...)
+	go func() {
+		defer wg.Done()
+		ecoRows, err := s.pool.Query(ctx, summaryBase.baseCTE+`
+			, grouped AS (
+				SELECT ecosystem, namespace, name,
+					COUNT(*)::int AS versions,
+					COUNT(*) FILTER (WHERE vuln_count > 0)::int AS vuln_versions
+				FROM enriched
+				GROUP BY ecosystem, namespace, name
+			)
+			SELECT ecosystem, COUNT(*)::int AS packages,
+				COALESCE(SUM(versions), 0)::int AS versions,
+				COUNT(*) FILTER (WHERE vuln_versions > 0)::int AS vulnerable,
+				COUNT(*) FILTER (WHERE versions > 1)::int AS sprawled
+			FROM grouped
+			GROUP BY ecosystem
+			ORDER BY versions DESC, ecosystem ASC`, summaryBase.baseArgs...)
 		if err != nil {
-			return nil, DependencyPackageIndexSummary{}, 0, err
+			ecoErr = err
+			return
 		}
-		versionsByKey := map[string][]DependencyIndexEntry{}
-		for versionRows.Next() {
-			var entry DependencyIndexEntry
-			var projectsRaw json.RawMessage
+		defer ecoRows.Close()
+		for ecoRows.Next() {
+			var ec DependencyPackageEcosystemCount
+			if err := ecoRows.Scan(&ec.Ecosystem, &ec.Packages, &ec.Versions, &ec.Vulnerable, &ec.Sprawled); err != nil {
+				ecoErr = err
+				return
+			}
+			summary.TotalPackages += ec.Packages
+			summary.TotalVersions += ec.Versions
+			summary.VulnerablePackages += ec.Vulnerable
+			summary.SprawledPackages += ec.Sprawled
+			summary.Ecosystems = append(summary.Ecosystems, ec)
+		}
+		if err := ecoRows.Err(); err != nil {
+			ecoErr = err
+		}
+	}()
+
+	go func() {
+		defer wg.Done()
+		pageArgs := append(append([]any(nil), base.filteredArgs...), limit, offset)
+		limitPos := len(pageArgs) - 1
+		offsetPos := len(pageArgs)
+		rows, err := s.pool.Query(ctx, base.baseCTE+`
+			SELECT ecosystem, namespace, name,
+				COUNT(*)::int AS version_count,
+				COALESCE(SUM(project_count), 0)::int AS project_count,
+				COALESCE(SUM(occurrences), 0)::int AS occurrences,
+				COALESCE(SUM(direct_count), 0)::int AS direct_count,
+				COALESCE(SUM(transitive_count), 0)::int AS transitive_count,
+				COALESCE(SUM(vuln_count), 0)::int AS vuln_count,
+				COALESCE(MAX(max_sev_rank), 0)::int AS max_sev_rank,
+				COALESCE(BOOL_OR(kev_exploited), false) AS kev_exploited,
+				MAX(last_updated_at) AS last_updated_at,
+				jsonb_agg(jsonb_build_object(
+					'id', id,
+					'org_id', org_id,
+					'ecosystem', ecosystem,
+					'namespace', namespace,
+					'name', name,
+					'version', version,
+					'purl', purl,
+					'created_at', created_at,
+					'updated_at', updated_at,
+					'project_count', project_count,
+					'occurrences', occurrences,
+					'direct_count', direct_count,
+					'transitive_count', transitive_count,
+					'projects_json', projects_json,
+					'vuln_count', vuln_count,
+					'max_sev_rank', max_sev_rank,
+					'kev_exploited', kev_exploited,
+					'last_updated_at', last_updated_at
+				) ORDER BY project_count DESC, occurrences DESC, version ASC) AS versions_json,
+				COUNT(*) OVER()::int AS total_count
+			FROM enriched
+			WHERE `+whereSQL+`
+			GROUP BY ecosystem, namespace, name`+havingSQL+`
+			ORDER BY `+groupOrderSQL+`
+			LIMIT $`+fmt.Sprint(limitPos)+` OFFSET $`+fmt.Sprint(offsetPos), pageArgs...)
+		if err != nil {
+			pageErr = err
+			return
+		}
+		defer rows.Close()
+
+		type rawVersion struct {
+			ID              uuid.UUID       `json:"id"`
+			OrgID           uuid.UUID       `json:"org_id"`
+			Ecosystem       string          `json:"ecosystem"`
+			Namespace       string          `json:"namespace"`
+			Name            string          `json:"name"`
+			Version         string          `json:"version"`
+			PURL            string          `json:"purl"`
+			CreatedAt       time.Time       `json:"created_at"`
+			UpdatedAt       time.Time       `json:"updated_at"`
+			ProjectCount    int             `json:"project_count"`
+			Occurrences     int             `json:"occurrences"`
+			DirectCount     int             `json:"direct_count"`
+			TransitiveCount int             `json:"transitive_count"`
+			ProjectsJSON    json.RawMessage `json:"projects_json"`
+			VulnCount       int             `json:"vuln_count"`
+			MaxSevRank      int             `json:"max_sev_rank"`
+			KEVExploited    bool            `json:"kev_exploited"`
+			LastUpdatedAt   time.Time       `json:"last_updated_at"`
+		}
+
+		list := []DependencyPackageGroup{}
+		for rows.Next() {
+			var group DependencyPackageGroup
 			var sevRank int
-			if err := versionRows.Scan(&entry.Package.ID, &entry.Package.OrgID, &entry.Package.Ecosystem,
-				&entry.Package.Namespace, &entry.Package.Name, &entry.Package.Version, &entry.Package.PURL,
-				&entry.Package.CreatedAt, &entry.Package.UpdatedAt, &entry.ProjectCount, &entry.Occurrences,
-				&entry.DirectCount, &entry.TransitiveCount, &projectsRaw, &entry.VulnCount, &sevRank, &entry.KEVExploited, &entry.LastUpdatedAt); err != nil {
-				versionRows.Close()
-				return nil, DependencyPackageIndexSummary{}, 0, err
+			var versionsRaw []byte
+			if err := rows.Scan(&group.Ecosystem, &group.Namespace, &group.Name, &group.VersionCount,
+				&group.ProjectCount, &group.Occurrences, &group.DirectCount, &group.TransitiveCount,
+				&group.VulnCount, &sevRank, &group.KEVExploited, &group.LastUpdatedAt, &versionsRaw, &total); err != nil {
+				pageErr = err
+				return
 			}
-			if entry.VulnCount > 0 {
-				entry.MaxSeverity = severityFromRank(sevRank)
+			if sevRank > 0 {
+				group.MaxSeverity = severityFromRank(sevRank)
 			}
-			if unk := entry.Occurrences - entry.DirectCount - entry.TransitiveCount; unk > 0 {
-				entry.UnknownCount = unk
+			if unk := group.Occurrences - group.DirectCount - group.TransitiveCount; unk > 0 {
+				group.UnknownCount = unk
 			}
-			entry.ProjectIDs, entry.ProjectNames = decodeProjectRefs(projectsRaw)
-			key := entry.Package.Ecosystem + "\x00" + entry.Package.Namespace + "\x00" + entry.Package.Name
-			versionsByKey[key] = append(versionsByKey[key], entry)
-		}
-		if err := versionRows.Err(); err != nil {
-			versionRows.Close()
-			return nil, DependencyPackageIndexSummary{}, 0, err
-		}
-		versionRows.Close()
-		for i := range groups {
-			key := groups[i].Ecosystem + "\x00" + groups[i].Namespace + "\x00" + groups[i].Name
-			versions := versionsByKey[key]
-			if versions == nil {
-				versions = []DependencyIndexEntry{}
+			group.Sprawled = group.VersionCount > 1
+			var rawVers []rawVersion
+			if err := json.Unmarshal(versionsRaw, &rawVers); err != nil {
+				pageErr = err
+				return
 			}
-			groups[i].Versions = versions
+			group.Versions = make([]DependencyIndexEntry, 0, len(rawVers))
 			projects := map[uuid.UUID]struct{}{}
-			for _, version := range versions {
-				for _, projectID := range version.ProjectIDs {
-					projects[projectID] = struct{}{}
+			for _, rv := range rawVers {
+				entry := DependencyIndexEntry{
+					Package: DependencyPackage{
+						ID:        rv.ID,
+						OrgID:     rv.OrgID,
+						Ecosystem: rv.Ecosystem,
+						Namespace: rv.Namespace,
+						Name:      rv.Name,
+						Version:   rv.Version,
+						PURL:      rv.PURL,
+						CreatedAt: rv.CreatedAt,
+						UpdatedAt: rv.UpdatedAt,
+					},
+					ProjectCount:    rv.ProjectCount,
+					Occurrences:     rv.Occurrences,
+					DirectCount:     rv.DirectCount,
+					TransitiveCount: rv.TransitiveCount,
+					VulnCount:       rv.VulnCount,
+					KEVExploited:    rv.KEVExploited,
+					LastUpdatedAt:   rv.LastUpdatedAt,
 				}
+				if entry.VulnCount > 0 {
+					entry.MaxSeverity = severityFromRank(rv.MaxSevRank)
+				}
+				if unk := entry.Occurrences - entry.DirectCount - entry.TransitiveCount; unk > 0 {
+					entry.UnknownCount = unk
+				}
+				entry.ProjectIDs, entry.ProjectNames = decodeProjectRefs(rv.ProjectsJSON)
+				for _, pid := range entry.ProjectIDs {
+					projects[pid] = struct{}{}
+				}
+				group.Versions = append(group.Versions, entry)
 			}
 			if len(projects) > 0 {
-				groups[i].ProjectCount = len(projects)
+				group.ProjectCount = len(projects)
 			}
+			list = append(list, group)
 		}
+		if err := rows.Err(); err != nil {
+			pageErr = err
+			return
+		}
+		if len(list) == 0 && offset > 0 {
+			countSQL := base.baseCTE + `
+				SELECT COUNT(*)::int FROM (
+					SELECT ecosystem, namespace, name
+					FROM enriched
+					WHERE ` + whereSQL + `
+					GROUP BY ecosystem, namespace, name` + havingSQL + `
+				) grouped`
+			_ = s.pool.QueryRow(ctx, countSQL, base.filteredArgs...).Scan(&total)
+		}
+		groups = list
+	}()
+
+	wg.Wait()
+	if ecoErr != nil {
+		return nil, DependencyPackageIndexSummary{}, 0, ecoErr
+	}
+	if pageErr != nil {
+		return nil, DependencyPackageIndexSummary{}, 0, pageErr
 	}
 	return groups, summary, total, nil
 }

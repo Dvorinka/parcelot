@@ -69,22 +69,35 @@ func (s *Store) CreateSession(ctx context.Context, userID uuid.UUID, tokenHash s
 	return err
 }
 
-// UserBySession resolves a live session and touches its last-seen timestamp.
+// UserBySession resolves a live session and touches its last-seen timestamp
+// at most once per minute to avoid write-lock contention on parallel reads.
 func (s *Store) UserBySession(ctx context.Context, tokenHash string) (User, error) {
 	var u User
+	var lastSeen *time.Time
 	err := s.pool.QueryRow(ctx, `
-		UPDATE sessions s SET last_seen_at = now()
-		FROM users u
-		LEFT JOIN org_members m ON m.user_id = u.id
-		WHERE s.token_hash = $1 AND s.expires_at > now() AND u.id = s.user_id
-		RETURNING u.id, u.email, u.name, u.password_hash, u.created_at,
+		SELECT u.id, u.email, u.name, u.password_hash, u.created_at,
 		       COALESCE(m.org_id, '00000000-0000-0000-0000-000000000000'::uuid),
-		       COALESCE(m.role, 'member')`, tokenHash).
-		Scan(&u.ID, &u.Email, &u.Name, &u.PasswordHash, &u.CreatedAt, &u.OrgID, &u.Role)
+		       COALESCE(m.role, 'member'),
+		       s.last_seen_at
+		FROM sessions s
+		JOIN users u ON u.id = s.user_id
+		LEFT JOIN org_members m ON m.user_id = u.id
+		WHERE s.token_hash = $1 AND s.expires_at > now()
+		ORDER BY m.created_at LIMIT 1`, tokenHash).
+		Scan(&u.ID, &u.Email, &u.Name, &u.PasswordHash, &u.CreatedAt, &u.OrgID, &u.Role, &lastSeen)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, ErrNotFound
 	}
-	return u, err
+	if err != nil {
+		return User{}, err
+	}
+	if lastSeen == nil || time.Since(*lastSeen) > time.Minute {
+		_, _ = s.pool.Exec(ctx, `
+			UPDATE sessions SET last_seen_at = now()
+			WHERE token_hash = $1 AND (last_seen_at IS NULL OR last_seen_at < now() - interval '60 seconds')`,
+			tokenHash)
+	}
+	return u, nil
 }
 
 // DeleteSession revokes one session by token hash.
@@ -109,26 +122,40 @@ func (s *Store) CreateAPIToken(ctx context.Context, userID uuid.UUID, name, pref
 	return t, err
 }
 
-// UserAndTokenByAPIToken resolves a live API token and marks it used.
+// UserAndTokenByAPIToken resolves a live API token and touches last_used_at
+// when unset or stale (>60s) to eliminate per-request row write locks.
 func (s *Store) UserAndTokenByAPIToken(ctx context.Context, tokenHash string) (User, APIToken, error) {
 	var u User
 	var t APIToken
 	err := s.pool.QueryRow(ctx, `
-		UPDATE api_tokens tok SET last_used_at = now()
-		FROM users u
-		LEFT JOIN org_members m ON m.user_id = u.id
-		WHERE tok.token_hash = $1 AND tok.revoked_at IS NULL
-		  AND (tok.expires_at IS NULL OR tok.expires_at > now()) AND u.id = tok.user_id
-		RETURNING u.id, u.email, u.name, u.password_hash, u.created_at,
+		SELECT u.id, u.email, u.name, u.password_hash, u.created_at,
 		       COALESCE(m.org_id, '00000000-0000-0000-0000-000000000000'::uuid),
 		       COALESCE(m.role, 'member'),
-		       tok.id, tok.user_id, tok.name, tok.prefix, tok.scopes, tok.expires_at, tok.last_used_at, tok.created_at, tok.revoked_at`, tokenHash).
+		       tok.id, tok.user_id, tok.name, tok.prefix, tok.scopes, tok.expires_at, tok.last_used_at, tok.created_at, tok.revoked_at
+		FROM api_tokens tok
+		JOIN users u ON u.id = tok.user_id
+		LEFT JOIN org_members m ON m.user_id = u.id
+		WHERE tok.token_hash = $1 AND tok.revoked_at IS NULL
+		  AND (tok.expires_at IS NULL OR tok.expires_at > now())
+		ORDER BY m.created_at LIMIT 1`, tokenHash).
 		Scan(&u.ID, &u.Email, &u.Name, &u.PasswordHash, &u.CreatedAt, &u.OrgID, &u.Role,
 			&t.ID, &t.UserID, &t.Name, &t.Prefix, &t.Scopes, &t.ExpiresAt, &t.LastUsedAt, &t.CreatedAt, &t.RevokedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, APIToken{}, ErrNotFound
 	}
-	return u, t, err
+	if err != nil {
+		return User{}, APIToken{}, err
+	}
+	if t.LastUsedAt == nil || time.Since(*t.LastUsedAt) > time.Minute {
+		var updated time.Time
+		if uErr := s.pool.QueryRow(ctx, `
+			UPDATE api_tokens SET last_used_at = now()
+			WHERE id = $1 AND (last_used_at IS NULL OR last_used_at < now() - interval '60 seconds')
+			RETURNING last_used_at`, t.ID).Scan(&updated); uErr == nil {
+			t.LastUsedAt = &updated
+		}
+	}
+	return u, t, nil
 }
 
 // ListAPITokens lists the caller's token metadata.

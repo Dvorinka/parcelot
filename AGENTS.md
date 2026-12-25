@@ -1,7 +1,7 @@
 # Parcelot agent notes
 
 Parcelot is a self-hosted dependency-security control plane (Go/Gin/PostgreSQL,
-React console). Build `2.0.1`, migrations `0001`..`0060`.
+React console). Build `2.0.1`, migrations `0001`..`0061`.
 
 **Building the product? Follow [docs/development/autonomous-loop.md](docs/development/autonomous-loop.md).**
 Tasks: [roadmap](docs/product/roadmap.md). Status:

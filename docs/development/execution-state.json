@@ -3,7 +3,7 @@
   "updated_at": "2026-12-24",
   "product": "Parcelot",
   "build_version": "2.0.1",
-  "migrations": "0001..0060",
+  "migrations": "0001..0061",
   "statuses": [
     "pending",
     "in_progress",

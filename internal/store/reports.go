@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -148,164 +149,215 @@ func (s *Store) PortfolioReport(ctx context.Context, orgID uuid.UUID) (Portfolio
 		Ecosystems:  []PortfolioEcosystemRow{},
 		Projects:    []PortfolioProjectRow{},
 	}
-	args := []any{orgID}
-	where := "p.org_id = $1 AND p.status = 'active'"
-	where, args = appendProjectVisibilityFilter(ctx, "$1", "p.id", where, args)
-	args = append(args, remediation.DirectPatchBasenames)
-	patchableArg := strconv.Itoa(len(args))
-	rows, err := s.pool.Query(ctx, `
-		WITH latest_vuln AS (
-			SELECT DISTINCT ON (e.project_id)
-				e.project_id,
-				e.scan_run_id,
-				e.scan_request_id,
-				e.finished_at,
-				e.package_count,
-				e.finding_count,
-				e.truncated,
-				e.incomplete_file_count,
-				e.commit_sha
-			FROM scan_evidence e
-			WHERE e.org_id = $1 AND e.scan_type = 'dependency-vulnerabilities' AND e.on_default_branch
-			ORDER BY e.project_id, e.finished_at DESC, e.created_at DESC
-		), latest_sbom AS (
-			SELECT DISTINCT ON (e.project_id)
-				e.project_id,
-				e.package_count
-			FROM scan_evidence e
-			WHERE e.org_id = $1 AND e.scan_type IN ('sbom-analysis', 'dependency-vulnerabilities') AND e.on_default_branch
-			ORDER BY e.project_id, (e.scan_type = 'sbom-analysis') DESC, e.finished_at DESC, e.created_at DESC
-		), finding_stats AS (
+	var (
+		projects          []PortfolioProjectRow
+		ecosystems        []PortfolioEcosystemRow
+		activeAssessments int
+		fixableTotal      int
+		prReadyTotal      int
+		projErr           error
+		ecoErr            error
+		assessErr         error
+		wg                sync.WaitGroup
+	)
+	wg.Add(3)
+
+	go func() {
+		defer wg.Done()
+		args := []any{orgID}
+		where := "p.org_id = $1 AND p.status = 'active'"
+		where, args = appendProjectVisibilityFilter(ctx, "$1", "p.id", where, args)
+		args = append(args, remediation.DirectPatchBasenames)
+		patchableArg := strconv.Itoa(len(args))
+		rows, err := s.pool.Query(ctx, `
+			WITH latest_vuln AS (
+				SELECT DISTINCT ON (e.project_id)
+					e.project_id,
+					e.scan_run_id,
+					e.scan_request_id,
+					e.finished_at,
+					e.package_count,
+					e.finding_count,
+					e.truncated,
+					e.incomplete_file_count,
+					e.commit_sha
+				FROM scan_evidence e
+				WHERE e.org_id = $1 AND e.scan_type = 'dependency-vulnerabilities' AND e.on_default_branch
+				ORDER BY e.project_id, e.finished_at DESC, e.created_at DESC
+			), latest_sbom AS (
+				SELECT DISTINCT ON (e.project_id)
+					e.project_id,
+					e.package_count
+				FROM scan_evidence e
+				WHERE e.org_id = $1 AND e.scan_type IN ('sbom-analysis', 'dependency-vulnerabilities') AND e.on_default_branch
+				ORDER BY e.project_id, (e.scan_type = 'sbom-analysis') DESC, e.finished_at DESC, e.created_at DESC
+			), kev_findings AS (
+				SELECT DISTINCT m.scan_finding_id
+				FROM intelligence_matches m
+				JOIN scan_findings sf ON sf.id = m.scan_finding_id AND sf.org_id = $1
+				JOIN latest_vuln lv ON lv.scan_run_id = sf.scan_run_id
+				JOIN intelligence_items i ON i.id = m.intelligence_item_id AND i.kev_exploited = true
+				WHERE m.org_id = $1
+			), active_assessments AS (
+				SELECT DISTINCT fa.project_id, fa.vulnerability_id, fa.package_purl, fa.source_path
+				FROM finding_assessments fa
+				JOIN latest_vuln lv ON lv.project_id = fa.project_id
+				WHERE fa.org_id = $1 AND (fa.expires_at IS NULL OR fa.expires_at > now())
+			), finding_stats AS (
+				SELECT
+					lv.project_id,
+					count(*) FILTER (WHERE upper(f.severity) = 'CRITICAL')::int AS critical,
+					count(*) FILTER (WHERE upper(f.severity) = 'HIGH')::int AS high,
+					count(*) FILTER (WHERE upper(f.severity) IN ('MEDIUM', 'MODERATE'))::int AS medium,
+					count(*) FILTER (WHERE upper(f.severity) = 'LOW')::int AS low,
+					count(*) FILTER (WHERE upper(f.severity) NOT IN ('CRITICAL', 'HIGH', 'MEDIUM', 'MODERATE', 'LOW'))::int AS unknown,
+					count(*) FILTER (WHERE `+fixAvailableSQL+`)::int AS fixable,
+					count(*) FILTER (WHERE `+fixAvailableSQL+`
+						AND (lower(regexp_replace(f.source_path, '^.*/', '')) = ANY($`+patchableArg+`::text[])
+							OR lower(regexp_replace(f.source_path, '^.*/', '')) LIKE 'requirements%.txt'))::int AS pr_ready,
+					count(*) FILTER (WHERE kf.scan_finding_id IS NOT NULL)::int AS kev_exploited,
+					count(*) FILTER (WHERE aa.project_id IS NOT NULL)::int AS assessed
+				FROM latest_vuln lv
+				JOIN scan_findings f ON f.org_id = $1 AND f.scan_run_id = lv.scan_run_id
+				LEFT JOIN kev_findings kf ON kf.scan_finding_id = f.id
+				LEFT JOIN active_assessments aa ON aa.project_id = lv.project_id
+					AND aa.vulnerability_id = f.vulnerability_id
+					AND aa.package_purl = f.package_purl
+					AND aa.source_path = f.source_path
+				GROUP BY lv.project_id
+			)
 			SELECT
-				lv.project_id,
-				count(*) FILTER (WHERE upper(f.severity) = 'CRITICAL')::int AS critical,
-				count(*) FILTER (WHERE upper(f.severity) = 'HIGH')::int AS high,
-				count(*) FILTER (WHERE upper(f.severity) IN ('MEDIUM', 'MODERATE'))::int AS medium,
-				count(*) FILTER (WHERE upper(f.severity) = 'LOW')::int AS low,
-				count(*) FILTER (WHERE upper(f.severity) NOT IN ('CRITICAL', 'HIGH', 'MEDIUM', 'MODERATE', 'LOW'))::int AS unknown,
-				count(*) FILTER (WHERE `+fixAvailableSQL+`)::int AS fixable,
-				count(*) FILTER (WHERE `+fixAvailableSQL+`
-					AND (lower(regexp_replace(f.source_path, '^.*/', '')) = ANY($`+patchableArg+`::text[])
-						OR lower(regexp_replace(f.source_path, '^.*/', '')) LIKE 'requirements%.txt'))::int AS pr_ready,
-				count(*) FILTER (WHERE EXISTS (
-					SELECT 1 FROM intelligence_matches m
-					JOIN intelligence_items i ON i.id = m.intelligence_item_id
-					WHERE m.org_id = $1 AND m.scan_finding_id = f.id AND i.kev_exploited = true
-				))::int AS kev_exploited,
-				count(*) FILTER (WHERE EXISTS (
-					SELECT 1 FROM finding_assessments fa
-					WHERE fa.org_id = $1
-						AND fa.project_id = lv.project_id
-						AND fa.vulnerability_id = f.vulnerability_id
-						AND fa.package_purl = f.package_purl
-						AND fa.source_path = f.source_path
-						AND (fa.expires_at IS NULL OR fa.expires_at > now())
-				))::int AS assessed
+				p.id,
+				p.repo_full_name,
+				p.default_branch,
+				(lv.scan_run_id IS NOT NULL) AS scanned,
+				lv.scan_request_id,
+				lv.finished_at,
+				COALESCE(lv.commit_sha, '') AS latest_commit_sha,
+				(ls.project_id IS NOT NULL) AS has_sbom,
+				COALESCE(lv.package_count, ls.package_count, 0)::int AS package_count,
+				COALESCE(lv.finding_count, 0)::int AS finding_count,
+				COALESCE(fs.critical, 0)::int AS critical,
+				COALESCE(fs.high, 0)::int AS high,
+				COALESCE(fs.medium, 0)::int AS medium,
+				COALESCE(fs.low, 0)::int AS low,
+				COALESCE(fs.unknown, 0)::int AS unknown,
+				COALESCE(fs.fixable, 0)::int AS fixable,
+				COALESCE(fs.pr_ready, 0)::int AS pr_ready,
+				COALESCE(fs.kev_exploited, 0)::int AS kev_exploited,
+				COALESCE(fs.assessed, 0)::int AS assessed,
+				COALESCE(lv.truncated, false) AS truncated,
+				COALESCE(lv.incomplete_file_count, 0)::int AS incomplete_file_count
+			FROM projects p
+			LEFT JOIN latest_vuln lv ON lv.project_id = p.id
+			LEFT JOIN latest_sbom ls ON ls.project_id = p.id
+			LEFT JOIN finding_stats fs ON fs.project_id = p.id
+			WHERE `+where+`
+			ORDER BY COALESCE(fs.kev_exploited, 0) DESC,
+				COALESCE(fs.critical, 0) DESC,
+				COALESCE(fs.high, 0) DESC,
+				COALESCE(lv.finding_count, 0) DESC,
+				p.repo_full_name ASC`, args...)
+		if err != nil {
+			projErr = err
+			return
+		}
+		defer rows.Close()
+		list := []PortfolioProjectRow{}
+		for rows.Next() {
+			var row PortfolioProjectRow
+			if err := rows.Scan(
+				&row.ProjectID, &row.RepoFullName, &row.DefaultBranch, &row.Scanned,
+				&row.LatestScanRequestID, &row.LatestScanFinishedAt, &row.LatestCommitSHA,
+				&row.HasSBOM, &row.PackageCount, &row.FindingCount,
+				&row.Critical, &row.High, &row.Medium, &row.Low, &row.Unknown, &row.Fixable, &row.PRReady,
+				&row.KEVExploited, &row.Assessed, &row.Truncated, &row.IncompleteFileCount,
+			); err != nil {
+				projErr = err
+				return
+			}
+			fixableTotal += row.Fixable
+			prReadyTotal += row.PRReady
+			list = append(list, row)
+		}
+		if err := rows.Err(); err != nil {
+			projErr = err
+			return
+		}
+		projects = list
+	}()
+
+	go func() {
+		defer wg.Done()
+		ecoWhere := "p.org_id = $1 AND p.status = 'active'"
+		ecoArgs := []any{orgID}
+		ecoWhere, ecoArgs = appendProjectVisibilityFilter(ctx, "$1", "p.id", ecoWhere, ecoArgs)
+		ecoRows, err := s.pool.Query(ctx, `
+			WITH latest_vuln AS (
+				SELECT DISTINCT ON (e.project_id) e.project_id, e.scan_run_id
+				FROM scan_evidence e
+				JOIN projects p ON p.id = e.project_id
+				WHERE e.org_id = $1 AND e.scan_type = 'dependency-vulnerabilities' AND e.on_default_branch AND `+ecoWhere+`
+				ORDER BY e.project_id, e.finished_at DESC, e.created_at DESC
+			)
+			SELECT `+normalizedEcosystemSQLExpr("f.ecosystem")+` AS eco,
+				COUNT(*)::int AS findings,
+				COUNT(*) FILTER (WHERE upper(f.severity) = 'CRITICAL')::int AS critical,
+				COUNT(*) FILTER (WHERE upper(f.severity) = 'HIGH')::int AS high,
+				COUNT(*) FILTER (WHERE `+fixAvailableSQL+`)::int AS fixable,
+				COUNT(DISTINCT (lv.project_id, f.package_name, f.package_version, f.source_path))::int AS packages
 			FROM latest_vuln lv
 			JOIN scan_findings f ON f.org_id = $1 AND f.scan_run_id = lv.scan_run_id
-			GROUP BY lv.project_id
-		)
-		SELECT
-			p.id,
-			p.repo_full_name,
-			p.default_branch,
-			(lv.scan_run_id IS NOT NULL) AS scanned,
-			lv.scan_request_id,
-			lv.finished_at,
-			COALESCE(lv.commit_sha, '') AS latest_commit_sha,
-			(ls.project_id IS NOT NULL) AS has_sbom,
-			COALESCE(lv.package_count, ls.package_count, 0)::int AS package_count,
-			COALESCE(lv.finding_count, 0)::int AS finding_count,
-			COALESCE(fs.critical, 0)::int AS critical,
-			COALESCE(fs.high, 0)::int AS high,
-			COALESCE(fs.medium, 0)::int AS medium,
-			COALESCE(fs.low, 0)::int AS low,
-			COALESCE(fs.unknown, 0)::int AS unknown,
-			COALESCE(fs.fixable, 0)::int AS fixable,
-			COALESCE(fs.pr_ready, 0)::int AS pr_ready,
-			COALESCE(fs.kev_exploited, 0)::int AS kev_exploited,
-			COALESCE(fs.assessed, 0)::int AS assessed,
-			COALESCE(lv.truncated, false) AS truncated,
-			COALESCE(lv.incomplete_file_count, 0)::int AS incomplete_file_count
-		FROM projects p
-		LEFT JOIN latest_vuln lv ON lv.project_id = p.id
-		LEFT JOIN latest_sbom ls ON ls.project_id = p.id
-		LEFT JOIN finding_stats fs ON fs.project_id = p.id
-		WHERE `+where+`
-		ORDER BY COALESCE(fs.kev_exploited, 0) DESC,
-			COALESCE(fs.critical, 0) DESC,
-			COALESCE(fs.high, 0) DESC,
-			COALESCE(lv.finding_count, 0) DESC,
-			p.repo_full_name ASC`, args...)
-	if err != nil {
-		return PortfolioReportData{}, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var row PortfolioProjectRow
-		if err := rows.Scan(
-			&row.ProjectID, &row.RepoFullName, &row.DefaultBranch, &row.Scanned,
-			&row.LatestScanRequestID, &row.LatestScanFinishedAt, &row.LatestCommitSHA,
-			&row.HasSBOM, &row.PackageCount, &row.FindingCount,
-			&row.Critical, &row.High, &row.Medium, &row.Low, &row.Unknown, &row.Fixable, &row.PRReady,
-			&row.KEVExploited, &row.Assessed, &row.Truncated, &row.IncompleteFileCount,
-		); err != nil {
-			return PortfolioReportData{}, err
+			GROUP BY eco
+			ORDER BY findings DESC, eco ASC`, ecoArgs...)
+		if err != nil {
+			ecoErr = err
+			return
 		}
-		out.FixableFindings += row.Fixable
-		out.PRReadyFindings += row.PRReady
-		out.Projects = append(out.Projects, row)
-	}
-	if err := rows.Err(); err != nil {
-		return PortfolioReportData{}, err
-	}
-	ecoWhere := "p.org_id = $1 AND p.status = 'active'"
-	ecoArgs := []any{orgID}
-	ecoWhere, ecoArgs = appendProjectVisibilityFilter(ctx, "$1", "p.id", ecoWhere, ecoArgs)
-	ecoRows, err := s.pool.Query(ctx, `
-		WITH latest_vuln AS (
-			SELECT DISTINCT ON (e.project_id) e.project_id, e.scan_run_id
-			FROM scan_evidence e
-			JOIN projects p ON p.id = e.project_id
-			WHERE e.org_id = $1 AND e.scan_type = 'dependency-vulnerabilities' AND e.on_default_branch AND `+ecoWhere+`
-			ORDER BY e.project_id, e.finished_at DESC, e.created_at DESC
-		)
-		SELECT `+normalizedEcosystemSQLExpr("f.ecosystem")+` AS eco,
-			COUNT(*)::int AS findings,
-			COUNT(*) FILTER (WHERE upper(f.severity) = 'CRITICAL')::int AS critical,
-			COUNT(*) FILTER (WHERE upper(f.severity) = 'HIGH')::int AS high,
-			COUNT(*) FILTER (WHERE `+fixAvailableSQL+`)::int AS fixable,
-			COUNT(DISTINCT (lv.project_id, f.package_name, f.package_version, f.source_path))::int AS packages
-		FROM latest_vuln lv
-		JOIN scan_findings f ON f.org_id = $1 AND f.scan_run_id = lv.scan_run_id
-		GROUP BY eco
-		ORDER BY findings DESC, eco ASC`, ecoArgs...)
-	if err != nil {
-		return PortfolioReportData{}, err
-	}
-	for ecoRows.Next() {
-		var er PortfolioEcosystemRow
-		if err := ecoRows.Scan(&er.Ecosystem, &er.Findings, &er.Critical, &er.High, &er.Fixable, &er.Packages); err != nil {
-			ecoRows.Close()
-			return PortfolioReportData{}, err
+		defer ecoRows.Close()
+		list := []PortfolioEcosystemRow{}
+		for ecoRows.Next() {
+			var er PortfolioEcosystemRow
+			if err := ecoRows.Scan(&er.Ecosystem, &er.Findings, &er.Critical, &er.High, &er.Fixable, &er.Packages); err != nil {
+				ecoErr = err
+				return
+			}
+			list = append(list, er)
 		}
-		out.Ecosystems = append(out.Ecosystems, er)
+		if err := ecoRows.Err(); err != nil {
+			ecoErr = err
+			return
+		}
+		ecosystems = list
+	}()
+
+	go func() {
+		defer wg.Done()
+		assessWhere := "fa.org_id = $1 AND p.org_id = $1 AND p.status = 'active' AND (fa.expires_at IS NULL OR fa.expires_at > now())"
+		assessArgs := []any{orgID}
+		assessWhere, assessArgs = appendProjectVisibilityFilter(ctx, "$1", "p.id", assessWhere, assessArgs)
+		assessErr = s.pool.QueryRow(ctx, `
+			SELECT count(*)::int
+			FROM finding_assessments fa
+			JOIN projects p ON p.id = fa.project_id
+			WHERE `+assessWhere, assessArgs...).Scan(&activeAssessments)
+	}()
+
+	wg.Wait()
+	if projErr != nil {
+		return PortfolioReportData{}, projErr
 	}
-	if err := ecoRows.Err(); err != nil {
-		ecoRows.Close()
-		return PortfolioReportData{}, err
+	if ecoErr != nil {
+		return PortfolioReportData{}, ecoErr
 	}
-	ecoRows.Close()
-	assessWhere := "fa.org_id = $1 AND p.org_id = $1 AND p.status = 'active' AND (fa.expires_at IS NULL OR fa.expires_at > now())"
-	assessArgs := []any{orgID}
-	assessWhere, assessArgs = appendProjectVisibilityFilter(ctx, "$1", "p.id", assessWhere, assessArgs)
-	if err := s.pool.QueryRow(ctx, `
-		SELECT count(*)::int
-		FROM finding_assessments fa
-		JOIN projects p ON p.id = fa.project_id
-		WHERE `+assessWhere, assessArgs...).Scan(&out.Summary.ActiveAssessments); err != nil {
-		return PortfolioReportData{}, err
+	if assessErr != nil {
+		return PortfolioReportData{}, assessErr
 	}
+	out.Projects = projects
+	out.Ecosystems = ecosystems
+	out.FixableFindings = fixableTotal
+	out.PRReadyFindings = prReadyTotal
+	out.Summary.ActiveAssessments = activeAssessments
 	out.Summary.ActiveProjects = len(out.Projects)
 	for _, row := range out.Projects {
 		if row.Scanned {

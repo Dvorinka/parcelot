@@ -458,6 +458,57 @@ paths:
       operationId: getOverview
       responses:
         '200': { description: Dashboard counts, content: { application/json: { schema: { $ref: '#/components/schemas/OverviewResponse' } } } }
+  /board/bootstrap:
+    get:
+      operationId: getBoardBootstrap
+      description: Batched Overview/Board initial state combining overview counts, recent scans, portfolio report, posture trends, fleet status, connections, top intelligence matches, and package groups in one concurrent response.
+      parameters:
+        - { name: trend_days, in: query, required: false, schema: { type: integer, minimum: 7, maximum: 365, default: 30 } }
+      responses:
+        '200':
+          description: Batched Board bootstrap payload
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [overview, scans, portfolio, trends, fleet, connections, intelligence, packages]
+                properties:
+                  overview: { $ref: '#/components/schemas/OverviewResponse' }
+                  scans:
+                    type: object
+                    required: [scan_requests, summary, page]
+                    properties:
+                      scan_requests: { type: array, items: { $ref: '#/components/schemas/ScanRequest' } }
+                      summary: { $ref: '#/components/schemas/ScanRequestsSummary' }
+                      page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } }
+                  portfolio: { $ref: '#/components/schemas/PortfolioReport' }
+                  trends: { $ref: '#/components/schemas/PostureTrendsReport' }
+                  fleet:
+                    type: object
+                    required: [fleet]
+                    properties:
+                      fleet: { $ref: '#/components/schemas/FleetStatus' }
+                  connections:
+                    type: object
+                    required: [connections]
+                    properties:
+                      connections: { type: array, items: { $ref: '#/components/schemas/Connection' } }
+                  intelligence:
+                    type: object
+                    required: [matches, summary, policy, page]
+                    properties:
+                      matches: { type: array, items: { $ref: '#/components/schemas/IntelligenceMatch' } }
+                      summary: { $ref: '#/components/schemas/IntelligenceMatchSummary' }
+                      policy: { $ref: '#/components/schemas/SeverityPolicy' }
+                      page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } }
+                  packages:
+                    type: object
+                    required: [packages, summary, page]
+                    properties:
+                      packages: { type: array, items: { $ref: '#/components/schemas/PortfolioPackageGroup' } }
+                      summary: { $ref: '#/components/schemas/PortfolioPackagesSummary' }
+                      page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /observability/status:
     get:
       operationId: getObservabilityStatus

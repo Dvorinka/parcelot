@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,6 +16,36 @@ import (
 	"github.com/dvorinka/parcelot/internal/auth"
 	"github.com/dvorinka/parcelot/internal/telemetry"
 )
+
+type serverTimingWriter struct {
+	gin.ResponseWriter
+	start time.Time
+	wrote bool
+}
+
+func (w *serverTimingWriter) stamp() {
+	if w.wrote {
+		return
+	}
+	w.wrote = true
+	dur := float64(time.Since(w.start).Microseconds()) / 1000.0
+	w.Header().Set("Server-Timing", "app;dur="+strconv.FormatFloat(dur, 'f', 2, 64))
+}
+
+func (w *serverTimingWriter) WriteHeader(code int) {
+	w.stamp()
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *serverTimingWriter) WriteHeaderNow() {
+	w.stamp()
+	w.ResponseWriter.WriteHeaderNow()
+}
+
+func (w *serverTimingWriter) Write(b []byte) (int, error) {
+	w.stamp()
+	return w.ResponseWriter.Write(b)
+}
 
 func (s *Server) observabilityMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -26,8 +57,11 @@ func (s *Server) observabilityMiddleware() gin.HandlerFunc {
 		ctx, span := s.activeTracer().StartFromHTTP(c.Request.Context(), c.Request, c.Request.Method+" unmatched")
 		c.Request = c.Request.WithContext(ctx)
 		c.Header("traceparent", telemetry.FormatTraceparent(span.Context()))
+		tw := &serverTimingWriter{ResponseWriter: c.Writer, start: start}
+		c.Writer = tw
 
 		c.Next()
+		c.Writer = tw.ResponseWriter
 
 		route := c.FullPath()
 		if route == "" {

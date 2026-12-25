@@ -614,6 +614,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/board/bootstrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Batched Overview/Board initial state combining overview counts, recent scans, portfolio report, posture trends, fleet status, connections, top intelligence matches, and package groups in one concurrent response. */
+        get: operations["getBoardBootstrap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/observability/status": {
         parameters: {
             query?: never;
@@ -8887,6 +8904,67 @@ export interface operations {
                     "application/json": components["schemas"]["OverviewResponse"];
                 };
             };
+        };
+    };
+    getBoardBootstrap: {
+        parameters: {
+            query?: {
+                trend_days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Batched Board bootstrap payload */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        overview: components["schemas"]["OverviewResponse"];
+                        scans: {
+                            scan_requests: components["schemas"]["ScanRequest"][];
+                            summary: components["schemas"]["ScanRequestsSummary"];
+                            page: {
+                                limit: number;
+                                offset: number;
+                                total: number;
+                            };
+                        };
+                        portfolio: components["schemas"]["PortfolioReport"];
+                        trends: components["schemas"]["PostureTrendsReport"];
+                        fleet: {
+                            fleet: components["schemas"]["FleetStatus"];
+                        };
+                        connections: {
+                            connections: components["schemas"]["Connection"][];
+                        };
+                        intelligence: {
+                            matches: components["schemas"]["IntelligenceMatch"][];
+                            summary: components["schemas"]["IntelligenceMatchSummary"];
+                            policy: components["schemas"]["SeverityPolicy"];
+                            page: {
+                                limit: number;
+                                offset: number;
+                                total: number;
+                            };
+                        };
+                        packages: {
+                            packages: components["schemas"]["PortfolioPackageGroup"][];
+                            summary: components["schemas"]["PortfolioPackagesSummary"];
+                            page: {
+                                limit: number;
+                                offset: number;
+                                total: number;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getObservabilityStatus: {

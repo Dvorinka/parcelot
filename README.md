@@ -33,7 +33,7 @@ Parcelot orchestrates proven tools instead of reimplementing them: OSV-Scanner,
 Syft, Grype, Trivy, and Renovate execute strictly outside `parcelot-api` in
 leased, sandboxed workers with zero PostgreSQL credentials.
 
-Status: build `2.0.1`, schema `0001`..`0060`. The full product roadmap and
+Status: build `2.0.1`, schema `0001`..`0061`. The full product roadmap and
 release history live in [docs/product/roadmap.md](docs/product/roadmap.md) and
 [CHANGELOG.md](CHANGELOG.md).
 

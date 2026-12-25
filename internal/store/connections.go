@@ -506,19 +506,19 @@ func (s *Store) Projects(ctx context.Context, orgID uuid.UUID) ([]Project, error
 	return out, rows.Err()
 }
 
-// Counts returns dashboard counts for one org.
+// Counts returns dashboard counts for one org in a single round-trip.
 func (s *Store) Counts(ctx context.Context, orgID uuid.UUID) (map[string]int, error) {
-	out := map[string]int{}
-	queries := map[string]string{
-		"projects":          `SELECT count(*) FROM projects WHERE org_id=$1 AND status='active'`,
-		"connections":       `SELECT count(*) FROM connections WHERE org_id=$1 AND status != 'disconnected'`,
-		"connections_error": `SELECT count(*) FROM connections WHERE org_id=$1 AND status = 'error'`,
-		"jobs_queued":       `SELECT count(*) FROM jobs WHERE org_id=$1 AND status='queued'`,
-		"jobs_running":      `SELECT count(*) FROM jobs WHERE org_id=$1 AND status='running'`,
-		"jobs_failed": `
-			SELECT count(*)
-			FROM jobs f
-			WHERE f.org_id=$1
+	var projects, connections, connectionsError, jobsQueued, jobsRunning, jobsFailed, jobsFailedTotal, webhookFailed24h int
+	err := s.pool.QueryRow(ctx, `
+		SELECT
+			(SELECT count(*)::int FROM projects WHERE org_id=$1 AND status='active'),
+			(SELECT count(*)::int FROM connections WHERE org_id=$1 AND status != 'disconnected'),
+			(SELECT count(*)::int FROM connections WHERE org_id=$1 AND status = 'error'),
+			(SELECT count(*)::int FROM jobs WHERE org_id=$1 AND status='queued'),
+			(SELECT count(*)::int FROM jobs WHERE org_id=$1 AND status='running'),
+			(SELECT count(*)::int
+			 FROM jobs f
+			 WHERE f.org_id=$1
 				AND f.status='failed'
 				AND COALESCE(f.completed_at, f.created_at) > now() - interval '24 hours'
 				AND NOT EXISTS (
@@ -548,18 +548,24 @@ func (s *Store) Counts(ctx context.Context, orgID uuid.UUID) (map[string]int, er
 									AND se.path = fe.path
 							)
 						)
-				)`,
-		"jobs_failed_total":  `SELECT count(*) FROM jobs WHERE org_id=$1 AND status='failed'`,
-		"webhook_failed_24h": `SELECT count(*) FROM webhook_deliveries WHERE org_id=$1 AND status='failed' AND received_at > now() - interval '24 hours'`,
+				)),
+			(SELECT count(*)::int FROM jobs WHERE org_id=$1 AND status='failed'),
+			(SELECT count(*)::int FROM webhook_deliveries WHERE org_id=$1 AND status='failed' AND received_at > now() - interval '24 hours')`,
+		orgID,
+	).Scan(&projects, &connections, &connectionsError, &jobsQueued, &jobsRunning, &jobsFailed, &jobsFailedTotal, &webhookFailed24h)
+	if err != nil {
+		return nil, fmt.Errorf("counts: %w", err)
 	}
-	for key, q := range queries {
-		var n int
-		if err := s.pool.QueryRow(ctx, q, orgID).Scan(&n); err != nil {
-			return nil, fmt.Errorf("count %s: %w", key, err)
-		}
-		out[key] = n
-	}
-	return out, nil
+	return map[string]int{
+		"projects":           projects,
+		"connections":        connections,
+		"connections_error":  connectionsError,
+		"jobs_queued":        jobsQueued,
+		"jobs_running":       jobsRunning,
+		"jobs_failed":        jobsFailed,
+		"jobs_failed_total":  jobsFailedTotal,
+		"webhook_failed_24h": webhookFailed24h,
+	}, nil
 }
 
 // PutPendingGitHubConnection records a converted app before installation. The
