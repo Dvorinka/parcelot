@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"go.uber.org/zap"
 
 	"github.com/dvorinka/parcelot/internal/reports"
 	"github.com/dvorinka/parcelot/internal/scancontract"
@@ -182,21 +183,24 @@ func (s *Server) projectReport(c *gin.Context) {
 	report := reports.BuildProjectReport(project, snapshotPtr, depEvPtr, depReqPtr, sbomEvPtr, sbomReqPtr, findings, assessments, intel, time.Now().UTC())
 	slug := safeFilenameSlug(project.Slug, project.ID)
 	c.Header("X-Parcelot-Report-Schema", reports.ProjectReportSchema)
-	c.Header("Cache-Control", "private, no-store")
 	if format == "csv" {
-		csvBytes, err := reports.ProjectReportCSV(report)
-		if err != nil {
-			s.internalError(c, err)
+		c.Header("Content-Type", "text/csv; charset=utf-8")
+		c.Header("Content-Disposition", "attachment; filename="+strconv.Quote("parcelot-report-"+slug+".csv"))
+		c.Header("Cache-Control", "private, no-store")
+		c.Status(http.StatusOK)
+		if err := reports.WriteProjectReportCSV(c.Writer, report); err != nil {
+			s.Log.Error("stream project report csv", zap.Error(err))
 			return
 		}
-		c.Header("Content-Disposition", "attachment; filename="+strconv.Quote("parcelot-report-"+slug+".csv"))
-		c.Data(http.StatusOK, "text/csv; charset=utf-8", csvBytes)
+		if f, ok := c.Writer.(http.Flusher); ok {
+			f.Flush()
+		}
 		return
 	}
 	if download {
 		c.Header("Content-Disposition", "attachment; filename="+strconv.Quote("parcelot-report-"+slug+".json"))
 	}
-	c.JSON(http.StatusOK, report)
+	writeJSONETag(c, report)
 }
 
 func (s *Server) portfolioReport(c *gin.Context) {
@@ -211,11 +215,10 @@ func (s *Server) portfolioReport(c *gin.Context) {
 		return
 	}
 	c.Header("X-Parcelot-Report-Schema", report.Schema)
-	c.Header("Cache-Control", "private, no-store")
 	if download {
 		c.Header("Content-Disposition", `attachment; filename="parcelot-portfolio-report.json"`)
 	}
-	c.JSON(http.StatusOK, report)
+	writeJSONETag(c, report)
 }
 
 func (s *Server) complianceReport(c *gin.Context) {

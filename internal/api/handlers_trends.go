@@ -106,8 +106,7 @@ func (s *Server) postureTrends(c *gin.Context) {
 		s.internalError(c, err)
 		return
 	}
-	c.Header("Cache-Control", "private, no-store")
-	c.JSON(http.StatusOK, payload)
+	writeJSONETag(c, payload)
 }
 
 func (s *Server) capturePostureSnapshot(c *gin.Context) {

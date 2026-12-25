@@ -14,6 +14,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"go.uber.org/zap"
 
 	"github.com/dvorinka/parcelot/internal/artifacts"
 	"github.com/dvorinka/parcelot/internal/auth"
@@ -385,31 +386,36 @@ func (s *Server) downloadScanSBOM(c *gin.Context) {
 		s.internalError(c, err)
 		return
 	}
-	var (
-		document    []byte
-		filename    string
-		contentType string
-		schema      string
-	)
+	if err := sbom.ValidateExport(evidence, request, packages); err != nil {
+		fail(c, http.StatusUnprocessableEntity, "sbom_evidence_invalid", err.Error())
+		return
+	}
+	filename := "parcelot-scan-" + id.String() + ".cdx.json"
+	contentType := "application/vnd.cyclonedx+json"
+	schema := "CycloneDX-1.6"
 	if format == "spdx" {
-		document, err = sbom.SPDX(evidence, request, packages)
 		filename = "parcelot-scan-" + id.String() + ".spdx.json"
 		contentType = "application/spdx+json"
 		schema = "SPDX-2.3"
-	} else {
-		document, err = sbom.CycloneDX(evidence, request, packages)
-		filename = "parcelot-scan-" + id.String() + ".cdx.json"
-		contentType = "application/vnd.cyclonedx+json"
-		schema = "CycloneDX-1.6"
-	}
-	if err != nil {
-		fail(c, http.StatusUnprocessableEntity, "sbom_evidence_invalid", err.Error())
-		return
 	}
 	c.Header("Content-Type", contentType)
 	c.Header("Content-Disposition", "attachment; filename="+strconv.Quote(filename))
 	c.Header("X-Parcelot-SBOM-Schema", schema)
-	c.Data(http.StatusOK, contentType, document)
+	c.Header("Cache-Control", "private, no-store")
+	c.Status(http.StatusOK)
+	var writeErr error
+	if format == "spdx" {
+		writeErr = sbom.WriteSPDX(c.Writer, evidence, request, packages)
+	} else {
+		writeErr = sbom.WriteCycloneDX(c.Writer, evidence, request, packages)
+	}
+	if writeErr != nil {
+		s.Log.Error("streamed SBOM export failed", zap.Error(writeErr))
+		return
+	}
+	if f, ok := c.Writer.(http.Flusher); ok {
+		f.Flush()
+	}
 }
 
 func (s *Server) cancelScanRequest(c *gin.Context) {

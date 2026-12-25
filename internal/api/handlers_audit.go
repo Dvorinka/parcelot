@@ -1,10 +1,7 @@
 package api
 
 import (
-	"bytes"
-	"encoding/csv"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -71,33 +68,27 @@ func (s *Server) listAuditEvents(c *gin.Context) {
 		return
 	}
 	if format == "csv" {
-		var buf bytes.Buffer
-		w := csv.NewWriter(&buf)
-		_ = w.Write([]string{"id", "created_at", "action", "subject", "actor_email", "actor_name", "user_id", "metadata"})
-		for _, e := range events {
-			uid := ""
-			if e.UserID != nil {
-				uid = e.UserID.String()
+		streamCSV(c, "parcelot-audit-events.csv", []string{"id", "created_at", "action", "subject", "actor_email", "actor_name", "user_id", "metadata"}, func(w csvRowWriter) error {
+			for _, e := range events {
+				uid := ""
+				if e.UserID != nil {
+					uid = e.UserID.String()
+				}
+				if err := w.Write([]string{
+					e.ID.String(),
+					e.CreatedAt.UTC().Format(time.RFC3339),
+					reports.NeutralizeCSVCell(e.Action),
+					reports.NeutralizeCSVCell(e.Subject),
+					reports.NeutralizeCSVCell(e.ActorEmail),
+					reports.NeutralizeCSVCell(e.ActorName),
+					uid,
+					reports.NeutralizeCSVCell(string(e.Metadata)),
+				}); err != nil {
+					return err
+				}
 			}
-			_ = w.Write([]string{
-				e.ID.String(),
-				e.CreatedAt.UTC().Format(time.RFC3339),
-				reports.NeutralizeCSVCell(e.Action),
-				reports.NeutralizeCSVCell(e.Subject),
-				reports.NeutralizeCSVCell(e.ActorEmail),
-				reports.NeutralizeCSVCell(e.ActorName),
-				uid,
-				reports.NeutralizeCSVCell(string(e.Metadata)),
-			})
-		}
-		w.Flush()
-		if err := w.Error(); err != nil {
-			s.internalError(c, err)
-			return
-		}
-		c.Header("Content-Disposition", "attachment; filename="+strconv.Quote("parcelot-audit-events.csv"))
-		c.Header("Cache-Control", "private, no-store")
-		c.Data(http.StatusOK, "text/csv; charset=utf-8", buf.Bytes())
+			return nil
+		})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{

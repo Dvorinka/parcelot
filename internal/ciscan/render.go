@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/http"
 	"os"
@@ -1116,6 +1117,18 @@ func RenderJSON(report Report) ([]byte, error) {
 // RenderSARIF renders a SARIF 2.1.0 report covering vulnerabilities, redacted
 // secrets, and misconfigurations for GitHub Code Scanning & CI security tabs.
 func RenderSARIF(report Report) ([]byte, error) {
+	return json.MarshalIndent(buildSARIF(report), "", "  ")
+}
+
+// WriteSARIF streams the SARIF 2.1.0 report to w without building a second
+// encoded copy in memory.
+func WriteSARIF(w io.Writer, report Report) error {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(buildSARIF(report))
+}
+
+func buildSARIF(report Report) map[string]any {
 	type sarifMsg struct {
 		Text string `json:"text"`
 	}
@@ -1255,7 +1268,7 @@ func RenderSARIF(report Report) ([]byte, error) {
 			},
 		},
 	}
-	return json.MarshalIndent(doc, "", "  ")
+	return doc
 }
 
 // RenderSBOM renders discovered repository dependencies as CycloneDX 1.5 JSON

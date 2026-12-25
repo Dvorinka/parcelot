@@ -64,7 +64,7 @@ func (s *Server) dependencyIndex(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "invalid_dependency_index_query", err.Error())
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{
+	writeJSONETag(c, gin.H{
 		"entries": entries,
 		"summary": summary,
 		"page":    gin.H{"limit": filter.Limit, "offset": filter.Offset, "total": total},
@@ -87,7 +87,7 @@ func (s *Server) dependencyPackages(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "invalid_dependency_index_query", err.Error())
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{
+	writeJSONETag(c, gin.H{
 		"packages": packages,
 		"summary":  summary,
 		"page":     gin.H{"limit": filter.Limit, "offset": filter.Offset, "total": total},

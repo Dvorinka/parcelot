@@ -284,6 +284,7 @@ func (s *Server) buildRouter() *gin.Engine {
 		authed.GET("/scan-requests/:id/diff", s.scanRequestDiff)
 		authed.GET("/scan-requests/:id/sbom", s.downloadScanSBOM)
 		authed.GET("/scan-requests/:id/sbom/diff", s.scanRequestSBOMDiff)
+		authed.GET("/scan-requests/:id/sarif", s.downloadScanSARIF)
 		authed.GET("/sboms", s.listSBOMs)
 		authed.GET("/scan-requests/:id/findings", s.scanRequestEvidence(false))
 		authed.GET("/scan-requests/:id/observations", s.scanRequestObservations)

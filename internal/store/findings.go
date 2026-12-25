@@ -1447,6 +1447,7 @@ func (s *Store) PortfolioFindings(ctx context.Context, orgID uuid.UUID, filter P
 
 // PortfolioPackages aggregates latest-scan findings per vulnerable package manifest
 // instance server-side and computes non-downgrading upgrade targets across all advisories.
+// Summary and page rows share one materialized CTE execution.
 func (s *Store) PortfolioPackages(ctx context.Context, orgID uuid.UUID, filter PortfolioFindingsFilter) ([]PortfolioPackageGroup, PortfolioPackagesSummary, int, error) {
 	limit := filter.Limit
 	if limit <= 0 || limit > 200 {
@@ -1460,21 +1461,100 @@ func (s *Store) PortfolioPackages(ctx context.Context, orgID uuid.UUID, filter P
 	var orderExpr string
 	switch strings.ToLower(strings.TrimSpace(filter.Sort)) {
 	case "", "risk":
-		orderExpr = "kev_exploited DESC, max_rank DESC, max_epss DESC NULLS LAST, finding_count DESC, repo_full_name ASC, package_name ASC, source_path ASC"
+		orderExpr = "kev_exploited DESC, max_rank DESC, max_epss DESC NULLS LAST, finding_count DESC, repo_full_name ASC, package_name ASC, package_version DESC, source_path ASC, package_purl ASC"
 	case "impact":
-		orderExpr = "finding_count DESC, max_rank DESC, max_epss DESC NULLS LAST, repo_full_name ASC, package_name ASC, source_path ASC"
+		orderExpr = "finding_count DESC, max_rank DESC, max_epss DESC NULLS LAST, repo_full_name ASC, package_name ASC, package_version DESC, source_path ASC, package_purl ASC"
 	case "epss":
-		orderExpr = "max_epss DESC NULLS LAST, kev_exploited DESC, max_rank DESC, finding_count DESC, repo_full_name ASC, package_name ASC"
+		orderExpr = "max_epss DESC NULLS LAST, kev_exploited DESC, max_rank DESC, finding_count DESC, repo_full_name ASC, package_name ASC, package_version DESC, source_path ASC, package_purl ASC"
 	case "package":
-		orderExpr = "package_name ASC, repo_full_name ASC, source_path ASC"
+		orderExpr = "package_name ASC, repo_full_name ASC, source_path ASC, package_version DESC, package_purl ASC"
 	case "environment":
-		orderExpr = "production DESC, CASE WHEN 'production' = ANY(environments) THEN 0 WHEN 'staging' = ANY(environments) THEN 1 WHEN 'development' = ANY(environments) THEN 2 ELSE 3 END ASC, max_rank DESC, kev_exploited DESC, repo_full_name ASC, package_name ASC, source_path ASC"
+		orderExpr = "production DESC, CASE WHEN 'production' = ANY(environments) THEN 0 WHEN 'staging' = ANY(environments) THEN 1 WHEN 'development' = ANY(environments) THEN 2 ELSE 3 END ASC, max_rank DESC, kev_exploited DESC, repo_full_name ASC, package_name ASC, package_version DESC, source_path ASC, package_purl ASC"
 	default:
 		return nil, PortfolioPackagesSummary{}, 0, fmt.Errorf("unsupported sort %q", filter.Sort)
 	}
 
-	built := s.buildPortfolioFindingsCTE(ctx, orgID, filter, true, true)
-	groupedCTE := built.cte + `,
+	built := s.buildPortfolioFindingsCTE(ctx, orgID, filter, false, false)
+	args := append([]any(nil), built.args...)
+	ecoCond := "true"
+	if eco := normalizePortfolioEcosystemFilter(filter.Ecosystem); eco != "" {
+		args = append(args, eco)
+		ecoCond = fmt.Sprintf("%s=$%d", normalizedEcosystemSQLExpr("ecosystem"), len(args))
+	}
+	sevCond := "true"
+	if len(filter.Severities) > 0 {
+		norms := make([]string, 0, len(filter.Severities))
+		for _, sev := range filter.Severities {
+			upper := strings.ToUpper(strings.TrimSpace(sev))
+			if upper == "MODERATE" {
+				upper = "MEDIUM"
+			}
+			if upper != "" {
+				norms = append(norms, upper)
+			}
+		}
+		if len(norms) > 0 {
+			args = append(args, norms)
+			sevCond = fmt.Sprintf("CASE WHEN upper(severity)='MODERATE' THEN 'MEDIUM' WHEN upper(severity) IN ('CRITICAL','HIGH','MEDIUM','LOW') THEN upper(severity) ELSE 'UNKNOWN' END = ANY($%d)", len(args))
+		}
+	}
+	queryArgs := append(append([]any(nil), args...), limit, offset)
+	limitPos := len(queryArgs) - 1
+	offsetPos := len(queryArgs)
+
+	query := built.cte + `,
+		eco_stats AS (
+			SELECT ecosystem,
+				COUNT(*)::int AS findings,
+				COUNT(DISTINCT (project_id, ecosystem, package_name, package_version, package_purl, source_path))::int AS packages,
+				COUNT(*) FILTER (WHERE upper(severity)='CRITICAL')::int AS critical,
+				COUNT(*) FILTER (WHERE upper(severity)='HIGH')::int AS high,
+				COUNT(*) FILTER (WHERE ` + fixAvailableSQL + `)::int AS fixable
+			FROM scoped
+			WHERE ` + sevCond + `
+			GROUP BY ecosystem
+		),
+		summary_doc AS (
+			SELECT jsonb_build_object(
+				'total', COUNT(*) FILTER (WHERE ` + ecoCond + `)::int,
+				'critical', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND upper(severity)='CRITICAL')::int,
+				'high', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND upper(severity)='HIGH')::int,
+				'medium', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND upper(severity) IN ('MEDIUM','MODERATE'))::int,
+				'low', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND upper(severity)='LOW')::int,
+				'unknown', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND upper(severity) NOT IN ('CRITICAL','HIGH','MEDIUM','MODERATE','LOW'))::int,
+				'fixable', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND ` + fixAvailableSQL + `)::int,
+				'kev', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND kev_exploited)::int,
+				'unassessed', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND assessment_state = '')::int,
+				'total_packages', COUNT(DISTINCT (project_id, ecosystem, package_name, package_version, package_purl, source_path)) FILTER (WHERE ` + ecoCond + `)::int,
+				'fixable_packages', COUNT(DISTINCT (project_id, ecosystem, package_name, package_version, package_purl, source_path)) FILTER (WHERE ` + ecoCond + ` AND ` + fixAvailableSQL + `)::int,
+				'exposure_runtime', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND exposure='runtime')::int,
+				'exposure_development', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND exposure='development')::int,
+				'exposure_unknown', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND exposure='unknown')::int,
+				'reachability_reachable', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND reachability='reachable')::int,
+				'reachability_imported', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND reachability='imported')::int,
+				'reachability_unreachable', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND reachability='unreachable')::int,
+				'reachability_unknown', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND reachability NOT IN ('reachable','imported','unreachable'))::int,
+				'environment_production', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND 'production' = ANY(environments))::int,
+				'environment_staging', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND 'staging' = ANY(environments) AND NOT 'production' = ANY(environments))::int,
+				'environment_development', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND 'development' = ANY(environments) AND NOT 'production' = ANY(environments) AND NOT 'staging' = ANY(environments))::int,
+				'environment_unknown', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND NOT 'production' = ANY(environments) AND NOT 'staging' = ANY(environments) AND NOT 'development' = ANY(environments))::int,
+				'ecosystems', COALESCE((
+					SELECT jsonb_agg(jsonb_build_object(
+						'ecosystem', ecosystem,
+						'findings', findings,
+						'packages', packages,
+						'critical', critical,
+						'high', high,
+						'fixable', fixable
+					) ORDER BY findings DESC, ecosystem ASC)
+					FROM eco_stats
+				), '[]'::jsonb)
+			) AS doc
+			FROM scoped
+		),
+		page_filtered AS (
+			SELECT * FROM scoped WHERE (` + ecoCond + `) AND (` + sevCond + `)
+		),
 		pkg_groups AS (
 			SELECT
 				project_id,
@@ -1496,7 +1576,7 @@ func (s *Store) PortfolioPackages(ctx context.Context, orgID uuid.UUID, filter P
 				bool_or(kev_exploited) AS kev_exploited,
 				max(max_epss) AS max_epss,
 				array_agg(DISTINCT vulnerability_id ORDER BY vulnerability_id) AS vulnerability_ids,
-				jsonb_agg(to_jsonb(fixed_versions)) FILTER (WHERE ` + fixAvailableSQL + `) AS fixed_per_finding,
+				COALESCE(jsonb_agg(to_jsonb(fixed_versions)) FILTER (WHERE ` + fixAvailableSQL + `), '[]'::jsonb) AS fixed_per_finding,
 				bool_or(github_automation_available) AS github_automation_available,
 				bool_or(github_automation_available AND public_disclosure) AS can_track_issue,
 				jsonb_agg(to_jsonb(source_keys)) AS sources_raw,
@@ -1510,74 +1590,136 @@ func (s *Store) PortfolioPackages(ctx context.Context, orgID uuid.UUID, filter P
 				production,
 				CASE WHEN bool_or(reachability='reachable') THEN 'reachable' WHEN bool_or(reachability='imported') THEN 'imported' WHEN bool_and(reachability='unreachable') THEN 'unreachable' ELSE 'unknown' END AS reachability,
 				COALESCE(max(reachability_source) FILTER (WHERE reachability_source <> ''), '') AS reachability_source
-			FROM filtered
+			FROM page_filtered
 			GROUP BY project_id, repo_full_name, ecosystem, package_name, package_version, package_purl, source_path, environments, production
-		)`
-
-	var (
-		summary     PortfolioPackagesSummary
-		sumErr      error
-		totalGroups int
-		out         = []PortfolioPackageGroup{}
-		pageErr     error
-		wg          sync.WaitGroup
-	)
-	wg.Add(2)
-
-	go func() {
-		defer wg.Done()
-		summary, sumErr = s.portfolioPackagesSummary(ctx, orgID, filter)
-	}()
-
-	go func() {
-		defer wg.Done()
-		queryArgs := append(append([]any(nil), built.args...), limit, offset)
-		limitPos := len(queryArgs) - 1
-		offsetPos := len(queryArgs)
-		rows, err := s.pool.Query(ctx, groupedCTE+`
-			SELECT project_id, repo_full_name, ecosystem, package_name, package_version, package_purl, source_path,
-				finding_count, critical, high, medium, low, unknown, fixable_count, unassessed_count,
-				max_rank, kev_exploited, max_epss, vulnerability_ids, fixed_per_finding, sources_raw,
-				github_automation_available, can_track_issue,
-				open_pr_url, open_pr_number, open_issue_url, open_issue_number, finished_at, exposure, environments, production, reachability, reachability_source,
-				COUNT(*) OVER()::int AS total_groups
+		),
+		paged AS (
+			SELECT *, ROW_NUMBER() OVER (ORDER BY ` + orderExpr + `) AS ord
 			FROM pkg_groups
-			ORDER BY `+orderExpr+`
-			LIMIT $`+fmt.Sprint(limitPos)+` OFFSET $`+fmt.Sprint(offsetPos), queryArgs...)
-		if err != nil {
-			pageErr = err
-			return
-		}
-		defer rows.Close()
+			ORDER BY ` + orderExpr + `
+			LIMIT $` + fmt.Sprint(limitPos) + ` OFFSET $` + fmt.Sprint(offsetPos) + `
+		)
+		SELECT 0 AS ord, 'summary' AS kind,
+			jsonb_build_object(
+				'summary', (SELECT doc FROM summary_doc),
+				'total', (SELECT COUNT(*)::int FROM pkg_groups)
+			) AS payload
+		UNION ALL
+		SELECT p.ord, 'group' AS kind, to_jsonb(p) AS payload FROM paged p
+		ORDER BY ord`
 
-		list := []PortfolioPackageGroup{}
-		for rows.Next() {
-			var row PortfolioPackageGroup
-			var maxRank int
-			var githubAutomationAvailable bool
-			var fixedRaw, sourcesRaw json.RawMessage
-			if err := rows.Scan(
-				&row.ProjectID, &row.ProjectName, &row.Ecosystem, &row.PackageName, &row.PackageVersion, &row.PackagePURL, &row.SourcePath,
-				&row.FindingCount, &row.Critical, &row.High, &row.Medium, &row.Low, &row.Unknown, &row.FixableCount, &row.UnassessedCount,
-				&maxRank, &row.KEVExploited, &row.MaxEPSS, &row.VulnerabilityIDs, &fixedRaw, &sourcesRaw,
-				&githubAutomationAvailable, &row.CanTrackIssue,
-				&row.OpenPRURL, &row.OpenPRNumber, &row.OpenIssueURL, &row.OpenIssueNumber, &row.FinishedAt, &row.Exposure, &row.Environments, &row.Production, &row.Reachability, &row.ReachabilitySource,
-				&totalGroups,
-			); err != nil {
-				pageErr = err
-				return
+	type rawPackageGroup struct {
+		ProjectID                 uuid.UUID       `json:"project_id"`
+		RepoFullName              string          `json:"repo_full_name"`
+		Ecosystem                 string          `json:"ecosystem"`
+		PackageName               string          `json:"package_name"`
+		PackageVersion            string          `json:"package_version"`
+		PackagePURL               string          `json:"package_purl"`
+		SourcePath                string          `json:"source_path"`
+		FindingCount              int             `json:"finding_count"`
+		Critical                  int             `json:"critical"`
+		High                      int             `json:"high"`
+		Medium                    int             `json:"medium"`
+		Low                       int             `json:"low"`
+		Unknown                   int             `json:"unknown"`
+		FixableCount              int             `json:"fixable_count"`
+		UnassessedCount           int             `json:"unassessed_count"`
+		MaxRank                   int             `json:"max_rank"`
+		KEVExploited              bool            `json:"kev_exploited"`
+		MaxEPSS                   *float64        `json:"max_epss"`
+		VulnerabilityIDs          []string        `json:"vulnerability_ids"`
+		FixedPerFinding           json.RawMessage `json:"fixed_per_finding"`
+		GitHubAutomationAvailable bool            `json:"github_automation_available"`
+		CanTrackIssue             bool            `json:"can_track_issue"`
+		SourcesRaw                json.RawMessage `json:"sources_raw"`
+		OpenPRURL                 string          `json:"open_pr_url"`
+		OpenPRNumber              int             `json:"open_pr_number"`
+		OpenIssueURL              string          `json:"open_issue_url"`
+		OpenIssueNumber           int             `json:"open_issue_number"`
+		FinishedAt                time.Time       `json:"finished_at"`
+		Exposure                  string          `json:"exposure"`
+		Environments              []string        `json:"environments"`
+		Production                bool            `json:"production"`
+		Reachability              string          `json:"reachability"`
+		ReachabilitySource        string          `json:"reachability_source"`
+	}
+
+	summary := PortfolioPackagesSummary{Ecosystems: []PortfolioEcosystemStat{}}
+	out := []PortfolioPackageGroup{}
+	totalGroups := 0
+	rows, err := s.pool.Query(ctx, query, queryArgs...)
+	if err != nil {
+		return nil, PortfolioPackagesSummary{}, 0, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			ord  int
+			kind string
+			raw  []byte
+		)
+		if err := rows.Scan(&ord, &kind, &raw); err != nil {
+			return nil, PortfolioPackagesSummary{}, 0, err
+		}
+		switch kind {
+		case "summary":
+			var doc struct {
+				Summary PortfolioPackagesSummary `json:"summary"`
+				Total   int                      `json:"total"`
 			}
-			row.VulnerabilityIDs = nonNil(row.VulnerabilityIDs)
-			row.Environments = nonNil(row.Environments)
-			row.SourceKeys = flattenUniqueStrings(sourcesRaw)
-			row.MaxSeverity = severityFromRank(maxRank)
+			if err := json.Unmarshal(raw, &doc); err != nil {
+				return nil, PortfolioPackagesSummary{}, 0, fmt.Errorf("decode portfolio package summary: %w", err)
+			}
+			summary = doc.Summary
+			if summary.Ecosystems == nil {
+				summary.Ecosystems = []PortfolioEcosystemStat{}
+			}
+			totalGroups = doc.Total
+		case "group":
+			var rv rawPackageGroup
+			if err := json.Unmarshal(raw, &rv); err != nil {
+				return nil, PortfolioPackagesSummary{}, 0, fmt.Errorf("decode portfolio package group: %w", err)
+			}
+			row := PortfolioPackageGroup{
+				ProjectID:          rv.ProjectID,
+				ProjectName:        rv.RepoFullName,
+				Ecosystem:          rv.Ecosystem,
+				PackageName:        rv.PackageName,
+				PackageVersion:     rv.PackageVersion,
+				PackagePURL:        rv.PackagePURL,
+				SourcePath:         rv.SourcePath,
+				Exposure:           rv.Exposure,
+				Environments:       nonNil(rv.Environments),
+				Production:         rv.Production,
+				Reachability:       rv.Reachability,
+				ReachabilitySource: rv.ReachabilitySource,
+				FindingCount:       rv.FindingCount,
+				Critical:           rv.Critical,
+				High:               rv.High,
+				Medium:             rv.Medium,
+				Low:                rv.Low,
+				Unknown:            rv.Unknown,
+				FixableCount:       rv.FixableCount,
+				UnassessedCount:    rv.UnassessedCount,
+				MaxSeverity:        severityFromRank(rv.MaxRank),
+				KEVExploited:       rv.KEVExploited,
+				MaxEPSS:            rv.MaxEPSS,
+				VulnerabilityIDs:   nonNil(rv.VulnerabilityIDs),
+				SourceKeys:         flattenUniqueStrings(rv.SourcesRaw),
+				CanTrackIssue:      rv.CanTrackIssue,
+				OpenPRURL:          rv.OpenPRURL,
+				OpenPRNumber:       rv.OpenPRNumber,
+				OpenIssueURL:       rv.OpenIssueURL,
+				OpenIssueNumber:    rv.OpenIssueNumber,
+				FinishedAt:         rv.FinishedAt,
+			}
 			row.Key = fmt.Sprintf("%s|%s|%s|%s|%s", row.ProjectID.String(), row.Ecosystem, row.PackageName, row.PackageVersion, row.SourcePath)
 			var perFinding [][]string
-			if len(fixedRaw) > 0 && json.Unmarshal(fixedRaw, &perFinding) == nil {
+			if len(rv.FixedPerFinding) > 0 && json.Unmarshal(rv.FixedPerFinding, &perFinding) == nil {
 				row.SuggestedVersion = remediation.SelectSafeFixedVersionForGroup(row.PackageVersion, perFinding)
 			}
 			switch {
-			case !githubAutomationAvailable:
+			case !rv.GitHubAutomationAvailable:
 				row.PRBlocker = "GitHub automation is unavailable for this repository"
 			case row.SuggestedVersion == "":
 				row.PRBlocker = "No security upgrade reported"
@@ -1587,27 +1729,13 @@ func (s *Store) PortfolioPackages(ctx context.Context, orgID uuid.UUID, filter P
 				row.PRBlocker = remediation.PRBlocker(row.SourcePath)
 			}
 			row.CanTryPR = row.PRBlocker == ""
-			row.CanPlanUpdate = githubAutomationAvailable && row.SuggestedVersion != "" &&
+			row.CanPlanUpdate = rv.GitHubAutomationAvailable && row.SuggestedVersion != "" &&
 				row.PRBlocker != "" && (!remediation.IsGoModuleSource(row.SourcePath) || row.PackageName != "stdlib")
-			list = append(list, row)
+			out = append(out, row)
 		}
-		if err := rows.Err(); err != nil {
-			pageErr = err
-			return
-		}
-		if len(list) == 0 && offset > 0 {
-			// Window function yields no rows when offset passes the last page.
-			_ = s.pool.QueryRow(ctx, groupedCTE+` SELECT COUNT(*)::int FROM pkg_groups`, built.args...).Scan(&totalGroups)
-		}
-		out = list
-	}()
-
-	wg.Wait()
-	if sumErr != nil {
-		return nil, PortfolioPackagesSummary{}, 0, sumErr
 	}
-	if pageErr != nil {
-		return nil, PortfolioPackagesSummary{}, 0, pageErr
+	if err := rows.Err(); err != nil {
+		return nil, PortfolioPackagesSummary{}, 0, err
 	}
 	return out, summary, totalGroups, nil
 }

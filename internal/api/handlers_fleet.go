@@ -128,7 +128,7 @@ func (s *Server) getFleetStatus(c *gin.Context) {
 		s.internalError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"fleet": payload})
+	writeJSONETag(c, gin.H{"fleet": payload})
 }
 
 func (s *Server) drainScanWorker(c *gin.Context) {

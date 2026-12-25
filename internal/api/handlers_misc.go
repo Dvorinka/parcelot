@@ -32,7 +32,7 @@ func (s *Server) overview(c *gin.Context) {
 		s.internalError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"overview": counts})
+	writeJSONETag(c, gin.H{"overview": counts})
 }
 
 func (s *Server) listProjects(c *gin.Context) {
