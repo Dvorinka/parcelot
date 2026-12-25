@@ -111,10 +111,10 @@ Also back up external `PARCELOT_ARTIFACT_DIR` storage (when using local `control
 
 ## 4. Secret & credential rotation
 
-1. **Application encryption key (`PARCELOT_SECRET_KEY`)**: encrypts stored GitHub App private keys and OAuth/integration secrets via AES-256-GCM (`internal/secrets`). Rotate carefully during maintenance windows after re-encrypting stored `github_connections` secrets or re-connecting installations.
+1. **Application encryption key (`PARCELOT_SECRET_KEY`)**: encrypts stored GitHub App private keys and OAuth/integration secrets via AES-256-GCM (`internal/secrets`). Rotate carefully during maintenance windows after re-encrypting stored `github_apps` and `connections` secrets or re-connecting installations.
 2. **Operator/CI API tokens (`parcelot_...`)**: create replacement tokens in `/settings` (scoped `read`, `write`, or `admin`), deploy updated CI/`parcelot-mcp` configs, then revoke superseded tokens (`DELETE /api/v1/auth/tokens/:id`).
 3. **Scan & update worker tokens (`parcelot_scanworker_...`, `parcelot_updateworker_...`)**: register a new named worker, roll the worker fleet configuration, verify heartbeats online, then disable the retiring worker (`POST /api/v1/scan-workers/:id/disable` or `POST /api/v1/update-workers/:id/disable`).
-4. **GitHub App webhook secret & private key**: rotate in GitHub App settings and update `PARCELOT_GITHUB_WEBHOOK_SECRET` / installation secrets synchronously so HMAC-SHA256 webhook verification does not drop events.
+4. **GitHub App webhook secret & private key**: rotate in GitHub App settings, then re-register the app with the new PEM and webhook secret (`POST /api/v1/github-app/register`, or `parcelot github-app connect --app-id ... --pem-file ... --webhook-secret-file ...`; direct registration can also read `PARCELOT_GITHUB_WEBHOOK_SECRET`). Registration refreshes the sealed credentials and clears the in-memory App and webhook-secret caches so HMAC-SHA256 verification continues without dropping events.
 5. **Notification signing secrets**: webhook/Slack destinations support per-destination signing secret rotation from `/notifications` without downtime.
 
 ## 5. Health, queues & dead-letter monitoring
