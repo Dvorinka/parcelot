@@ -15,7 +15,7 @@ code inside `parcelot-api`.
 | `parcelot-sandbox` (`cmd/parcelot-sandbox`) | Isolation supervisor for the `bubblewrap` backend | Runs scanner processes under seccomp/cgroups. |
 | `parcelot-update-worker` (`cmd/parcelot-update-worker`) | Renovate `parcelot.update.v1` plan/apply (ADR 0002) | MIT worker code; `AllowApply=false` default; brokered PR credentials post-approval only. |
 | `parcelot-agent-worker` (`cmd/parcelot-agent-worker`) | Isolated remediation agents (`parcelot.agent.v1`) | Propose-first, zero credentials in propose phase. |
-| `parcelot-mcp` (`cmd/parcelot-mcp`) | Stdio MCP server (53 tools) | Authenticated HTTP client only; never touches PostgreSQL or artifact bytes. |
+| `parcelot-mcp` (`cmd/parcelot-mcp`) | Stdio MCP server (54 tools) | Authenticated HTTP client only; never touches PostgreSQL or artifact bytes. |
 
 PostgreSQL 16 is the system of record and the job queue
 (`FOR UPDATE SKIP LOCKED` + `LISTEN`/`NOTIFY` wakeup, lease fencing,

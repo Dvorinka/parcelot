@@ -631,6 +631,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/board/fix-this-week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Short ranked list of exploited-in-the-wild, reachable and fixable findings, each with one safe action and the reason it ranks there. */
+        get: operations["getFixThisWeek"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/board/plan": {
         parameters: {
             query?: never;
@@ -4440,6 +4457,56 @@ export interface components {
             /** Format: date-time */
             expires_at?: string | null;
         };
+        FixThisWeekAction: {
+            /** @enum {string} */
+            kind: "queue_security_fix" | "review_pr" | "review";
+            label: string;
+            method?: string;
+            path?: string;
+            body?: {
+                [key: string]: unknown;
+            };
+            href?: string;
+        };
+        FixThisWeekItem: {
+            rank: number;
+            /** Format: uuid */
+            project_id: string;
+            project_name: string;
+            ecosystem: string;
+            package_name: string;
+            package_version: string;
+            source_path: string;
+            vulnerability_ids: string[];
+            suggested_version?: string;
+            max_severity: string;
+            effective_severity: string;
+            kev_exploited: boolean;
+            max_epss: number | null;
+            reachability: string;
+            finding_count: number;
+            critical: number;
+            high: number;
+            medium: number;
+            low: number;
+            open_pr_url?: string;
+            reason: string;
+            rank_reason: string;
+            action: components["schemas"]["FixThisWeekAction"];
+        };
+        ExternalFreshnessEntry: {
+            key: string;
+            name: string;
+            /** @enum {string} */
+            category: "feed" | "registry" | "worker" | "forge" | "notification";
+            required: boolean;
+            /** Format: date-time */
+            last_success_at?: string | null;
+            stale: boolean;
+            /** Format: int64 */
+            stale_after_seconds: number;
+            detail: string;
+        };
         IntelligenceSource: {
             /** Format: uuid */
             id: string;
@@ -4464,6 +4531,9 @@ export interface components {
             last_started_at: string | null;
             /** Format: date-time */
             last_finished_at: string | null;
+            /** Format: date-time */
+            last_succeeded_at?: string | null;
+            stale?: boolean;
             matched_findings: number;
             matched_projects: number;
             /** Format: date-time */
@@ -7333,6 +7403,9 @@ export interface components {
             workloads: number;
             matched_digests: number;
             kev_findings: number;
+            /** Format: date-time */
+            last_synced_at?: string;
+            sources?: string[];
         };
         RuntimeKEVFinding: {
             /** Format: uuid */
@@ -9330,6 +9403,42 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    getFixThisWeek: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ranked Fix this week items */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["FixThisWeekItem"][];
+                        total: number;
+                        scope?: string;
+                    };
+                };
+            };
+            /** @description Invalid limit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     getBoardPlan: {
         parameters: {
             query?: never;
@@ -9472,6 +9581,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        freshness: components["schemas"]["ExternalFreshnessEntry"][];
                         components: {
                             id: string;
                             name: string;

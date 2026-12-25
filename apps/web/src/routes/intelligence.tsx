@@ -196,8 +196,26 @@ function SourceCard({
 	if (source.upstream_revision) {
 		rows.push(["Upstream revision", <code key="rev">{source.upstream_revision}</code>]);
 	}
-	if (source.last_finished_at) {
-		rows.push(["Last sync", <Time key="sync" value={source.last_finished_at} />]);
+	const fresh = source as Source & { last_succeeded_at?: string | null; stale?: boolean };
+	if (fresh.last_succeeded_at) {
+		rows.push([
+			"Last successful sync",
+			<span key="sync" className="inline-flex items-center gap-2">
+				<Time value={fresh.last_succeeded_at} />
+				<Tag tone={fresh.stale ? "warn" : "ok"}>{fresh.stale ? "stale" : "fresh"}</Tag>
+			</span>,
+		]);
+	} else {
+		rows.push([
+			"Last successful sync",
+			<span key="sync" className="inline-flex items-center gap-2">
+				<span className="muted">Never</span>
+				<Tag tone="warn">stale</Tag>
+			</span>,
+		]);
+	}
+	if (source.last_finished_at && source.last_finished_at !== fresh.last_succeeded_at) {
+		rows.push(["Last attempt", <Time key="attempt" value={source.last_finished_at} />]);
 	}
 	return (
 		<Card title={source.name} sub={source.license} actions={action}>

@@ -210,6 +210,14 @@ func tools() []toolDefinition {
 			summarize: fixedSummary("Parcelot overview returned."),
 		},
 		{
+			name: "parcelot_get_fix_this_week", title: "Get Fix this week",
+			description: "Read the short ranked list of exploited-in-the-wild, reachable, fixable findings with one safe action and a reason for each rank.",
+			arguments:   []argumentSpec{limitArgument(10, 5)},
+			endpoint:    limitEndpoint("/api/v1/board/fix-this-week"),
+			transform:   noTransform,
+			summarize:   fixThisWeekSummary,
+		},
+		{
 			name: "parcelot_get_autonomy_status", title: "Get platform autonomy status",
 			description: "Inspect which Parcelot components are self-hosted, hybrid cached, or rely on external services, without exposing secrets.",
 			endpoint:    endpointOnly("/api/v1/system/autonomy"), transform: noTransform,
@@ -925,6 +933,26 @@ func pageSummary(key, singular string) func(map[string]any) string {
 		}
 		return fmt.Sprintf("%d %s returned.", count, pluralize(count, singular))
 	}
+}
+
+func fixThisWeekSummary(object map[string]any) string {
+	items, ok := object["items"].([]any)
+	if !ok {
+		return "Fix this week returned."
+	}
+	if len(items) == 0 {
+		return "No exploited-in-the-wild, reachable, fixable findings were ranked."
+	}
+	first, _ := items[0].(map[string]any)
+	pkg, _ := first["package_name"].(string)
+	label := ""
+	if action, ok := first["action"].(map[string]any); ok {
+		label, _ = action["label"].(string)
+	}
+	if pkg != "" && label != "" {
+		return fmt.Sprintf("%d ranked fixes returned. Top: %s (%s).", len(items), pkg, label)
+	}
+	return fmt.Sprintf("%d ranked fixes returned.", len(items))
 }
 
 func inventorySummary(object map[string]any) string {

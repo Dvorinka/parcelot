@@ -35,6 +35,8 @@ type IntelligenceSource struct {
 	LastError            string     `json:"last_error"`
 	LastStartedAt        *time.Time `json:"last_started_at"`
 	LastFinishedAt       *time.Time `json:"last_finished_at"`
+	LastSucceededAt      *time.Time `json:"last_succeeded_at"`
+	Stale                bool       `json:"stale"`
 	MatchedFindings      int        `json:"matched_findings"`
 	MatchedProjects      int        `json:"matched_projects"`
 	CreatedAt            time.Time  `json:"created_at"`

@@ -278,6 +278,7 @@ func (s *Server) registerAuthenticatedRoutes(router *gin.Engine) {
 
 	authed.GET("/overview", s.overview)
 	authed.GET("/board/bootstrap", s.boardBootstrap)
+	authed.GET("/board/fix-this-week", s.fixThisWeek)
 	authed.GET("/board/plan", s.getBoardPlan)
 	authed.PUT("/board/plan", s.requireScope("write"), s.putBoardPlan)
 	authed.DELETE("/board/plan", s.requireScope("write"), s.deleteBoardPlan)

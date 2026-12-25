@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { Button, Card, EmptyState, Notice, Tag } from "../ui";
+import { Button, Card, EmptyState, Notice, Tag, Time } from "../ui";
 import {
 	CONTROL_LABELS,
 	CONTROL_TONE,
@@ -54,6 +54,81 @@ function ComponentParcel({
 				</p>
 			)}
 		</div>
+	);
+}
+
+type FreshnessEntry = {
+	key: string;
+	name: string;
+	category: string;
+	required: boolean;
+	last_success_at?: string | null;
+	stale: boolean;
+	stale_after_seconds: number;
+	detail: string;
+};
+
+function freshnessWindow(seconds: number): string {
+	if (seconds >= 86400) {
+		const days = Math.round(seconds / 86400);
+		return `${days} ${days === 1 ? "day" : "days"}`;
+	}
+	const hours = Math.max(1, Math.round(seconds / 3600));
+	return `${hours} ${hours === 1 ? "hour" : "hours"}`;
+}
+
+function FreshnessSection({ data }: { data?: AutonomyResponse }) {
+	const entries =
+		((data as (AutonomyResponse & { freshness?: FreshnessEntry[] }) | undefined)?.freshness ?? []);
+	if (entries.length === 0) return null;
+	return (
+		<section
+			className="pn-parcel autonomy-freshness"
+			aria-labelledby="autonomy-freshness-heading"
+			data-testid="autonomy-freshness"
+		>
+			<header className="autonomy-col-head">
+				<div>
+					<h3 id="autonomy-freshness-heading">External feeds and last successful sync</h3>
+					<p className="muted text-[12.5px]">
+						Every outbound feed and integration shows when its last successful refresh
+						happened and whether that evidence is now stale.
+					</p>
+				</div>
+			</header>
+			<div className="freshness-list">
+				{entries.map((entry) => {
+					const never = !entry.last_success_at;
+					return (
+						<div key={entry.key} className="freshness-row" data-testid={`freshness-${entry.key}`}>
+							<div className="freshness-main">
+								<b>{entry.name}</b>
+								{entry.required && <span className="freshness-req">required</span>}
+								<p className="cell-sub">{entry.detail}</p>
+							</div>
+							<div className="freshness-meta">
+								<span className="text-[12.5px]">
+									{never ? (
+										<span className="muted">Never synced</span>
+									) : (
+										<>
+											<span className="muted">Last success </span>
+											<Time value={entry.last_success_at} />
+										</>
+									)}
+								</span>
+								<Tag tone={never ? "warn" : entry.stale ? "warn" : "ok"}>
+									{never ? "never" : entry.stale ? "stale" : "fresh"}
+								</Tag>
+								<span className="muted text-[11.5px]">
+									stale after {freshnessWindow(entry.stale_after_seconds)}
+								</span>
+							</div>
+						</div>
+					);
+				})}
+			</div>
+		</section>
 	);
 }
 
@@ -402,6 +477,8 @@ export function AutonomyPanel() {
 					</section>
 				</div>
 			)}
+
+			<FreshnessSection data={query.data} />
 
 			<OsvMirrorCard canAdmin={canAdmin} offlineMode={offlineMode} />
 			<AirgapCard canAdmin={canAdmin} />

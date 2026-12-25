@@ -134,6 +134,11 @@ func (s *Server) systemAutonomy(c *gin.Context) {
 		s.internalError(c, err)
 		return
 	}
+	freshnessSignals, err := s.Store.FreshnessSignals(c.Request.Context(), user.OrgID)
+	if err != nil {
+		s.internalError(c, err)
+		return
+	}
 
 	dbTarget := sanitizeHostTarget(s.Cfg.DatabaseURL)
 	dbControl := "self_hosted"
@@ -411,6 +416,7 @@ func (s *Server) systemAutonomy(c *gin.Context) {
 
 	writeJSONETag(c, gin.H{
 		"components":   components,
+		"freshness":    s.buildExternalFreshness(freshnessSignals),
 		"summary":      sum,
 		"offline_mode": offlineMode,
 	})

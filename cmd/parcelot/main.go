@@ -75,6 +75,10 @@ func run(args []string) error {
 		return runQuickScanCLI(rest)
 	case "automation":
 		return runAutomationCLI(rest)
+	case "cluster-sync":
+		return runClusterSyncCLI(rest)
+	case "fix-week":
+		return runFixWeekCLI(rest)
 	case "sbom":
 		if len(rest) < 1 {
 			return fmt.Errorf("usage: parcelot sbom <scan-id>")
@@ -153,6 +157,8 @@ Usage:
   parcelot findings [project-id|flags] Show portfolio findings (or one project's latest findings)
   parcelot airgap <subcmd>             Signed offline bundles (keygen, export, verify, import)
   parcelot automation <subcmd>         Manage GitHub security PRs & issues (items, sync, open-pr, open-issue, reconcile)
+  parcelot fix-week [--limit n]        Short ranked list of exploited, reachable, fixable findings with safe actions
+  parcelot cluster-sync [flags]        Discover running Kubernetes workloads and push a digested cluster snapshot
   parcelot sbom <scan-id>              Print CycloneDX SBOM JSON for one scan
   parcelot vex <project-id>            Print OpenVEX JSON document for one project
   parcelot intel                       List intelligence matches

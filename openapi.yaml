@@ -510,6 +510,27 @@ paths:
                       page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } }
                   runtime_kev: { $ref: '#/components/schemas/RuntimeKEVReport' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /board/fix-this-week:
+    get:
+      operationId: getFixThisWeek
+      description: Short ranked list of exploited-in-the-wild, reachable and fixable findings, each with one safe action and the reason it ranks there.
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 10, default: 5 } }
+      responses:
+        '200':
+          description: Ranked Fix this week items
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/FixThisWeekItem' } }
+                  total: { type: integer }
+                  scope: { type: string }
+        '400': { description: Invalid limit, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /board/plan:
     get:
       operationId: getBoardPlan
@@ -553,8 +574,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [components, summary, offline_mode]
+                required: [components, freshness, summary, offline_mode]
                 properties:
+                  freshness:
+                    type: array
+                    items: { $ref: '#/components/schemas/ExternalFreshnessEntry' }
                   components:
                     type: array
                     items:
@@ -4137,6 +4161,55 @@ components:
         impact_statement: { type: string }
         action_statement: { type: string }
         expires_at: { type: string, format: date-time, nullable: true }
+    FixThisWeekAction:
+      type: object
+      required: [kind, label]
+      properties:
+        kind: { type: string, enum: [queue_security_fix, review_pr, review] }
+        label: { type: string }
+        method: { type: string }
+        path: { type: string }
+        body: { type: object, additionalProperties: true }
+        href: { type: string }
+    FixThisWeekItem:
+      type: object
+      required: [rank, project_id, project_name, ecosystem, package_name, package_version, source_path, vulnerability_ids, max_severity, effective_severity, kev_exploited, max_epss, reachability, finding_count, critical, high, medium, low, reason, rank_reason, action]
+      properties:
+        rank: { type: integer }
+        project_id: { type: string, format: uuid }
+        project_name: { type: string }
+        ecosystem: { type: string }
+        package_name: { type: string }
+        package_version: { type: string }
+        source_path: { type: string }
+        vulnerability_ids: { type: array, items: { type: string } }
+        suggested_version: { type: string }
+        max_severity: { type: string }
+        effective_severity: { type: string }
+        kev_exploited: { type: boolean }
+        max_epss: { type: number, nullable: true }
+        reachability: { type: string }
+        finding_count: { type: integer }
+        critical: { type: integer }
+        high: { type: integer }
+        medium: { type: integer }
+        low: { type: integer }
+        open_pr_url: { type: string }
+        reason: { type: string }
+        rank_reason: { type: string }
+        action: { $ref: '#/components/schemas/FixThisWeekAction' }
+    ExternalFreshnessEntry:
+      type: object
+      required: [key, name, category, required, stale, stale_after_seconds, detail]
+      properties:
+        key: { type: string }
+        name: { type: string }
+        category: { type: string, enum: [feed, registry, worker, forge, notification] }
+        required: { type: boolean }
+        last_success_at: { type: string, format: date-time, nullable: true }
+        stale: { type: boolean }
+        stale_after_seconds: { type: integer, format: int64 }
+        detail: { type: string }
     IntelligenceSource:
       type: object
       required: [id, org_id, key, name, upstream_url, license, attribution, redistribution_class, transformer, normalization_version, status, item_count, raw_sha256, upstream_revision, last_error, last_started_at, last_finished_at, matched_findings, matched_projects, created_at, updated_at]
@@ -4158,6 +4231,8 @@ components:
         last_error: { type: string }
         last_started_at: { type: string, format: date-time, nullable: true }
         last_finished_at: { type: string, format: date-time, nullable: true }
+        last_succeeded_at: { type: string, format: date-time, nullable: true }
+        stale: { type: boolean }
         matched_findings: { type: integer }
         matched_projects: { type: integer }
         created_at: { type: string, format: date-time }
@@ -6791,6 +6866,8 @@ components:
         workloads: { type: integer }
         matched_digests: { type: integer }
         kev_findings: { type: integer }
+        last_synced_at: { type: string, format: date-time }
+        sources: { type: array, items: { type: string } }
     RuntimeKEVFinding:
       type: object
       required: [workload_id, cluster, namespace, workload, kind, environment, image_reference, observed_at, matched_digest, scan_request_id, scan_run_id, scan_finding_id, vulnerability_id, summary, severity, package_name, package_version, ecosystem, kev_exploited, kev_external_ids, scan_finished_at]

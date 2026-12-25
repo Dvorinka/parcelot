@@ -7,6 +7,7 @@ import { compactVersion, incompleteScanLabel, scanTypeLabel, shortSHA } from "..
 import { Severity } from "../components/findings";
 import { Board, BoardEmpty } from "../components/board";
 import { FirstRunFlow } from "../components/first-run";
+import { FixThisWeekCard } from "../components/fix-this-week";
 import { PostureTimeTravel } from "../components/posture-time-travel";
 import {
 	EPSSMeter,
@@ -184,6 +185,8 @@ export function OverviewPage() {
 
 	return (
 		<>
+			<FixThisWeekCard />
+
 			{groups.length > 0 ? (
 				<Board
 					groups={groups}
@@ -376,11 +379,19 @@ export function OverviewPage() {
 									{runtimeKev.summary.matched_digests.toLocaleString()} matched digests ·{" "}
 									{runtimeKev.summary.kev_findings.toLocaleString()} KEV{" "}
 									{runtimeKev.summary.kev_findings === 1 ? "finding" : "findings"}
+									{runtimeKev.summary.last_synced_at && (
+										<>
+											{" "}· last sync <Time value={runtimeKev.summary.last_synced_at} />
+										</>
+									)}
+									{runtimeKev.summary.sources && runtimeKev.summary.sources.length > 0 && (
+										<> · agent {runtimeKev.summary.sources.join(", ")}</>
+									)}
 								</div>
 								{runtimeKevRows.length === 0 ? (
 									<div className="list-empty">
 										{runtimeKev.summary.workloads === 0
-											? "No live workloads synced yet. Sync cluster workloads to correlate running digests with KEV advisories."
+											? "No live workloads synced yet. Run parcelot cluster-sync from an in-cluster CronJob to correlate running digests with KEV advisories."
 											: `${runtimeKev.summary.workloads.toLocaleString()} live ${runtimeKev.summary.workloads === 1 ? "workload" : "workloads"} synced, no runtime-live KEV findings.`}
 									</div>
 								) : (

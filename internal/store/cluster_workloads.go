@@ -504,9 +504,11 @@ func (s *Store) ListClusterWorkloads(ctx context.Context, orgID uuid.UUID, filte
 
 // RuntimeKEVSummary holds bounded runtime-live workload correlation totals.
 type RuntimeKEVSummary struct {
-	Workloads      int `json:"workloads"`
-	MatchedDigests int `json:"matched_digests"`
-	KEVFindings    int `json:"kev_findings"`
+	Workloads      int        `json:"workloads"`
+	MatchedDigests int        `json:"matched_digests"`
+	KEVFindings    int        `json:"kev_findings"`
+	LastSyncedAt   *time.Time `json:"last_synced_at,omitempty"`
+	Sources        []string   `json:"sources,omitempty"`
 }
 
 // RuntimeKEVFinding is one KEV-matched container scan finding intersecting a
@@ -633,7 +635,11 @@ func (s *Store) RuntimeKEVReport(ctx context.Context, orgID uuid.UUID, limit int
 		Summary:  RuntimeKEVSummary{},
 		Findings: []RuntimeKEVFinding{},
 	}
-	if err := s.pool.QueryRow(ctx, `SELECT count(*)::int FROM cluster_workloads WHERE org_id=$1`, orgID).Scan(&report.Summary.Workloads); err != nil {
+	if err := s.pool.QueryRow(ctx, `
+		SELECT count(*)::int, max(observed_at),
+			COALESCE(array_agg(DISTINCT source ORDER BY source) FILTER (WHERE source <> ''), '{}'::text[])
+		FROM cluster_workloads WHERE org_id=$1`, orgID).
+		Scan(&report.Summary.Workloads, &report.Summary.LastSyncedAt, &report.Summary.Sources); err != nil {
 		return RuntimeKEVReport{}, err
 	}
 	if report.Summary.Workloads == 0 {
