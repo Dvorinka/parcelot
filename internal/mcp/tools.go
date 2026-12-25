@@ -210,6 +210,12 @@ func tools() []toolDefinition {
 			summarize: fixedSummary("Parcelot overview returned."),
 		},
 		{
+			name: "parcelot_get_autonomy_status", title: "Get platform autonomy status",
+			description: "Inspect which Parcelot components are self-hosted, hybrid cached, or rely on external services, without exposing secrets.",
+			endpoint:    endpointOnly("/api/v1/system/autonomy"), transform: noTransform,
+			summarize: fixedSummary("Parcelot autonomy and external dependency status returned."),
+		},
+		{
 			name: "parcelot_list_projects", title: "List Parcelot projects",
 			description: "List projects visible to the configured Parcelot API token.",
 			endpoint:    endpointOnly("/api/v1/projects"), transform: noTransform,

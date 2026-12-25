@@ -54,6 +54,8 @@ func run(args []string) error {
 		return authed("/auth/me")
 	case "status":
 		return authed("/overview")
+	case "autonomy":
+		return runAutonomyCLI(args[1:])
 	case "health":
 		return printJSON("/healthz", false)
 	case "projects":
@@ -130,6 +132,7 @@ Usage:
                                    Exchange password for an API token
   parcelot whoami                      Show current authenticated identity
   parcelot status                      Show control-plane overview JSON
+  parcelot autonomy [--json]           Show live self-hosted vs external dependency boundaries
   parcelot health                      Check /healthz
   parcelot projects                    List tracked repositories
   parcelot scans                       List recent scan requests

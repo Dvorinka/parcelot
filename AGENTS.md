@@ -32,7 +32,7 @@ not reintroduce old identifiers in new code or docs.
   `lockfile-regen` engine (`POST /projects/:id/updates/security-fix`).
 - `cmd/parcelot-agent-worker` - isolated remediation agents (`parcelot.agent.v1`,
   `command`/`claude-code`/`codex` adapters, propose-first).
-- `cmd/parcelot-mcp` - stdio MCP server: 52 tools (45 read-only + 7 opt-in write
+- `cmd/parcelot-mcp` - stdio MCP server: 53 tools (46 read-only + 7 opt-in write
   behind `PARCELOT_MCP_ENABLE_WRITE=true`). See
   [docs/integrations/mcp.md](docs/integrations/mcp.md).
 

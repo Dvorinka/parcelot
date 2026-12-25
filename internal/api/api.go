@@ -243,6 +243,7 @@ func (s *Server) buildRouter() *gin.Engine {
 
 		authed.GET("/overview", s.overview)
 		authed.GET("/board/bootstrap", s.boardBootstrap)
+		authed.GET("/system/autonomy", s.systemAutonomy)
 		authed.GET("/observability/status", s.observabilityStatus)
 		authed.GET("/fleet/status", s.getFleetStatus)
 		authed.GET("/org/members", s.listOrgMembers)

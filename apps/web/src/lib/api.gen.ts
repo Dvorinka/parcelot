@@ -647,6 +647,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/autonomy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Secret-free live inventory of self-hosted, hybrid-cached, and external component boundaries for the authenticated organization. */
+        get: operations["getSystemAutonomy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/fleet/status": {
         parameters: {
             query?: never;
@@ -8984,6 +9001,48 @@ export interface operations {
                 content: {
                     "application/json": {
                         observability: components["schemas"]["ObservabilityStatus"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getSystemAutonomy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live platform sovereignty and external dependency status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        components: {
+                            id: string;
+                            name: string;
+                            layer: string;
+                            /** @enum {string} */
+                            control: "self_hosted" | "hybrid_cached" | "external_default" | "external_opt_in";
+                            active: boolean;
+                            target?: string;
+                            detail: string;
+                            offline_fallback: string;
+                            remediation_hint?: string;
+                        }[];
+                        summary: {
+                            self_hosted_count: number;
+                            hybrid_cached_count: number;
+                            external_active_count: number;
+                            external_optional_inactive_count: number;
+                            airgap_ready_pct: number;
+                            next_action: string;
+                        };
                     };
                 };
             };

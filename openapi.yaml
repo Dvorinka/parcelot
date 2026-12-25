@@ -515,6 +515,45 @@ paths:
       responses:
         '200': { description: Secret-free OTLP/HTTP trace and Prometheus runtime observability status, content: { application/json: { schema: { type: object, required: [observability], properties: { observability: { $ref: '#/components/schemas/ObservabilityStatus' } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /system/autonomy:
+    get:
+      operationId: getSystemAutonomy
+      description: Secret-free live inventory of self-hosted, hybrid-cached, and external component boundaries for the authenticated organization.
+      responses:
+        '200':
+          description: Live platform sovereignty and external dependency status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [components, summary]
+                properties:
+                  components:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, layer, control, active, detail, offline_fallback]
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        layer: { type: string }
+                        control: { type: string, enum: [self_hosted, hybrid_cached, external_default, external_opt_in] }
+                        active: { type: boolean }
+                        target: { type: string }
+                        detail: { type: string }
+                        offline_fallback: { type: string }
+                        remediation_hint: { type: string }
+                  summary:
+                    type: object
+                    required: [self_hosted_count, hybrid_cached_count, external_active_count, external_optional_inactive_count, airgap_ready_pct, next_action]
+                    properties:
+                      self_hosted_count: { type: integer }
+                      hybrid_cached_count: { type: integer }
+                      external_active_count: { type: integer }
+                      external_optional_inactive_count: { type: integer }
+                      airgap_ready_pct: { type: integer }
+                      next_action: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /fleet/status:
     get:
       operationId: getFleetStatus

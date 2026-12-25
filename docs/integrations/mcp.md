@@ -9,7 +9,7 @@ The server is only an authenticated client of the Parcelot HTTP API. It does not
 connect to PostgreSQL, execute scanners or remediation agents, or read
 artifact bytes.
 
-**52 tools: 45 read-only by default, plus 7 opt-in write tools** exposed
+**53 tools: 46 read-only by default, plus 7 opt-in write tools** exposed
 only when `PARCELOT_MCP_ENABLE_WRITE=true` and the API token carries the
 required server-side scope. Human approval (`/approve`) is never exposed
 via MCP. Tool definitions live in `internal/mcp/tools.go`
