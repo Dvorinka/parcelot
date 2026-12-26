@@ -37,6 +37,7 @@ const OPS_NAV: NavItem[] = [
 const WORKSPACE_NAV: NavItem[] = [
 	{ to: "/integrations", label: "Integrations", icon: "integrations" },
 	{ to: "/notifications", label: "Notifications", icon: "notifications" },
+	{ to: "/connect", label: "Connect", icon: "connect" },
 	{ to: "/settings", label: "Settings", icon: "settings" },
 ];
 

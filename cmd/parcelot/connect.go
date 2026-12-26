@@ -43,12 +43,11 @@ type whoamiResponse struct {
 }
 
 type connectOptions struct {
-	url       string
-	profile   string
-	token     string
-	tokenFile string
-	scopes    string
-	name      string
+	url        string
+	profile    string
+	tokenStdin bool
+	scopes     string
+	name       string
 }
 
 func runConnect(args []string) error {
@@ -57,15 +56,13 @@ func runConnect(args []string) error {
 	var opts connectOptions
 	fs.StringVar(&opts.url, "url", "", "Parcelot control-plane base URL")
 	fs.StringVar(&opts.profile, "profile", "", "profile name in config.json")
-	fs.StringVar(&opts.token, "token", "", "non-interactive API token to verify and save")
-	fs.StringVar(&opts.tokenFile, "token-file", "", "path to file containing a non-interactive API token to verify and save")
+	fs.BoolVar(&opts.tokenStdin, "token-stdin", false, "read a non-interactive API token from stdin")
 	fs.StringVar(&opts.scopes, "scopes", "read,write", "comma-separated scopes to request")
 	fs.StringVar(&opts.name, "name", "", "client display name shown in browser approval prompt")
 	noBrowser := fs.Bool("no-browser", false, "do not attempt to launch the local web browser")
 	if err := fs.Parse(args); err != nil {
-		return err
+		return &exitError{code: exitUsage, msg: err.Error()}
 	}
-
 	profile := strings.TrimSpace(opts.profile)
 	if profile == "" {
 		profile = strings.TrimSpace(getenv("PARCELOT_PROFILE"))
@@ -86,22 +83,20 @@ func runConnect(args []string) error {
 }
 
 func connectTokenValue(opts connectOptions) (string, error) {
-	token := strings.TrimSpace(opts.token)
-	if token == "" && strings.TrimSpace(opts.tokenFile) != "" {
-		path := strings.TrimSpace(opts.tokenFile)
-		raw, err := os.ReadFile(path)
+	if token := strings.TrimSpace(getenv("PARCELOT_TOKEN")); token != "" {
+		return token, nil
+	}
+	if opts.tokenStdin || (strings.TrimSpace(opts.url) != "" && !isTerminal(os.Stdin)) {
+		token, err := readTokenFromStdin()
 		if err != nil {
-			return "", fmt.Errorf("read token file: %w", err)
+			if opts.tokenStdin {
+				return "", &exitError{code: exitUsage, msg: "connect --token-stdin: " + err.Error()}
+			}
+			return "", nil
 		}
-		token = strings.TrimSpace(string(raw))
-		if token == "" {
-			return "", fmt.Errorf("token file %q is empty", path)
-		}
+		return token, nil
 	}
-	if token == "" && strings.TrimSpace(opts.url) != "" {
-		token = strings.TrimSpace(getenv("PARCELOT_TOKEN"))
-	}
-	return token, nil
+	return "", nil
 }
 
 func verifyAndSaveToken(cl client, profile string) error {

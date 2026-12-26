@@ -75,7 +75,7 @@ for spec in \
     -u GITHUB_REF_NAME -u GITHUB_SHA -u GITHUB_RUN_ID -u GITHUB_RUN_ATTEMPT \
     -u GITHUB_SERVER_URL -u GITHUB_BASE_REF -u GITHUB_HEAD_REF \
     PARCELOT_TOKEN="$token" "$OLDPWD/bin/parcelot" ci scan . --quiet --upload --branch main \
-    --commit "$commit" --url "$url" --token "$token" --repo "$repo" --provider github --step-summary=false >"$scan_log" 2>&1); then
+    --commit "$commit" --url "$url" --repo "$repo" --provider github --step-summary=false >"$scan_log" 2>&1); then
     echo "seeded $repo@$tag"
   elif grep -q 'HTTP 409 (ci_scan_already_ingested)' "$scan_log"; then
     echo "seeded $repo@$tag (already ingested)"

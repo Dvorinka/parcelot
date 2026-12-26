@@ -258,6 +258,69 @@ webhooks). Reference/evidence: `docs/development/execution-state.json`.
   baselines, runtime probes; record measured numbers and residual risks. Done
   when the PR body and final report match what ran.
 
+## Phase 19 - Complete CLI and MCP surface (Phase 2)
+
+Starts from `feat/parcelot-v2.1-integration` on branch `feat/phase2-cli-mcp`.
+Every non-excluded API operation must be usable from a terminal and by an AI
+agent over MCP, with human approval strictly outside MCP.
+
+### Coverage and CLI
+
+- [x] **P19-01 Generated API coverage map and CI check.** Map every API
+  operation from `openapi.yaml` to its CLI command, MCP tool, or an explicit
+  design exclusion (login/session plumbing, webhook receivers, ingest, worker
+  and agent protocol, browser-only streams, human-approval-only endpoints).
+  Done when a generated check fails when any new API operation lacks a
+  coverage decision and the generated table matches the checked-in file.
+- [x] **P19-02 Complete `<noun> <verb>` CLI.** Consistent command hierarchy
+  covering every non-excluded operation, `--json` with stable fields, useful
+  exit codes, actionable errors, non-interactive without a TTY, profiles and
+  token from env/stdin (never an argument), shell completion, `doctor`,
+  `--yes` for destructive commands, `--dry-run` previews, and streaming
+  watch commands for scans and jobs. Done when tests and live CLI runs cover
+  each requirement and no token flag remains.
+
+### MCP
+
+- [x] **P19-03 Task-shaped MCP server with aliases.** Consolidate 54 tools into
+  20-40 task-shaped tools grouped by job, keeping every old tool name as a
+  callable alias for one release. Add read-only/destructive annotations,
+  enums and examples in input schemas, resources for large SBOM/SARIF/scan
+  docs, workflow prompts, bounded paginated output with UI links and
+  truncation continuation. Done when the tool list is within 20-40 tools,
+  old names still dispatch, and schema checks pass.
+- [x] **P19-04 Streamable HTTP MCP transport.** Serve MCP over streamable HTTP
+  on `parcelot-api` behind normal bearer/session authentication alongside
+  stdio `parcelot-mcp`, with session lifecycle, SSE/JSON responses, and the
+  same tool authorization as API. Done when a real MCP client completes a
+  job over both transports against a live API.
+- [x] **P19-05 Safety, tenancy and audit.** Tokens default to read-only and
+  writes are opt-in; read-only tokens cannot write through CLI or MCP; one
+  org/tenant cannot reach another through CLI or either MCP transport.
+  Risky writes return a preview and require explicit confirm; human approval
+  endpoints stay outside MCP. Untrusted scan/advisory/repository text is
+  marked as untrusted, secrets are never returned, and every agent write is
+  audited with token identity. Done when automated tests cover each case.
+
+### Onboarding, UI and proof
+
+- [x] **P19-06 `parcelot mcp install` and client configs.** Support Claude Code,
+  Codex, Cursor, OpenCode and VS Code: preview the diff, preserve existing
+  config, write safely. Done when tests verify preview, merge and rollback-safe
+  write for all five clients.
+- [x] **P19-07 Connect page in the web console.** Create scoped tokens, copy
+  client configs for each supported client, and show last-connected agent
+  timestamp. Done when Playwright verifies 1440/390 widths in Ink and Paper,
+  zero overflow, axe clean, and screenshots reviewed.
+- [x] **P19-08 Docs and llms.txt.** Generated `docs/cli.md` and `docs/mcp.md`
+  from the catalog/spec, `llms.txt`, and updated README/MCP docs. Done when
+  docs freshness check passes and every command/link claim is verified.
+- [x] **P19-09 Automated E2E proof and metrics.** Automated tests drive a real
+  `parcelot-api` on a fresh scratch PostgreSQL database through
+  "scan, rank, propose a fix" using ONLY stdio MCP, ONLY streamable HTTP MCP,
+  and ONLY the CLI. Report before/after tool count, API coverage % and
+  serialized tool-list token/byte size. Done when all three tests run in CI.
+
 ## Open future directions
 
 These items are intentional follow-ups or deliberate scope boundaries, not

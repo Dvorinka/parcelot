@@ -32,9 +32,11 @@ not reintroduce old identifiers in new code or docs.
   `lockfile-regen` engine (`POST /projects/:id/updates/security-fix`).
 - `cmd/parcelot-agent-worker` - isolated remediation agents (`parcelot.agent.v1`,
   `command`/`claude-code`/`codex` adapters, propose-first).
-- `cmd/parcelot-mcp` - stdio MCP server: 54 tools (47 read-only + 7 opt-in write
-  behind `PARCELOT_MCP_ENABLE_WRITE=true`). See
-  [docs/integrations/mcp.md](docs/integrations/mcp.md).
+- `cmd/parcelot-mcp` + `POST /api/v1/mcp` - MCP server over stdio and
+  streamable HTTP: 27 task-shaped tools (20 read-only + 7 opt-in write,
+  preview-first with `confirm=true`) and 54 callable legacy aliases for one
+  release. See [docs/mcp.md](docs/mcp.md), [docs/cli.md](docs/cli.md) and the
+  generated [docs/api-coverage.md](docs/api-coverage.md).
 
 Workers authenticate with per-pool scoped tokens, hold no PostgreSQL
 credentials, and pull leases/materialization/credentials over HTTPS.

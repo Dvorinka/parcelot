@@ -126,7 +126,7 @@ export function SettingsPage() {
 		!isAdmin && ADMIN_ONLY_TABS.includes(requestedTab) ? "tokens" : requestedTab;
 
 	const [name, setName] = useState("parcelot-cli");
-	const [tokenScopes, setTokenScopes] = useState<string[]>(["read", "write"]);
+	const [tokenScopes, setTokenScopes] = useState<string[]>(["read"]);
 	const [tokenDays, setTokenDays] = useState("30");
 	const [mcpWriteEnabled, setMcpWriteEnabled] = useState(false);
 	const [created, setCreated] = useState("");
@@ -364,7 +364,7 @@ export function SettingsPage() {
 				parcelot: {
 					command: "parcelot-mcp",
 					env: {
-						PARCELOT_API_URL: origin,
+						PARCELOT_SERVER: origin,
 						PARCELOT_API_TOKEN: created || "<your-parcelot-api-token>",
 						PARCELOT_MCP_ENABLE_WRITE: mcpWriteEnabled ? "true" : "false",
 					},
@@ -1141,11 +1141,15 @@ export function SettingsPage() {
 							<Card title="Official MCP Server (Parcelot MCP server)" sub="Stdio tool integration">
 								<div className="pad stack-sm">
 									<p className="note">
-										Exposes <strong>37 read-only tools</strong> by default. Opt-in write automation
-										adds <code>parcelot_queue_agent_task</code> and{" "}
-										<code>parcelot_cancel_agent_task</code> (39 tools total, compatibility tool
-										names) when combined with an <code>agent:write</code> token; human approvals
-										remain exclusive to the interactive web UI.
+										Exposes <strong>20 task-shaped read-only tools</strong> by default and 27 with
+										opt-in write actions enabled. All 54 legacy tool names remain callable as
+										aliases for one release. Writes preview first and require{" "}
+										<code>confirm=true</code>; human approvals remain exclusive to the interactive
+										web UI. Use the{" "}
+										<ButtonLink to="/connect" size="sm">
+											Connect page
+										</ButtonLink>{" "}
+										for configs.
 									</p>
 									<label className="inline-flex items-center gap-2 text-[13px]">
 										<input
@@ -1153,7 +1157,7 @@ export function SettingsPage() {
 											checked={mcpWriteEnabled}
 											onChange={(e) => setMcpWriteEnabled(e.target.checked)}
 										/>
-										<span>Enable opt-in agent write tools (39 tools)</span>
+										<span>Enable opt-in agent write tools (27 tools)</span>
 									</label>
 									<div className="flex items-center justify-between gap-2">
 										<span className="text-[12.5px] font-medium">MCP client JSON snippet</span>

@@ -201,7 +201,7 @@ func artifactMetadata(object map[string]any) (map[string]any, error) {
 	}, nil
 }
 
-func tools() []toolDefinition {
+func legacyTools() []toolDefinition {
 	return []toolDefinition{
 		{
 			name: "parcelot_overview", title: "Parcelot overview",
@@ -856,8 +856,8 @@ func inputSchema(arguments []argumentSpec) map[string]any {
 	return out
 }
 
-func toolListForMode(enableWrite bool) []map[string]any {
-	definitions := tools()
+func legacyToolListForMode(enableWrite bool) []map[string]any {
+	definitions := legacyTools()
 	out := make([]map[string]any, 0, len(definitions))
 	for _, definition := range definitions {
 		if definition.write && !enableWrite {
@@ -877,10 +877,33 @@ func toolListForMode(enableWrite bool) []map[string]any {
 	return out
 }
 
-func callToolForMode(ctx context.Context, client *Client, name string, arguments map[string]any, enableWrite bool) (map[string]any, string, error) {
-	for _, definition := range tools() {
+func callToolForMode(ctx context.Context, client Backend, name string, arguments map[string]any, enableWrite bool) (map[string]any, string, error) {
+	for _, definition := range legacyTools() {
 		if definition.name != name || (definition.write && !enableWrite) {
 			continue
+		}
+		confirm := false
+		if raw, ok := arguments["confirm"]; ok {
+			value, isBool := raw.(bool)
+			if !isBool {
+				return nil, "", fmt.Errorf("argument \"confirm\" must be a boolean")
+			}
+			confirm = value
+			copied := make(map[string]any, len(arguments))
+			for k, v := range arguments {
+				if k != "confirm" && k != "continuation" {
+					copied[k] = v
+				}
+			}
+			arguments = copied
+		} else if _, ok := arguments["continuation"]; ok {
+			copied := make(map[string]any, len(arguments))
+			for k, v := range arguments {
+				if k != "continuation" {
+					copied[k] = v
+				}
+			}
+			arguments = copied
 		}
 		validated, err := validateArguments(definition, arguments)
 		if err != nil {
@@ -889,10 +912,21 @@ func callToolForMode(ctx context.Context, client *Client, name string, arguments
 		var object map[string]any
 		if definition.write {
 			path, body := definition.postBody(validated)
-			object, err = client.post(ctx, path, body)
+			if !confirm {
+				preview := map[string]any{
+					"requires_confirmation": true,
+					"dry_run":               true,
+					"method":                "POST",
+					"path":                  path,
+					"body":                  body,
+					"confirm_instruction":   "Review the preview, then call the same tool with confirm=true to apply.",
+				}
+				return preview, "Preview only; this write action was not sent. Re-run with confirm=true after reviewing.", nil
+			}
+			object, err = client.Post(ctx, path, body)
 		} else {
 			path, query := definition.endpoint(validated)
-			object, err = client.get(ctx, path, query)
+			object, err = client.Get(ctx, path, query)
 		}
 		if err != nil {
 			return nil, "", err

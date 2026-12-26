@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/dvorinka/parcelot/internal/agentsurface"
 )
 
 func serveInput(t *testing.T, server *Server, input string) []map[string]any {
@@ -78,8 +80,9 @@ func TestProtocolErrorsAndLifecycle(t *testing.T) {
 	}{
 		{"parse error", `{not json}` + "\n", parseError},
 		{"request before initialize", `{"jsonrpc":"2.0","id":2,"method":"tools/list"}` + "\n", invalidRequest},
-		{"unknown method", initializeFrame(1, protocolVersion) + initializedFrame() + `{"jsonrpc":"2.0","id":3,"method":"resources/list"}` + "\n", methodNotFound},
+		{"unknown method", initializeFrame(1, protocolVersion) + initializedFrame() + `{"jsonrpc":"2.0","id":3,"method":"unknown/method"}` + "\n", methodNotFound},
 		{"unknown tool", initializeFrame(1, protocolVersion) + initializedFrame() + `{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"parcelot_write_everything","arguments":{}}}` + "\n", invalidParams},
+		{"legacy write alias disabled", initializeFrame(1, protocolVersion) + initializedFrame() + `{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"parcelot_queue_agent_task","arguments":{"project_id":"550e8400-e29b-41d4-a716-446655440000","title":"Test","objective":"disabled alias"}}}` + "\n", invalidParams},
 		{"operation before initialized", initializeFrame(1, protocolVersion) + `{"jsonrpc":"2.0","id":5,"method":"tools/list"}` + "\n", invalidRequest},
 	}
 	for _, tc := range tests {
@@ -133,8 +136,8 @@ func TestToolsListSchemas(t *testing.T) {
 	if !ok {
 		t.Fatalf("tools/list result malformed: %#v", result)
 	}
-	if len(list) != 47 {
-		t.Fatalf("read-only tool count = %d, want 47", len(list))
+	if len(list) != 20 {
+		t.Fatalf("read-only tool count = %d, want 20", len(list))
 	}
 	seen := map[string]map[string]any{}
 	for _, item := range list {
@@ -149,70 +152,75 @@ func TestToolsListSchemas(t *testing.T) {
 		if annotations["readOnlyHint"] != true || annotations["destructiveHint"] != false {
 			t.Fatalf("%s annotations do not prove read-only behavior: %#v", name, annotations)
 		}
-	}
-	for _, name := range []string{
-		"parcelot_overview", "parcelot_get_autonomy_status", "parcelot_list_projects", "parcelot_get_project_inventory", "parcelot_list_jobs", "parcelot_get_job",
-		"parcelot_list_scan_requests", "parcelot_get_scan_request", "parcelot_list_scan_findings", "parcelot_list_scan_packages",
-		"parcelot_list_project_findings", "parcelot_get_scan_diff", "parcelot_list_scan_artifacts",
-		"parcelot_list_intelligence_sources", "parcelot_list_intelligence_items", "parcelot_list_intelligence_matches", "parcelot_list_finding_assessments",
-		"parcelot_list_sboms", "parcelot_get_portfolio_report", "parcelot_get_project_report",
-		"parcelot_list_project_workspaces", "parcelot_list_portfolio_campaigns",
-		"parcelot_list_update_requests", "parcelot_get_update_schedule", "parcelot_list_credential_grants", "parcelot_get_dependency_graph",
-		"parcelot_list_remediation_plans", "parcelot_get_remediation_plan", "parcelot_get_severity_policy",
-		"parcelot_list_risk_acceptances", "parcelot_get_risk_acceptance",
-		"parcelot_list_org_members", "parcelot_list_teams", "parcelot_get_team",
-		"parcelot_get_observability_status", "parcelot_get_fleet_status",
-		"parcelot_list_agent_workers", "parcelot_list_agent_tasks", "parcelot_get_agent_task",
-		"parcelot_get_github_app_status", "parcelot_list_connections", "parcelot_list_webhook_deliveries",
-		"parcelot_list_portfolio_findings", "parcelot_list_portfolio_advisories", "parcelot_list_automation_items", "parcelot_list_audit_events",
-	} {
-		if seen[name] == nil {
-			t.Fatalf("required tool %s missing", name)
+		required, _ := schema["required"].([]any)
+		if len(required) != 1 || required[0] != "action" {
+			t.Fatalf("%s required arguments must be only action: %#v", name, schema["required"])
+		}
+		properties := schema["properties"].(map[string]any)
+		actionSchema, ok := properties["action"].(map[string]any)
+		if !ok || actionSchema["type"] != "string" {
+			t.Fatalf("%s action schema missing: %#v", name, properties["action"])
+		}
+		if enum, ok := actionSchema["enum"].([]any); !ok || len(enum) < 1 {
+			t.Fatalf("%s action enum missing: %#v", name, actionSchema)
+		}
+		if examples, ok := schema["examples"].([]any); !ok || len(examples) < 1 {
+			t.Fatalf("%s input schema examples missing: %#v", name, schema)
 		}
 	}
-	inventory := seen["parcelot_get_project_inventory"]
-	schema := inventory["inputSchema"].(map[string]any)
-	required := schema["required"].([]any)
-	if len(required) != 1 || required[0] != "project_id" {
-		t.Fatalf("inventory required arguments incorrect: %#v", required)
+	for _, spec := range agentsurface.ToolSpecs {
+		if spec.Write {
+			continue
+		}
+		if seen[spec.Name] == nil {
+			t.Fatalf("required read tool %s missing", spec.Name)
+		}
 	}
-	properties := schema["properties"].(map[string]any)
-	limit := properties["limit"].(map[string]any)
-	offset := properties["offset"].(map[string]any)
-	if limit["maximum"] != float64(maxPageLimit) || offset["maximum"] != float64(maxPageOffset) {
-		t.Fatalf("pagination bounds missing: limit=%#v offset=%#v", limit, offset)
-	}
-
-	// Default server must block write tools even if invoked directly.
-	blockedCall := serveInput(t, testServer(), initializeFrame(1, protocolVersion)+initializedFrame()+`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"parcelot_queue_agent_task","arguments":{"project_id":"550e8400-e29b-41d4-a716-446655440000","title":"Test","objective":"Should be disabled without opt-in"}}}`+"\n")
-	if blockedCall[1]["error"] == nil {
-		t.Fatalf("expected disabled write tool call to return JSON-RPC error, got %#v", blockedCall[1])
+	if seen["parcelot_overview"] == nil {
+		t.Fatal("parcelot_overview missing")
 	}
 
-	// Opt-in write server exposes 51 tools with accurate annotations for write tools.
+	// Default server blocks write task tools and legacy write aliases.
+	blockedTask := serveInput(t, testServer(), initializeFrame(1, protocolVersion)+initializedFrame()+`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"parcelot_remediation_actions","arguments":{"action":"queue_agent_task","id":"550e8400-e29b-41d4-a716-446655440000","title":"Test","objective":"Should be disabled without opt-in"}}}`+"\n")
+	if blockedTask[1]["error"] == nil {
+		t.Fatalf("expected disabled write task tool call to return JSON-RPC error, got %#v", blockedTask[1])
+	}
+	blockedAlias := serveInput(t, testServer(), initializeFrame(1, protocolVersion)+initializedFrame()+`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"parcelot_queue_agent_task","arguments":{"project_id":"550e8400-e29b-41d4-a716-446655440000","title":"Test","objective":"Should be disabled without opt-in"}}}`+"\n")
+	if blockedAlias[1]["error"] == nil {
+		t.Fatalf("expected disabled legacy write tool call to return JSON-RPC error, got %#v", blockedAlias[1])
+	}
+
+	// Opt-in write server exposes 27 tools with accurate annotations.
 	writeSrv := NewServerWithOptions(NewClient("http://127.0.0.1:9", "test-secret"), ServerOptions{EnableWrite: true})
 	writeResponses := serveInput(t, writeSrv, input)
 	writeList := writeResponses[1]["result"].(map[string]any)["tools"].([]any)
-	if len(writeList) != 54 {
-		t.Fatalf("write-enabled tool count = %d, want 54", len(writeList))
+	if len(writeList) != 27 {
+		t.Fatalf("write-enabled tool count = %d, want 27", len(writeList))
 	}
 	foundWrite := map[string]bool{}
 	for _, item := range writeList {
 		tool := item.(map[string]any)
 		name := tool["name"].(string)
 		ann := tool["annotations"].(map[string]any)
-		if name == "parcelot_queue_agent_task" || name == "parcelot_cancel_agent_task" ||
-			name == "parcelot_reconcile_github_app" || name == "parcelot_sync_connection" ||
-			name == "parcelot_quick_scan_project" || name == "parcelot_open_security_pr" || name == "parcelot_open_security_issue" {
-			foundWrite[name] = true
-			if ann["readOnlyHint"] != false {
-				t.Fatalf("%s readOnlyHint = %v, want false", name, ann["readOnlyHint"])
+		for _, spec := range agentsurface.ToolSpecs {
+			if spec.Name == name && spec.Write {
+				foundWrite[name] = true
+				if ann["readOnlyHint"] != false {
+					t.Fatalf("%s readOnlyHint = %v, want false", name, ann["readOnlyHint"])
+				}
+				if ann["destructiveHint"] != true {
+					t.Fatalf("%s destructiveHint = %v, want true", name, ann["destructiveHint"])
+				}
 			}
 		}
 	}
-	if !foundWrite["parcelot_queue_agent_task"] || !foundWrite["parcelot_cancel_agent_task"] ||
-		!foundWrite["parcelot_reconcile_github_app"] || !foundWrite["parcelot_sync_connection"] ||
-		!foundWrite["parcelot_quick_scan_project"] || !foundWrite["parcelot_open_security_pr"] || !foundWrite["parcelot_open_security_issue"] {
-		t.Fatalf("missing opt-in write tools: %#v", foundWrite)
+	for _, spec := range agentsurface.ToolSpecs {
+		if spec.Write && !foundWrite[spec.Name] {
+			t.Fatalf("missing opt-in write tool %s", spec.Name)
+		}
+	}
+	// Legacy aliases are callable but never listed.
+	if writeList[0].(map[string]any)["name"] == "parcelot_get_scan_request" {
+		t.Fatal("legacy alias leaked into tools/list")
 	}
 }

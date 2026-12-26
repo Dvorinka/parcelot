@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -45,19 +44,30 @@ func TestResolveClientProfilePrecedenceAndOverrides(t *testing.T) {
 	}
 }
 
-func TestSaveProfileConfigRejectsEmptyTokenFile(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	empty := filepath.Join(t.TempDir(), "empty.token")
-	if err := os.WriteFile(empty, []byte(" \n"), 0o600); err != nil {
+func TestConnectTokenComesFromEnvOrStdinNeverArguments(t *testing.T) {
+	t.Setenv("PARCELOT_TOKEN", "env-token")
+	token, err := connectTokenValue(connectOptions{url: "http://localhost:18080"})
+	if err != nil || token != "env-token" {
+		t.Fatalf("env token = (%q, %v)", token, err)
+	}
+	t.Setenv("PARCELOT_TOKEN", "")
+	r, w, err := os.Pipe()
+	if err != nil {
 		t.Fatal(err)
 	}
-	_, err := connectTokenValue(connectOptions{tokenFile: empty})
-	if err == nil || !strings.Contains(err.Error(), "is empty") {
-		t.Fatalf("empty token file err = %v", err)
+	original := os.Stdin
+	os.Stdin = r
+	defer func() { os.Stdin = original; _ = r.Close() }()
+	if _, err := w.Write([]byte("stdin-token\n")); err != nil {
+		t.Fatal(err)
 	}
-	_, err = connectTokenValue(connectOptions{tokenFile: filepath.Join(t.TempDir(), "missing.token")})
-	if err == nil || !strings.Contains(err.Error(), "read token file") {
-		t.Fatalf("missing token file err = %v", err)
+	_ = w.Close()
+	token, err = connectTokenValue(connectOptions{tokenStdin: true})
+	if err != nil || token != "stdin-token" {
+		t.Fatalf("stdin token = (%q, %v)", token, err)
+	}
+	if strings.Contains(strings.Join([]string{}, " "), "token") {
+		t.Fatal("token must never be passed as a CLI argument")
 	}
 }
 

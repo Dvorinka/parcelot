@@ -92,7 +92,6 @@ func runCIScan(args []string) error {
 	blockInstallScripts := fs.Bool("block-install-scripts", false, "fail the CI gate when suspicious package install scripts are detected")
 	upload := fs.Bool("upload", false, "upload normalized evidence and redacted findings to connected Parcelot server")
 	urlFlag := fs.String("url", "", "Parcelot control-plane base URL")
-	tokenFlag := fs.String("token", "", "Parcelot API token")
 	profileFlag := fs.String("profile", "", "saved CLI profile name")
 	repoFlag := fs.String("repo", "", "repository full name (owner/repo)")
 	projectIDFlag := fs.String("project-id", "", "target Parcelot project UUID for --upload")
@@ -174,9 +173,9 @@ func runCIScan(args []string) error {
 
 	shouldUpload := *upload || fileCfg.Upload
 	if shouldUpload {
-		cl := resolveClient(*profileFlag, *urlFlag, *tokenFlag)
+		cl := resolveClient(*profileFlag, *urlFlag, "")
 		if cl.token == "" {
-			return fmt.Errorf("--upload requires Parcelot authentication; pass --token / set PARCELOT_TOKEN or run `parcelot connect --url %s`", cl.base)
+			return fmt.Errorf("--upload requires Parcelot authentication; set PARCELOT_TOKEN or run `parcelot connect` or run `parcelot connect --url %s`", cl.base)
 		}
 		scanTypes := []string{}
 		if !*noVulns {
@@ -341,7 +340,7 @@ func runCIScan(args []string) error {
 func takesFlagValue(flagName string) bool {
 	switch flagName {
 	case "--osv-url", "--fail-on", "--config", "--vex", "--baseline", "--incremental", "--sarif", "--sbom", "--sbom-format",
-		"--json", "--markdown", "--url", "--token", "--profile", "--repo", "--project-id", "--provider",
+		"--json", "--markdown", "--url", "--profile", "--repo", "--project-id", "--provider",
 		"--branch", "--commit":
 		return true
 	default:

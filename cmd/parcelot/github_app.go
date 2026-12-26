@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/dvorinka/parcelot/internal/agentsurface"
 )
 
 var (
@@ -96,6 +98,9 @@ func runGitHubApp(args []string) error {
 		githubAppUsage()
 		return nil
 	default:
+		if _, ok := agentsurface.LookupCLI("github-app", sub); ok {
+			return runCatalogCommand("github-app", args)
+		}
 		githubAppUsage()
 		return fmt.Errorf("unknown github-app subcommand %q", sub)
 	}
