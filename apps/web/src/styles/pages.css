@@ -716,12 +716,16 @@ button.pn-row:hover,
 .pn-axis {
 	display: grid;
 	grid-template-columns: 82px minmax(560px, 1fr);
-	align-items: center;
+	align-items: start;
 	gap: 10px;
 	margin-top: 6px;
 }
+.pn-lane > b {
+	padding-top: 9px;
+}
 .pn-axis {
 	display: flex;
+	align-items: center;
 	justify-content: space-between;
 	padding-left: 92px;
 	padding-right: 20px;
@@ -730,9 +734,15 @@ button.pn-row:hover,
 	margin: 0;
 	min-width: 648px;
 }
-.pn-lane > div {
+.pn-lane-track {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-height: 36px;
+}
+.pn-lane-row {
 	position: relative;
-	height: 46px;
+	height: 36px;
 	background: var(--bg);
 	border-radius: 2px;
 }
@@ -742,8 +752,8 @@ button.pn-row:hover,
 	background: var(--sev-high);
 	color: var(--on-high);
 	border-radius: 2px;
-	padding: 0 9px;
-	font-size: 13.5px;
+	padding: 0 8px;
+	font-size: 12.5px;
 	font-weight: 600;
 	overflow: hidden;
 	white-space: nowrap;

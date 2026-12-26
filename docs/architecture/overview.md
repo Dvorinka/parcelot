@@ -1,6 +1,6 @@
 # Parcelot architecture overview
 
-Status: build `2.0.1`, schema `0001`..`0063`.
+Status: build `2.0.1`, schema `0001`..`0064`.
 Parcelot is a modular monolith control plane with isolated execution at every
 untrusted boundary - no premature microservices, no scanner/updater/agent
 code inside `parcelot-api`.
@@ -15,7 +15,7 @@ code inside `parcelot-api`.
 | `parcelot-sandbox` (`cmd/parcelot-sandbox`) | Isolation supervisor for the `bubblewrap` backend | Runs scanner processes under seccomp/cgroups. |
 | `parcelot-update-worker` (`cmd/parcelot-update-worker`) | Renovate `parcelot.update.v1` plan/apply (ADR 0002) | MIT worker code; `AllowApply=false` default; brokered PR credentials post-approval only. |
 | `parcelot-agent-worker` (`cmd/parcelot-agent-worker`) | Isolated remediation agents (`parcelot.agent.v1`) | Propose-first, zero credentials in propose phase. |
-| `parcelot-mcp` (`cmd/parcelot-mcp`) | Stdio MCP server (54 tools) | Authenticated HTTP client only; never touches PostgreSQL or artifact bytes. |
+| `parcelot-mcp` (`cmd/parcelot-mcp`) + `POST /api/v1/mcp` | MCP server over stdio and streamable HTTP (27 task-shaped tools + 54 legacy aliases) | Authenticated HTTP client only; never touches PostgreSQL or artifact bytes; approvals excluded. |
 
 PostgreSQL 16 is the system of record and the job queue
 (`FOR UPDATE SKIP LOCKED` + `LISTEN`/`NOTIFY` wakeup, lease fencing,
@@ -50,7 +50,8 @@ HA scheduler leadership via `control_plane_leases`).
   server-persisted Board plans (`0062`), confidential-disclosure fix
   PRs/issues, CODEOWNERS ownership (`0057`), and Compose/Kubernetes
   deployment linking (`0058`) plus live cluster workload digest sync and
-  runtime KEV correlation (`0063`);
+  runtime KEV correlation (`0063`), with namespace-scoped workload identity
+  (`0064`);
 - remediation: OpenVEX assessments, remediation plans + verification scans,
   bulk risk acceptances (dual-control), agent tasks;
 - notifications, SIEM audit streaming (`0051`), reports (incl. compliance

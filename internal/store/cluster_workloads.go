@@ -175,7 +175,7 @@ func (s *Store) SyncClusterWorkloads(ctx context.Context, orgID uuid.UUID, clust
 			INSERT INTO cluster_workloads (org_id, cluster, namespace, workload, kind, image_reference,
 				repository, tag, digest, environment, node, source, observed_at)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
-			ON CONFLICT (org_id, cluster, workload, kind, image_reference) DO UPDATE SET
+			ON CONFLICT (org_id, cluster, namespace, workload, kind, image_reference) DO UPDATE SET
 				namespace=EXCLUDED.namespace,
 				repository=EXCLUDED.repository,
 				tag=EXCLUDED.tag,

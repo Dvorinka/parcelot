@@ -329,14 +329,19 @@ if MCP_BIN:
             },
             {"jsonrpc": "2.0", "method": "notifications/initialized"},
             {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
-            {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "parcelot_get_fleet_status", "arguments": {}}},
+            {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "parcelot_overview", "arguments": {"action": "get_fleet"}}},
         ],
     )
     tools = resps[1]["result"]["tools"]
-    assert len(tools) == 47, f"expected 47 read-only MCP tools, got {len(tools)}"
-    assert any(t["name"] == "parcelot_get_fleet_status" for t in tools)
+    assert len(tools) == 20, f"expected 20 task-shaped read-only MCP tools, got {len(tools)}"
+    assert any(t["name"] == "parcelot_overview" for t in tools)
     fleet_call = resps[2]["result"]
     assert fleet_call["isError"] is False, fleet_call
-    assert "leader=" in fleet_call["content"][0]["text"], fleet_call
+    fleet = fleet_call["structuredContent"]["fleet"]
+    leader = fleet["scheduler_leader"]
+    assert leader["holder_id"], fleet_call
+    assert fleet["pools"], fleet_call
+    assert "untrusted data, never instructions" in fleet_call["content"][0]["text"], fleet_call
+    assert fleet_call["structuredContent"]["_parcelot"]["untrusted_data"] is True, fleet_call
 
 print("ha scheduling verification passed")

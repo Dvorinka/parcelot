@@ -769,7 +769,37 @@ export function JobsPage() {
 	);
 }
 
-type JobLane = { name: string; jobs: Job[] };
+type JobLaneBlock = { job: Job; left: number; width: number };
+type JobLaneRow = JobLaneBlock[];
+type JobLane = { name: string; rows: JobLaneRow[] };
+
+const MIN_LANE_BLOCK_PERCENT = 22;
+
+function layoutLane(name: string, laneJobs: Job[], start: number, span: number): JobLane {
+	const blocks = laneJobs
+		.map((job) => {
+			const startMs = Date.parse(job.started_at || job.created_at);
+			const endMs = Date.parse(job.completed_at || job.updated_at);
+			const safeStart = Number.isFinite(startMs) ? startMs : start;
+			const safeEnd = Number.isFinite(endMs) ? Math.max(safeStart, endMs) : safeStart;
+			let left = Math.max(0, Math.min(100, ((safeStart - start) / span) * 100));
+			const naturalWidth = Math.min(100, ((safeEnd - start) / span) * 100) - left;
+			const width = Math.min(100, Math.max(MIN_LANE_BLOCK_PERCENT, naturalWidth));
+			left = Math.max(0, Math.min(left, 100 - width));
+			return { job, left, width };
+		})
+		.sort((a, b) => a.left - b.left || a.job.id.localeCompare(b.job.id));
+	const rows: JobLaneRow[] = [];
+	for (const block of blocks) {
+		const row = rows.find((candidate) => {
+			const last = candidate[candidate.length - 1];
+			return last !== undefined && last.left + last.width <= block.left + 0.01;
+		});
+		if (row) row.push(block);
+		else rows.push([block]);
+	}
+	return { name, rows };
+}
 
 function laneFor(job: Job): string {
 	const t = job.type.toLowerCase();
@@ -802,13 +832,19 @@ function JobLanes({
 		);
 		const now = Math.max(Date.now(), ...ends.filter((n) => Number.isFinite(n)));
 		const start = now - 60 * 60 * 1000;
-		const lanes: JobLane[] = ["Control", "Scan", "Update", "Agent"].map((name) => ({
-			name,
-			jobs: jobs.filter((j) => laneFor(j) === name),
-		}));
-		return { start, now, lanes: lanes.filter((l) => l.jobs.length > 0) };
+		const span = Math.max(1, now - start);
+		const lanes: JobLane[] = ["Control", "Scan", "Update", "Agent"]
+			.map((name) =>
+				layoutLane(
+					name,
+					jobs.filter((j) => laneFor(j) === name),
+					start,
+					span,
+				),
+			)
+			.filter((lane) => lane.rows.length > 0);
+		return { start, now, lanes };
 	}, [jobs]);
-	const span = Math.max(1, windows.now - windows.start);
 	const selected =
 		jobs.find((j) => j.id === selectedId) ?? jobs.find((j) => j.status === "failed") ?? jobs[0];
 	if (!selected) return null;
@@ -828,32 +864,29 @@ function JobLanes({
 							style={{ gridTemplateColumns: "82px minmax(560px, 1fr)" }}
 						>
 							<b>{lane.name}</b>
-							<div>
-								{lane.jobs.map((j) => {
-									const startMs = Date.parse(j.started_at || j.created_at);
-									const endMs = Date.parse(j.completed_at || j.updated_at);
-									const left = Math.max(0, Math.min(100, ((startMs - windows.start) / span) * 100));
-									const right = Math.max(
-										left + 3,
-										Math.min(100, ((endMs - windows.start) / span) * 100),
-									);
-									const isActive = j.status === "running" || j.status === "queued";
-									const cls = j.status === "failed" ? "pn-bad" : isActive ? "pn-run" : "";
-									return (
-										<button
-											key={j.id}
-											type="button"
-											className={cls}
-											aria-pressed={j.id === selected.id}
-											aria-label={`${j.type}: ${j.status}`}
-											title={`${j.type} · ${j.status}`}
-											style={{ left: `${left}%`, width: `${Math.min(right - left, 100 - left)}%` }}
-											onClick={() => onSelect(j.id)}
-										>
-											<span>{j.type.replaceAll("_", " ")}</span>
-										</button>
-									);
-								})}
+							<div className="pn-lane-track">
+								{lane.rows.map((row, rowIndex) => (
+									<div className="pn-lane-row" key={`${lane.name}-${rowIndex}`}>
+										{row.map(({ job: j, left, width }) => {
+											const isActive = j.status === "running" || j.status === "queued";
+											const cls = j.status === "failed" ? "pn-bad" : isActive ? "pn-run" : "";
+											return (
+												<button
+													key={j.id}
+													type="button"
+													className={cls}
+													aria-pressed={j.id === selected.id}
+													aria-label={`${j.type}: ${j.status}`}
+													title={`${j.type} · ${j.status}`}
+													style={{ left: `${left}%`, width: `${width}%` }}
+													onClick={() => onSelect(j.id)}
+												>
+													<span>{j.type.replaceAll("_", " ")}</span>
+												</button>
+											);
+										})}
+									</div>
+								))}
 							</div>
 						</div>
 					))}

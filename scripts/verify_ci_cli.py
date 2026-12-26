@@ -99,7 +99,7 @@ AMBIENT_CI_ENV = (
 )
 
 
-def run_cli(args, env=None, expected=(0,)):
+def run_cli(args, env=None, expected=(0,), input_text=None):
     # The fixture supplies its own repo, commit and branch flags. Ambient CI
     # metadata from the runner would override them (for example a pull_request
     # GITHUB_REF sets pr_number and makes the upload non-default-branch).
@@ -110,6 +110,7 @@ def run_cli(args, env=None, expected=(0,)):
         [CLI_BIN, *args],
         text=True,
         capture_output=True,
+        input=input_text,
         env=merged_env,
         timeout=30,
     )
@@ -412,13 +413,15 @@ call(
     expected=(400,),
 )
 
-# 6. Connected CLI `parcelot connect --token` + `whoami` + `projects` + `parcelot ci scan --upload`.
+# 6. Connected CLI: token via stdin (never an argument) -> whoami -> project list -> ci scan --upload.
 xdg_cfg = os.path.join(WORK_ROOT, "xdg")
 cli_env = {"XDG_CONFIG_HOME": xdg_cfg, "PARCELOT_PROFILE": "verify-ci"}
-run_cli(["connect", "--url", BASE, "--token", device_token, "--profile", "verify-ci"], env=cli_env, expected=(0,))
+run_cli(["connect", "--url", BASE, "--profile", "verify-ci"], env=cli_env, input_text=device_token + "\n", expected=(0,))
 whoami_out = run_cli(["whoami"], env=cli_env, expected=(0,))
 assert "admin@parcelot.local" in whoami_out.stdout
-run_cli(["projects"], env=cli_env, expected=(0,))
+run_cli(["project", "list", "--json"], env=cli_env, expected=(0,))
+run_cli(["doctor", "--json"], env=cli_env, expected=(0,))
+run_cli(["completion", "bash"], env=cli_env, expected=(0,))
 
 slug = f"dvorinka/ci-verify-{uuid.uuid4().hex[:6]}"
 sha40 = "a" * 40

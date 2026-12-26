@@ -116,6 +116,12 @@ const NAV_ROUTES: { to: string; label: string; group: string; detail: string }[]
 		detail: "GitHub Apps, webhooks & CI/CD CLI Quick-Connect",
 	},
 	{
+		to: "/connect",
+		label: "Connect agents & CLI",
+		group: "Navigate",
+		detail: "Create scoped tokens, copy MCP client configs, and view last agent connection",
+	},
+	{
 		to: "/cli-auth",
 		label: "Authorize CLI Device",
 		group: "Navigate",

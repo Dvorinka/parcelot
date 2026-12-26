@@ -653,7 +653,7 @@ func TestSBOMCatalogPortfolioAndProjectReportTools(t *testing.T) {
 
 		srv := NewServerWithOptions(NewClient(server.URL, "agent-tok"), ServerOptions{EnableWrite: true})
 		input := initializeFrame(1, protocolVersion) + initializedFrame() +
-			`{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"parcelot_queue_agent_task","arguments":{"project_id":"` + testUUID + `","title":"Upgrade lodash","objective":"Upgrade lodash in package.json cleanly","provider":"command","target_paths":"package.json, package-lock.json"}}}` + "\n"
+			`{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"parcelot_queue_agent_task","arguments":{"confirm":true,"project_id":"` + testUUID + `","title":"Upgrade lodash","objective":"Upgrade lodash in package.json cleanly","provider":"command","target_paths":"package.json, package-lock.json"}}}` + "\n"
 		res := toolResult(t, serveInput(t, srv, input))
 		if res["isError"] != false || method != http.MethodPost || path != "/api/v1/projects/"+testUUID+"/agent-tasks" {
 			t.Fatalf("queue write tool failed: method=%s path=%s res=%#v", method, path, res)
@@ -663,7 +663,7 @@ func TestSBOMCatalogPortfolioAndProjectReportTools(t *testing.T) {
 		}
 
 		inputCancel := initializeFrame(1, protocolVersion) + initializedFrame() +
-			`{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"parcelot_cancel_agent_task","arguments":{"agent_task_id":"` + testUUID + `","reason":"abort"}}}` + "\n"
+			`{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"parcelot_cancel_agent_task","arguments":{"confirm":true,"agent_task_id":"` + testUUID + `","reason":"abort"}}}` + "\n"
 		resCancel := toolResult(t, serveInput(t, srv, inputCancel))
 		if resCancel["isError"] != false || path != "/api/v1/agent-tasks/"+testUUID+"/cancel" {
 			t.Fatalf("cancel write tool failed: path=%s res=%#v", path, resCancel)
@@ -717,7 +717,7 @@ func TestSBOMCatalogPortfolioAndProjectReportTools(t *testing.T) {
 
 		srv := NewServerWithOptions(NewClient(writeSrv.URL, "app-tok"), ServerOptions{EnableWrite: true})
 		recFrame := initializeFrame(1, protocolVersion) + initializedFrame() +
-			`{"jsonrpc":"2.0","id":21,"method":"tools/call","params":{"name":"parcelot_reconcile_github_app","arguments":{"app_id":"` + testUUID + `"}}}` + "\n"
+			`{"jsonrpc":"2.0","id":21,"method":"tools/call","params":{"name":"parcelot_reconcile_github_app","arguments":{"confirm":true,"app_id":"` + testUUID + `"}}}` + "\n"
 		resRec := toolResult(t, serveInput(t, srv, recFrame))
 		if resRec["isError"] != false || methodSeen != http.MethodPost || pathSeen != "/api/v1/github-app/reconcile" || !strings.Contains(bodySeen, `"sync":true`) {
 			t.Fatalf("parcelot_reconcile_github_app failed: method=%s path=%s body=%s res=%#v", methodSeen, pathSeen, bodySeen, resRec)
@@ -727,7 +727,7 @@ func TestSBOMCatalogPortfolioAndProjectReportTools(t *testing.T) {
 		}
 
 		syncFrame := initializeFrame(1, protocolVersion) + initializedFrame() +
-			`{"jsonrpc":"2.0","id":22,"method":"tools/call","params":{"name":"parcelot_sync_connection","arguments":{"connection_id":"` + testUUID + `"}}}` + "\n"
+			`{"jsonrpc":"2.0","id":22,"method":"tools/call","params":{"name":"parcelot_sync_connection","arguments":{"confirm":true,"connection_id":"` + testUUID + `"}}}` + "\n"
 		resSync := toolResult(t, serveInput(t, srv, syncFrame))
 		if resSync["isError"] != false || methodSeen != http.MethodPost || pathSeen != "/api/v1/connections/"+testUUID+"/sync" {
 			t.Fatalf("parcelot_sync_connection failed: method=%s path=%s res=%#v", methodSeen, pathSeen, resSync)
@@ -769,31 +769,31 @@ func TestSBOMCatalogPortfolioAndProjectReportTools(t *testing.T) {
 		srv := NewServerWithOptions(NewClient(writeSrv.URL, "auto-tok"), ServerOptions{EnableWrite: true})
 
 		qFrame := initializeFrame(1, protocolVersion) + initializedFrame() +
-			`{"jsonrpc":"2.0","id":31,"method":"tools/call","params":{"name":"parcelot_quick_scan_project","arguments":{"project_id":"` + testUUID + `"}}}` + "\n"
+			`{"jsonrpc":"2.0","id":31,"method":"tools/call","params":{"name":"parcelot_quick_scan_project","arguments":{"confirm":true,"project_id":"` + testUUID + `"}}}` + "\n"
 		if r := toolResult(t, serveInput(t, srv, qFrame)); r["isError"] != false || pathSeen != "/api/v1/projects/"+testUUID+"/scans/quick" {
 			t.Fatalf("parcelot_quick_scan_project failed: path=%s res=%#v", pathSeen, r)
 		}
 
 		prFrame := initializeFrame(1, protocolVersion) + initializedFrame() +
-			`{"jsonrpc":"2.0","id":32,"method":"tools/call","params":{"name":"parcelot_open_security_pr","arguments":{"project_id":"` + testUUID + `","package_name":"lodash","source_path":"package.json","ecosystem":"npm"}}}` + "\n"
+			`{"jsonrpc":"2.0","id":32,"method":"tools/call","params":{"name":"parcelot_open_security_pr","arguments":{"confirm":true,"project_id":"` + testUUID + `","package_name":"lodash","source_path":"package.json","ecosystem":"npm"}}}` + "\n"
 		if r := toolResult(t, serveInput(t, srv, prFrame)); r["isError"] != false || pathSeen != "/api/v1/projects/"+testUUID+"/automation/open-pr" || !strings.Contains(bodySeen, `"lodash"`) {
 			t.Fatalf("parcelot_open_security_pr failed: path=%s body=%s res=%#v", pathSeen, bodySeen, r)
 		}
 
 		groupFrame := initializeFrame(1, protocolVersion) + initializedFrame() +
-			`{"jsonrpc":"2.0","id":34,"method":"tools/call","params":{"name":"parcelot_open_security_pr","arguments":{"project_id":"` + testUUID + `","group_ecosystem":"npm"}}}` + "\n"
+			`{"jsonrpc":"2.0","id":34,"method":"tools/call","params":{"name":"parcelot_open_security_pr","arguments":{"confirm":true,"project_id":"` + testUUID + `","group_ecosystem":"npm"}}}` + "\n"
 		if r := toolResult(t, serveInput(t, srv, groupFrame)); r["isError"] != false || pathSeen != "/api/v1/projects/"+testUUID+"/automation/open-pr" || !strings.Contains(bodySeen, `"group_ecosystem":"npm"`) {
 			t.Fatalf("parcelot_open_security_pr group_ecosystem failed: path=%s body=%s res=%#v", pathSeen, bodySeen, r)
 		}
 
 		badPRFrame := initializeFrame(1, protocolVersion) + initializedFrame() +
-			`{"jsonrpc":"2.0","id":35,"method":"tools/call","params":{"name":"parcelot_open_security_pr","arguments":{"project_id":"` + testUUID + `"}}}` + "\n"
+			`{"jsonrpc":"2.0","id":35,"method":"tools/call","params":{"name":"parcelot_open_security_pr","arguments":{"confirm":true,"project_id":"` + testUUID + `"}}}` + "\n"
 		if r := toolResult(t, serveInput(t, srv, badPRFrame)); r["isError"] != true {
 			t.Fatalf("parcelot_open_security_pr expected validation error without group_ecosystem or package_name/source_path: %#v", r)
 		}
 
 		issFrame := initializeFrame(1, protocolVersion) + initializedFrame() +
-			`{"jsonrpc":"2.0","id":33,"method":"tools/call","params":{"name":"parcelot_open_security_issue","arguments":{"project_id":"` + testUUID + `","mode":"digest","min_severity":"high"}}}` + "\n"
+			`{"jsonrpc":"2.0","id":33,"method":"tools/call","params":{"name":"parcelot_open_security_issue","arguments":{"confirm":true,"project_id":"` + testUUID + `","mode":"digest","min_severity":"high"}}}` + "\n"
 		if r := toolResult(t, serveInput(t, srv, issFrame)); r["isError"] != false || pathSeen != "/api/v1/projects/"+testUUID+"/automation/open-issue" || !strings.Contains(bodySeen, `"digest"`) {
 			t.Fatalf("parcelot_open_security_issue failed: path=%s body=%s res=%#v", pathSeen, bodySeen, r)
 		}

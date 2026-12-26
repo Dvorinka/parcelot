@@ -75,6 +75,10 @@ func (s *Server) requireAuth() gin.HandlerFunc {
 				s.authLookup(c, err, "API token is invalid or expired")
 				return
 			}
+			c.Request = c.Request.WithContext(store.WithAuditActor(c.Request.Context(), store.AuditActor{
+				TokenID: grant.ID.String(), TokenName: grant.Name, TokenPrefix: grant.Prefix,
+				Scopes: scopesFrom(grant.Scopes), AuthKind: authKindAPIToken,
+			}))
 			attachUser(c, user, authKindAPIToken, grant.Scopes)
 			if isReadMethod(c.Request.Method) && !hasTokenScope(c, "read") {
 				fail(c, http.StatusForbidden, "insufficient_scope", "API token requires the read scope")
@@ -543,5 +547,31 @@ func (s *Server) gzipMiddleware() gin.HandlerFunc {
 		}
 		_ = writer.Close()
 		c.Writer = writer.ResponseWriter
+	}
+}
+
+// auditTokenWrites records every successful write performed with an API token,
+// including requests whose handler did not emit its own audit event. The
+// token identity is attached by store.AuditWithMeta from the request context.
+func (s *Server) auditTokenWrites() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Next()
+		if s.Store == nil || c.GetString(ctxAuthKind) != authKindAPIToken || isReadMethod(c.Request.Method) || c.FullPath() == "/api/v1/mcp" {
+			return
+		}
+		status := c.Writer.Status()
+		if status < 200 || status >= 400 {
+			return
+		}
+		user, ok := currentUser(c)
+		if !ok {
+			return
+		}
+		meta := map[string]any{
+			"method": c.Request.Method,
+			"path":   c.FullPath(),
+			"status": status,
+		}
+		s.Store.AuditWithMeta(c.Request.Context(), user.OrgID, &user.ID, "api.write", c.Request.Method+" "+c.FullPath(), meta)
 	}
 }

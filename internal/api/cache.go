@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"go.uber.org/zap"
 )
 
 // appendVary adds cache-varying header tokens without duplicating existing
@@ -124,6 +125,9 @@ func writeJSONETag(c *gin.Context, payload any) {
 	}
 	c.Header("Content-Type", "application/json; charset=utf-8")
 	c.Status(http.StatusOK)
+	if c.Request.Method == http.MethodHead {
+		return
+	}
 	_, _ = c.Writer.Write(raw)
 }
 
@@ -132,35 +136,42 @@ type csvRowWriter interface {
 }
 
 // streamCSV writes a CSV export directly to the response, flushing in bounded
-// intervals so large exports never build a full in-memory copy.
+// intervals so large exports never build a full in-memory copy. A row callback
+// error still flushes buffered rows and is surfaced through Gin errors and logs
+// because the HTTP status may already be committed once streaming starts.
 func streamCSV(c *gin.Context, filename string, header []string, rows func(csvRowWriter) error) {
 	c.Header("Content-Type", "text/csv; charset=utf-8")
 	c.Header("Content-Disposition", "attachment; filename="+strconv.Quote(filename))
 	c.Header("Cache-Control", "private, no-store")
 	c.Status(http.StatusOK)
 	w := csv.NewWriter(c.Writer)
-	if err := w.Write(header); err != nil {
-		return
-	}
-	w.Flush()
-	if err := w.Error(); err != nil {
-		return
-	}
 	flush := func() {
 		if f, ok := c.Writer.(http.Flusher); ok {
 			f.Flush()
 		}
 	}
-	flush()
+	finish := func(err error) {
+		w.Flush()
+		if writeErr := w.Error(); writeErr != nil && err == nil {
+			err = writeErr
+		}
+		flush()
+		if err != nil {
+			_ = c.Error(err)
+			zap.L().Error("csv export stream failed", zap.String("filename", filename), zap.Error(err))
+		}
+	}
+	if err := w.Write(header); err != nil {
+		finish(err)
+		return
+	}
+	finish(nil)
 	counting := &flushCountingWriter{w: w, flush: flush}
 	if err := rows(counting); err != nil {
+		finish(err)
 		return
 	}
-	w.Flush()
-	if err := w.Error(); err != nil {
-		return
-	}
-	flush()
+	finish(nil)
 }
 
 // flushCountingWriter triggers a response flush every few rows during CSV

@@ -16,14 +16,13 @@ import (
 	"time"
 )
 
-func TestConnectWithTokenFileSavesMode0600Config(t *testing.T) {
+func TestConnectWithEnvOrStdinTokenSavesMode0600Config(t *testing.T) {
 	cfgHome := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", cfgHome)
-
-	tokFile := filepath.Join(t.TempDir(), "parcelot.token")
-	if err := os.WriteFile(tokFile, []byte("parcelot_mk_testtoken123\n"), 0o600); err != nil {
-		t.Fatalf("write token file: %v", err)
-	}
+	t.Setenv("PARCELOT_PROFILE", "")
+	// Clear any real ~/.config token override via an isolated HOME as well.
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("PARCELOT_TOKEN", "parcelot_mk_testtoken123")
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v1/auth/me" {
@@ -39,8 +38,8 @@ func TestConnectWithTokenFileSavesMode0600Config(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if err := runConnect([]string{"--url", srv.URL, "--token-file", tokFile}); err != nil {
-		t.Fatalf("runConnect --token-file: %v", err)
+	if err := runConnect([]string{"--url", srv.URL}); err != nil {
+		t.Fatalf("runConnect with env token: %v", err)
 	}
 
 	cfgPath := filepath.Join(cfgHome, "parcelot", "config.json")

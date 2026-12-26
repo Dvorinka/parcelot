@@ -9,6 +9,7 @@ import { initSentry } from "./lib/sentry";
 import {
 	loadAgentsPage,
 	loadCLIAuthPage,
+	loadConnectPage,
 	loadDependenciesPage,
 	loadDocsPage,
 	loadIntegrationsPage,
@@ -33,6 +34,7 @@ import { Loading } from "./components/ui";
 const LoginPage = lazy(loadLoginPage);
 const CLIAuthPage = lazy(loadCLIAuthPage);
 const DocsPage = lazy(loadDocsPage);
+const ConnectPage = lazy(loadConnectPage);
 const OverviewPage = lazy(loadOverviewPage);
 const ProjectsPage = lazy(loadProjectsPage);
 const ProjectDetailPage = lazy(loadProjectDetailPage);
@@ -87,6 +89,7 @@ const router = createBrowserRouter([
 					{ path: "updates", element: load(<UpdatesPage />) },
 					{ path: "sbom", element: load(<SBOMPage />) },
 					{ path: "agents", element: load(<AgentsPage />) },
+					{ path: "connect", element: load(<ConnectPage />) },
 				],
 			},
 		],

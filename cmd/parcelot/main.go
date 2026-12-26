@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"net/http"
 	"os"
@@ -14,6 +15,7 @@ import (
 
 	"golang.org/x/term"
 
+	"github.com/dvorinka/parcelot/internal/agentsurface"
 	"github.com/dvorinka/parcelot/internal/buildinfo"
 	"github.com/dvorinka/parcelot/internal/egress"
 )
@@ -46,29 +48,91 @@ func run(args []string) error {
 		return nil
 	}
 	command, rest := args[0], args[1:]
+	// Help must short-circuit special commands before they prompt, call the API
+	// or mutate local profile config.
+	if specialHelpCommands[command] && wantsHelp(rest) {
+		fmt.Print(specialUsage(command))
+		return nil
+	}
+	// Special commands and lint-safe local workflows.
 	switch command {
 	case "connect":
 		return runConnect(rest)
 	case "login":
 		return login(rest)
+	case "logout":
+		return logout(rest)
+	case "whoami":
+		if op, ok := agentsurface.LookupCLI("whoami", "get"); ok {
+			_ = op
+		}
+		return authed("/auth/me")
+	case "doctor":
+		return runDoctor(rest)
+	case "profile":
+		return runProfile(rest)
+	case "completion":
+		return runCompletion(rest)
+	case "mcp":
+		return runMCP(rest)
+	case "mcp-config":
+		return printMCPConfig()
 	case "ci":
 		return runCI(rest)
-	case "github-app", "app":
-		return runGitHubApp(rest)
-	case "whoami":
-		return authed("/auth/me")
-	case "status":
-		return authed("/overview")
-	case "autonomy":
-		return runAutonomyCLI(args[1:])
-	case "health":
-		return printJSON("/healthz", false)
-	case "projects":
-		return authed("/projects")
-	case "scans":
-		return authed("/scan-requests")
 	case "airgap":
 		return runAirgap(rest)
+	case "github-app", "app":
+		return runGitHubApp(rest)
+	case "version", "-v", "--version":
+		printVersion()
+		return nil
+	case "help", "-h", "--help":
+		if len(rest) >= 1 {
+			if printOperationHelp(rest[0], strings.Join(rest[1:], " ")) {
+				return nil
+			}
+		}
+		usage()
+		return nil
+	}
+	// Consistent <noun> <verb> catalog commands take precedence.
+	if len(rest) > 0 {
+		if op, ok := agentsurface.LookupCLI(command, rest[0]); ok {
+			if len(rest) > 1 && (rest[1] == "-h" || rest[1] == "--help" || rest[1] == "help") {
+				printOperationHelp(command, rest[0])
+				return nil
+			}
+			return runOperationCLI(op, rest[1:])
+		}
+		if len(rest) == 1 && (rest[0] == "-h" || rest[0] == "--help" || rest[0] == "help") {
+			if verbs := agentsurface.CLINouns()[command]; len(verbs) > 0 {
+				fmt.Printf("Usage: parcelot %s <%s> [flags]\n", command, strings.Join(verbs, "|"))
+				return nil
+			}
+		}
+	}
+	// Legacy top-level aliases kept for one release.
+	switch command {
+	case "status":
+		return authed("/overview")
+	case "projects":
+		return runCatalogCommand("project", append([]string{"list"}, rest...))
+	case "scans":
+		return runCatalogCommand("scan", append([]string{"list"}, rest...))
+	case "fix-week":
+		return runFixWeekCLI(rest)
+	case "autonomy":
+		return runOperationCLI(mustOperation("getSystemAutonomy"), rest)
+	case "health":
+		return printJSON("/healthz", false)
+	case "jobs":
+		return runCatalogCommand("job", append([]string{"list"}, rest...))
+	case "connections":
+		return runCatalogCommand("connection", append([]string{"list"}, rest...))
+	case "fleet":
+		return runOperationCLI(mustOperation("getFleetStatus"), rest)
+	case "intel":
+		return runCatalogCommand("intelligence", append([]string{"match-list"}, rest...))
 	case "findings":
 		return runFindingsCLI(rest)
 	case "quick-scan":
@@ -77,38 +141,75 @@ func run(args []string) error {
 		return runAutomationCLI(rest)
 	case "cluster-sync":
 		return runClusterSyncCLI(rest)
-	case "fix-week":
-		return runFixWeekCLI(rest)
 	case "sbom":
-		if len(rest) < 1 {
-			return fmt.Errorf("usage: parcelot sbom <scan-id>")
-		}
-		return printRaw("/api/v1/scan-requests/" + strings.TrimSpace(rest[0]) + "/sbom")
+		return authed("/scan-requests/" + strings.TrimSpace(strings.Join(rest, "")) + "/sbom")
 	case "vex":
-		if len(rest) < 1 {
-			return fmt.Errorf("usage: parcelot vex <project-id>")
-		}
-		return printRaw("/api/v1/projects/" + strings.TrimSpace(rest[0]) + "/vex")
-	case "intel":
-		return authed("/intelligence/matches")
-	case "fleet":
-		return authed("/fleet/status")
-	case "jobs":
-		return authed("/jobs")
-	case "connections":
-		return authed("/connections")
-	case "mcp-config":
-		return printMCPConfig()
-	case "version", "-v", "--version":
-		printVersion()
-		return nil
-	case "help", "-h", "--help":
-		usage()
-		return nil
-	default:
-		usage()
-		return fmt.Errorf("unknown command %q", command)
+		return authed("/projects/" + strings.TrimSpace(strings.Join(rest, "")) + "/vex")
 	}
+	if verbs := agentsurface.CLINouns()[command]; len(verbs) > 0 {
+		return runCatalogCommand(command, rest)
+	}
+	return &exitError{code: exitUsage, msg: fmt.Sprintf("unknown command %q; run `parcelot --help`", command)}
+}
+
+var specialHelpCommands = map[string]bool{
+	"connect": true, "login": true, "logout": true, "whoami": true,
+	"doctor": true, "profile": true, "completion": true, "mcp": true,
+	"mcp-config": true, "ci": true, "airgap": true, "github-app": true,
+	"app": true, "version": true,
+}
+
+func wantsHelp(args []string) bool {
+	if len(args) > 0 && args[0] == "help" {
+		return true
+	}
+	for _, arg := range args {
+		if arg == "-h" || arg == "--help" {
+			return true
+		}
+	}
+	return false
+}
+
+func specialUsage(command string) string {
+	switch command {
+	case "connect":
+		return "Usage: parcelot connect [--url URL] [--profile NAME] [--token-stdin]\n\nConnect this workstation with device authorization, PARCELOT_TOKEN or a token read from stdin.\n"
+	case "login":
+		return "Usage: parcelot login [--url URL] [--email EMAIL] [--name NAME] [--profile NAME]\n\nExchange email and password (PARCELOT_PASSWORD or stdin) for an API token and save it to a profile.\n"
+	case "logout":
+		return "Usage: parcelot logout [--profile NAME]\n\nCall logout and clear the stored profile token locally.\n"
+	case "whoami":
+		return "Usage: parcelot whoami\n\nShow the authenticated identity for the active profile or PARCELOT_TOKEN.\n"
+	case "doctor":
+		return "Usage: parcelot doctor [--json]\n\nCheck config permissions, active profile, server reachability, readiness, auth and token scopes.\n"
+	case "profile":
+		return "Usage: parcelot profile <list|use|show|delete|current> [name] [--json]\n\nManage multiple server profiles in the mode-0600 CLI config.\n"
+	case "completion":
+		return "Usage: parcelot completion <bash|zsh|fish>\n\nPrint shell completion for top-level commands, nouns and verbs.\n"
+	case "mcp":
+		return "Usage: parcelot mcp <install|config> [flags]\n\nInstall MCP client configuration with a preview diff, or print a client configuration snippet.\n"
+	case "mcp-config":
+		return "Usage: parcelot mcp-config [--client C] [--http]\n\nPrint the MCP client configuration snippet.\n"
+	case "ci":
+		return "Usage: parcelot ci <subcommand> [flags]\n\nSubcommands:\n  scan [path]    Standalone secret/misconfig/OSV scan or --upload to the control plane\n\nRun `parcelot ci scan --help` for scan flags.\n"
+	case "airgap":
+		return "Usage: parcelot airgap <keygen|export|verify|import>\n\nLocal Ed25519 airgap bundle tooling.\n"
+	case "github-app", "app":
+		return "Usage: parcelot github-app <status|reconcile|sync|disconnect|connect>\n\nManage the GitHub App connection and reconciliation workflows.\n"
+	case "version":
+		return "Usage: parcelot version\n\nPrint CLI version, commit and build timestamp.\n"
+	default:
+		return "Usage: parcelot --help\n"
+	}
+}
+
+func mustOperation(id string) agentsurface.Operation {
+	op, ok := agentsurface.ByID(id)
+	if !ok {
+		panic("missing operation " + id)
+	}
+	return op
 }
 
 func printMCPConfig() error {
@@ -139,39 +240,33 @@ func printVersion() {
 }
 
 func usage() {
-	fmt.Print(`parcelot - Parcelot dual-mode CLI & serverless CI security scanner
+	fmt.Print(`parcelot - Parcelot dual-mode CLI, control-plane client and CI security scanner
 
-Usage:
-  parcelot ci scan [path] [flags]      Scan manifests, OSV vulns, secrets, Dockerfile/Actions/K8s (standalone or --upload)
-  parcelot connect [flags]             Authorize CLI via browser device flow, --token, --token-file, or PARCELOT_TOKEN
-  parcelot github-app <subcmd>         Manage registered GitHub Apps (status, connect, reconcile, sync, disconnect)
-  parcelot login [--url u] [--email e] [--profile p]
-                                   Exchange password for an API token
-  parcelot whoami                      Show current authenticated identity
-  parcelot status                      Show control-plane overview JSON
-  parcelot autonomy [--json]           Show live self-hosted vs external dependency boundaries
-  parcelot health                      Check /healthz
-  parcelot projects                    List tracked repositories
-  parcelot scans                       List recent scan requests
-  parcelot quick-scan <id|--all>      Trigger built-in server-side OSV quick scan (project or all active repos)
-  parcelot findings [project-id|flags] Show portfolio findings (or one project's latest findings)
-  parcelot airgap <subcmd>             Signed offline bundles (keygen, export, verify, import)
-  parcelot automation <subcmd>         Manage GitHub security PRs & issues (items, sync, open-pr, open-issue, reconcile)
-  parcelot fix-week [--limit n]        Short ranked list of exploited, reachable, fixable findings with safe actions
-  parcelot cluster-sync [flags]        Discover running Kubernetes workloads and push a digested cluster snapshot
-  parcelot sbom <scan-id>              Print CycloneDX SBOM JSON for one scan
-  parcelot vex <project-id>            Print OpenVEX JSON document for one project
-  parcelot intel                       List intelligence matches
-  parcelot fleet                       Show HA fleet & worker pool status
-  parcelot jobs                        List background jobs
-  parcelot connections                 List GitHub/provider connections
-  parcelot mcp-config                  Print ready MCP client configuration snippet
-  parcelot version                     Print CLI version, commit, and build timestamp
+Every Parcelot API operation is available as ` + "`parcelot <noun> <verb>`" + `:
+run ` + "`parcelot <noun> --help`" + ` or see docs/cli.md for the complete table.
+
+Getting started:
+  parcelot connect [--url URL] [--profile NAME]  Connect with device authorization, PARCELOT_TOKEN or stdin token
+  parcelot login [--url URL] [--email EMAIL] [--profile NAME]
+  parcelot logout                               Sign out and clear the active profile token
+  parcelot whoami                               Show current authenticated identity
+  parcelot doctor [--json]                      Check config, profile, server and token health
+  parcelot profile <list|use|show|delete>       Manage saved server profiles
+  parcelot completion <bash|zsh|fish>           Print shell completion script
+  parcelot mcp install <claude|codex|cursor|opencode|vscode> [--dry-run]
+  parcelot mcp config [--json]                  Print MCP client configuration snippet
+  parcelot version                              Print CLI version, commit and build timestamp
+
+Control plane:
+  parcelot <noun> <verb> [args] [flags]         All non-excluded API operations (--json, --dry-run, --yes, --watch)
+  parcelot ci scan [path] [flags]               Standalone or --upload repository security scan
+  parcelot airgap <keygen|export|verify|import|remote-export|remote-import>
+  parcelot job get <id> --watch                 Stream job status until terminal
+  parcelot scan get <id> --watch                Stream scan status until terminal
 `)
 }
 
-// flagVal returns the value following the first occurrence of name. It is used
-// by the small login flow; richer commands use flag.FlagSet.
+// flagVal returns the value following the first occurrence of name.
 func flagVal(args []string, name, def string) string {
 	for i := 0; i < len(args); i++ {
 		if args[i] == name && i+1 < len(args) {
@@ -183,22 +278,33 @@ func flagVal(args []string, name, def string) string {
 
 func login(args []string) error {
 	base := strings.TrimRight(flagVal(args, "--url", env("PARCELOT_URL", defaultCLIBaseURL)), "/")
-	email := flagVal(args, "--email", "")
+	email := flagVal(args, "--email", env("PARCELOT_EMAIL", ""))
 	name := flagVal(args, "--name", "parcelot-cli")
 	profile := flagVal(args, "--profile", env("PARCELOT_PROFILE", "default"))
 	password := env("PARCELOT_PASSWORD", "")
 	if email == "" {
+		if !isTerminal(os.Stdin) {
+			return &exitError{code: exitUsage, msg: "email is required in non-interactive mode: pass --email or set PARCELOT_EMAIL"}
+		}
 		fmt.Print("Email: ")
 		_, _ = fmt.Scanln(&email)
 	}
 	if password == "" {
-		fmt.Print("Password: ")
-		raw, err := term.ReadPassword(int(os.Stdin.Fd()))
-		fmt.Println()
-		if err != nil {
-			return err
+		if isTerminal(os.Stdin) {
+			fmt.Print("Password: ")
+			raw, err := term.ReadPassword(int(os.Stdin.Fd()))
+			fmt.Println()
+			if err != nil {
+				return err
+			}
+			password = string(raw)
+		} else {
+			line, err := readFirstLine()
+			if err != nil {
+				return &exitError{code: exitUsage, msg: "password is required in non-interactive mode: set PARCELOT_PASSWORD or pipe it on stdin"}
+			}
+			password = line
 		}
-		password = string(raw)
 	}
 	cl := client{base: base}
 	var response struct {
@@ -207,13 +313,59 @@ func login(args []string) error {
 	if _, _, err := cl.doJSON(context.Background(), http.MethodPost, "/api/v1/auth/token", map[string]string{
 		"email": email, "password": password, "name": name,
 	}, false, &response); err != nil {
-		return err
+		return wrapCLIClientError(err)
 	}
 	if err := saveProfileConfig(profile, base, response.Token); err != nil {
 		return err
 	}
 	path, _ := configFilePath()
 	fmt.Printf("Logged in (%s) and stored API token in %s\n", profile, path)
+	return nil
+}
+
+func readFirstLine() (string, error) {
+	var b strings.Builder
+	buf := make([]byte, 1)
+	for {
+		n, err := os.Stdin.Read(buf)
+		if n > 0 {
+			if buf[0] == '\n' || buf[0] == '\r' {
+				break
+			}
+			b.WriteByte(buf[0])
+			if b.Len() > 512 {
+				break
+			}
+		}
+		if err != nil {
+			break
+		}
+	}
+	value := strings.TrimSpace(b.String())
+	if value == "" {
+		return "", errors.New("empty input")
+	}
+	return value, nil
+}
+
+func logout(args []string) error {
+	cl := resolveClient("", "", "")
+	if cl.token != "" {
+		_, _, _ = cl.doJSON(context.Background(), http.MethodPost, "/api/v1/auth/logout", nil, true, nil)
+	}
+	cfg := loadCLIConfig()
+	profile := selectCLIProfile(cfg, "")
+	if entry, ok := cfg.Profiles[profile]; ok {
+		entry.Token = ""
+		cfg.Profiles[profile] = entry
+	}
+	if profile == "default" {
+		cfg.Token = ""
+	}
+	if err := writeCLIConfig(cfg); err != nil {
+		return err
+	}
+	fmt.Printf("Signed out profile %q and cleared its stored token. Server-side tokens can be revoked with `parcelot token revoke <id>`.\n", profile)
 	return nil
 }
 
@@ -228,7 +380,7 @@ func printJSON(path string, auth bool) error {
 	cl := resolveClient("", "", "")
 	_, body, err := cl.doJSON(context.Background(), http.MethodGet, path, nil, auth, nil)
 	if err != nil {
-		return err
+		return wrapCLIClientError(err)
 	}
 	var pretty bytes.Buffer
 	if json.Indent(&pretty, body, "", "  ") == nil {
@@ -239,14 +391,18 @@ func printJSON(path string, auth bool) error {
 	return nil
 }
 
-func printRaw(path string) error {
-	cl := resolveClient("", "", "")
-	_, body, err := cl.doJSON(context.Background(), http.MethodGet, path, nil, true, nil)
-	if err != nil {
+func authed(path string) error { return printJSON("/api/v1"+path, true) }
+
+func wrapCLIClientError(err error) error {
+	var httpErr *apiHTTPError
+	if errors.As(err, &httpErr) {
+		return apiErrorToCLI("", httpErr.StatusCode, []byte(httpErr.Body))
+	}
+	var exit *exitError
+	if errors.As(err, &exit) {
 		return err
 	}
-	fmt.Println(string(body))
-	return nil
+	return &exitError{code: exitGeneric, msg: err.Error()}
 }
 
-func authed(path string) error { return printJSON("/api/v1"+path, true) }
+var _ = flag.CommandLine

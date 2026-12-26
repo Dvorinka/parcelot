@@ -18,6 +18,7 @@ const AUTHENTICATED_ROUTES = [
 	"/integrations",
 	"/notifications",
 	"/settings",
+	"/connect",
 ];
 
 const PUBLIC_ROUTES = ["/welcome", "/docs"];

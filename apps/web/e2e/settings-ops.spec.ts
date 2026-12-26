@@ -135,6 +135,83 @@ test.describe("left sub-navigation on every operations page", () => {
 });
 
 test.describe("jobs lanes timeline", () => {
+	test("clustered jobs stack into readable non-overlapping rows", async ({ page }) => {
+		await login(page);
+		const now = Date.now();
+		const clustered = Array.from({ length: 8 }, (_, index) => {
+			const start = new Date(now - 12 * 60 * 1000 + index * 4000).toISOString();
+			const end = new Date(now - 12 * 60 * 1000 + index * 4000 + 30000).toISOString();
+			return {
+				id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+				type: "intelligence.sync",
+				status: index === 0 ? "failed" : "succeeded",
+				attempts: 1,
+				max_attempts: 3,
+				created_at: start,
+				started_at: start,
+				updated_at: end,
+				completed_at: end,
+				error: index === 0 ? "feed unavailable" : null,
+			};
+		});
+		await page.route(/\/api\/v1\/jobs\?/, async (route) => {
+			if (route.request().method() !== "GET") {
+				await route.continue();
+				return;
+			}
+			await route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: JSON.stringify({
+					jobs: clustered,
+					summary: {
+						total: clustered.length,
+						queued: 0,
+						running: 0,
+						failed: 1,
+						succeeded: 7,
+						active: 0,
+						types: ["intelligence.sync"],
+					},
+					page: { limit: 25, offset: 0, total: clustered.length },
+				}),
+			});
+		});
+		await page.goto("/jobs", { waitUntil: "networkidle" });
+		const buttons = page.locator(".pn-lane button");
+		await expect(buttons).toHaveCount(clustered.length);
+		const boxes = await buttons.evaluateAll((elements) =>
+			elements.map((el) => {
+				const rect = el.getBoundingClientRect();
+				const span = el.querySelector("span");
+				return {
+					left: rect.left,
+					right: rect.right,
+					top: rect.top,
+					bottom: rect.bottom,
+					label: span?.textContent ?? "",
+					spanClientWidth: span ? span.clientWidth : 0,
+					spanScrollWidth: span ? span.scrollWidth : 0,
+				};
+			}),
+		);
+		for (const box of boxes) {
+			expect(box.label).toBe("intelligence.sync");
+			expect(box.spanScrollWidth, "clipped lane label").toBeLessThanOrEqual(
+				box.spanClientWidth + 1,
+			);
+		}
+		for (let i = 0; i < boxes.length; i++) {
+			for (let j = i + 1; j < boxes.length; j++) {
+				const a = boxes[i];
+				const b = boxes[j];
+				const overlapX = a.left < b.right - 1 && b.left < a.right - 1;
+				const overlapY = a.top < b.bottom - 1 && b.top < a.bottom - 1;
+				expect(overlapX && overlapY, `lane boxes ${i} and ${j} overlap`).toBe(false);
+			}
+		}
+	});
+
 	test("lanes render with failures first when jobs exist", async ({ page }) => {
 		await login(page);
 		await page.goto("/jobs", { waitUntil: "networkidle" });

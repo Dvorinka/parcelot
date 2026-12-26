@@ -20,7 +20,6 @@ func runClusterSyncCLI(args []string) error {
 	fs.SetOutput(os.Stderr)
 	profileFlag := fs.String("profile", "", "Parcelot config profile name")
 	urlFlag := fs.String("url", "", "control-plane base URL")
-	tokenFlag := fs.String("token", "", "Parcelot API token override (needs write scope)")
 	kubeAPI := fs.String("kube-api", "", "Kubernetes API URL (defaults to PARCELOT_KUBE_API_URL or in-cluster service)")
 	kubeToken := fs.String("kube-token", "", "Kubernetes bearer token (defaults to in-cluster service account)")
 	kubeCA := fs.String("kube-ca", "", "Kubernetes CA bundle path")
@@ -43,7 +42,7 @@ func runClusterSyncCLI(args []string) error {
 	cfg.Cluster = firstNonEmptyCLI(*cluster, cfg.Cluster)
 	cfg.Source = firstNonEmptyCLI(*source, cfg.Source)
 
-	cl := resolveClient(*profileFlag, *urlFlag, *tokenFlag)
+	cl := resolveClient(*profileFlag, *urlFlag, "")
 	if !*dryRun && strings.TrimSpace(cl.token) == "" {
 		return fmt.Errorf("parcelot API token is required; run `parcelot connect` or set PARCELOT_TOKEN with write scope")
 	}

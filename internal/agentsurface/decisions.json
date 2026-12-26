@@ -1,0 +1,1045 @@
+{
+  "applyAllAutomationPolicies": {
+    "cli": "automation apply-all",
+    "mcp": "parcelot_automation_actions:apply_all_policies",
+    "confirm_required": true
+  },
+  "approveAgentTask": {
+    "cli": "excluded:human_approval_only",
+    "mcp": "excluded:human_approval_only"
+  },
+  "approveCLIDeviceAuth": {
+    "cli": "excluded:human_approval_only",
+    "mcp": "excluded:human_approval_only"
+  },
+  "approveRiskAcceptance": {
+    "cli": "excluded:human_approval_only",
+    "mcp": "excluded:human_approval_only"
+  },
+  "approveUpdateRequest": {
+    "cli": "excluded:human_approval_only",
+    "mcp": "excluded:human_approval_only"
+  },
+  "bootstrapOSVMirror": {
+    "cli": "intelligence osv-bootstrap",
+    "mcp": "parcelot_config_actions:bootstrap_osv_mirror",
+    "confirm_required": true
+  },
+  "callbackProviderOAuth": {
+    "cli": "excluded:browser_only_stream",
+    "mcp": "excluded:browser_only_stream"
+  },
+  "cancelAgentTask": {
+    "cli": "agent-task cancel",
+    "mcp": "parcelot_remediation_actions:cancel_agent_task"
+  },
+  "cancelRemediationPlan": {
+    "cli": "remediation-plan cancel",
+    "mcp": "parcelot_remediation_actions:cancel_plan"
+  },
+  "cancelRiskAcceptance": {
+    "cli": "risk-acceptance cancel",
+    "mcp": "parcelot_remediation_actions:cancel_risk_acceptance"
+  },
+  "cancelScanRequest": {
+    "cli": "scan cancel",
+    "mcp": "parcelot_scan_actions:cancel"
+  },
+  "cancelUpdateRequest": {
+    "cli": "update-request cancel",
+    "mcp": "parcelot_remediation_actions:cancel_update_request"
+  },
+  "capturePostureSnapshot": {
+    "cli": "report snapshot",
+    "mcp": "parcelot_remediation_actions:capture_snapshot"
+  },
+  "claimAgentWork": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:worker_protocol"
+  },
+  "claimScanWork": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:worker_protocol"
+  },
+  "claimUpdateWork": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:worker_protocol"
+  },
+  "cleanupCompletedQueue": {
+    "cli": "job cleanup",
+    "mcp": "parcelot_worker_actions:cleanup_jobs"
+  },
+  "cliDeviceInfo": {
+    "cli": "connect",
+    "mcp": "excluded:login_session"
+  },
+  "completeAgentRun": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:worker_protocol"
+  },
+  "completeScanRun": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:worker_protocol"
+  },
+  "completeUpdateRun": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:worker_protocol"
+  },
+  "connectProvider": {
+    "cli": "connection connect",
+    "mcp": "parcelot_automation_actions:connect_provider"
+  },
+  "consolidatePortfolioSprawl": {
+    "cli": "update consolidate",
+    "mcp": "parcelot_remediation_actions:consolidate",
+    "confirm_required": true
+  },
+  "createAgentWorker": {
+    "cli": "agent-worker create",
+    "mcp": "parcelot_worker_actions:create_agent_worker"
+  },
+  "createCliToken": {
+    "cli": "login",
+    "mcp": "excluded:login_session"
+  },
+  "createNotificationDestination": {
+    "cli": "notification-destination create",
+    "mcp": "parcelot_notification_actions:create_destination"
+  },
+  "createNotificationRule": {
+    "cli": "notification-rule create",
+    "mcp": "parcelot_notification_actions:create_rule"
+  },
+  "createOrgMember": {
+    "cli": "org-member create",
+    "mcp": "parcelot_access_actions:create_member"
+  },
+  "createPortfolioUpdateCampaign": {
+    "cli": "update campaign-create",
+    "mcp": "parcelot_remediation_actions:create_campaign",
+    "confirm_required": true
+  },
+  "createRegistryConnection": {
+    "cli": "registry-connection create",
+    "mcp": "parcelot_automation_actions:create_registry_connection"
+  },
+  "createRemediationPlan": {
+    "cli": "remediation-plan create",
+    "mcp": "parcelot_remediation_actions:create_plan"
+  },
+  "createRiskAcceptance": {
+    "cli": "risk-acceptance create",
+    "mcp": "parcelot_remediation_actions:create_risk_acceptance"
+  },
+  "createSAMLProvider": {
+    "cli": "excluded:login_session",
+    "mcp": "excluded:login_session"
+  },
+  "createSCIMToken": {
+    "cli": "excluded:identity_provisioning",
+    "mcp": "excluded:identity_provisioning"
+  },
+  "createSIEMSink": {
+    "cli": "siem create",
+    "mcp": "parcelot_config_actions:create_siem_sink"
+  },
+  "createSSOProvider": {
+    "cli": "excluded:login_session",
+    "mcp": "excluded:login_session"
+  },
+  "createScanRequest": {
+    "cli": "scan create",
+    "mcp": "parcelot_scan_actions:create"
+  },
+  "createScanWorker": {
+    "cli": "scan-worker create",
+    "mcp": "parcelot_worker_actions:create_scan_worker"
+  },
+  "createTeam": {
+    "cli": "team create",
+    "mcp": "parcelot_access_actions:create_team"
+  },
+  "createToken": {
+    "cli": "token create",
+    "mcp": "excluded:login_session"
+  },
+  "createUpdateWorker": {
+    "cli": "update-worker create",
+    "mcp": "parcelot_worker_actions:create_update_worker"
+  },
+  "deleteBoardPlan": {
+    "cli": "board-plan delete",
+    "mcp": "parcelot_config_actions:delete_board_plan"
+  },
+  "deleteGitHubApp": {
+    "cli": "github-app delete",
+    "mcp": "parcelot_automation_actions:delete_github_app"
+  },
+  "deleteNotificationDestination": {
+    "cli": "notification-destination delete",
+    "mcp": "parcelot_notification_actions:delete_destination"
+  },
+  "deleteNotificationRule": {
+    "cli": "notification-rule delete",
+    "mcp": "parcelot_notification_actions:delete_rule"
+  },
+  "deleteRegistryConnection": {
+    "cli": "registry-connection delete",
+    "mcp": "parcelot_automation_actions:delete_registry_connection"
+  },
+  "deleteSAMLProvider": {
+    "cli": "excluded:login_session",
+    "mcp": "excluded:login_session"
+  },
+  "deleteSIEMSink": {
+    "cli": "siem delete",
+    "mcp": "parcelot_config_actions:delete_siem_sink"
+  },
+  "deleteSSOProvider": {
+    "cli": "excluded:login_session",
+    "mcp": "excluded:login_session"
+  },
+  "deleteTeam": {
+    "cli": "team delete",
+    "mcp": "parcelot_access_actions:delete_team"
+  },
+  "deleteTeamProjectGrant": {
+    "cli": "team-project remove",
+    "mcp": "parcelot_access_actions:delete_team_project"
+  },
+  "dependencyIndex": {
+    "cli": "dependency index",
+    "mcp": "parcelot_search_dependencies:index"
+  },
+  "dependencyPackages": {
+    "cli": "dependency packages",
+    "mcp": "parcelot_search_dependencies:packages"
+  },
+  "disableAgentWorker": {
+    "cli": "agent-worker disable",
+    "mcp": "parcelot_worker_actions:disable_agent_worker"
+  },
+  "disableScanWorker": {
+    "cli": "scan-worker disable",
+    "mcp": "parcelot_worker_actions:disable_scan_worker"
+  },
+  "disableUpdateWorker": {
+    "cli": "update-worker disable",
+    "mcp": "parcelot_worker_actions:disable_update_worker"
+  },
+  "disconnectConnection": {
+    "cli": "connection disconnect",
+    "mcp": "parcelot_automation_actions:disconnect"
+  },
+  "downloadProjectVEX": {
+    "cli": "project vex",
+    "mcp": "parcelot_get_project:vex"
+  },
+  "downloadScanArtifact": {
+    "cli": "scan artifact",
+    "mcp": "excluded:binary_download_stream"
+  },
+  "downloadScanInputArtifact": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:worker_protocol"
+  },
+  "downloadScanSARIF": {
+    "cli": "scan sarif",
+    "mcp": "resource:scan_sarif"
+  },
+  "downloadScanSBOM": {
+    "cli": "scan sbom",
+    "mcp": "resource:scan_sbom"
+  },
+  "drainScanWorker": {
+    "cli": "scan-worker drain",
+    "mcp": "parcelot_worker_actions:drain_scan_worker"
+  },
+  "enableScanWorker": {
+    "cli": "scan-worker enable",
+    "mcp": "parcelot_worker_actions:enable_scan_worker"
+  },
+  "evaluateNotificationAlerts": {
+    "cli": "notification evaluate",
+    "mcp": "parcelot_notification_actions:evaluate",
+    "confirm_required": true
+  },
+  "exportAirgapBundle": {
+    "cli": "airgap remote-export",
+    "mcp": "parcelot_config_actions:export_airgap"
+  },
+  "flushSIEMSink": {
+    "cli": "siem flush",
+    "mcp": "parcelot_config_actions:flush_siem_sink"
+  },
+  "getAgentTask": {
+    "cli": "agent-task get",
+    "mcp": "parcelot_search_remediation:agent_task"
+  },
+  "getBoardBootstrap": {
+    "cli": "board bootstrap",
+    "mcp": "parcelot_overview:bootstrap_board"
+  },
+  "getBoardPlan": {
+    "cli": "board-plan get",
+    "mcp": "parcelot_overview:get_board_plan"
+  },
+  "getComplianceReport": {
+    "cli": "report compliance",
+    "mcp": "parcelot_search_reports:compliance"
+  },
+  "getExecutiveReport": {
+    "cli": "report executive",
+    "mcp": "parcelot_search_reports:executive"
+  },
+  "getFixThisWeek": {
+    "cli": "board fix-this-week",
+    "mcp": "parcelot_search_risk:fix_this_week"
+  },
+  "getFleetStatus": {
+    "cli": "system fleet",
+    "mcp": "parcelot_overview:get_fleet"
+  },
+  "getJob": {
+    "cli": "job get",
+    "mcp": "parcelot_get_job:get"
+  },
+  "getMeta": {
+    "cli": "system meta",
+    "mcp": "parcelot_overview:get_meta"
+  },
+  "getOSVMirrorStatus": {
+    "cli": "intelligence osv-mirror",
+    "mcp": "parcelot_search_intelligence:osv_mirror"
+  },
+  "getObservabilityStatus": {
+    "cli": "system observability",
+    "mcp": "parcelot_overview:get_observability"
+  },
+  "getOrgPolicy": {
+    "cli": "org-policy get",
+    "mcp": "parcelot_get_policy:org_policy"
+  },
+  "getOverview": {
+    "cli": "overview get",
+    "mcp": "parcelot_overview:get_overview"
+  },
+  "getPostureTrends": {
+    "cli": "report trends",
+    "mcp": "parcelot_search_reports:trends"
+  },
+  "getProjectAutomationPolicy": {
+    "cli": "project-automation-policy get",
+    "mcp": "parcelot_get_project:automation_policy"
+  },
+  "getProjectDependencyDiff": {
+    "cli": "project-dependency diff",
+    "mcp": "parcelot_search_dependencies:diff"
+  },
+  "getProjectDependencyGraph": {
+    "cli": "project-dependency graph",
+    "mcp": "parcelot_search_dependencies:graph"
+  },
+  "getProjectInventory": {
+    "cli": "project-inventory get",
+    "mcp": "parcelot_search_dependencies:inventory"
+  },
+  "getProjectWorkspaces": {
+    "cli": "project-workspace list",
+    "mcp": "parcelot_get_project:workspaces"
+  },
+  "getRemediationPlan": {
+    "cli": "remediation-plan get",
+    "mcp": "parcelot_search_remediation:plan"
+  },
+  "getRiskAcceptance": {
+    "cli": "risk-acceptance get",
+    "mcp": "parcelot_search_remediation:risk_acceptance"
+  },
+  "getSAMLMetadata": {
+    "cli": "excluded:login_session",
+    "mcp": "excluded:login_session"
+  },
+  "getScanRequest": {
+    "cli": "scan get",
+    "mcp": "parcelot_get_scan:get"
+  },
+  "getSeverityPolicy": {
+    "cli": "intelligence policy",
+    "mcp": "parcelot_get_policy:severity_policy"
+  },
+  "getSystemAutonomy": {
+    "cli": "system autonomy",
+    "mcp": "parcelot_overview:get_autonomy"
+  },
+  "getTeam": {
+    "cli": "team get",
+    "mcp": "parcelot_search_access:team"
+  },
+  "getUpdateRequest": {
+    "cli": "update-request get",
+    "mcp": "parcelot_search_updates:request"
+  },
+  "getUpdateSchedule": {
+    "cli": "project-update-schedule get",
+    "mcp": "parcelot_get_project:update_schedule"
+  },
+  "getUpgradeConfidence": {
+    "cli": "update confidence",
+    "mcp": "parcelot_search_updates:confidence"
+  },
+  "getWebhookDelivery": {
+    "cli": "webhook-delivery get",
+    "mcp": "parcelot_get_automation:webhook_delivery"
+  },
+  "githubAppCallback": {
+    "cli": "excluded:browser_only_stream",
+    "mcp": "excluded:browser_only_stream"
+  },
+  "githubAppInstallCallback": {
+    "cli": "excluded:browser_only_stream",
+    "mcp": "excluded:browser_only_stream"
+  },
+  "githubAppManifest": {
+    "cli": "excluded:browser_only_stream",
+    "mcp": "excluded:browser_only_stream"
+  },
+  "githubAppStatus": {
+    "cli": "github-app status",
+    "mcp": "parcelot_search_automation:github_app_status"
+  },
+  "heartbeatAgentRun": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:worker_protocol"
+  },
+  "heartbeatScanRun": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:worker_protocol"
+  },
+  "heartbeatUpdateRun": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:worker_protocol"
+  },
+  "importAirgapBundle": {
+    "cli": "airgap remote-import",
+    "mcp": "parcelot_config_actions:import_airgap",
+    "confirm_required": true
+  },
+  "importProjectSBOM": {
+    "cli": "project-sbom import",
+    "mcp": "parcelot_remediation_actions:import_sbom"
+  },
+  "ingestCIScan": {
+    "cli": "excluded:ingest_endpoint",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "issueAgentRunCredential": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:worker_protocol"
+  },
+  "issueRegistryCredential": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:worker_protocol"
+  },
+  "issueScanRunCredential": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:worker_protocol"
+  },
+  "issueUpdateRunCredential": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:worker_protocol"
+  },
+  "listAgentTasks": {
+    "cli": "agent-task list",
+    "mcp": "parcelot_search_remediation:agent_tasks"
+  },
+  "listAgentWorkers": {
+    "cli": "agent-worker list",
+    "mcp": "parcelot_search_scans:agent_workers"
+  },
+  "listAuditEvents": {
+    "cli": "audit list",
+    "mcp": "parcelot_search_access:audit_events"
+  },
+  "listAutomationItems": {
+    "cli": "automation item-list",
+    "mcp": "parcelot_search_automation:items"
+  },
+  "listAutomationPolicies": {
+    "cli": "automation policy-list",
+    "mcp": "parcelot_search_automation:policies"
+  },
+  "listClusterWorkloads": {
+    "cli": "deployment cluster-workloads",
+    "mcp": "parcelot_search_automation:cluster_workloads"
+  },
+  "listConnections": {
+    "cli": "connection list",
+    "mcp": "parcelot_search_automation:connections"
+  },
+  "listCredentialGrants": {
+    "cli": "credential-grant list",
+    "mcp": "parcelot_search_remediation:credential_grants"
+  },
+  "listDeployments": {
+    "cli": "deployment list",
+    "mcp": "parcelot_search_automation:deployments"
+  },
+  "listFindingAssessments": {
+    "cli": "project-assessment list",
+    "mcp": "parcelot_get_project:assessments"
+  },
+  "listIntelligenceItems": {
+    "cli": "intelligence item-list",
+    "mcp": "parcelot_search_intelligence:items"
+  },
+  "listIntelligenceMatches": {
+    "cli": "intelligence match-list",
+    "mcp": "parcelot_search_intelligence:matches"
+  },
+  "listIntelligenceSources": {
+    "cli": "intelligence source-list",
+    "mcp": "parcelot_search_intelligence:sources"
+  },
+  "listJobs": {
+    "cli": "job list",
+    "mcp": "parcelot_search_jobs:list"
+  },
+  "listNotificationDeliveries": {
+    "cli": "notification-delivery list",
+    "mcp": "parcelot_search_notifications:deliveries"
+  },
+  "listNotificationDestinations": {
+    "cli": "notification-destination list",
+    "mcp": "parcelot_search_notifications:destinations"
+  },
+  "listNotificationRules": {
+    "cli": "notification-rule list",
+    "mcp": "parcelot_search_notifications:rules"
+  },
+  "listOAuthProviders": {
+    "cli": "oauth list",
+    "mcp": "parcelot_search_automation:oauth_providers"
+  },
+  "listOrgMembers": {
+    "cli": "org-member list",
+    "mcp": "parcelot_search_access:members"
+  },
+  "listPortfolioAdvisories": {
+    "cli": "advisory list",
+    "mcp": "parcelot_search_risk:advisories"
+  },
+  "listPortfolioFindings": {
+    "cli": "finding list",
+    "mcp": "parcelot_search_risk:findings"
+  },
+  "listPortfolioPackages": {
+    "cli": "package list",
+    "mcp": "parcelot_search_risk:packages"
+  },
+  "listPortfolioUpdateCampaigns": {
+    "cli": "update campaign-list",
+    "mcp": "parcelot_search_updates:campaigns"
+  },
+  "listProjectInventorySnapshots": {
+    "cli": "project-snapshot list",
+    "mcp": "parcelot_search_dependencies:snapshots"
+  },
+  "listProjectPolicyEvaluations": {
+    "cli": "project-policy list",
+    "mcp": "parcelot_get_project:policy_evaluations"
+  },
+  "listProjectSupplyChainSignals": {
+    "cli": "project-supply-chain get",
+    "mcp": "parcelot_get_project:supply_chain"
+  },
+  "listProjects": {
+    "cli": "project list",
+    "mcp": "parcelot_search_projects:list"
+  },
+  "listPublicOIDCProviders": {
+    "cli": "excluded:login_session",
+    "mcp": "excluded:login_session"
+  },
+  "listPublicSAMLProviders": {
+    "cli": "excluded:login_session",
+    "mcp": "excluded:login_session"
+  },
+  "listRegistryConnections": {
+    "cli": "registry-connection list",
+    "mcp": "parcelot_search_automation:registry_connections"
+  },
+  "listRegistryImages": {
+    "cli": "registry-image list",
+    "mcp": "parcelot_search_automation:registry_images"
+  },
+  "listRemediationPlans": {
+    "cli": "remediation-plan list",
+    "mcp": "parcelot_search_remediation:plans"
+  },
+  "listRiskAcceptances": {
+    "cli": "risk-acceptance list",
+    "mcp": "parcelot_search_remediation:risk_acceptances"
+  },
+  "listSAMLProviders": {
+    "cli": "excluded:login_session",
+    "mcp": "excluded:login_session"
+  },
+  "listSBOMs": {
+    "cli": "sbom list",
+    "mcp": "parcelot_search_scans:sboms"
+  },
+  "listSCIMToken": {
+    "cli": "excluded:identity_provisioning",
+    "mcp": "excluded:identity_provisioning"
+  },
+  "listSIEMSinks": {
+    "cli": "siem list",
+    "mcp": "parcelot_search_siem:list"
+  },
+  "listSSOProviders": {
+    "cli": "excluded:login_session",
+    "mcp": "excluded:login_session"
+  },
+  "listScanRequestFindings": {
+    "cli": "scan findings",
+    "mcp": "parcelot_search_scans:findings"
+  },
+  "listScanRequestObservations": {
+    "cli": "scan observations",
+    "mcp": "parcelot_search_scans:observations"
+  },
+  "listScanRequestPackages": {
+    "cli": "scan packages",
+    "mcp": "parcelot_search_scans:packages"
+  },
+  "listScanRequests": {
+    "cli": "scan list",
+    "mcp": "parcelot_search_scans:list"
+  },
+  "listScanSchedules": {
+    "cli": "project-scan-schedule list",
+    "mcp": "parcelot_get_project:scan_schedules"
+  },
+  "listScanWorkers": {
+    "cli": "scan-worker list",
+    "mcp": "parcelot_search_scans:scan_workers"
+  },
+  "listSessions": {
+    "cli": "session list",
+    "mcp": "excluded:login_session"
+  },
+  "listTeams": {
+    "cli": "team list",
+    "mcp": "parcelot_search_access:teams"
+  },
+  "listTokens": {
+    "cli": "token list",
+    "mcp": "excluded:login_session"
+  },
+  "listUpdateRequests": {
+    "cli": "update-request list",
+    "mcp": "parcelot_search_updates:requests"
+  },
+  "listUpdateWorkers": {
+    "cli": "update-worker list",
+    "mcp": "parcelot_search_scans:update_workers"
+  },
+  "listWebhookDeliveries": {
+    "cli": "webhook-delivery list",
+    "mcp": "parcelot_search_automation:webhook_deliveries"
+  },
+  "login": {
+    "cli": "login",
+    "mcp": "excluded:login_session"
+  },
+  "logout": {
+    "cli": "logout",
+    "mcp": "excluded:login_session"
+  },
+  "materializeAgentSnapshot": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:worker_protocol"
+  },
+  "materializeScanSnapshot": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:worker_protocol"
+  },
+  "materializeUpdateSnapshot": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:worker_protocol"
+  },
+  "mcpStreamableHTTP": {
+    "cli": "excluded:mcp_transport",
+    "mcp": "excluded:mcp_transport"
+  },
+  "mcpStreamableHTTPGet": {
+    "cli": "excluded:mcp_transport",
+    "mcp": "excluded:mcp_transport"
+  },
+  "mcpStreamableHTTPSessionDelete": {
+    "cli": "excluded:mcp_transport",
+    "mcp": "excluded:mcp_transport"
+  },
+  "me": {
+    "cli": "whoami",
+    "mcp": "excluded:login_session"
+  },
+  "oidcCallback": {
+    "cli": "excluded:login_session",
+    "mcp": "excluded:login_session"
+  },
+  "openSecurityIssue": {
+    "cli": "project automation-open-issue",
+    "mcp": "parcelot_automation_actions:open_issue",
+    "confirm_required": true
+  },
+  "openSecurityPR": {
+    "cli": "project automation-open-pr",
+    "mcp": "parcelot_automation_actions:open_pr",
+    "confirm_required": true
+  },
+  "pollCLIDeviceAuth": {
+    "cli": "connect",
+    "mcp": "excluded:login_session"
+  },
+  "portfolioReport": {
+    "cli": "report portfolio",
+    "mcp": "parcelot_search_reports:portfolio"
+  },
+  "projectFindings": {
+    "cli": "project-finding list",
+    "mcp": "parcelot_search_risk:project_findings"
+  },
+  "projectReport": {
+    "cli": "project-report get",
+    "mcp": "parcelot_get_report:project"
+  },
+  "publishCommitStatus": {
+    "cli": "project automation-commit-status",
+    "mcp": "parcelot_automation_actions:publish_commit_status",
+    "confirm_required": true
+  },
+  "publishProjectGate": {
+    "cli": "project-policy publish-gate",
+    "mcp": "parcelot_remediation_actions:publish_gate",
+    "confirm_required": true
+  },
+  "putBoardPlan": {
+    "cli": "board-plan set",
+    "mcp": "parcelot_config_actions:set_board_plan"
+  },
+  "queueAgentTask": {
+    "cli": "agent-task queue",
+    "mcp": "parcelot_remediation_actions:queue_agent_task"
+  },
+  "queueRemediationUpdate": {
+    "cli": "remediation-plan queue-update",
+    "mcp": "parcelot_remediation_actions:queue_plan_update"
+  },
+  "queueSecurityFix": {
+    "cli": "project-update security-fix",
+    "mcp": "parcelot_remediation_actions:queue_security_fix"
+  },
+  "queueUpdatePlan": {
+    "cli": "project-update plan",
+    "mcp": "parcelot_remediation_actions:queue_update_plan"
+  },
+  "receiveAzureDevOpsWebhook": {
+    "cli": "excluded:webhook_receiver",
+    "mcp": "excluded:webhook_receiver"
+  },
+  "receiveBitbucketWebhook": {
+    "cli": "excluded:webhook_receiver",
+    "mcp": "excluded:webhook_receiver"
+  },
+  "receiveForgejoWebhook": {
+    "cli": "excluded:webhook_receiver",
+    "mcp": "excluded:webhook_receiver"
+  },
+  "receiveGitHubPATWebhook": {
+    "cli": "excluded:webhook_receiver",
+    "mcp": "excluded:webhook_receiver"
+  },
+  "receiveGitHubWebhook": {
+    "cli": "excluded:webhook_receiver",
+    "mcp": "excluded:webhook_receiver"
+  },
+  "receiveGitLabWebhook": {
+    "cli": "excluded:webhook_receiver",
+    "mcp": "excluded:webhook_receiver"
+  },
+  "receiveGiteaWebhook": {
+    "cli": "excluded:webhook_receiver",
+    "mcp": "excluded:webhook_receiver"
+  },
+  "reconcileAllAutomation": {
+    "cli": "automation reconcile-all",
+    "mcp": "parcelot_automation_actions:reconcile_all"
+  },
+  "reconcileGitHubApp": {
+    "cli": "github-app reconcile",
+    "mcp": "parcelot_automation_actions:reconcile_github_app"
+  },
+  "reconcileProjectAutomation": {
+    "cli": "project automation-reconcile",
+    "mcp": "parcelot_automation_actions:reconcile_project"
+  },
+  "refreshProjectSupplyChainSignals": {
+    "cli": "project-supply-chain refresh",
+    "mcp": "parcelot_remediation_actions:refresh_supply_chain"
+  },
+  "registerGitHubApp": {
+    "cli": "github-app register",
+    "mcp": "parcelot_automation_actions:register_github_app"
+  },
+  "rejectAgentTask": {
+    "cli": "excluded:human_approval_only",
+    "mcp": "excluded:human_approval_only"
+  },
+  "rejectRiskAcceptance": {
+    "cli": "excluded:human_approval_only",
+    "mcp": "excluded:human_approval_only"
+  },
+  "rejectUpdateRequest": {
+    "cli": "excluded:human_approval_only",
+    "mcp": "excluded:human_approval_only"
+  },
+  "removeTeamMember": {
+    "cli": "team-member remove",
+    "mcp": "parcelot_access_actions:remove_team_member"
+  },
+  "replayWebhookDelivery": {
+    "cli": "webhook-delivery replay",
+    "mcp": "parcelot_automation_actions:replay_webhook"
+  },
+  "resetSeverityPolicy": {
+    "cli": "intelligence policy-reset",
+    "mcp": "parcelot_config_actions:reset_severity_policy"
+  },
+  "resolveRegistryImage": {
+    "cli": "registry-image resolve",
+    "mcp": "parcelot_automation_actions:resolve_registry_image"
+  },
+  "revokeAgentRunCredential": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:worker_protocol"
+  },
+  "revokeAllSessions": {
+    "cli": "session revoke-all",
+    "mcp": "excluded:login_session"
+  },
+  "revokeRegistryCredential": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:worker_protocol"
+  },
+  "revokeRiskAcceptance": {
+    "cli": "risk-acceptance revoke",
+    "mcp": "parcelot_remediation_actions:revoke_risk_acceptance"
+  },
+  "revokeSCIMToken": {
+    "cli": "excluded:identity_provisioning",
+    "mcp": "excluded:identity_provisioning"
+  },
+  "revokeScanRunCredential": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:worker_protocol"
+  },
+  "revokeSession": {
+    "cli": "session revoke",
+    "mcp": "excluded:login_session"
+  },
+  "revokeToken": {
+    "cli": "token revoke",
+    "mcp": "excluded:login_session"
+  },
+  "revokeUpdateRunCredential": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:worker_protocol"
+  },
+  "samlACS": {
+    "cli": "excluded:login_session",
+    "mcp": "excluded:login_session"
+  },
+  "scanRegistryImage": {
+    "cli": "registry-image scan",
+    "mcp": "parcelot_automation_actions:scan_registry_image"
+  },
+  "scanRequestDiff": {
+    "cli": "scan diff",
+    "mcp": "parcelot_get_scan:diff"
+  },
+  "scanRequestSBOMDiff": {
+    "cli": "scan sbom-diff",
+    "mcp": "parcelot_get_scan:sbom_diff"
+  },
+  "scimCreateGroup": {
+    "cli": "excluded:identity_provisioning",
+    "mcp": "excluded:identity_provisioning"
+  },
+  "scimCreateUser": {
+    "cli": "excluded:identity_provisioning",
+    "mcp": "excluded:identity_provisioning"
+  },
+  "scimDeleteGroup": {
+    "cli": "excluded:identity_provisioning",
+    "mcp": "excluded:identity_provisioning"
+  },
+  "scimDeleteUser": {
+    "cli": "excluded:identity_provisioning",
+    "mcp": "excluded:identity_provisioning"
+  },
+  "scimGetGroup": {
+    "cli": "excluded:identity_provisioning",
+    "mcp": "excluded:identity_provisioning"
+  },
+  "scimGetUser": {
+    "cli": "excluded:identity_provisioning",
+    "mcp": "excluded:identity_provisioning"
+  },
+  "scimListGroups": {
+    "cli": "excluded:identity_provisioning",
+    "mcp": "excluded:identity_provisioning"
+  },
+  "scimListUsers": {
+    "cli": "excluded:identity_provisioning",
+    "mcp": "excluded:identity_provisioning"
+  },
+  "scimPatchGroup": {
+    "cli": "excluded:identity_provisioning",
+    "mcp": "excluded:identity_provisioning"
+  },
+  "scimPatchUser": {
+    "cli": "excluded:identity_provisioning",
+    "mcp": "excluded:identity_provisioning"
+  },
+  "scimReplaceGroup": {
+    "cli": "excluded:identity_provisioning",
+    "mcp": "excluded:identity_provisioning"
+  },
+  "scimReplaceUser": {
+    "cli": "excluded:identity_provisioning",
+    "mcp": "excluded:identity_provisioning"
+  },
+  "scimServiceProviderConfig": {
+    "cli": "excluded:identity_provisioning",
+    "mcp": "excluded:identity_provisioning"
+  },
+  "sendNotificationDigest": {
+    "cli": "notification digest",
+    "mcp": "parcelot_notification_actions:digest",
+    "confirm_required": true
+  },
+  "startCLIDeviceAuth": {
+    "cli": "connect",
+    "mcp": "excluded:login_session"
+  },
+  "startGitHubAppInstall": {
+    "cli": "excluded:browser_only_stream",
+    "mcp": "excluded:browser_only_stream"
+  },
+  "startOIDCLogin": {
+    "cli": "excluded:login_session",
+    "mcp": "excluded:login_session"
+  },
+  "startPortfolioQuickScan": {
+    "cli": "scan quick-all",
+    "mcp": "parcelot_scan_actions:quick_all"
+  },
+  "startProjectArchiveScan": {
+    "cli": "scan archive",
+    "mcp": "parcelot_scan_actions:archive"
+  },
+  "startProjectQuickScan": {
+    "cli": "scan quick",
+    "mcp": "parcelot_scan_actions:quick"
+  },
+  "startProjectScan": {
+    "cli": "scan start",
+    "mcp": "parcelot_scan_actions:start"
+  },
+  "startProviderOAuth": {
+    "cli": "excluded:browser_only_stream",
+    "mcp": "excluded:browser_only_stream"
+  },
+  "startSAMLLogin": {
+    "cli": "excluded:login_session",
+    "mcp": "excluded:login_session"
+  },
+  "syncAutomationItems": {
+    "cli": "automation sync",
+    "mcp": "parcelot_automation_actions:sync"
+  },
+  "syncClusterWorkloads": {
+    "cli": "deployment cluster-sync",
+    "mcp": "parcelot_automation_actions:cluster_sync"
+  },
+  "syncConnection": {
+    "cli": "connection sync",
+    "mcp": "parcelot_automation_actions:sync_connection"
+  },
+  "syncIntelligenceSource": {
+    "cli": "intelligence sync-source",
+    "mcp": "parcelot_config_actions:sync_source"
+  },
+  "testNotificationDestination": {
+    "cli": "notification-destination test",
+    "mcp": "parcelot_notification_actions:test_destination"
+  },
+  "updateGitHubApp": {
+    "cli": "github-app update",
+    "mcp": "parcelot_automation_actions:update_github_app"
+  },
+  "updateNotificationDestination": {
+    "cli": "notification-destination update",
+    "mcp": "parcelot_notification_actions:update_destination"
+  },
+  "updateNotificationRule": {
+    "cli": "notification-rule update",
+    "mcp": "parcelot_notification_actions:update_rule"
+  },
+  "updateOrgMemberRole": {
+    "cli": "org-member update-role",
+    "mcp": "parcelot_access_actions:update_member_role"
+  },
+  "uploadScanArtifact": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:worker_protocol"
+  },
+  "upsertFindingAssessment": {
+    "cli": "project-assessment set",
+    "mcp": "parcelot_remediation_actions:set_assessment"
+  },
+  "upsertOrgPolicy": {
+    "cli": "org-policy set",
+    "mcp": "parcelot_access_actions:set_org_policy"
+  },
+  "upsertProjectAutomationPolicy": {
+    "cli": "project-automation-policy set",
+    "mcp": "parcelot_automation_actions:set_policy"
+  },
+  "upsertScanSchedule": {
+    "cli": "project-scan-schedule set",
+    "mcp": "parcelot_scan_actions:set_schedule"
+  },
+  "upsertSeverityPolicy": {
+    "cli": "intelligence policy-set",
+    "mcp": "parcelot_config_actions:set_severity_policy"
+  },
+  "upsertTeamMember": {
+    "cli": "team-member set",
+    "mcp": "parcelot_access_actions:set_team_member"
+  },
+  "upsertTeamProjectGrant": {
+    "cli": "team-project set",
+    "mcp": "parcelot_access_actions:set_team_project"
+  },
+  "upsertUpdateSchedule": {
+    "cli": "project-update-schedule set",
+    "mcp": "parcelot_config_actions:set_update_schedule"
+  },
+  "verifyRemediationPlan": {
+    "cli": "remediation-plan verify",
+    "mcp": "parcelot_remediation_actions:verify_plan"
+  }
+}

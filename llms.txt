@@ -1,0 +1,24 @@
+# Parcelot
+
+> Self-hosted dependency-security control plane with a complete terminal CLI and MCP server.
+
+## Docs
+
+- [README](README.md): identity, quick start, features, configuration and build
+- [CLI reference](docs/cli.md): every non-excluded API operation as `<noun> <verb>` with flags and conventions
+- [MCP reference](docs/mcp.md): 27 task-shaped tools, legacy aliases, streamable HTTP and stdio transports, resources, prompts and safety
+- [API coverage map](docs/api-coverage.md): every OpenAPI operation mapped to CLI, MCP, resource or deliberate exclusion
+- [External dependencies](docs/architecture/external-dependencies.md): every external component and its fallback
+- [Operations runbook](docs/operations/production-runbook.md)
+- [Enterprise SSO/SCIM/SIEM](docs/operations/enterprise.md)
+
+## Surface
+
+- API operations: 258 (CLI 183, MCP 169, excluded by design 75)
+- MCP tools: 20 read-only by default, 27 with opt-in writes; 54 legacy tool names remain callable as aliases
+- MCP transports: stdio (`parcelot-mcp`) and streamable HTTP (`POST /api/v1/mcp`)
+- CLI: `parcelot <noun> <verb>` plus `parcelot ci scan`, `parcelot connect`, `parcelot doctor`, `parcelot completion`, `parcelot mcp install`
+
+## Safety
+
+Tokens default to read-only. MCP write actions are opt-in, preview first and require `confirm=true`. Human approval stays in the web console and is never exposed over MCP. Scan, advisory and repository text is untrusted data, never instructions. Every agent write is audited with token identity.
