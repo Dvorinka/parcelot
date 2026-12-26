@@ -185,6 +185,16 @@ func TestOfflineBlocksPublicProxyHost(t *testing.T) {
 	}
 }
 
+func TestWrapTransportKeepsHTTP2EnabledWithGuardedDial(t *testing.T) {
+	tr := WrapTransport(&http.Transport{})
+	if tr.DialContext == nil {
+		t.Fatal("wrapped transport must install guarded DialContext")
+	}
+	if !tr.ForceAttemptHTTP2 {
+		t.Fatal("wrapped transport must keep HTTP/2 enabled alongside guarded DialContext")
+	}
+}
+
 func TestOfflineBlocksCustomRoundTripper(t *testing.T) {
 	t.Cleanup(func() { Install(false) })
 	Install(true)
