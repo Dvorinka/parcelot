@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## v2.1.0 (2026-12-26)
 
 ### Added
 - Parcelot v2.1 integration: merged PRs #82 (CI contract), #83 (core
