@@ -3,9 +3,10 @@
 Parcelot ships as a single static CLI binary (`cmd/parcelot`) that operates cleanly
 in two modes:
 
-1. **Standalone Serverless CI Mode** - runs in GitHub Actions, GitLab CI,
-   KERN CI, or local workstations with **zero database or control-plane
-   infrastructure**. One single-pass directory scan parses every supported
+1. **Standalone Serverless CI Mode** - runs in GitHub Actions, GitLab CI, or
+   local workstations (plus any other CI via the `PARCELOT_CI_*` contract
+   below) with **zero database or control-plane infrastructure**. One
+   single-pass directory scan parses every supported
    manifest/lockfile (`internal/deps`, `parcelot-dependency-parser/5`), queries
    OSV `/v1/querybatch` (or runs fully offline via `--offline`), detects
    leaked secrets (always `[redacted]`), checks Dockerfile / GitHub
@@ -75,9 +76,9 @@ parcelot ci scan . \
 Useful flags: `--offline`, `--osv-url`, `--json`, `--markdown`,
 `--sbom-format cyclonedx|spdx`, `--no-vulns`, `--no-secrets`,
 `--no-misconfig`, `--quiet`, `--step-summary=false`. The path argument may
-appear before or after flags. When `$GITHUB_STEP_SUMMARY` or
-`$KERN_STEP_SUMMARY` is set, the Markdown summary is appended automatically
-unless `--step-summary=false`.
+appear before or after flags. When `$GITHUB_STEP_SUMMARY` (GitHub Actions) or
+`$PARCELOT_CI_STEP_SUMMARY` is set, the Markdown summary is appended
+automatically unless `--step-summary=false`.
 
 Exit codes:
 
@@ -160,7 +161,15 @@ ignore_vulns:
 vex: parcelot.vex.json
 baseline: baseline.sarif
 offline: false
+block_install_scripts: false
 ```
+
+`block_install_scripts: true` (or the CLI flag `--block-install-scripts`)
+turns suspicious lifecycle/install hooks (`preinstall`/`postinstall`, Python
+`setup.py` command hooks, and similar obfuscated network/shell install-script
+patterns) into blocking `PARCELOT-INSTALL-001` findings in JSON, SARIF, and
+gate evaluation. Set `PARCELOT_OFFLINE_MODE=true` (or pass `--offline`) to
+prevent public HTTP(S) egress during CI scans and uploads.
 
 ## GitHub Actions
 
@@ -191,14 +200,37 @@ parcelot_scan:
       - parcelot.cdx.json
 ```
 
-## KERN CI
+## Other CI providers (`PARCELOT_CI_*`)
+
+GitHub Actions and GitLab CI metadata are detected automatically. Other CI
+systems can supply Parcelot-owned metadata via `PARCELOT_CI_*` environment
+variables, or via the `--provider`, `--repo`, `--branch` and `--commit` flags
+(flags win for those fields over environment values). These variables also
+override matching fields when GitHub Actions or GitLab CI was auto-detected.
+
+| Variable | Meaning |
+| --- | --- |
+| `PARCELOT_CI_SOURCE` | Value for upload `ci_source`; defaults to `parcelot-ci` when other `PARCELOT_CI_*` metadata is set |
+| `PARCELOT_CI_REPOSITORY` | Repository full name (`owner/repo`) |
+| `PARCELOT_CI_BRANCH` | Branch name |
+| `PARCELOT_CI_COMMIT_SHA` | 40-hex commit SHA |
+| `PARCELOT_CI_RUN_ID` | Run identifier; sets idempotency key `parcelot-ci-<run-id>` |
+| `PARCELOT_CI_RUN_URL` | URL for the CI run |
+| `PARCELOT_CI_PR_NUMBER` | Pull or merge request number |
+| `PARCELOT_CI_STEP_SUMMARY` | File path for the appended Markdown summary |
 
 ```sh
-parcelot ci scan . --upload --url "$PARCELOT_URL" --token "$PARCELOT_TOKEN" --fail-on high --sarif parcelot.sarif
+PARCELOT_CI_SOURCE=buildkite \
+PARCELOT_CI_REPOSITORY=acme/widgets \
+PARCELOT_CI_BRANCH=main \
+PARCELOT_CI_COMMIT_SHA="$BUILDKITE_COMMIT" \
+PARCELOT_CI_RUN_ID="$BUILDKITE_BUILD_ID" \
+PARCELOT_CI_RUN_URL="$BUILDKITE_BUILD_URL" \
+PARCELOT_CI_STEP_SUMMARY=parcelot-summary.md \
+parcelot ci scan . --upload --fail-on high --sarif parcelot.sarif
 ```
 
-The CLI writes the Markdown summary to `$KERN_STEP_SUMMARY` automatically
-when exported. See [docs/operations/performance.md](../operations/performance.md)
+See [docs/operations/performance.md](../operations/performance.md)
 for offline/OSV-mirror tuning of CI scans.
 
 
@@ -219,6 +251,10 @@ CI findings carry `reachability` (`reachable`/`imported`/`unreachable`/
 Reachability is filterable on the API and MCP (`?reachability=` on
 `/findings` and `/findings/advisories`; see
 [mcp.md](mcp.md)) and never changes severity — it prioritizes review.
+Server-side Quick OSV Scan on a CI-uploaded project has no source tree to
+re-analyze; it carries forward the prior scan's reachability only when the
+package URL, source path, and advisory ID or alias all match, and leaves other
+findings `unknown` rather than guessing.
 
 ## PR gate publishing (`publish-gate`)
 
@@ -251,3 +287,25 @@ parcelot airgap import --bundle <bundle.tar.gz> --public-key <key.pem> --dest <d
 over it (`internal/airgap`); `verify` checks signature and digests without
 extracting; `import` verifies first, then extracts. Tampered bundles and
 wrong public keys are refused.
+
+### Control-plane air-gap mirror API
+
+Authenticated admin/write routes move OSV mirror records into a disconnected
+control plane without direct database access:
+
+- `POST /api/v1/airgap/export` with JSON
+  `{"private_key_pem":"...","ecosystems":["npm"]}` (`ecosystems` optional;
+  defaults to configured/stored mirror ecosystems) returns an
+  `application/gzip` Ed25519-signed bundle attachment plus
+  `X-Parcelot-Airgap-Key-Id` and `X-Parcelot-Airgap-Files` headers. The private
+  key is used only to sign and is never returned or logged.
+- `POST /api/v1/airgap/import` accepts `multipart/form-data` with `bundle`
+  (the `.tar.gz`) and `public_key_pem`; it verifies the manifest signature and
+  every payload digest before upserting OSV records into the local mirror and
+  returns per-ecosystem record counts. Bundles are capped at 64 MiB.
+
+For local mirror bootstrap without an API bundle, `POST
+/api/v1/intelligence/osv-mirror/bootstrap` accepts optional `ecosystems` and
+returns HTTP 202 `{status, ecosystems, offline_mode}`; it rejects concurrent
+runs and, under `PARCELOT_OFFLINE_MODE=true`, only permits a `file://` mirror
+source (`PARCELOT_OSV_MIRROR_URL`).

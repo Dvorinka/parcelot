@@ -4,15 +4,21 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
 	"syscall"
 
 	"github.com/dvorinka/parcelot/internal/agentworker"
+	"github.com/dvorinka/parcelot/internal/egress"
 )
 
 func main() {
+	if err := egress.InstallFromEnv(); err != nil {
+		fmt.Fprintln(os.Stderr, "parcelot-agent-worker:", err)
+		os.Exit(1)
+	}
 	logger := log.New(os.Stderr, "parcelot-agent-worker: ", log.LstdFlags|log.LUTC)
 	cfg, err := agentworker.LoadConfig()
 	if err != nil {

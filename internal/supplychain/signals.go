@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/dvorinka/parcelot/internal/egress"
 )
 
 // Signal kinds persisted in project_supply_chain_signals.
@@ -59,6 +61,8 @@ type Input struct {
 	// ScorecardClient fetches OpenSSF Scorecard data; only called when
 	// IncludeScorecard is true. Nil uses a bounded default client.
 	ScorecardClient *ScorecardClient
+	// EOLBaseURL overrides the EOL API base URL (default https://endoflife.date).
+	EOLBaseURL string
 	// Offline disables endoflife.date lookups (fallback table only).
 	Offline bool
 	Now     time.Time
@@ -348,7 +352,7 @@ func min3(a, b, c int) int {
 	return m
 }
 
-var defaultHTTPClient = &http.Client{Timeout: 10 * time.Second}
+var defaultHTTPClient = egress.WrapClient(&http.Client{Timeout: 10 * time.Second})
 
 func parsePackageJSONScripts(content string) (string, map[string]string) {
 	var doc struct {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/csv"
 	"encoding/json"
+	"io"
 	"slices"
 	"strconv"
 	"strings"
@@ -364,7 +365,16 @@ func NeutralizeCSVCell(value string) string {
 // mutating structured fields like scoped npm @pkg names or PURLs.
 func ProjectReportCSV(report ProjectReport) ([]byte, error) {
 	var buf bytes.Buffer
-	w := csv.NewWriter(&buf)
+	if err := WriteProjectReportCSV(&buf, report); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// WriteProjectReportCSV streams the same deterministic CSV rows to w without
+// buffering the full export in memory.
+func WriteProjectReportCSV(out io.Writer, report ProjectReport) error {
+	w := csv.NewWriter(out)
 	header := []string{
 		"project",
 		"commit_sha",
@@ -387,7 +397,7 @@ func ProjectReportCSV(report ProjectReport) ([]byte, error) {
 		"summary",
 	}
 	if err := w.Write(header); err != nil {
-		return nil, err
+		return err
 	}
 
 	commitSHA := ""
@@ -442,12 +452,12 @@ func ProjectReportCSV(report ProjectReport) ([]byte, error) {
 			NeutralizeCSVCell(f.Summary),
 		}
 		if err := w.Write(record); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	w.Flush()
 	if err := w.Error(); err != nil {
-		return nil, err
+		return err
 	}
-	return buf.Bytes(), nil
+	return nil
 }

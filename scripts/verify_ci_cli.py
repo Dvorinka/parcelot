@@ -81,11 +81,6 @@ AMBIENT_CI_ENV = (
     "GITHUB_RUN_ID",
     "GITHUB_RUN_ATTEMPT",
     "GITHUB_STEP_SUMMARY",
-    "KERN_CI",
-    "KERN_RUN_ID",
-    "KERN_REPOSITORY",
-    "KERN_BRANCH",
-    "KERN_SHA",
     "GITLAB_CI",
     "CI_PROJECT_PATH",
     "CI_PROJECT_URL",
@@ -93,6 +88,14 @@ AMBIENT_CI_ENV = (
     "CI_COMMIT_SHA",
     "CI_PIPELINE_URL",
     "CI_JOB_ID",
+    "PARCELOT_CI_SOURCE",
+    "PARCELOT_CI_REPOSITORY",
+    "PARCELOT_CI_BRANCH",
+    "PARCELOT_CI_COMMIT_SHA",
+    "PARCELOT_CI_RUN_ID",
+    "PARCELOT_CI_RUN_URL",
+    "PARCELOT_CI_PR_NUMBER",
+    "PARCELOT_CI_STEP_SUMMARY",
 )
 
 
@@ -240,8 +243,20 @@ osv_url = f"http://127.0.0.1:{osv_port}"
 # 3. Standalone offline scan -> exit code 2 on fail-on=high + strict secret redaction.
 off_json = os.path.join(WORK_ROOT, "offline.json")
 off_sarif = os.path.join(WORK_ROOT, "offline.sarif")
+contract_summary = os.path.join(WORK_ROOT, "contract-summary.md")
+contract_sha = "b" * 40
 run_cli(
     ["ci", "scan", repo_dir, "--offline", "--fail-on", "high", "--json", off_json, "--sarif", off_sarif],
+    env={
+        "PARCELOT_CI_SOURCE": "buildkite",
+        "PARCELOT_CI_REPOSITORY": "acme/parcelot-ci-contract",
+        "PARCELOT_CI_BRANCH": "release/verify",
+        "PARCELOT_CI_COMMIT_SHA": contract_sha,
+        "PARCELOT_CI_RUN_ID": "verify-run-1",
+        "PARCELOT_CI_RUN_URL": "https://ci.example.invalid/runs/verify-run-1",
+        "PARCELOT_CI_PR_NUMBER": "17",
+        "PARCELOT_CI_STEP_SUMMARY": contract_summary,
+    },
     expected=(2,),
 )
 with open(off_json, "r", encoding="utf-8") as fh:
@@ -254,6 +269,13 @@ assert off_doc["summary"]["packages_count"] == 4  # lodash, minimist, alpine (Do
 assert off_doc["summary"]["secrets_count"] == 1
 assert off_doc["secrets"][0]["redacted_match"] == "[redacted]"
 assert off_doc["summary"]["misconfigs_count"] >= 4
+assert off_doc["repo"] == "acme/parcelot-ci-contract"
+assert off_doc["provider"] == "ci"
+assert off_doc["branch"] == "release/verify"
+assert off_doc["commit_sha"] == contract_sha
+with open(contract_summary, "r", encoding="utf-8") as fh:
+    contract_md = fh.read()
+assert "Parcelot Security Scan" in contract_md and RAW_SECRET not in contract_md
 
 # 4. Standalone mock-OSV scan -> SARIF 2.1.0 + CycloneDX SBOM + $GITHUB_STEP_SUMMARY + OpenVEX + baseline gate.
 live_json = os.path.join(WORK_ROOT, "live.json")

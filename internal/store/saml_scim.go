@@ -417,6 +417,9 @@ func (s *Store) DeactivateSCIMUser(ctx context.Context, orgID, userID uuid.UUID,
 	if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE user_id=$1`, userID); err != nil {
 		return err
 	}
+	if _, err := tx.Exec(ctx, `UPDATE api_tokens SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL`, userID); err != nil {
+		return err
+	}
 	if removeMembership {
 		if _, err := tx.Exec(ctx, `DELETE FROM org_members WHERE org_id=$1 AND user_id=$2`, orgID, userID); err != nil {
 			return err

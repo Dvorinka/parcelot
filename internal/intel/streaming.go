@@ -7,6 +7,7 @@ import (
 	"encoding/csv"
 	"encoding/hex"
 	"fmt"
+	"github.com/dvorinka/parcelot/internal/egress"
 	"io"
 	"net/http"
 	"net/url"
@@ -145,10 +146,10 @@ func FetchToSpool(ctx context.Context, rawURL string, maxBytes int64, headers ma
 	if err != nil {
 		return nil, false, err
 	}
-	client := &http.Client{
+	client := egress.WrapClient(&http.Client{
 		Timeout:       90 * time.Second,
 		CheckRedirect: validateIntelRedirect(parsed),
-	}
+	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, parsed.String(), nil)
 	if err != nil {
 		return nil, false, err

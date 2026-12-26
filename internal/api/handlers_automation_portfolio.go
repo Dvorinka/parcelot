@@ -1,9 +1,7 @@
 package api
 
 import (
-	"bytes"
 	"context"
-	"encoding/csv"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -194,61 +192,50 @@ func (s *Server) listPortfolioFindings(c *gin.Context) {
 			s.internalError(c, err)
 			return
 		}
-		var buf bytes.Buffer
-		w := csv.NewWriter(&buf)
-		if err := w.Write([]string{
+		streamCSV(c, "parcelot-findings.csv", []string{
 			"vulnerability_id", "severity", "effective_severity", "kev_exploited", "max_epss", "project",
 			"package_name", "package_version", "ecosystem", "source_path",
 			"fixed_versions", "assessment_state", "open_pr_url", "summary", "exposure", "reachability", "reachability_source",
-		}); err != nil {
-			s.internalError(c, err)
-			return
-		}
-		for _, f := range rows {
-			eval := intel.EvaluateMatch(policy, intel.MatchEvaluationInput{
-				Severity:     f.Severity,
-				KEVExploited: f.KEVExploited,
-				MaxEPSS:      f.MaxEPSS,
-				SourceKeys:   f.SourceKeys,
-			})
-			epss := ""
-			if f.MaxEPSS != nil {
-				epss = fmt.Sprintf("%.4f", *f.MaxEPSS)
+		}, func(w csvRowWriter) error {
+			for _, f := range rows {
+				eval := intel.EvaluateMatch(policy, intel.MatchEvaluationInput{
+					Severity:     f.Severity,
+					KEVExploited: f.KEVExploited,
+					MaxEPSS:      f.MaxEPSS,
+					SourceKeys:   f.SourceKeys,
+				})
+				epss := ""
+				if f.MaxEPSS != nil {
+					epss = fmt.Sprintf("%.4f", *f.MaxEPSS)
+				}
+				kev := "false"
+				if f.KEVExploited {
+					kev = "true"
+				}
+				if err := w.Write([]string{
+					reports.NeutralizeCSVCell(f.VulnerabilityID),
+					f.Severity,
+					eval.EffectiveSeverity,
+					kev,
+					epss,
+					reports.NeutralizeCSVCell(f.ProjectName),
+					reports.NeutralizeCSVCell(f.PackageName),
+					f.PackageVersion,
+					f.Ecosystem,
+					reports.NeutralizeCSVCell(f.SourcePath),
+					strings.Join(f.FixedVersions, ";"),
+					f.AssessmentState,
+					f.OpenPRURL,
+					reports.NeutralizeCSVCell(f.Summary),
+					f.Exposure,
+					f.Reachability,
+					f.ReachabilitySource,
+				}); err != nil {
+					return err
+				}
 			}
-			kev := "false"
-			if f.KEVExploited {
-				kev = "true"
-			}
-			if err := w.Write([]string{
-				reports.NeutralizeCSVCell(f.VulnerabilityID),
-				f.Severity,
-				eval.EffectiveSeverity,
-				kev,
-				epss,
-				reports.NeutralizeCSVCell(f.ProjectName),
-				reports.NeutralizeCSVCell(f.PackageName),
-				f.PackageVersion,
-				f.Ecosystem,
-				reports.NeutralizeCSVCell(f.SourcePath),
-				strings.Join(f.FixedVersions, ";"),
-				f.AssessmentState,
-				f.OpenPRURL,
-				reports.NeutralizeCSVCell(f.Summary),
-				f.Exposure,
-				f.Reachability,
-				f.ReachabilitySource,
-			}); err != nil {
-				s.internalError(c, err)
-				return
-			}
-		}
-		w.Flush()
-		if err := w.Error(); err != nil {
-			s.internalError(c, err)
-			return
-		}
-		c.Header("Content-Disposition", `attachment; filename="parcelot-findings.csv"`)
-		c.Data(http.StatusOK, "text/csv; charset=utf-8", buf.Bytes())
+			return nil
+		})
 		return
 	}
 	policy, err := s.orgSeverityPolicy(c.Request.Context(), user.OrgID)
@@ -270,7 +257,7 @@ func (s *Server) listPortfolioFindings(c *gin.Context) {
 		})
 		rows[i].EffectiveSeverity = eval.EffectiveSeverity
 	}
-	c.JSON(http.StatusOK, gin.H{
+	writeJSONETag(c, gin.H{
 		"findings": rows,
 		"summary":  summary,
 		"page":     gin.H{"limit": limit, "offset": offset, "total": total},
@@ -320,7 +307,7 @@ func (s *Server) listPortfolioPackages(c *gin.Context) {
 		})
 		rows[i].EffectiveSeverity = eval.EffectiveSeverity
 	}
-	c.JSON(http.StatusOK, gin.H{
+	writeJSONETag(c, gin.H{
 		"packages": rows,
 		"summary":  summary,
 		"page":     gin.H{"limit": limit, "offset": offset, "total": total},
@@ -366,7 +353,7 @@ func (s *Server) listPortfolioAdvisories(c *gin.Context) {
 		})
 		rows[i].EffectiveSeverity = eval.EffectiveSeverity
 	}
-	c.JSON(http.StatusOK, gin.H{
+	writeJSONETag(c, gin.H{
 		"advisories": rows,
 		"summary":    summary,
 		"page":       gin.H{"limit": limit, "offset": offset, "total": total},

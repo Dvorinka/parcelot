@@ -7,6 +7,8 @@ import { compactVersion, incompleteScanLabel, scanTypeLabel, shortSHA } from "..
 import { Severity } from "../components/findings";
 import { Board, BoardEmpty } from "../components/board";
 import { FirstRunFlow } from "../components/first-run";
+import { FixThisWeekCard } from "../components/fix-this-week";
+import { PostureTimeTravel } from "../components/posture-time-travel";
 import {
 	EPSSMeter,
 	PostureTrendChart,
@@ -26,16 +28,9 @@ import {
 	Time,
 } from "../components/ui";
 
-type Overview = ResponseOf<"/overview", "get">;
-type Connections = ResponseOf<"/connections", "get">;
+type BoardBootstrap = ResponseOf<"/board/bootstrap", "get">;
 type Jobs = ResponseOf<"/jobs", "get">;
-type Scans = ResponseOf<"/scan-requests", "get">;
-type PortfolioReport = ResponseOf<"/reports/portfolio", "get">;
-type PostureTrends = ResponseOf<"/reports/trends", "get">;
 type PostureSnapshot = ResponseOf<"/reports/trends/snapshot", "post">;
-type FleetStatus = ResponseOf<"/fleet/status", "get">;
-type IntelMatches = ResponseOf<"/intelligence/matches", "get">;
-type PackageGroupsResponse = ResponseOf<"/findings/packages", "get">;
 
 export function OverviewPage() {
 	const { user } = useAuth();
@@ -56,6 +51,7 @@ export function OverviewPage() {
 				message: `Snapshot captured: ${res.snapshot.total_findings.toLocaleString()} findings across ${res.snapshot.scanned_projects} scanned of ${res.snapshot.total_projects} projects.`,
 			});
 			void qc.invalidateQueries({ queryKey: ["posture-trends"] });
+			void qc.invalidateQueries({ queryKey: ["board-bootstrap"] });
 		},
 		onError: (err) => {
 			setSnapshotNotice({
@@ -76,96 +72,80 @@ export function OverviewPage() {
 		try {
 			localStorage.setItem("parcelot-onboarding-dismissed", "1");
 		} catch {
-			// storage unavailable — dismissal still applies this session
+			// storage unavailable - dismissal still applies this session
 		}
 	};
 
-	const overview = useQuery({
-		queryKey: ["overview"],
-		queryFn: () => api.get<Overview>("/overview"),
-		refetchInterval: (q) => {
-			const o = q.state.data?.overview;
-			return (o?.jobs_running ?? 0) > 0 || (o?.jobs_queued ?? 0) > 0 ? 15000 : 60000;
+	const bootstrap = useQuery({
+		queryKey: ["board-bootstrap", trendDays],
+		queryFn: async () => {
+			const res = await api.get<BoardBootstrap>(`/board/bootstrap?trend_days=${trendDays}`);
+			// Seed sibling query caches so navigation and command palette reuse warm data.
+			qc.setQueryData(["overview"], res.overview);
+			qc.setQueryData(["scans", "overview"], res.scans);
+			qc.setQueryData(["portfolio-report"], res.portfolio);
+			qc.setQueryData(["posture-trends", trendDays], res.trends);
+			qc.setQueryData(["fleet-status"], res.fleet);
+			qc.setQueryData(["connections"], res.connections);
+			qc.setQueryData(["intelligence-matches", "overview"], res.intelligence);
+			qc.setQueryData(["portfolio-packages", "board"], res.packages);
+			return res;
 		},
-	});
-	const scans = useQuery({
-		queryKey: ["scans", "overview"],
-		queryFn: () => api.get<Scans>("/scan-requests?limit=25"),
 		refetchInterval: (q) => {
-			const o = qc.getQueryData<Overview>(["overview"])?.overview;
-			const hasActiveScan = (q.state.data?.scan_requests ?? []).some((s) =>
+			const o = q.state.data?.overview.overview;
+			const scanActive = (q.state.data?.scans.scan_requests ?? []).some((s) =>
 				["queued", "running", "cancelling"].includes(s.status),
 			);
-			const hasActiveJob = (o?.jobs_running ?? 0) > 0 || (o?.jobs_queued ?? 0) > 0;
-			return hasActiveScan || hasActiveJob ? 15000 : 60000;
+			const jobActive = (o?.jobs_running ?? 0) > 0 || (o?.jobs_queued ?? 0) > 0;
+			return jobActive || scanActive ? 15000 : 60000;
 		},
 	});
 	const getActivePoll = () => {
-		const o = qc.getQueryData<Overview>(["overview"])?.overview;
-		const s = qc.getQueryData<Scans>(["scans", "overview"])?.scan_requests;
+		const o = bootstrap.data?.overview.overview;
+		const s = bootstrap.data?.scans.scan_requests;
 		const jobActive = (o?.jobs_running ?? 0) > 0 || (o?.jobs_queued ?? 0) > 0;
 		const scanActive = (s ?? []).some((row) =>
 			["queued", "running", "cancelling"].includes(row.status),
 		);
 		return jobActive || scanActive ? 15000 : 60000;
 	};
-	const portfolio = useQuery({
-		queryKey: ["portfolio-report"],
-		queryFn: () => api.get<PortfolioReport>("/reports/portfolio"),
-		refetchInterval: getActivePoll,
-	});
-	const trends = useQuery({
-		queryKey: ["posture-trends", trendDays],
-		queryFn: () => api.get<PostureTrends>(`/reports/trends?days=${trendDays}`),
-		refetchInterval: getActivePoll,
-	});
-	const fleet = useQuery({
-		queryKey: ["fleet-status"],
-		queryFn: () => api.get<FleetStatus>("/fleet/status"),
-		refetchInterval: getActivePoll,
-	});
-	const connections = useQuery({
-		queryKey: ["connections"],
-		queryFn: () => api.get<Connections>("/connections"),
-	});
 	const jobs = useQuery({
 		queryKey: ["jobs", "recent"],
 		queryFn: () => api.get<Jobs>("/jobs?limit=5"),
 		refetchInterval: getActivePoll,
 		enabled: activityTab === "jobs",
 	});
-	const intelMatches = useQuery({
-		queryKey: ["intelligence-matches", "overview"],
-		queryFn: () => api.get<IntelMatches>("/intelligence/matches?limit=5"),
-		refetchInterval: getActivePoll,
-	});
-	const packages = useQuery({
-		queryKey: ["portfolio-packages", "board"],
-		queryFn: () => api.get<PackageGroupsResponse>("/findings/packages?sort=impact&limit=200"),
-		refetchInterval: getActivePoll,
-	});
 
-	if (overview.isLoading) return <PageLoading />;
+	if (bootstrap.isLoading) return <PageLoading />;
 
-	const o = overview.data?.overview ?? {};
+	const overviewData = bootstrap.data?.overview;
+	const scansData = bootstrap.data?.scans;
+	const portfolioData = bootstrap.data?.portfolio;
+	const trendsData = bootstrap.data?.trends;
+	const fleetData = bootstrap.data?.fleet;
+	const connectionsData = bootstrap.data?.connections;
+	const intelMatchesData = bootstrap.data?.intelligence;
+	const packagesData = bootstrap.data?.packages;
+
+	const o = overviewData?.overview ?? {};
 	const queued = o.jobs_queued ?? 0;
 	const running = o.jobs_running ?? 0;
 	const failed = o.jobs_failed ?? 0;
 	const names = new Map(
-		(portfolio.data?.projects ?? []).map((p) => [p.project_id, p.repo_full_name]),
+		(portfolioData?.projects ?? []).map((p) => [p.project_id, p.repo_full_name]),
 	);
-	const conns = connections.data?.connections ?? [];
+	const conns = connectionsData?.connections ?? [];
 	const liveConns = conns.filter((c) => c.status !== "disconnected");
 	const visibleConns = liveConns.length > 0 ? liveConns : conns.slice(0, 2);
 	const jobRows = (jobs.data?.jobs ?? []).slice(0, 5);
-	const recentScans = (scans.data?.scan_requests ?? []).slice(0, 5);
+	const recentScans = (scansData?.scan_requests ?? []).slice(0, 5);
 
-	const summary = portfolio.data?.summary;
+	const summary = portfolioData?.summary;
 	const scannedProjects = summary?.scanned_projects ?? 0;
 	const kevCount = summary?.kev_exploited_findings ?? 0;
 	const unscanned = scannedProjects === 0;
 
-	const sortedProjects = [...(portfolio.data?.projects ?? [])].sort((a, b) => {
+	const sortedProjects = [...(portfolioData?.projects ?? [])].sort((a, b) => {
 		if (a.kev_exploited !== b.kev_exploited) return b.kev_exploited - a.kev_exploited;
 		if (a.critical !== b.critical) return b.critical - a.critical;
 		if (a.high !== b.high) return b.high - a.high;
@@ -194,27 +174,31 @@ export function OverviewPage() {
 	});
 	const visibleProjects = filteredProjects.slice(0, 8);
 
-	const matches = (intelMatches.data?.matches ?? []).slice(0, 5);
-	const matchTotal = intelMatches.data?.summary?.total ?? matches.length;
-	const groups = packages.data?.packages ?? [];
+	const matches = (intelMatchesData?.matches ?? []).slice(0, 5);
+	const matchTotal = intelMatchesData?.summary?.total ?? matches.length;
+	const runtimeKev = bootstrap.data?.runtime_kev;
+	const runtimeKevRows = (runtimeKev?.findings ?? []).slice(0, 5);
+	const groups = packagesData?.packages ?? [];
 
-	const fleetPools = fleet.data?.fleet.pools ?? [];
+	const fleetPools = fleetData?.fleet.pools ?? [];
 	const totalWorkersOnline = fleetPools.reduce((sum, p) => sum + p.workers_online, 0);
 
 	return (
 		<>
+			<FixThisWeekCard />
+
 			{groups.length > 0 ? (
 				<Board
 					groups={groups}
-					total={packages.data?.summary.total ?? 0}
-					packageTotal={packages.data?.page.total ?? groups.length}
+					total={packagesData?.summary.total ?? 0}
+					packageTotal={packagesData?.page.total ?? groups.length}
 					exploited={kevCount}
 					canAdmin={canAdmin}
 					incomplete={incomplete}
 				/>
-			) : packages.isError ? (
+			) : bootstrap.isError ? (
 				<Notice tone="err">Could not load the board. Reload the page to try again.</Notice>
-			) : packages.isLoading || portfolio.isLoading ? null : incomplete.projects > 0 ? (
+			) : incomplete.projects > 0 ? (
 				<BoardEmpty
 					title={incompleteScanLabel(incomplete.files)}
 					hint={`${incomplete.projects === 1 ? "One repository has" : `${incomplete.projects} repositories have`} dependency files Parcelot could not read. They are incomplete, not clean. Fix the lockfiles or set allow_incomplete: true in .parcelot.yml.`}
@@ -235,10 +219,10 @@ export function OverviewPage() {
 				/>
 			)}
 
-			{!onboardingDismissed && connections.data && portfolio.data && (
+			{!onboardingDismissed && connectionsData && portfolioData && (
 				<FirstRunFlow
 					connections={conns}
-					projects={portfolio.data.projects}
+					projects={portfolioData.projects}
 					summary={summary}
 					canAdmin={canAdmin}
 					hasFindings={groups.length > 0}
@@ -384,6 +368,87 @@ export function OverviewPage() {
 					</Card>
 
 					<Card
+						title="Runtime-live KEV"
+						sub="Running container workloads matched to exploited advisories"
+						testId="runtime-kev-card"
+					>
+						{runtimeKev ? (
+							<>
+								<div className="runtime-kev-summary muted num">
+									{runtimeKev.summary.workloads.toLocaleString()} workloads ·{" "}
+									{runtimeKev.summary.matched_digests.toLocaleString()} matched digests ·{" "}
+									{runtimeKev.summary.kev_findings.toLocaleString()} KEV{" "}
+									{runtimeKev.summary.kev_findings === 1 ? "finding" : "findings"}
+									{runtimeKev.summary.last_synced_at && (
+										<>
+											{" "}
+											· last sync <Time value={runtimeKev.summary.last_synced_at} />
+										</>
+									)}
+									{runtimeKev.summary.sources && runtimeKev.summary.sources.length > 0 && (
+										<> · agent {runtimeKev.summary.sources.join(", ")}</>
+									)}
+								</div>
+								{runtimeKevRows.length === 0 ? (
+									<div className="list-empty">
+										{runtimeKev.summary.workloads === 0
+											? "No live workloads synced yet. Run parcelot cluster-sync from an in-cluster CronJob to correlate running digests with KEV advisories."
+											: `${runtimeKev.summary.workloads.toLocaleString()} live ${runtimeKev.summary.workloads === 1 ? "workload" : "workloads"} synced, no runtime-live KEV findings.`}
+									</div>
+								) : (
+									<ul className="list">
+										{runtimeKevRows.map((f) => (
+											<li
+												className="list-row"
+												key={`${f.workload_id}-${f.scan_finding_id}-${f.vulnerability_id}`}
+											>
+												<div className="list-main">
+													<div className="list-title row-actions">
+														<Link
+															className="link mono"
+															to={`/vulnerabilities?q=${encodeURIComponent(f.vulnerability_id)}`}
+														>
+															{f.vulnerability_id}
+														</Link>
+														<Tag tone="err">KEV</Tag>
+													</div>
+													<div className="list-sub">
+														<code>{f.workload}</code> · {f.cluster}
+														{f.namespace ? ` / ${f.namespace}` : ""} · {f.package_name}@
+														{compactVersion(f.package_version)}
+														{f.project_id && (
+															<>
+																{" · "}
+																<Link className="link" to={`/projects/${f.project_id}`}>
+																	{f.project_name || shortSHA(f.project_id, 8)}
+																</Link>
+															</>
+														)}
+													</div>
+												</div>
+												<div className="list-end">
+													<Severity value={f.severity} />
+												</div>
+											</li>
+										))}
+									</ul>
+								)}
+								{(runtimeKev.truncated ||
+									(runtimeKev.summary.kev_findings ?? 0) > runtimeKevRows.length) &&
+									runtimeKevRows.length > 0 && (
+										<div className="list-empty">
+											Showing {runtimeKevRows.length} of{" "}
+											{runtimeKev.summary.kev_findings.toLocaleString()} runtime-live KEV{" "}
+											{runtimeKev.summary.kev_findings === 1 ? "finding" : "findings"}.
+										</div>
+									)}
+							</>
+						) : (
+							<div className="list-empty">Runtime-live KEV data could not be loaded.</div>
+						)}
+					</Card>
+
+					<Card
 						title="Recent activity"
 						actions={
 							<Segmented<"scans" | "jobs">
@@ -496,27 +561,28 @@ export function OverviewPage() {
 				>
 					<div className="pad">
 						{snapshotNotice && <Notice tone={snapshotNotice.tone}>{snapshotNotice.message}</Notice>}
-						{trends.isLoading ? (
+						{trendsData?.snapshots == null && bootstrap.isLoading ? (
 							<p className="note">Loading posture history…</p>
-						) : trends.isError ? (
+						) : bootstrap.isError ? (
 							<Notice tone="err">Could not load posture trends.</Notice>
 						) : (
 							<>
-								<PostureTrendChart snapshots={trends.data?.snapshots ?? []} />
-								{trends.data?.summary && (
+								<PostureTrendChart snapshots={trendsData?.snapshots ?? []} />
+								<PostureTimeTravel snapshots={trendsData?.snapshots ?? []} />
+								{trendsData?.summary && (
 									<p className="cell-sub" style={{ marginTop: 8 }}>
 										<span className="num">
 											Δ {trendDays}d: findings{" "}
-											{trends.data.summary.delta_total_findings >= 0 ? "+" : ""}
-											{trends.data.summary.delta_total_findings} · critical{" "}
-											{trends.data.summary.delta_critical >= 0 ? "+" : ""}
-											{trends.data.summary.delta_critical} · high{" "}
-											{trends.data.summary.delta_high >= 0 ? "+" : ""}
-											{trends.data.summary.delta_high} · KEV{" "}
-											{trends.data.summary.delta_kev >= 0 ? "+" : ""}
-											{trends.data.summary.delta_kev}
-											{trends.data.summary.policy_compliance_pct != null &&
-												` · policy compliance ${trends.data.summary.policy_compliance_pct.toFixed(1)}%`}
+											{trendsData.summary.delta_total_findings >= 0 ? "+" : ""}
+											{trendsData.summary.delta_total_findings} · critical{" "}
+											{trendsData.summary.delta_critical >= 0 ? "+" : ""}
+											{trendsData.summary.delta_critical} · high{" "}
+											{trendsData.summary.delta_high >= 0 ? "+" : ""}
+											{trendsData.summary.delta_high} · KEV{" "}
+											{trendsData.summary.delta_kev >= 0 ? "+" : ""}
+											{trendsData.summary.delta_kev}
+											{trendsData.summary.policy_compliance_pct != null &&
+												` · policy compliance ${trendsData.summary.policy_compliance_pct.toFixed(1)}%`}
 										</span>
 									</p>
 								)}
@@ -526,7 +592,7 @@ export function OverviewPage() {
 				</Card>
 				<Card title="Scan activity" sub="Last 14 days">
 					<div className="pad">
-						<ScanCadenceChart scans={scans.data?.scan_requests ?? []} />
+						<ScanCadenceChart scans={scansData?.scan_requests ?? []} />
 					</div>
 				</Card>
 			</div>
@@ -544,11 +610,11 @@ export function OverviewPage() {
 							/>
 						))
 					)}
-					{fleet.data?.fleet && (
+					{fleetData?.fleet && (
 						<StatusTag
-							status={fleet.data.fleet.instance.is_scheduler_leader ? "succeeded" : "online"}
+							status={fleetData.fleet.instance.is_scheduler_leader ? "succeeded" : "online"}
 							label={
-								fleet.data.fleet.instance.is_scheduler_leader
+								fleetData.fleet.instance.is_scheduler_leader
 									? `Scheduler leader${totalWorkersOnline > 0 ? ` · ${totalWorkersOnline} workers` : ""}`
 									: "Standby replica"
 							}

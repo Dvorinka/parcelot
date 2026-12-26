@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Seed a running local API with REAL findings by scanning public repositories
-# at old tags. Only for local development: queries api.osv.dev.
+# at pinned commits. Only for local development and E2E: queries api.osv.dev.
 # usage: PARCELOT_EMAIL=... PARCELOT_PASSWORD=... scripts/dev-seed [api-url]
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -10,8 +10,9 @@ email="${PARCELOT_EMAIL:-}"
 password="${PARCELOT_PASSWORD:-}"
 : "${email:?set PARCELOT_EMAIL}" "${password:?set PARCELOT_PASSWORD}"
 work="$PWD/.cache/dev-seed"
-mkdir -p "$work" bin
-GOTMPDIR="$PWD/.cache/go-tmp" go build -o bin/parcelot ./cmd/parcelot
+state="$work/.seed-state"
+mkdir -p "$work" "$state" .cache/tmp .cache/go-tmp bin
+TMPDIR="$PWD/.cache/tmp" GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="${GOCACHE:-$HOME/.cache/go-build}" go build -o bin/parcelot ./cmd/parcelot
 jar="$(mktemp)"
 trap 'rm -f "$jar"' EXIT
 jq -n --arg email "$email" --arg password "$password" '{email: $email, password: $password}' |
@@ -19,18 +20,27 @@ jq -n --arg email "$email" --arg password "$password" '{email: $email, password:
 token="$(curl -sf -b "$jar" -H "Origin: $url" -H 'Content-Type: application/json' \
   -d '{"name":"dev-seed","scopes":["read","write"],"days":1}' "$url/api/v1/auth/tokens" | jq -r .token)"
 fetch_repo() {
-  local repo="$1" tag="$2" dir="$3" archive="$work/.seed-archive.tar.gz"
-  rm -rf "$dir"
+  local repo="$1" commit="$2" dir="$3" archive="$work/.seed-archive.tar.gz"
+  rm -rf "$dir" "$archive"
   mkdir -p "$dir"
-  if curl -fsSL --retry 2 "https://codeload.github.com/${repo}/tar.gz/refs/tags/${tag}" -o "$archive" &&
+  if curl -fsSL --connect-timeout 20 --max-time 240 --retry 3 --retry-delay 2 \
+    "https://codeload.github.com/${repo}/tar.gz/${commit}" -o "$archive" &&
     tar -xzf "$archive" --strip-components=1 -C "$dir"; then
     rm -f "$archive"
     return 0
   fi
   rm -rf "$dir" "$archive"
   mkdir -p "$dir"
-  git clone -q --depth 1 -b "$tag" "https://github.com/$repo" "$dir"
+  if git -C "$dir" init -q &&
+    git -C "$dir" remote add origin "https://github.com/${repo}.git" &&
+    git -C "$dir" fetch -q --depth 1 origin "$commit" &&
+    git -C "$dir" checkout -q FETCH_HEAD; then
+    return 0
+  fi
+  rm -rf "$dir"
+  return 1
 }
+failed=0
 for spec in \
   rails/rails:v5.2.0:375a4143cf5caeb6159b338be824903edfd62836 \
   psf/requests:v2.20.0:bd840450c0d1e9db3bf62382c15d96378cc3a056 \
@@ -40,14 +50,42 @@ for spec in \
   gin-gonic/gin:v1.7.0:d496f64540b6707602de50ab57aeea8ff4080b74; do
   repo="${spec%%:*}" rest="${spec#*:}" tag="${rest%%:*}" commit="${rest##*:}"
   dir="$work/${repo##*/}"
-  [ -d "$dir" ] || fetch_repo "$repo" "$tag" "$dir"
+  marker="$state/${repo//\//_}.commit"
+  if [ ! -d "$dir" ] || [ -z "$(ls -A "$dir" 2>/dev/null)" ] || [ "$(cat "$marker" 2>/dev/null || true)" != "$commit" ]; then
+    attempt=1
+    until fetch_repo "$repo" "$commit" "$dir"; do
+      if [ "$attempt" -ge 3 ]; then
+        echo "FAILED to fetch $repo@$tag ($commit) after $attempt attempts" >&2
+        failed=$((failed + 1))
+        break
+      fi
+      attempt=$((attempt + 1))
+      sleep 2
+    done
+    if [ ! -d "$dir" ]; then
+      continue
+    fi
+    printf '%s\n' "$commit" > "$marker"
+  fi
   # --branch main: only default-branch scans count toward posture.
   # Clear GitHub Actions metadata so each fixture repo gets its own
   # idempotency key and commit instead of reusing the workflow run's values.
-  (cd "$dir" && env -u GITHUB_ACTIONS -u GITHUB_REPOSITORY -u GITHUB_REF \
+  scan_log="$work/.scan-${repo//\//_}.log"
+  if (cd "$dir" && env -u GITHUB_ACTIONS -u GITHUB_REPOSITORY -u GITHUB_REF \
     -u GITHUB_REF_NAME -u GITHUB_SHA -u GITHUB_RUN_ID -u GITHUB_RUN_ATTEMPT \
     -u GITHUB_SERVER_URL -u GITHUB_BASE_REF -u GITHUB_HEAD_REF \
     PARCELOT_TOKEN="$token" "$OLDPWD/bin/parcelot" ci scan . --quiet --upload --branch main \
-    --commit "$commit" --url "$url" --token "$token" --repo "$repo" --provider github --step-summary=false >/dev/null 2>&1) &&
-    echo "seeded $repo@$tag" || echo "FAILED $repo@$tag" >&2
+    --commit "$commit" --url "$url" --token "$token" --repo "$repo" --provider github --step-summary=false >"$scan_log" 2>&1); then
+    echo "seeded $repo@$tag"
+  elif grep -q 'HTTP 409 (ci_scan_already_ingested)' "$scan_log"; then
+    echo "seeded $repo@$tag (already ingested)"
+  else
+    cat "$scan_log" >&2
+    echo "FAILED $repo@$tag" >&2
+    failed=$((failed + 1))
+  fi
 done
+if [ "$failed" -ne 0 ]; then
+  echo "dev-seed: $failed fixture(s) failed" >&2
+  exit 1
+fi

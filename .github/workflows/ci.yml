@@ -153,10 +153,12 @@ jobs:
           export PARCELOT_INTEL_GOVULNDB_URL="http://127.0.0.1:${intel_port}/govulndb.zip"
           export PARCELOT_INTEL_OPENSSF_MALICIOUS_URL="http://127.0.0.1:${intel_port}/openssf-malicious.zip"
           export PARCELOT_INTEL_PYPA_URL="http://127.0.0.1:${intel_port}/pypa.zip"
+          export PARCELOT_OSV_URL="http://127.0.0.1:${intel_port}"
           nohup ./bin/parcelot-api > api.log 2>&1 &
           for _ in $(seq 1 30); do curl -sf http://127.0.0.1:18080/readyz >/dev/null && break; sleep 1; done
           curl -sf http://127.0.0.1:18080/readyz >/dev/null
           GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build PARCELOT_EMAIL=$E2E_EMAIL PARCELOT_PASSWORD=$E2E_PASSWORD scripts/dev-seed
+          GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build scripts/e2e-seed
       - name: Browser tests
         working-directory: apps/web
         run: pnpm exec playwright test

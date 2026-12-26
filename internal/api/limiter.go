@@ -7,6 +7,9 @@ import (
 
 const defaultLimiterMaxKeys = 4096
 
+// loginLimiter is a bounded per-key sliding-window counter. Expired buckets are
+// removed on access, and the key table is capped so hostile callers cannot grow
+// process memory without bound.
 type loginLimiter struct {
 	mu       sync.Mutex
 	limit    int
@@ -27,19 +30,21 @@ func newBoundedLimiter(limit int, window time.Duration, maxKeys int) *loginLimit
 		limit:    limit,
 		window:   window,
 		maxKeys:  maxKeys,
-		attempts: map[string][]time.Time{},
+		attempts: make(map[string][]time.Time),
 	}
 }
 
-func (l *loginLimiter) pruneKeyLocked(key string, cutoff time.Time) []time.Time {
+// liveEntriesLocked filters stale timestamps out of one key's bucket and
+// removes the key when nothing remains inside the window.
+func (l *loginLimiter) liveEntriesLocked(key string, cutoff time.Time) []time.Time {
 	entries := l.attempts[key]
 	if len(entries) == 0 {
 		return nil
 	}
 	kept := entries[:0]
-	for _, t := range entries {
-		if t.After(cutoff) {
-			kept = append(kept, t)
+	for _, seenAt := range entries {
+		if seenAt.After(cutoff) {
+			kept = append(kept, seenAt)
 		}
 	}
 	if len(kept) == 0 {
@@ -50,46 +55,49 @@ func (l *loginLimiter) pruneKeyLocked(key string, cutoff time.Time) []time.Time 
 	return kept
 }
 
-func (l *loginLimiter) evictIfFullLocked(key string, cutoff time.Time) {
+// makeRoomLocked keeps the key table under maxKeys. It first discards expired
+// buckets, then evicts the least-recently-active bucket when still full.
+func (l *loginLimiter) makeRoomLocked(key string, cutoff time.Time) {
 	if _, exists := l.attempts[key]; exists || l.maxKeys <= 0 || len(l.attempts) < l.maxKeys {
 		return
 	}
-	for k := range l.attempts {
-		l.pruneKeyLocked(k, cutoff)
+	for existing := range l.attempts {
+		l.liveEntriesLocked(existing, cutoff)
 	}
 	if len(l.attempts) < l.maxKeys {
 		return
 	}
-	oldestKey := ""
-	var oldestNewest time.Time
-	for k, entries := range l.attempts {
+	victim := ""
+	var victimNewest time.Time
+	for candidate, entries := range l.attempts {
 		if len(entries) == 0 {
-			oldestKey = k
-			break
+			delete(l.attempts, candidate)
+			return
 		}
 		newest := entries[len(entries)-1]
-		if oldestKey == "" || newest.Before(oldestNewest) {
-			oldestKey = k
-			oldestNewest = newest
+		if victim == "" || newest.Before(victimNewest) {
+			victim, victimNewest = candidate, newest
 		}
 	}
-	if oldestKey != "" {
-		delete(l.attempts, oldestKey)
+	if victim != "" {
+		delete(l.attempts, victim)
 	}
 }
 
-func (l *loginLimiter) appendLocked(key string, kept []time.Time, now time.Time) {
-	if l.limit > 0 && len(kept) >= l.limit {
-		kept = kept[len(kept)-l.limit+1:]
+// appendEntryLocked records one timestamp while keeping each bucket bounded by
+// the configured limit.
+func (l *loginLimiter) appendEntryLocked(key string, live []time.Time, now time.Time) {
+	if l.limit > 0 && len(live) >= l.limit {
+		live = live[len(live)-l.limit+1:]
 	}
-	l.attempts[key] = append(kept, now)
+	l.attempts[key] = append(live, now)
 }
 
 func (l *loginLimiter) allow(key string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	kept := l.pruneKeyLocked(key, time.Now().Add(-l.window))
-	return len(kept) < l.limit
+	live := l.liveEntriesLocked(key, time.Now().Add(-l.window))
+	return len(live) < l.limit
 }
 
 func (l *loginLimiter) record(key string) {
@@ -97,9 +105,9 @@ func (l *loginLimiter) record(key string) {
 	defer l.mu.Unlock()
 	now := time.Now()
 	cutoff := now.Add(-l.window)
-	kept := l.pruneKeyLocked(key, cutoff)
-	l.evictIfFullLocked(key, cutoff)
-	l.appendLocked(key, kept, now)
+	live := l.liveEntriesLocked(key, cutoff)
+	l.makeRoomLocked(key, cutoff)
+	l.appendEntryLocked(key, live, now)
 }
 
 func (l *loginLimiter) checkAndRecord(key string) bool {
@@ -107,12 +115,12 @@ func (l *loginLimiter) checkAndRecord(key string) bool {
 	defer l.mu.Unlock()
 	now := time.Now()
 	cutoff := now.Add(-l.window)
-	kept := l.pruneKeyLocked(key, cutoff)
-	if len(kept) >= l.limit {
+	live := l.liveEntriesLocked(key, cutoff)
+	if len(live) >= l.limit {
 		return false
 	}
-	l.evictIfFullLocked(key, cutoff)
-	l.appendLocked(key, kept, now)
+	l.makeRoomLocked(key, cutoff)
+	l.appendEntryLocked(key, live, now)
 	return true
 }
 

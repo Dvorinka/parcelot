@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/dvorinka/parcelot/internal/egress"
 	"io"
 	"net/http"
 	"net/netip"
@@ -350,10 +351,10 @@ func FetchWithHeaders(ctx context.Context, rawURL string, maxBytes int64, header
 	if err != nil {
 		return nil, "", err
 	}
-	client := &http.Client{
+	client := egress.WrapClient(&http.Client{
 		Timeout:       90 * time.Second,
 		CheckRedirect: validateIntelRedirect(parsed),
-	}
+	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, parsed.String(), nil)
 	if err != nil {
 		return nil, "", err
@@ -485,10 +486,10 @@ func FetchPaginatedGitHubAdvisories(ctx context.Context, rawURL string, maxBytes
 		return nil, "", fmt.Errorf("intelligence URL host is blocked")
 	}
 
-	client := &http.Client{
+	client := egress.WrapClient(&http.Client{
 		Timeout:       90 * time.Second,
 		CheckRedirect: validateIntelRedirect(initial),
-	}
+	})
 
 	allItems := make([]json.RawMessage, 0, 128)
 	var firstLastModified string

@@ -97,7 +97,7 @@ func (c *Client) GetFileContent(ctx context.Context, owner, repo, filePath, ref 
 	if strings.TrimSpace(ref) != "" {
 		p += "?ref=" + url.QueryEscape(strings.TrimSpace(ref))
 	}
-	if err := c.do(ctx, http.MethodGet, p, nil, &out); err != nil {
+	if err := c.api(ctx, http.MethodGet, p, nil, &out); err != nil {
 		return FileContent{}, err
 	}
 	if strings.EqualFold(out.Encoding, "base64") {
@@ -117,7 +117,7 @@ func (c *Client) GetFileContent(ctx context.Context, owner, repo, filePath, ref 
 func (c *Client) GetRef(ctx context.Context, owner, repo, ref string) (GitRef, error) {
 	var out GitRef
 	cleanRef := strings.TrimPrefix(strings.TrimSpace(ref), "refs/")
-	err := c.do(ctx, http.MethodGet, repoPrefix(owner, repo)+"/git/ref/"+escapePathSegments(cleanRef), nil, &out)
+	err := c.api(ctx, http.MethodGet, repoPrefix(owner, repo)+"/git/ref/"+escapePathSegments(cleanRef), nil, &out)
 	return out, err
 }
 
@@ -128,7 +128,7 @@ func (c *Client) CreateRef(ctx context.Context, owner, repo, ref, sha string) (G
 		fullRef = "refs/" + strings.TrimPrefix(fullRef, "/")
 	}
 	var out GitRef
-	err := c.do(ctx, http.MethodPost, repoPrefix(owner, repo)+"/git/refs", map[string]string{
+	err := c.api(ctx, http.MethodPost, repoPrefix(owner, repo)+"/git/refs", map[string]string{
 		"ref": fullRef,
 		"sha": sha,
 	}, &out)
@@ -139,7 +139,7 @@ func (c *Client) CreateRef(ctx context.Context, owner, repo, ref, sha string) (G
 func (c *Client) UpdateRef(ctx context.Context, owner, repo, ref, sha string, force bool) (GitRef, error) {
 	cleanRef := strings.TrimPrefix(strings.TrimSpace(ref), "refs/")
 	var out GitRef
-	err := c.do(ctx, http.MethodPatch, repoPrefix(owner, repo)+"/git/refs/"+escapePathSegments(cleanRef), map[string]any{
+	err := c.api(ctx, http.MethodPatch, repoPrefix(owner, repo)+"/git/refs/"+escapePathSegments(cleanRef), map[string]any{
 		"sha":   sha,
 		"force": force,
 	}, &out)
@@ -151,7 +151,7 @@ func (c *Client) CreateBlob(ctx context.Context, owner, repo, content string) (s
 	var out struct {
 		SHA string `json:"sha"`
 	}
-	if err := c.do(ctx, http.MethodPost, repoPrefix(owner, repo)+"/git/blobs", map[string]string{
+	if err := c.api(ctx, http.MethodPost, repoPrefix(owner, repo)+"/git/blobs", map[string]string{
 		"content":  content,
 		"encoding": "utf-8",
 	}, &out); err != nil {
@@ -175,7 +175,7 @@ func (c *Client) CreateTree(ctx context.Context, owner, repo, baseTreeSHA string
 	var out struct {
 		SHA string `json:"sha"`
 	}
-	if err := c.do(ctx, http.MethodPost, repoPrefix(owner, repo)+"/git/trees", map[string]any{
+	if err := c.api(ctx, http.MethodPost, repoPrefix(owner, repo)+"/git/trees", map[string]any{
 		"base_tree": baseTreeSHA,
 		"tree":      normalized,
 	}, &out); err != nil {
@@ -189,7 +189,7 @@ func (c *Client) CreateCommit(ctx context.Context, owner, repo, message, treeSHA
 	var out struct {
 		SHA string `json:"sha"`
 	}
-	if err := c.do(ctx, http.MethodPost, repoPrefix(owner, repo)+"/git/commits", map[string]any{
+	if err := c.api(ctx, http.MethodPost, repoPrefix(owner, repo)+"/git/commits", map[string]any{
 		"message": message,
 		"tree":    treeSHA,
 		"parents": parentSHAs,
@@ -205,7 +205,7 @@ func (c *Client) EnsureLabel(ctx context.Context, owner, repo, name, color, desc
 	if trimmed == "" {
 		return nil
 	}
-	err := c.do(ctx, http.MethodPost, repoPrefix(owner, repo)+"/labels", map[string]string{
+	err := c.api(ctx, http.MethodPost, repoPrefix(owner, repo)+"/labels", map[string]string{
 		"name":        trimmed,
 		"color":       strings.TrimPrefix(strings.TrimSpace(color), "#"),
 		"description": description,
@@ -227,14 +227,14 @@ func (c *Client) ListPullRequests(ctx context.Context, owner, repo, head, state 
 		q.Set("state", strings.TrimSpace(state))
 	}
 	var out []PullRequest
-	err := c.do(ctx, http.MethodGet, repoPrefix(owner, repo)+"/pulls?"+q.Encode(), nil, &out)
+	err := c.api(ctx, http.MethodGet, repoPrefix(owner, repo)+"/pulls?"+q.Encode(), nil, &out)
 	return out, err
 }
 
 // CreatePullRequest opens a pull request in owner/repo.
 func (c *Client) CreatePullRequest(ctx context.Context, owner, repo string, input CreatePullRequestInput) (PullRequest, error) {
 	var out PullRequest
-	err := c.do(ctx, http.MethodPost, repoPrefix(owner, repo)+"/pulls", input, &out)
+	err := c.api(ctx, http.MethodPost, repoPrefix(owner, repo)+"/pulls", input, &out)
 	return out, err
 }
 
@@ -248,14 +248,14 @@ func (c *Client) UpdatePullRequest(ctx context.Context, owner, repo string, numb
 		payload["body"] = body
 	}
 	var out PullRequest
-	err := c.do(ctx, http.MethodPatch, repoPrefix(owner, repo)+"/pulls/"+strconv.Itoa(number), payload, &out)
+	err := c.api(ctx, http.MethodPatch, repoPrefix(owner, repo)+"/pulls/"+strconv.Itoa(number), payload, &out)
 	return out, err
 }
 
 // GetPullRequest loads one pull request including live merged state.
 func (c *Client) GetPullRequest(ctx context.Context, owner, repo string, number int) (PullRequest, error) {
 	var out PullRequest
-	err := c.do(ctx, http.MethodGet, repoPrefix(owner, repo)+"/pulls/"+strconv.Itoa(number), nil, &out)
+	err := c.api(ctx, http.MethodGet, repoPrefix(owner, repo)+"/pulls/"+strconv.Itoa(number), nil, &out)
 	return out, err
 }
 
@@ -267,7 +267,7 @@ func (c *Client) RepositoryRole(ctx context.Context, owner, repo, username strin
 		Permission string `json:"permission"`
 		RoleName   string `json:"role_name"`
 	}
-	if err := c.do(ctx, http.MethodGet, repoPrefix(owner, repo)+"/collaborators/"+url.PathEscape(username)+"/permission", nil, &out); err != nil {
+	if err := c.api(ctx, http.MethodGet, repoPrefix(owner, repo)+"/collaborators/"+url.PathEscape(username)+"/permission", nil, &out); err != nil {
 		return 0, err
 	}
 	ranks := map[string]int{"none": 0, "read": 1, "triage": 2, "write": 3, "maintain": 4, "admin": 5}
@@ -280,7 +280,7 @@ func (c *Client) RepositoryRole(ctx context.Context, owner, repo, username strin
 // ClosePullRequest closes an open pull request without merging.
 func (c *Client) ClosePullRequest(ctx context.Context, owner, repo string, number int) (PullRequest, error) {
 	var out PullRequest
-	err := c.do(ctx, http.MethodPatch, repoPrefix(owner, repo)+"/pulls/"+strconv.Itoa(number), map[string]string{
+	err := c.api(ctx, http.MethodPatch, repoPrefix(owner, repo)+"/pulls/"+strconv.Itoa(number), map[string]string{
 		"state": "closed",
 	}, &out)
 	return out, err
@@ -293,7 +293,7 @@ func (c *Client) DeleteRef(ctx context.Context, owner, repo, ref string) error {
 	if cleanRef == "" {
 		return nil
 	}
-	err := c.do(ctx, http.MethodDelete, repoPrefix(owner, repo)+"/git/refs/"+escapePathSegments(cleanRef), nil, nil)
+	err := c.api(ctx, http.MethodDelete, repoPrefix(owner, repo)+"/git/refs/"+escapePathSegments(cleanRef), nil, nil)
 	if err != nil && (IsHTTPStatus(err, http.StatusNotFound) ||
 		(IsHTTPStatus(err, http.StatusUnprocessableEntity) && strings.Contains(err.Error(), "Reference does not exist"))) {
 		return nil
@@ -312,7 +312,7 @@ func (c *Client) ListIssues(ctx context.Context, owner, repo, label, state strin
 		q.Set("state", strings.TrimSpace(state))
 	}
 	var raw []Issue
-	if err := c.do(ctx, http.MethodGet, repoPrefix(owner, repo)+"/issues?"+q.Encode(), nil, &raw); err != nil {
+	if err := c.api(ctx, http.MethodGet, repoPrefix(owner, repo)+"/issues?"+q.Encode(), nil, &raw); err != nil {
 		return nil, err
 	}
 	out := make([]Issue, 0, len(raw))
@@ -335,7 +335,7 @@ func (c *Client) CreateIssue(ctx context.Context, owner, repo, title, body strin
 		payload["labels"] = labels
 	}
 	var out Issue
-	err := c.do(ctx, http.MethodPost, repoPrefix(owner, repo)+"/issues", payload, &out)
+	err := c.api(ctx, http.MethodPost, repoPrefix(owner, repo)+"/issues", payload, &out)
 	return out, err
 }
 
@@ -352,13 +352,13 @@ func (c *Client) UpdateIssue(ctx context.Context, owner, repo string, number int
 		payload["state"] = strings.TrimSpace(state)
 	}
 	var out Issue
-	err := c.do(ctx, http.MethodPatch, repoPrefix(owner, repo)+"/issues/"+strconv.Itoa(number), payload, &out)
+	err := c.api(ctx, http.MethodPatch, repoPrefix(owner, repo)+"/issues/"+strconv.Itoa(number), payload, &out)
 	return out, err
 }
 
 // CreateIssueComment appends a Markdown comment to an existing issue or PR.
 func (c *Client) CreateIssueComment(ctx context.Context, owner, repo string, number int, body string) error {
-	return c.do(ctx, http.MethodPost, repoPrefix(owner, repo)+"/issues/"+strconv.Itoa(number)+"/comments", map[string]string{
+	return c.api(ctx, http.MethodPost, repoPrefix(owner, repo)+"/issues/"+strconv.Itoa(number)+"/comments", map[string]string{
 		"body": body,
 	}, nil)
 }
@@ -366,7 +366,7 @@ func (c *Client) CreateIssueComment(ctx context.Context, owner, repo string, num
 // GetIssue loads one GitHub issue by number.
 func (c *Client) GetIssue(ctx context.Context, owner, repo string, number int) (Issue, error) {
 	var out Issue
-	err := c.do(ctx, http.MethodGet, repoPrefix(owner, repo)+"/issues/"+strconv.Itoa(number), nil, &out)
+	err := c.api(ctx, http.MethodGet, repoPrefix(owner, repo)+"/issues/"+strconv.Itoa(number), nil, &out)
 	return out, err
 }
 
@@ -375,7 +375,7 @@ func (c *Client) AddLabels(ctx context.Context, owner, repo string, number int, 
 	if len(labels) == 0 {
 		return nil
 	}
-	return c.do(ctx, http.MethodPost, repoPrefix(owner, repo)+"/issues/"+strconv.Itoa(number)+"/labels", map[string]any{
+	return c.api(ctx, http.MethodPost, repoPrefix(owner, repo)+"/issues/"+strconv.Itoa(number)+"/labels", map[string]any{
 		"labels": labels,
 	}, nil)
 }
@@ -400,7 +400,7 @@ func (c *Client) CreateCommitStatus(ctx context.Context, owner, repo, commitSHA 
 		"description": strings.TrimSpace(input.Description),
 		"context":     strings.TrimSpace(input.Context),
 	}
-	err := c.do(ctx, http.MethodPost, repoPrefix(owner, repo)+"/statuses/"+url.PathEscape(strings.TrimSpace(commitSHA)), payload, &out)
+	err := c.api(ctx, http.MethodPost, repoPrefix(owner, repo)+"/statuses/"+url.PathEscape(strings.TrimSpace(commitSHA)), payload, &out)
 	return out, err
 }
 
@@ -451,7 +451,7 @@ func (c *Client) CreateCheckRun(ctx context.Context, owner, repo string, input C
 		input.Status = "completed"
 	}
 	input.Conclusion = strings.ToLower(strings.TrimSpace(input.Conclusion))
-	err := c.do(ctx, http.MethodPost, repoPrefix(owner, repo)+"/check-runs", input, &out)
+	err := c.api(ctx, http.MethodPost, repoPrefix(owner, repo)+"/check-runs", input, &out)
 	return out, err
 }
 
@@ -465,7 +465,7 @@ type AuthenticatedUser struct {
 // GetAuthenticatedUser loads the PAT/JWT-authenticated account via /user.
 func (c *Client) GetAuthenticatedUser(ctx context.Context) (AuthenticatedUser, error) {
 	var out AuthenticatedUser
-	err := c.do(ctx, http.MethodGet, "/user", nil, &out)
+	err := c.api(ctx, http.MethodGet, "/user", nil, &out)
 	return out, err
 }
 
@@ -495,7 +495,7 @@ func (c *Client) listRepositoriesPath(ctx context.Context, basePath string) ([]R
 	}
 	for page := 1; page <= 20; page++ {
 		var rows []Repository
-		if err := c.do(ctx, http.MethodGet, fmt.Sprintf("%s%spage=%d", basePath, sep, page), nil, &rows); err != nil {
+		if err := c.api(ctx, http.MethodGet, fmt.Sprintf("%s%spage=%d", basePath, sep, page), nil, &rows); err != nil {
 			return nil, err
 		}
 		out = append(out, rows...)
@@ -509,7 +509,7 @@ func (c *Client) listRepositoriesPath(ctx context.Context, basePath string) ([]R
 // RemoveLabel removes one label from an issue or pull request. A label that
 // is not applied is not an error.
 func (c *Client) RemoveLabel(ctx context.Context, owner, repo string, number int, label string) error {
-	err := c.do(ctx, http.MethodDelete, repoPrefix(owner, repo)+"/issues/"+strconv.Itoa(number)+"/labels/"+url.PathEscape(label), nil, nil)
+	err := c.api(ctx, http.MethodDelete, repoPrefix(owner, repo)+"/issues/"+strconv.Itoa(number)+"/labels/"+url.PathEscape(label), nil, nil)
 	if IsHTTPStatus(err, http.StatusNotFound) {
 		return nil
 	}

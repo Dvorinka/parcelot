@@ -5,12 +5,49 @@ import (
 	"time"
 )
 
+func clearTestConfigEnv(t *testing.T) {
+	t.Helper()
+	for _, key := range []string{
+		"PARCELOT_ENV",
+		"PARCELOT_SECRET_KEY",
+		"PARCELOT_BOOTSTRAP_PASSWORD",
+		"PARCELOT_PUBLIC_URL",
+		"PARCELOT_ALLOWED_ORIGINS",
+		"PARCELOT_DB_MAX_CONNS",
+		"PARCELOT_SESSION_TTL",
+		"PARCELOT_OTEL_SAMPLE_RATIO",
+		"OTEL_TRACES_SAMPLER_ARG",
+		"OTEL_EXPORTER_OTLP_PROTOCOL",
+		"PARCELOT_OTEL_FLUSH_INTERVAL",
+		"PARCELOT_ARTIFACT_STORAGE",
+		"PARCELOT_ARTIFACT_DIR",
+		"PARCELOT_ARTIFACT_S3_ENDPOINT",
+		"PARCELOT_ARTIFACT_S3_BUCKET",
+		"PARCELOT_ARTIFACT_S3_REGION",
+		"PARCELOT_ARTIFACT_S3_ACCESS_KEY_ID",
+		"PARCELOT_ARTIFACT_S3_SECRET_ACCESS_KEY",
+		"PARCELOT_ARTIFACT_S3_PATH_STYLE",
+		"PARCELOT_ARTIFACT_S3_ALLOW_INSECURE_HTTP",
+		"PARCELOT_ARTIFACT_S3_REQUEST_TIMEOUT",
+		"PARCELOT_INSTANCE_ID",
+		"PARCELOT_REGION",
+		"PARCELOT_JOB_CONCURRENCY",
+		"PARCELOT_JOB_LEASE_TTL",
+		"PARCELOT_SCHEDULER_LEASE_TTL",
+		"PARCELOT_WORKER_STALE_AFTER",
+		"PARCELOT_OSV_MIRROR_ECOSYSTEMS",
+		"PARCELOT_OSV_MIRROR_URL",
+		"PARCELOT_OSV_MIRROR_INTERVAL",
+		"PARCELOT_OSV_MIRROR_FULL_REFRESH",
+		"PARCELOT_AUTO_SYNC_INTELLIGENCE",
+	} {
+		t.Setenv(key, "")
+	}
+}
+
 func TestLoadArtifactDefaults(t *testing.T) {
+	clearTestConfigEnv(t)
 	t.Setenv("PARCELOT_ENV", "development")
-	t.Setenv("PARCELOT_ARTIFACT_STORAGE", "")
-	t.Setenv("PARCELOT_ARTIFACT_DIR", "")
-	t.Setenv("PARCELOT_ARTIFACT_S3_ENDPOINT", "")
-	t.Setenv("PARCELOT_ARTIFACT_S3_BUCKET", "")
 
 	cfg, err := Load()
 	if err != nil {
@@ -30,11 +67,11 @@ func TestLoadArtifactDefaults(t *testing.T) {
 func TestLoadObjectStoreConfigAndValidation(t *testing.T) {
 	setBaseObjectStore := func(t *testing.T) {
 		t.Helper()
+		clearTestConfigEnv(t)
 		t.Setenv("PARCELOT_ENV", "production")
 		t.Setenv("PARCELOT_SECRET_KEY", "prod-only-secret-key-32-bytes!!!")
 		t.Setenv("PARCELOT_BOOTSTRAP_PASSWORD", "super-strong-pass-123")
 		t.Setenv("PARCELOT_ARTIFACT_STORAGE", "object-store")
-		t.Setenv("PARCELOT_ARTIFACT_DIR", "")
 		t.Setenv("PARCELOT_ARTIFACT_S3_ENDPOINT", "https://s3.example.com")
 		t.Setenv("PARCELOT_ARTIFACT_S3_BUCKET", "parcelot-prod-artifacts")
 		t.Setenv("PARCELOT_ARTIFACT_S3_REGION", "eu-central-1")
@@ -98,6 +135,7 @@ func TestLoadObjectStoreConfigAndValidation(t *testing.T) {
 }
 
 func TestLoadHASchedulingConfigAndValidation(t *testing.T) {
+	clearTestConfigEnv(t)
 	t.Setenv("PARCELOT_ENV", "development")
 	cfg, err := Load()
 	if err != nil {
@@ -130,11 +168,14 @@ func TestLoadHASchedulingConfigAndValidation(t *testing.T) {
 		{"invalid region", "PARCELOT_REGION", "US_EAST_1"},
 		{"zero job concurrency", "PARCELOT_JOB_CONCURRENCY", "0"},
 		{"excessive job concurrency", "PARCELOT_JOB_CONCURRENCY", "99"},
+		{"non-integer job concurrency", "PARCELOT_JOB_CONCURRENCY", "many"},
 		{"short job lease ttl", "PARCELOT_JOB_LEASE_TTL", "2s"},
+		{"malformed job lease ttl", "PARCELOT_JOB_LEASE_TTL", "soon"},
 		{"short scheduler lease ttl", "PARCELOT_SCHEDULER_LEASE_TTL", "1s"},
 		{"short worker stale after", "PARCELOT_WORKER_STALE_AFTER", "5s"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			clearTestConfigEnv(t)
 			t.Setenv("PARCELOT_ENV", "development")
 			t.Setenv(tc.key, tc.val)
 			if _, err := Load(); err == nil {
@@ -146,6 +187,7 @@ func TestLoadHASchedulingConfigAndValidation(t *testing.T) {
 
 func TestProductionRejectsDevDefaultsAndShortBootstrapPassword(t *testing.T) {
 	t.Run("rejects dev secret key in production", func(t *testing.T) {
+		clearTestConfigEnv(t)
 		t.Setenv("PARCELOT_ENV", "production")
 		t.Setenv("PARCELOT_SECRET_KEY", devDefaultSecretKey)
 		t.Setenv("PARCELOT_BOOTSTRAP_PASSWORD", "super-strong-pass-123")
@@ -154,6 +196,7 @@ func TestProductionRejectsDevDefaultsAndShortBootstrapPassword(t *testing.T) {
 		}
 	})
 	t.Run("rejects dev bootstrap password in production", func(t *testing.T) {
+		clearTestConfigEnv(t)
 		t.Setenv("PARCELOT_ENV", "production")
 		t.Setenv("PARCELOT_SECRET_KEY", "prod-only-secret-key-32-bytes!!!")
 		t.Setenv("PARCELOT_BOOTSTRAP_PASSWORD", devDefaultBootstrapPassword)
@@ -162,6 +205,7 @@ func TestProductionRejectsDevDefaultsAndShortBootstrapPassword(t *testing.T) {
 		}
 	})
 	t.Run("rejects short bootstrap password in production", func(t *testing.T) {
+		clearTestConfigEnv(t)
 		t.Setenv("PARCELOT_ENV", "production")
 		t.Setenv("PARCELOT_SECRET_KEY", "prod-only-secret-key-32-bytes!!!")
 		t.Setenv("PARCELOT_BOOTSTRAP_PASSWORD", "shortpw1")
@@ -170,6 +214,7 @@ func TestProductionRejectsDevDefaultsAndShortBootstrapPassword(t *testing.T) {
 		}
 	})
 	t.Run("accepts valid non-default secret and 12+ char bootstrap password in production", func(t *testing.T) {
+		clearTestConfigEnv(t)
 		t.Setenv("PARCELOT_ENV", "production")
 		t.Setenv("PARCELOT_SECRET_KEY", "prod-only-secret-key-32-bytes!!!")
 		t.Setenv("PARCELOT_BOOTSTRAP_PASSWORD", "strong-prod-pass!")
@@ -190,8 +235,8 @@ func TestProductionRejectsDevDefaultsAndShortBootstrapPassword(t *testing.T) {
 }
 
 func TestLoadDBMaxConnsClamped(t *testing.T) {
+	clearTestConfigEnv(t)
 	t.Setenv("PARCELOT_ENV", "development")
-	t.Setenv("PARCELOT_DB_MAX_CONNS", "")
 	cfg, err := Load()
 	if err != nil {
 		t.Fatal(err)
@@ -213,6 +258,7 @@ func TestLoadDBMaxConnsClamped(t *testing.T) {
 
 func TestParcelotEnvVars(t *testing.T) {
 	t.Run("PARCELOT_ duration and integer vars work", func(t *testing.T) {
+		clearTestConfigEnv(t)
 		t.Setenv("PARCELOT_ENV", "development")
 		t.Setenv("PARCELOT_SESSION_TTL", "48h")
 		t.Setenv("PARCELOT_DB_MAX_CONNS", "32")
@@ -229,6 +275,7 @@ func TestParcelotEnvVars(t *testing.T) {
 	})
 
 	t.Run("PARCELOT_ boolean and list vars work", func(t *testing.T) {
+		clearTestConfigEnv(t)
 		t.Setenv("PARCELOT_ENV", "development")
 		t.Setenv("PARCELOT_AUTO_SYNC_INTELLIGENCE", "true")
 		t.Setenv("PARCELOT_ALLOWED_ORIGINS", "https://a.example,https://b.example")
@@ -245,6 +292,7 @@ func TestParcelotEnvVars(t *testing.T) {
 	})
 
 	t.Run("non-PARCELOT vars (OTEL_*, SENTRY_*) are unaffected", func(t *testing.T) {
+		clearTestConfigEnv(t)
 		t.Setenv("PARCELOT_ENV", "development")
 		t.Setenv("OTEL_SERVICE_NAME", "my-service")
 		t.Setenv("SENTRY_DSN", "https://sentry.example/123")
@@ -261,6 +309,7 @@ func TestParcelotEnvVars(t *testing.T) {
 	})
 
 	t.Run("PARCELOT_ secret key accepted in production", func(t *testing.T) {
+		clearTestConfigEnv(t)
 		t.Setenv("PARCELOT_ENV", "production")
 		t.Setenv("PARCELOT_SECRET_KEY", "prod-only-secret-key-32-bytes!!!")
 		t.Setenv("PARCELOT_BOOTSTRAP_PASSWORD", "super-strong-pass-123")
@@ -272,4 +321,77 @@ func TestParcelotEnvVars(t *testing.T) {
 			t.Fatalf("SecretKey mismatch")
 		}
 	})
+}
+
+func TestObservabilityConfigValidation(t *testing.T) {
+	clearTestConfigEnv(t)
+	t.Setenv("PARCELOT_ENV", "development")
+
+	t.Run("sample ratio parse and fallback", func(t *testing.T) {
+		clearTestConfigEnv(t)
+		t.Setenv("PARCELOT_ENV", "development")
+		t.Setenv("OTEL_TRACES_SAMPLER_ARG", "0.25")
+		cfg, err := Load()
+		if err != nil || cfg.OTELSampleRatio != 0.25 {
+			t.Fatalf("fallback ratio = (%v, %v), want 0.25", cfg.OTELSampleRatio, err)
+		}
+		t.Setenv("PARCELOT_OTEL_SAMPLE_RATIO", "0.5")
+		cfg, err = Load()
+		if err != nil || cfg.OTELSampleRatio != 0.5 {
+			t.Fatalf("PARCELOT ratio = (%v, %v), want 0.5", cfg.OTELSampleRatio, err)
+		}
+		for _, bad := range []string{"-0.1", "1.1", "abc"} {
+			t.Setenv("PARCELOT_OTEL_SAMPLE_RATIO", bad)
+			if _, err := Load(); err == nil {
+				t.Fatalf("sample ratio %q accepted", bad)
+			}
+		}
+	})
+
+	t.Run("protocol and flush interval bounds", func(t *testing.T) {
+		for _, tc := range []struct {
+			key   string
+			value string
+		}{
+			{"OTEL_EXPORTER_OTLP_PROTOCOL", "grpc"},
+			{"PARCELOT_OTEL_FLUSH_INTERVAL", "100ms"},
+			{"PARCELOT_OTEL_FLUSH_INTERVAL", "61s"},
+		} {
+			t.Run(tc.key+"="+tc.value, func(t *testing.T) {
+				clearTestConfigEnv(t)
+				t.Setenv("PARCELOT_ENV", "development")
+				t.Setenv(tc.key, tc.value)
+				if _, err := Load(); err == nil {
+					t.Fatalf("%s=%q accepted", tc.key, tc.value)
+				}
+			})
+		}
+	})
+}
+
+func TestOSVMirrorValidation(t *testing.T) {
+	clearTestConfigEnv(t)
+	t.Setenv("PARCELOT_ENV", "development")
+	t.Setenv("PARCELOT_OSV_MIRROR_ECOSYSTEMS", "npm,Go")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load OSV mirror defaults: %v", err)
+	}
+	if len(cfg.OSVMirrorEcosystems) != 2 || cfg.OSVMirrorInterval != time.Hour || cfg.OSVMirrorFullRefresh != 7*24*time.Hour {
+		t.Fatalf("unexpected OSV mirror defaults: %+v", cfg)
+	}
+	for _, tc := range []struct{ key, value string }{
+		{"PARCELOT_OSV_MIRROR_INTERVAL", "1m"},
+		{"PARCELOT_OSV_MIRROR_FULL_REFRESH", "1h"},
+		{"PARCELOT_OSV_MIRROR_INTERVAL", "not-a-duration"},
+	} {
+		t.Run(tc.key+"="+tc.value, func(t *testing.T) {
+			clearTestConfigEnv(t)
+			t.Setenv("PARCELOT_ENV", "development")
+			t.Setenv(tc.key, tc.value)
+			if _, err := Load(); err == nil {
+				t.Fatalf("%s=%q accepted", tc.key, tc.value)
+			}
+		})
+	}
 }

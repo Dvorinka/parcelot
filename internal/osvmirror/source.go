@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/dvorinka/parcelot/internal/intel"
 )
 
@@ -76,6 +77,7 @@ func newSource(base string, client *http.Client) (source, error) {
 		if client == nil {
 			client = &http.Client{Timeout: 2 * time.Minute, CheckRedirect: intel.RedirectPolicy(u)}
 		}
+		client = egress.WrapClient(client)
 		u.Path = strings.TrimRight(u.Path, "/")
 		return &httpSource{base: u, client: client}, nil
 	}

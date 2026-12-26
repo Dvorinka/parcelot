@@ -42,21 +42,31 @@ type whoamiResponse struct {
 	} `json:"user"`
 }
 
+type connectOptions struct {
+	url       string
+	profile   string
+	token     string
+	tokenFile string
+	scopes    string
+	name      string
+}
+
 func runConnect(args []string) error {
 	fs := flag.NewFlagSet("connect", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	urlFlag := fs.String("url", "", "Parcelot control-plane base URL")
-	profileFlag := fs.String("profile", "", "profile name in config.json")
-	tokenFlag := fs.String("token", "", "non-interactive API token to verify and save")
-	tokenFileFlag := fs.String("token-file", "", "path to file containing a non-interactive API token to verify and save")
-	scopesFlag := fs.String("scopes", "read,write", "comma-separated scopes to request")
-	nameFlag := fs.String("name", "", "client display name shown in browser approval prompt")
+	var opts connectOptions
+	fs.StringVar(&opts.url, "url", "", "Parcelot control-plane base URL")
+	fs.StringVar(&opts.profile, "profile", "", "profile name in config.json")
+	fs.StringVar(&opts.token, "token", "", "non-interactive API token to verify and save")
+	fs.StringVar(&opts.tokenFile, "token-file", "", "path to file containing a non-interactive API token to verify and save")
+	fs.StringVar(&opts.scopes, "scopes", "read,write", "comma-separated scopes to request")
+	fs.StringVar(&opts.name, "name", "", "client display name shown in browser approval prompt")
 	noBrowser := fs.Bool("no-browser", false, "do not attempt to launch the local web browser")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 
-	profile := strings.TrimSpace(*profileFlag)
+	profile := strings.TrimSpace(opts.profile)
 	if profile == "" {
 		profile = strings.TrimSpace(getenv("PARCELOT_PROFILE"))
 	}
@@ -64,52 +74,72 @@ func runConnect(args []string) error {
 		profile = "default"
 	}
 
-	tokenVal := strings.TrimSpace(*tokenFlag)
-	if tokenVal == "" && strings.TrimSpace(*tokenFileFlag) != "" {
-		raw, err := os.ReadFile(strings.TrimSpace(*tokenFileFlag))
+	token, err := connectTokenValue(opts)
+	if err != nil {
+		return err
+	}
+	cl := resolveClient(profile, opts.url, token)
+	if token != "" {
+		return verifyAndSaveToken(cl, profile)
+	}
+	return runDeviceConnect(cl, profile, opts.name, opts.scopes, !*noBrowser)
+}
+
+func connectTokenValue(opts connectOptions) (string, error) {
+	token := strings.TrimSpace(opts.token)
+	if token == "" && strings.TrimSpace(opts.tokenFile) != "" {
+		path := strings.TrimSpace(opts.tokenFile)
+		raw, err := os.ReadFile(path)
 		if err != nil {
-			return fmt.Errorf("read token file: %w", err)
+			return "", fmt.Errorf("read token file: %w", err)
 		}
-		tokenVal = strings.TrimSpace(string(raw))
-		if tokenVal == "" {
-			return fmt.Errorf("token file %q is empty", strings.TrimSpace(*tokenFileFlag))
+		token = strings.TrimSpace(string(raw))
+		if token == "" {
+			return "", fmt.Errorf("token file %q is empty", path)
 		}
 	}
-	if tokenVal == "" && strings.TrimSpace(*urlFlag) != "" {
-		tokenVal = strings.TrimSpace(getenv("PARCELOT_TOKEN"))
+	if token == "" && strings.TrimSpace(opts.url) != "" {
+		token = strings.TrimSpace(getenv("PARCELOT_TOKEN"))
 	}
+	return token, nil
+}
 
-	cl := resolveClient(profile, *urlFlag, tokenVal)
-	if tokenVal != "" {
-		var me whoamiResponse
-		if _, _, err := cl.doJSON(context.Background(), http.MethodGet, "/api/v1/auth/me", nil, true, &me); err != nil {
-			return fmt.Errorf("verify token against %s: %w", cl.base, err)
-		}
-		if err := saveProfileConfig(profile, cl.base, cl.token); err != nil {
-			return err
-		}
-		fmt.Printf("Connected profile %q -> %s as %s (%s)\n", profile, cl.base, me.User.Email, me.User.Role)
-		return nil
+func verifyAndSaveToken(cl client, profile string) error {
+	var me whoamiResponse
+	if _, _, err := cl.doJSON(context.Background(), http.MethodGet, "/api/v1/auth/me", nil, true, &me); err != nil {
+		return fmt.Errorf("verify token against %s: %w", cl.base, err)
 	}
-
-	clientName := strings.TrimSpace(*nameFlag)
-	if clientName == "" {
-		host, _ := os.Hostname()
-		if host != "" {
-			clientName = "parcelot-cli@" + host
-		} else {
-			clientName = "parcelot-cli"
-		}
+	if err := saveProfileConfig(profile, cl.base, cl.token); err != nil {
+		return err
 	}
+	fmt.Printf("Connected profile %q -> %s as %s (%s)\n", profile, cl.base, me.User.Email, me.User.Role)
+	return nil
+}
 
+func resolvedClientName(flagValue string) string {
+	if name := strings.TrimSpace(flagValue); name != "" {
+		return name
+	}
+	host, _ := os.Hostname()
+	if host != "" {
+		return "parcelot-cli@" + host
+	}
+	return "parcelot-cli"
+}
+
+func parseConnectScopes(raw string) []string {
 	var scopes []string
-	for _, s := range strings.Split(*scopesFlag, ",") {
-		s = strings.TrimSpace(s)
-		if s != "" {
-			scopes = append(scopes, s)
+	for _, item := range strings.Split(raw, ",") {
+		if item = strings.TrimSpace(item); item != "" {
+			scopes = append(scopes, item)
 		}
 	}
+	return scopes
+}
 
+func runDeviceConnect(cl client, profile, nameFlag, scopesFlag string, openBrowser bool) error {
+	clientName := resolvedClientName(nameFlag)
+	scopes := parseConnectScopes(scopesFlag)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer cancel()
 
@@ -121,15 +151,15 @@ func runConnect(args []string) error {
 		return fmt.Errorf("start device authorization at %s: %w", cl.base, err)
 	}
 
-	verifyURL := started.VerificationURIComplete
-	if strings.HasPrefix(verifyURL, "/") {
-		verifyURL = cl.base + verifyURL
+	verificationURL := started.VerificationURIComplete
+	if strings.HasPrefix(verificationURL, "/") {
+		verificationURL = cl.base + verificationURL
 	}
 	fmt.Printf("Authorize Parcelot CLI for %s\n", cl.base)
 	fmt.Printf("Verification code : %s\n", started.UserCode)
-	fmt.Printf("Approval URL      : %s\n", verifyURL)
-	if !*noBrowser {
-		tryOpenBrowser(verifyURL)
+	fmt.Printf("Approval URL      : %s\n", verificationURL)
+	if openBrowser {
+		tryOpenBrowser(verificationURL)
 	}
 	fmt.Printf("Waiting for browser approval (expires in %ds)...\n", started.ExpiresIn)
 
@@ -145,28 +175,29 @@ func runConnect(args []string) error {
 		case <-ctx.Done():
 			return errors.New("timed out waiting for CLI device authorization")
 		case <-ticker.C:
-			var poll devicePollResponse
+			var polled devicePollResponse
 			status, _, err := cl.doJSON(ctx, http.MethodPost, "/api/v1/auth/device/poll", map[string]string{
 				"device_code": started.DeviceCode,
-			}, false, &poll)
+			}, false, &polled)
 			if status == http.StatusAccepted {
 				continue
 			}
 			if err != nil {
 				return err
 			}
-			if poll.Status == "approved" && poll.Token != "" {
-				cl.token = poll.Token
-				var me whoamiResponse
-				if _, _, err := cl.doJSON(ctx, http.MethodGet, "/api/v1/auth/me", nil, true, &me); err != nil {
-					return fmt.Errorf("verify approved token: %w", err)
-				}
-				if err := saveProfileConfig(profile, cl.base, poll.Token); err != nil {
-					return err
-				}
-				fmt.Printf("Connected profile %q -> %s as %s (%s)\n", profile, cl.base, me.User.Email, me.User.Role)
-				return nil
+			if polled.Status != "approved" || polled.Token == "" {
+				continue
 			}
+			cl.token = polled.Token
+			var me whoamiResponse
+			if _, _, err := cl.doJSON(ctx, http.MethodGet, "/api/v1/auth/me", nil, true, &me); err != nil {
+				return fmt.Errorf("verify approved token: %w", err)
+			}
+			if err := saveProfileConfig(profile, cl.base, polled.Token); err != nil {
+				return err
+			}
+			fmt.Printf("Connected profile %q -> %s as %s (%s)\n", profile, cl.base, me.User.Email, me.User.Role)
+			return nil
 		}
 	}
 }
@@ -175,14 +206,14 @@ func tryOpenBrowser(targetURL string) {
 	if runtime.GOOS == "linux" && os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
 		return
 	}
-	var cmd *exec.Cmd
+	var command *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
-		cmd = exec.Command("open", targetURL)
+		command = exec.Command("open", targetURL)
 	case "linux":
-		cmd = exec.Command("xdg-open", targetURL)
+		command = exec.Command("xdg-open", targetURL)
 	default:
 		return
 	}
-	_ = cmd.Start()
+	_ = command.Start()
 }

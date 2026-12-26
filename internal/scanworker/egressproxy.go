@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"github.com/dvorinka/parcelot/internal/egress"
 	"io"
 	"net"
 	"net/http"
@@ -48,6 +49,15 @@ func startEgressProxy(ctx context.Context, allowedEgress []string) (*egressProxy
 		connections: make(chan struct{}, 16),
 		tunnels:     map[net.Conn]struct{}{},
 		dialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
+			if egress.Offline() {
+				host, _, err := net.SplitHostPort(address)
+				if err != nil {
+					return nil, fmt.Errorf("invalid egress target %q", address)
+				}
+				if err := egress.CheckHost(ctx, host); err != nil {
+					return nil, err
+				}
+			}
 			dialer := &net.Dialer{Timeout: 10 * time.Second}
 			return dialer.DialContext(ctx, network, address)
 		},

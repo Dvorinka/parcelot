@@ -16,6 +16,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/dvorinka/parcelot/internal/scancontract"
 	"github.com/dvorinka/parcelot/internal/telemetry"
 )
@@ -28,7 +29,7 @@ type Client struct {
 }
 
 func NewClient(server, token string) *Client {
-	return &Client{base: server, token: token, http: &http.Client{Timeout: 20 * time.Second}}
+	return &Client{base: server, token: token, http: egress.WrapClient(&http.Client{Timeout: 20 * time.Second})}
 }
 
 type StatusError struct {

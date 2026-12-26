@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"reflect"
 	"sort"
 	"strings"
@@ -142,9 +143,42 @@ func collectPackageMetadata(rows []store.ScanPackage) (paths, types, groups []st
 // scan evidence. It deliberately contains no licenses, hashes, dependency
 // edges, or vulnerability assertions that were not persisted by the scanner.
 func CycloneDX(evidence store.ScanEvidence, request store.ScanRequest, packages []store.ScanPackage) ([]byte, error) {
-	grouped, err := validateAndGroupPackages(evidence, request, packages)
+	doc, err := buildCycloneDX(evidence, request, packages)
 	if err != nil {
 		return nil, err
+	}
+	encoded, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	if !strings.Contains(string(encoded), `"bomFormat": "CycloneDX"`) {
+		return nil, fmt.Errorf("generated SBOM failed internal sanity check")
+	}
+	return append(encoded, '\n'), nil
+}
+
+// ValidateExport checks evidence/package provenance before a streaming SBOM
+// response commits its 200 status.
+func ValidateExport(evidence store.ScanEvidence, request store.ScanRequest, packages []store.ScanPackage) error {
+	_, err := validateAndGroupPackages(evidence, request, packages)
+	return err
+}
+
+// WriteCycloneDX streams the same deterministic CycloneDX 1.6 document to w.
+func WriteCycloneDX(w io.Writer, evidence store.ScanEvidence, request store.ScanRequest, packages []store.ScanPackage) error {
+	doc, err := buildCycloneDX(evidence, request, packages)
+	if err != nil {
+		return err
+	}
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(doc)
+}
+
+func buildCycloneDX(evidence store.ScanEvidence, request store.ScanRequest, packages []store.ScanPackage) (document, error) {
+	grouped, err := validateAndGroupPackages(evidence, request, packages)
+	if err != nil {
+		return document{}, err
 	}
 	var doc document
 	doc.BOMFormat = "CycloneDX"
@@ -207,14 +241,7 @@ func CycloneDX(evidence store.ScanEvidence, request store.ScanRequest, packages 
 			doc.Dependencies = append(doc.Dependencies, cdxDependency{Ref: parent, DependsOn: children})
 		}
 	}
-	encoded, err := json.MarshalIndent(doc, "", "  ")
-	if err != nil {
-		return nil, err
-	}
-	if !strings.Contains(string(encoded), `"bomFormat": "CycloneDX"`) {
-		return nil, fmt.Errorf("generated SBOM failed internal sanity check")
-	}
-	return append(encoded, '\n'), nil
+	return doc, nil
 }
 
 // locatorToPURLMap resolves persisted parent locators to component PURLs

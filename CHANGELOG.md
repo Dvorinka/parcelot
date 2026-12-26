@@ -1,5 +1,131 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Parcelot v2.1 integration: merged PRs #82 (CI contract), #83 (core
+  foundations rewrite) and #84 (GitHub App and webhooks rewrite) onto one branch
+  with this branch's offline egress guard, streaming CSV, lock-free auth,
+  single-query counts, tightened CSP, board/autonomy/cluster/airgap routes, and
+  a 54-tool MCP server (47 read-only + 7 opt-in write).
+- "Fix this week" ranked list from exploited-in-the-wild, reachable and fixable
+  findings with one safe action and rank reason: `GET /api/v1/board/fix-this-week`,
+  Overview card, `parcelot fix-week`, and MCP `parcelot_get_fix_this_week`.
+- Honest external freshness evidence: per-source last successful sync and
+  staleness in Settings -> Autonomy & boundaries and Intelligence source cards
+  (intelligence mirrors, OSV, endoflife.date, OpenSSF Scorecard, package
+  registries, Renovate image, forges, and notifications).
+- Scheduled cluster workload agent `parcelot cluster-sync` discovers running
+  Kubernetes pod images/digests from the API server or in-cluster service
+  account and pushes bounded snapshots to `/api/v1/deployments/cluster-sync`;
+  runtime KEV summary reports last sync and source.
+- Split Intelligence, Updates, and Project detail routes into focused
+  controller/tab components; lightweight Board package payload; lockfile parity
+  matrix and verification against osv-scanner
+  (`docs/development/lockfile-parity.md`, `scripts/verify-lockfile-parity`);
+  reusable large-portfolio seeder `scripts/perf-seed`.
+- Security hardening: SCIM deactivation revokes API tokens and blocks password,
+  SAML and OIDC login; deactivated accounts are rejected by session/token auth;
+  SSO/SAML redirect targets reject protocol-relative and backslash URLs; agent
+  task cancellation wins over late worker completion; accelerated the shared
+  portfolio query by replacing per-finding automation subqueries with the
+  indexed open-automation lookup; the Board package query now aggregates from
+  findings, pages with a bounded top-N sort and resolves exposure, open
+  automation and advisory detail only for visible rows; the portfolio
+  ecosystem report groups package rows once instead of sorting distinct
+  tuples.
+- Reachability evidence is enabled by default in `parcelot ci scan` (Go AST,
+  JS/Python imports, and optional govulncheck), so CI findings and "Fix this
+  week" carry truthful `reachable`/`imported`/`unreachable`/`unknown` state.
+  A server-side quick scan that re-evaluates an uploaded CI project keeps prior
+  reachability for the same package/advisory/source instead of dropping it to
+  unknown. "Fix this week" only offers the queue-fix action when the project has
+  a repository snapshot and otherwise links to the findings with an explicit
+  snapshot note instead of a dead 409 button; the quick start now loads
+  `.env` through `just` and uses the documented development password.
+
+- Live Autonomy & External Dependency Map across every surface: secret-free
+  `GET /api/v1/system/autonomy`, Settings -> Autonomy & boundaries tab,
+  `parcelot autonomy [--json]` CLI command, read-only MCP tool
+  `parcelot_get_autonomy_status` (now 53 tools total, 46 read-only), and
+  `docs/architecture/external-dependencies.md`.
+- Migration `0061_performance_indexes.sql` adding 8 composite, partial, and
+  covering indexes for findings, packages, intelligence matches, assessments,
+  automation items, jobs, and snapshots.
+- Batched `GET /api/v1/board/bootstrap?trend_days=30` endpoint executing all 8
+  Overview reads concurrently with `Server-Timing: app;dur=<ms>` headers.
+- Board Shared-risk 4th lens, inline `/` Spotlight filter without treemap
+  reflow, and "Preview after plan" what-if simulator toggle.
+- Command Palette live vulnerable package and CVE/GHSA search, Autonomy and
+  Documentation routes, quick actions (triage deck, copy CLI scan command,
+  capture posture snapshot, toggle sidebar rail), and persisted recent jumps.
+- Dependencies version consolidation parcel with highest clean target, lagging
+  repository count, and ecosystem-specific copyable upgrade command.
+- Triage Deck progress parcel bar (decided/skipped/remaining counts) and
+  `Z` undo-last-skip shortcut (`?triage=1` direct link support).
+- Playwright coverage in `apps/web/e2e/autonomy-and-board.spec.ts` and the
+  Phase 17 continuation roadmap (`T-36`..`T-43`).
+- Phase 17 sovereign controls and persisted workflows: `PARCELOT_OFFLINE_MODE`
+  hard egress guard across all 7 binaries and HTTP clients;
+  `POST /api/v1/intelligence/osv-mirror/bootstrap`; admin
+  `POST /api/v1/airgap/export` and multipart `POST /api/v1/airgap/import`
+  (Ed25519 signature + digest verification before upsert); migration `0062`
+  per-user Board plans with `GET/PUT/DELETE /api/v1/board/plan` and
+  `POST /api/v1/updates/portfolio/consolidate`; migration `0063` cluster
+  workload sync (`POST /api/v1/deployments/cluster-sync`) with
+  `/api/v1/deployments/cluster-workloads` and `runtime_kev` in board
+  bootstrap; private registry/EOL mirror override env vars and
+  `block_install_scripts` / `--block-install-scripts` supply-chain gates.
+- Phase 17 console craft: modular CSS under `apps/web/src/styles/`, interactive
+  SVG autonomy boundary diagram with offline/bootstrap/airgap controls, Board
+  plan reconciliation, Dependencies consolidation sweep UI, runtime-live KEV
+  card, posture time-travel comparison slider, global `?` shortcut sheet,
+  persistent Triage Deck with inline VEX and risk acceptance actions, client
+  ETag conditional cache, refreshed `/welcome` screenshots, 8 Phase 17 E2E
+  tests, and 7 visual regression baselines.
+- Phase 17 API efficiency: ETag / `304 Not Modified` on hot JSON GETs,
+  single-pass `/intelligence/matches` query with page-only signal aggregation,
+  KEV-index lookup and trimmed scan package aggregation in
+  `/dependency-packages`, and streamed CSV, SBOM, and new SARIF scan exports.
+  Measured `/dependency-packages` p50 14.34 ms (44.6 ms before) and
+  `/board/bootstrap` p50 27.48 ms (53.55 ms before) on the seeded local DB.
+
+### Changed
+- Optimized backend/DB hot paths: lock-free session/token auth in
+  `accounts.go`, single-query `Store.Counts`, 5m read-first posture-trend
+  cache, scoped CTEs and concurrent queries in `reports.go`, `findings.go`,
+  and `dependency_index.go` (embedded `versions_json`).
+- Parallelized `ciscan` OSV client (`osvBatchWorkers=4`, `osvFetchWorkers=12`)
+  and 4-worker file/secret/misconfig scanner (`juice-shop --offline`: 23.39 s
+  -> 0.83 s, `-96.4%`).
+- Switched Overview to single `/board/bootstrap` request with TanStack Query
+  cache seeding (317.26 ms / 8 requests -> 53.55 ms / 1 request, `-83.1%`),
+  lazy-chunked `/docs` (`286.16 KB` -> `22.17 KB`, `-92.3%`), split
+  `vendor-react` / `vendor-query` chunks, dropped legacy `.woff` IBM Plex Mono
+  files (`39.51 KB` -> `0 B`), and added hover/focus route chunk preloading.
+- Tightened CSP (`font-src 'self' data:;`), removed dead `boneyard-js`, fixed
+  N+1 `EffectiveProjectPermission` loop in `visibleRedactedJobs`, consolidated
+  `apiErrorMessage`, and bounded parallel Go builds in `justfile`.
+
+### Fixed
+- Set `TMPDIR=$PWD/.cache/tmp` in `justfile` and `scripts/verify` to avoid
+  `/tmp` tmpfs quota failures.
+- Fixed doubled regexes in `apps/web/src/lib/sentry.ts` and
+  `internal/telemetry/sentry.go`, fallback user initial `"H"` -> `"P"`, and
+  3 `oxlint` warnings in `apps/web/public/welcome.js`.
+- Fixed `cmd/parcelot/autonomy.go` ignoring `--url`, `--token`, and `--profile`
+  flags.
+- Fixed `FirstRunFlow` targeting an unscanned repository without snapshot or
+  upload evidence when clicking "Quick OSV Scan again".
+- Fixed a pre-existing unclosed block comment in `apps/web/src/index.css`
+  (`/* Quantitative Meters {`) that hid 227 lines of styles (`.facet-chip`,
+  `.spectrum-*`, `.projects-toolbar`) and fixed invisible `<Severity>` badges
+  on the inverted Triage Deck card.
+- Fixed paper-theme contrast on `.attention` and `.pn-setnav .pn-n` count
+  badges, trapped focus for closed nested `<details>` content in `SlideDrawer`,
+  unified Playwright defaults to deterministic seeded credentials, removed all
+  conditional `test.skip` branches, and made `scripts/e2e-seed` idempotent on
+  rerun with deterministic OSV fixture routing.
 
 ## v2.0.1 (2026-12-24)
 

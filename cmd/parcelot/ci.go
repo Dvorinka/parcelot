@@ -85,10 +85,11 @@ func runCIScan(args []string) error {
 	sbomFormat := fs.String("sbom-format", "cyclonedx", "SBOM format (cyclonedx|spdx)")
 	jsonOut := fs.String("json", "", "write canonical JSON scan report to file")
 	mdOut := fs.String("markdown", "", "write Markdown summary to file")
-	stepSummary := fs.Bool("step-summary", true, "append Markdown summary to $GITHUB_STEP_SUMMARY or $KERN_STEP_SUMMARY when set")
+	stepSummary := fs.Bool("step-summary", true, "append Markdown summary to $GITHUB_STEP_SUMMARY or $PARCELOT_CI_STEP_SUMMARY when set")
 	noVulns := fs.Bool("no-vulns", false, "disable dependency vulnerability scanning")
 	noSecrets := fs.Bool("no-secrets", false, "disable secret detection")
 	noMisconfig := fs.Bool("no-misconfig", false, "disable Dockerfile/Actions/Kubernetes misconfiguration rules")
+	blockInstallScripts := fs.Bool("block-install-scripts", false, "fail the CI gate when suspicious package install scripts are detected")
 	upload := fs.Bool("upload", false, "upload normalized evidence and redacted findings to connected Parcelot server")
 	urlFlag := fs.String("url", "", "Parcelot control-plane base URL")
 	tokenFlag := fs.String("token", "", "Parcelot API token")
@@ -135,22 +136,24 @@ func runCIScan(args []string) error {
 	}
 
 	report, err := ciscan.ScanDirectory(ctx, ciscan.Options{
-		Root:          absTarget,
-		ConfigPath:    *cfgPath,
-		VEXPath:       *vexPath,
-		BaselinePath:  *baselinePath,
-		OnlyNew:       *onlyNew,
-		OSVURL:        *osvURL,
-		Offline:       *offline,
-		FailOn:        *failOn,
-		ScanVulns:     !*noVulns,
-		ScanSecrets:   !*noSecrets,
-		ScanMisconfig: !*noMisconfig,
-		Repo:          meta.RepoFullName,
-		Provider:      meta.Provider,
-		Branch:        meta.Branch,
-		CommitSHA:     meta.CommitSHA,
-		PriorReport:   priorReport,
+		Root:                absTarget,
+		ConfigPath:          *cfgPath,
+		VEXPath:             *vexPath,
+		BaselinePath:        *baselinePath,
+		OnlyNew:             *onlyNew,
+		OSVURL:              *osvURL,
+		Offline:             *offline,
+		FailOn:              *failOn,
+		ScanVulns:           !*noVulns,
+		ScanSecrets:         !*noSecrets,
+		ScanMisconfig:       !*noMisconfig,
+		BlockInstallScripts: *blockInstallScripts,
+		Reachability:        true,
+		Repo:                meta.RepoFullName,
+		Provider:            meta.Provider,
+		Branch:              meta.Branch,
+		CommitSHA:           meta.CommitSHA,
+		PriorReport:         priorReport,
 	})
 	if err != nil {
 		return err
@@ -232,16 +235,21 @@ func runCIScan(args []string) error {
 		if uploaded.Posture.Notice != "" {
 			report.PostureNotice = uploaded.Posture.Notice
 		}
+		installBlocked := report.Gate.InstallScriptsBlocked
 		if uploaded.Gate.FailOn != "" || uploaded.Gate.IncompleteBlocked {
 			report.Gate.Passed = uploaded.Gate.Passed
 			report.Gate.BlockingCount = uploaded.Gate.BlockingCount
 			report.Gate.IncompleteFiles = uploaded.Gate.IncompleteFiles
 			report.Gate.IncompleteBlocked = uploaded.Gate.IncompleteBlocked
-			if uploaded.Gate.Passed {
+			if uploaded.Gate.Passed && !installBlocked {
 				report.Gate.ExitCode = 0
 			} else {
 				report.Gate.ExitCode = 2
 			}
+		}
+		if installBlocked {
+			report.Gate.Passed = false
+			report.Gate.ExitCode = 2
 		}
 		fmt.Fprintf(os.Stderr, "Parcelot dashboard: %s (suppressed_by_vex=%d, gate=%t)\n",
 			uploaded.ProjectURL, uploaded.Gate.SuppressedByVEX, uploaded.Gate.Passed)
@@ -285,13 +293,17 @@ func runCIScan(args []string) error {
 		}
 	}
 	if *stepSummary {
-		for _, envKey := range []string{"GITHUB_STEP_SUMMARY", "KERN_STEP_SUMMARY"} {
-			if target := strings.TrimSpace(os.Getenv(envKey)); target != "" {
-				f, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
-				if err == nil {
-					_, _ = f.WriteString(md + "\n")
-					_ = f.Close()
-				}
+		written := map[string]bool{}
+		for _, envKey := range []string{"GITHUB_STEP_SUMMARY", "PARCELOT_CI_STEP_SUMMARY"} {
+			target := strings.TrimSpace(os.Getenv(envKey))
+			if target == "" || written[target] {
+				continue
+			}
+			written[target] = true
+			f, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+			if err == nil {
+				_, _ = f.WriteString(md + "\n")
+				_ = f.Close()
 			}
 		}
 	}
@@ -306,6 +318,9 @@ func runCIScan(args []string) error {
 
 	if report.Gate.ExitCode != 0 {
 		msg := fmt.Sprintf("security gate failed: %d finding(s) at %s+ threshold", report.Gate.BlockingCount, strings.ToUpper(report.Gate.FailOn))
+		if report.Gate.InstallScriptsBlocked {
+			msg = fmt.Sprintf("security gate failed: %d suspicious install-script finding(s) blocked by block_install_scripts", len(report.InstallScripts))
+		}
 		if report.Gate.IncompleteBlocked {
 			files := make([]string, 0, len(report.Coverage.Failed)+len(report.Coverage.Skipped))
 			for _, f := range report.Coverage.Failed {
@@ -378,14 +393,6 @@ func detectCIMetadata(root, repoOverride, providerOverride, branchOverride, comm
 				meta.PRNumber, _ = strconv.Atoi(parts[2])
 			}
 		}
-	case os.Getenv("KERN_CI") != "" || os.Getenv("KERN_RUN_ID") != "":
-		meta.CISource = "kern"
-		meta.RepoFullName = envOr("KERN_REPOSITORY", os.Getenv("GITHUB_REPOSITORY"))
-		meta.Branch = os.Getenv("KERN_BRANCH")
-		meta.CommitSHA = os.Getenv("KERN_SHA")
-		if runID := os.Getenv("KERN_RUN_ID"); runID != "" {
-			meta.IdempotencyKey = "kern-" + runID
-		}
 	case os.Getenv("GITLAB_CI") == "true":
 		meta.CISource = "gitlab-ci"
 		meta.Provider = "gitlab"
@@ -398,6 +405,8 @@ func detectCIMetadata(root, repoOverride, providerOverride, branchOverride, comm
 			meta.IdempotencyKey = "gitlab-" + pid
 		}
 	}
+
+	applyParcelotCIContract(&meta)
 
 	if meta.CommitSHA == "" {
 		meta.CommitSHA = gitCommand(root, "rev-parse", "HEAD")
@@ -443,9 +452,47 @@ func detectCIMetadata(root, repoOverride, providerOverride, branchOverride, comm
 	if meta.CISource == "" {
 		meta.CISource = "parcelot-cli"
 	}
-	// Note: parse unused json import check isn't needed if json used below? Wait: keep json only if needed.
-	_ = json.Valid
 	return meta
+}
+
+// applyParcelotCIContract fills CI metadata from Parcelot-owned PARCELOT_CI_*
+// environment variables. Detection still runs first, and explicit CLI flags
+// still override these values.
+func applyParcelotCIContract(meta *ciMetadata) {
+	source := strings.TrimSpace(os.Getenv("PARCELOT_CI_SOURCE"))
+	repo := strings.TrimSpace(os.Getenv("PARCELOT_CI_REPOSITORY"))
+	branch := strings.TrimSpace(os.Getenv("PARCELOT_CI_BRANCH"))
+	commit := strings.TrimSpace(os.Getenv("PARCELOT_CI_COMMIT_SHA"))
+	runID := strings.TrimSpace(os.Getenv("PARCELOT_CI_RUN_ID"))
+	runURL := strings.TrimSpace(os.Getenv("PARCELOT_CI_RUN_URL"))
+	prRaw := strings.TrimSpace(os.Getenv("PARCELOT_CI_PR_NUMBER"))
+
+	if source != "" {
+		meta.CISource = source
+	}
+	if repo != "" {
+		meta.RepoFullName = repo
+	}
+	if branch != "" {
+		meta.Branch = branch
+	}
+	if commit != "" {
+		meta.CommitSHA = commit
+	}
+	if runID != "" {
+		meta.IdempotencyKey = "parcelot-ci-" + runID
+	}
+	if runURL != "" {
+		meta.RunURL = runURL
+	}
+	if prRaw != "" {
+		if n, err := strconv.Atoi(prRaw); err == nil && n >= 0 {
+			meta.PRNumber = n
+		}
+	}
+	if meta.CISource == "" && (repo != "" || branch != "" || commit != "" || runID != "" || runURL != "" || prRaw != "") {
+		meta.CISource = "parcelot-ci"
+	}
 }
 
 func envOr(key, fallback string) string {

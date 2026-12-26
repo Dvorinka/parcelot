@@ -79,11 +79,8 @@ func (s *Server) startOIDC(c *gin.Context) {
 		s.internalError(c, err)
 		return
 	}
-	redirectTo := c.Query("redirect_to")
-	// Only allow relative redirect targets.
-	if redirectTo != "" && !strings.HasPrefix(redirectTo, "/") {
-		redirectTo = ""
-	}
+	// Only allow same-site relative redirect targets.
+	redirectTo := safeRedirectPath(c.Query("redirect_to"))
 	client, err := s.oidcClientFor(provider, redirectURIFor(c, s))
 	if err != nil {
 		s.internalError(c, err)
@@ -205,6 +202,13 @@ func (s *Server) oidcCallback(c *gin.Context) {
 			return
 		}
 	}
+	if deactivated, derr := s.Store.UserDeactivated(ctx, user.ID); derr != nil {
+		s.internalError(c, derr)
+		return
+	} else if deactivated {
+		fail(c, http.StatusForbidden, "deactivated", "user account is deactivated")
+		return
+	}
 	if err := s.Store.UpsertExternalIdentity(ctx, provider.OrgID, user.ID, provider.ID, claims.Subject, claims.Email); err != nil {
 		s.internalError(c, err)
 		return
@@ -231,8 +235,8 @@ func (s *Server) oidcCallback(c *gin.Context) {
 	c.SetSameSite(http.SameSiteLaxMode)
 	c.SetCookie(auth.SessionCookie, token, int(s.Cfg.SessionTTL.Seconds()), "/", "", s.Cfg.Env == "production", true)
 	s.Store.Audit(ctx, provider.OrgID, &user.ID, "auth.oidc_login", user.Email)
-	redirectTo := authState.RedirectTo
-	if redirectTo == "" || !strings.HasPrefix(redirectTo, "/") {
+	redirectTo := safeRedirectPath(authState.RedirectTo)
+	if redirectTo == "" {
 		redirectTo = "/"
 	}
 	c.Redirect(http.StatusFound, redirectTo)

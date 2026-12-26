@@ -1,0 +1,140 @@
+/* Board Spotlight & after-plan preview */
+.bd-spotlight-wrap {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex: 1 1 210px;
+	max-width: 300px;
+	min-width: 0;
+}
+.bd-spotlight {
+	width: 100%;
+	min-width: 0;
+	height: 34px;
+	padding: 0 10px;
+	border: 1px solid var(--line);
+	border-radius: var(--r-sm);
+	background: var(--surface);
+	color: var(--text);
+	font: 450 13px var(--font-sans);
+}
+.bd-spotlight:focus-visible {
+	outline: none;
+	box-shadow: var(--ring);
+	border-color: var(--line-2);
+}
+.bd-spotlight-count {
+	flex: none;
+	font-size: 12px;
+	color: var(--text-3);
+	white-space: nowrap;
+}
+.bd .bd-cell[data-planned-preview="true"] {
+	background: var(--bg);
+	color: var(--text-3);
+	opacity: 0.42;
+	box-shadow: inset 0 0 0 1.5px var(--line-2);
+	outline-style: dashed;
+}
+
+/* Dependencies consolidation parcel */
+.dep-consolidate {
+	padding: 12px 14px;
+	display: grid;
+	gap: 8px;
+	border-left: 3px solid var(--text);
+}
+.dep-consolidate-cmd {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 7px 10px;
+	border-radius: var(--r-sm);
+	background: var(--surface-2);
+	overflow-x: auto;
+}
+.dep-consolidate-cmd code {
+	font-size: 12px;
+	white-space: nowrap;
+	color: var(--text);
+}
+
+/* Triage deck progress */
+.triage-progress {
+	display: grid;
+	gap: 8px;
+	padding: 12px 14px;
+	border-radius: var(--r);
+	background: var(--surface);
+}
+.triage-progress-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 16px;
+	font-size: 13px;
+	color: var(--text-2);
+}
+.triage-progress-meta > :last-child {
+	margin-left: auto;
+}
+.triage-progress-bar {
+	display: flex;
+	gap: 2px;
+	height: 8px;
+	border-radius: var(--r-sm);
+	overflow: hidden;
+	background: var(--surface-2);
+}
+.triage-seg-decided {
+	background: var(--text);
+	transition: width 220ms var(--ease);
+}
+.triage-seg-skipped {
+	background: var(--text-3);
+	opacity: 0.55;
+	transition: width 220ms var(--ease);
+}
+
+/* Tabular numerals & live rail pulse */
+:is(.pn-num, .stat-value, .dt td, .ep-val, .sev, .tag, .autonomy-headline, .bd-count strong) {
+	font-variant-numeric: tabular-nums;
+}
+@keyframes rail-pulse {
+	0%,
+	100% {
+		opacity: 1;
+	}
+	50% {
+		opacity: 0.62;
+	}
+}
+.rail-count {
+	animation: rail-pulse 2.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+	.rail-count {
+		animation: none;
+	}
+	.triage-seg-decided,
+	.triage-seg-skipped {
+		transition: none;
+	}
+}
+
+@media (max-width: 720px) {
+	.autonomy-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.bd-spotlight-wrap {
+		max-width: none;
+		flex-basis: 100%;
+	}
+	.triage-progress-meta > :last-child {
+		margin-left: 0;
+	}
+	.dep-consolidate-cmd {
+		flex-wrap: wrap;
+	}
+}

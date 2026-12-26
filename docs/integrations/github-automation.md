@@ -48,10 +48,13 @@ after a resolving scan.
 
 ## Connection efficiency and completed-work cleanup
 
-- **GitHub App token reuse.** Parcelot caches parsed `*github.App` handles and their
-  1-hour installation access tokens in memory per registered App credential
-  generation, sharing a pooled HTTP transport across requests. Updating or
-  removing a GitHub App invalidates its cache entry immediately.
+- **GitHub App token reuse.** Parcelot caches parsed `*github.App` handles and
+  their installation access tokens in memory per registered App credential
+  generation, reusing tokens until one minute before GitHub-side expiry and
+  sharing a pooled HTTP transport across requests. Updating, registering through
+  the manifest flow, or removing a GitHub App invalidates its cache entry
+  immediately, and the 60-second webhook-secret cache is cleared on the same
+  transitions.
 - **No-op webhook filtering and sync deduplication.** Verified GitHub webhooks
   for unsupported events, non-default branch or tag pushes, non-close/reopen
   PR/issue actions, and bot or untrusted `issue_comment` deliveries are

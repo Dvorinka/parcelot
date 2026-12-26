@@ -23,6 +23,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/dvorinka/parcelot/internal/github"
 	"github.com/dvorinka/parcelot/internal/notifications"
 )
@@ -464,7 +465,7 @@ func downloadArchive(ctx context.Context, baseClient *http.Client, baseURL, reqU
 	if authHeader != "" {
 		req.Header.Set("Authorization", authHeader)
 	}
-	archiveHTTP := &http.Client{
+	archiveHTTP := egress.WrapClient(&http.Client{
 		Timeout:   60 * time.Second,
 		Transport: baseClient.Transport,
 		CheckRedirect: func(nextReq *http.Request, via []*http.Request) error {
@@ -483,7 +484,7 @@ func downloadArchive(ctx context.Context, baseClient *http.Client, baseURL, reqU
 			}
 			return nil
 		},
-	}
+	})
 	resp, err := archiveHTTP.Do(req)
 	if err != nil {
 		return nil, err

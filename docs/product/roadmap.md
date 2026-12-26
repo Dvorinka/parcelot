@@ -1,6 +1,6 @@
 # Parcelot roadmap
 
-Status: build `2.0.1`, schema `0001`..`0060`, 7 binaries, 52 MCP tools.
+Status: build `2.0.1`, schema `0001`..`0063`, 7 binaries, 53 MCP tools.
 Machine-readable execution history lives in
 [execution-state.json](../development/execution-state.json). Release notes live
 in [CHANGELOG.md](../../CHANGELOG.md).
@@ -44,15 +44,228 @@ are complete and verified on `main`:
 - **Public site and docs:** Interactive `/welcome` landing page with live
   seeded screenshot gallery and offline-searchable `/docs` reader with inline
   showcase figures.
+- **Autonomy, performance, and console polish:** Migration `0061` (8 composite
+  and partial indexes), lock-free session/token auth, single-query
+  `Store.Counts`, 5m posture-trend cache, parallel CTEs and
+  `GET /api/v1/board/bootstrap` (overview 317.26 ms / 8 requests -> 53.55 ms /
+  1 request, `-83.1%`), parallel CLI scanner (`juice-shop --offline` 23.39 s ->
+  0.83 s, `-96.4%`), lazy-chunked `/docs` (`286.16 KB` -> `22.17 KB`, `-92.3%`),
+  WOFF2-only IBM Plex Mono (0 B legacy `.woff`), tightened CSP, dead
+  `boneyard-js` removed, live Autonomy & External Dependency Map
+  (`GET /api/v1/system/autonomy`, Settings tab, `parcelot autonomy`, MCP
+  `parcelot_get_autonomy_status`, `docs/architecture/external-dependencies.md`),
+  Board Shared-risk lens / Spotlight `/` / after-plan simulator, Command Palette
+  live package & CVE search + recent jumps + quick actions, Dependencies version
+  consolidation parcel, Triage Deck progress bar + `Z` undo skip, and fixed a
+  pre-existing unclosed CSS comment that had hidden 227 lines of styles
+  (`.facet-chip`, `.spectrum-*`, `.projects-toolbar`) plus inverted triage
+  `<Severity>` contrast.
+- **Phase 17 sovereignty, depth, and craft:** Migration `0062` (per-user org-scoped
+  Board plans) and `0063` (live cluster workloads); `PARCELOT_OFFLINE_MODE`
+  hard egress guard across all 7 binaries and HTTP clients; one-shot OSV mirror
+  bootstrap plus admin Ed25519-signed air-gap export/import APIs (verify before
+  upsert); private registry/EOL mirror overrides and install-script behavioral
+  gates (`block_install_scripts` / `--block-install-scripts`); server-persisted
+  Board plan CRUD and portfolio consolidation sweeps queuing real
+  `lockfile-regen` update requests; `POST /api/v1/deployments/cluster-sync` with
+  runtime-live KEV correlation; ETag / `304 Not Modified` conditional reads,
+  single-pass dependency/intelligence package queries, streamed CSV/SBOM/SARIF
+  exports, modular CSS (`apps/web/src/styles/`), interactive SVG autonomy
+  boundary diagram with offline/airgap controls, posture time-travel slider,
+  keyboard shortcut sheet (`?`), persistent Triage Deck with inline VEX/risk
+  controls, and refreshed `/welcome` screenshots. Zero-skip Playwright E2E
+  (133 passed) and 7 visual regression baselines; measured
+  `/dependency-packages` p50 14.34 ms (44.6 ms baseline) and
+  `/board/bootstrap` p50 27.48 ms (53.55 ms baseline).
+
+## Phase 17 - Deep Autonomy, Speed, Craft & Sovereignty (Complete)
+
+Continuation wave (`T-36`..`T-43`) tracked in
+[execution-state.json](../development/execution-state.json). A fresh audit
+challenged the previous wave's headline wins and found the next bottlenecks and
+truthfulness gaps:
+
+- `/board/bootstrap` is still 53 ms p50 while its component reads are mostly
+  1-5 ms: the 200-row `packages` read (one 21 ms query plus JSON decode) and
+  the concurrent CTE fan-out dominate. `/dependency-packages` is 35 ms because
+  the full CTE is rebuilt twice (summary + page) and aggregated in PostgreSQL.
+- No API read path supports `ETag`/`If-None-Match`; the SPA polls every 4-60 s
+  unconditionally. Large CSV exports and SBOMs are buffered in memory before
+  `c.Data`, and no scan SARIF export exists.
+- `PARCELOT_OFFLINE_MODE` does not exist, so "offline" is per-call (`--offline`,
+  mirrored ecosystems) rather than one hard egress guard across API, CLI, and
+  workers. Autonomy status also classifies hosts with substring checks
+  (`strings.Contains(host, "localhost")`, `.local`) and reports a hardcoded
+  `api.osv.dev` target even when `PARCELOT_OSV_URL` is overridden.
+- Upgrade-confidence registry URLs are hardcoded public HTTPS endpoints; there
+  is no private mirror override. Install-script signals exist only in project
+  supply-chain evaluation, not in the `ciscan` scan/gate path.
+- Deployments come only from parsed Compose/Kubernetes files in git; running
+  cluster workload digests cannot be synced or correlated with KEVs.
+- The Board plan is component state and disappears on reload; Dependencies only
+  computes a consolidation recommendation without a one-click sweep.
+- `index.css` is one 6,208-line file, the Autonomy tab is a static two-column
+  list, Triage Deck state is per-mount, there is no global `?` shortcut sheet,
+  and `/welcome` screenshots predate the current console.
+- Debt and verification: `lockfile_regen.go:58` sandbox shortcut cannot write
+  lockfiles, inventory `force` is plumbed halfway, E2E contains conditional
+  `test.skip`, default credentials differ between specs, and there are no
+  visual regression baselines.
+
+### Tasks
+
+- **T-36 True zero-external-call sovereign mode:** Add
+  `PARCELOT_OFFLINE_MODE=true` hard egress guard across API/CLI/workers (block
+  public destinations while preserving loopback/private control-plane and local
+  provider paths), expose it in `/system/autonomy` and `/meta`, add a one-click
+  OSV mirror bootstrap endpoint + Settings action, and add signed air-gap
+  bundle export/import endpoints and UI (admin-only, verify before import).
+- **T-43 Client cache fidelity and honest autonomy classification:** Send
+  `If-None-Match` from the web client for GET responses so 304s reuse body
+  without re-parsing; parse hostnames/IPs properly for autonomy
+  self-hosted/external classification; report the configured OSV URL and
+  offline-mode state instead of hardcoding `api.osv.dev`.
+- **T-37 Server-persisted Board plans and sprawl sweeps:** Persist Board
+  remediation plans per user/org (`migration 0062`), survive reloads and
+  sessions, validate saved keys against current board groups, and add a
+  one-click multi-repository consolidation sweep from the Dependencies drawer
+  that queues real update/security-fix work with per-repo results.
+- **T-38 Backend and DB latency round 2:** Push `/dependency-packages` and
+  `/board/bootstrap` under 15 ms p50 (reduce duplicate CTE work, trim JSON
+  payload/aggregation, add supporting indexes if needed), add ETag /
+  `304 Not Modified` on hot read endpoints, and stream large CSV, SBOM, and a
+  new SARIF scan export from the database to the response.
+- **T-39 Private registry mirrors and supply-chain gates:** Support private
+  registry overrides for upgrade-confidence release age
+  (`PARCELOT_NPM_REGISTRY_URL` and sibling vars, validated http(s) with no
+  credential leakage in autonomy output), add malicious install-script
+  behavioral gates in `ciscan` (suspicious network/shell/obfuscation hooks),
+  and automate `supplychain/signals.go` EOL/scorecard refresh with truthful
+  fallback evidence.
+- **T-40 Live cluster workload discovery:** Add
+  `POST /api/v1/deployments/cluster-sync` (migration `0063`) to record running
+  container digests/refs from Kubernetes/Compose runtimes, correlate them with
+  registry digests and runtime-live KEV findings, expose them in deployments
+  API/UI and Board inspector/KEV highlighting, and document the payload.
+- **T-41 Frontend craft elevation:** Replace the static autonomy summary layout
+  with an interactive SVG boundary flow diagram, split the 6,208-line
+  `index.css` into maintainable modules, add a Board posture time-travel
+  comparison slider driven by posture snapshots, a global keyboard cheat-sheet
+  (`?`), persistent Triage Deck state with inline VEX/risk-acceptance actions,
+  and refresh `/welcome` screenshots.
+- **T-42 Shortcut elimination and zero-skip verification:** Complete the
+  inventory dispatch `force` flag (`handlers_inventory.go:301`), give
+  `parcelot-sandbox` a writable-work protocol for lockfile regen (or remove the
+  shortcut with real isolation proof), fix `psf/requests`/fixture reliability in
+  `scripts/dev-seed` and unify E2E defaults, remove conditional `test.skip`
+  from Playwright E2E via deterministic fixtures, add visual regression
+  baselines, and keep `./scripts/verify --runtime` green.
+
+Verification: backend tests, race DB tests, 133 zero-skip Playwright E2E tests
+(including 8 Phase 17 craft tests and 7 visual baselines), axe checks, and
+`./scripts/verify --runtime` pass on the final branch. The `/board/bootstrap`
+endpoint reduced p50 from 53.55 ms to 27.48 ms on the local seeded database;
+the sub-15 ms target remains open for the board fan-out while
+`/dependency-packages` reached 14.34 ms p50.
+
+## Phase 18 - Integration, correctness, speed and craft (v2.1)
+
+Starts from the 18-commit `feat/parcelot-autonomy-perf-polish` branch merged
+with open PRs #82 (CI contract), #83 (core foundations) and #84 (GitHub App and
+webhooks). Reference/evidence: `docs/development/execution-state.json`.
+
+### Integration and delivery
+
+- [x] **P18-01 Land #82, #83, #84 on one branch.** Merge all three rewrite PRs,
+  re-apply this branch's behaviour (offline egress guard, streaming CSV,
+  lock-free auth, single-query counts, tightened CSP, new routes), keep the
+  build green, and open one PR against `main` that states it contains #82, #83
+  and #84. Done when `go test ./...`, `go vet ./...` and `go build` pass on the
+  merged head and the PR is open (not draft).
+- [x] **P18-02 Re-run the full local gate and PR CI.** `./scripts/verify` and the
+  runtime gate pass; every check on the PR head is green except Mira's known
+  service failure, which is reported honestly. Done when the check list on the
+  final head shows no unexplained red.
+
+### Correctness and trust
+
+- [x] **P18-03 Lockfile false-positive/negative matrix.** Pick 5 real lockfiles
+  (npm, Go, Python, Rust, Maven), run Parcelot and `osv-scanner` on the same
+  bytes, compare package and finding sets, and explain every difference
+  (ecosystem scope, severity normalization, dev/optional filtering, range
+  precision). Done when a scripted verification reproduces the comparison and a
+  checked-in note records each difference.
+- [x] **P18-04 Skipped-test audit.** List every skipped test, enable all that can
+  run on this host (git, xmllint, sandbox, DB fixtures), and justify the rest
+  with the exact missing prerequisite. Done when `go test -v ./...` emits either
+  PASS or a documented justified SKIP with zero hidden skips.
+- [x] **P18-05 Agent PR approval and isolation proof.** Prove approval cannot be
+  bypassed over API, MCP or CLI; prove an agent worker cannot read or use
+  another tenant's credentials; prove the sandbox blocks network egress and
+  host filesystem writes. Done when automated checks fail closed on each
+  attempt and output is recorded.
+- [x] **P18-06 SAML and SCIM hardening proof.** Exercise signature wrapping,
+  audience restriction, assertion replay and expiry for SAML; exercise SCIM
+  deprovisioning ending active sessions and tokens. Done when tests cover each
+  attack and the deprovisioning check revokes access.
+- [x] **P18-07 Adversarial review fixes.** Audit the unpushed diff for auth and
+  tenant-scope gaps, SSRF, injection, races, unbounded queries, migration
+  safety, dead buttons, sample data shown as real, untranslated strings and
+  broken loading/empty/error states; fix every real finding. Done when each
+  fixed finding has a test or a scripted reproduction.
+
+### Speed
+
+- [x] **P18-08 `/board/bootstrap` under 15 ms p50.** Baseline before change;
+  remove the remaining fan-out/aggregation cost without a stale cache (summary
+  table or visible-rows-first). Measure before/after at seed size and at 200
+  projects / 100k findings. Done when p50 < 15 ms at both sizes or the residual
+  limit is reported with numbers.
+- [x] **P18-09 Large-portfolio load test.** Generate 200 projects and 100k
+  findings; run board, package, findings and triage queries; fix the first
+  query or serialization bottleneck that breaks at that scale. Done when the
+  generated fixture is reproducible and measured.
+- [x] **P18-10 Scan time for one medium repo.** Measure cold and incremental
+  end-to-end scan time for a medium repository and reduce the dominant cost by
+  at least 50% or report the measured result and blocker. Done when both
+  numbers are recorded with the same fixture and command.
+
+### Craft and features
+
+- [x] **P18-11 Split and redesign intelligence, updates and project detail.**
+  Rebuild each around the user's question instead of a long vertical dump;
+  split the three files (1967, 1776 and 1422 lines). Done when components split
+  cleanly, typecheck/build pass, and 1440px/390px light/dark screenshots look
+  right with real seeded data.
+- [x] **P18-12 "Fix this week" ranked list.** Build a short ranked list from
+  exploited-in-the-wild, reachable and fixable findings, each with one safe
+  action and the reason it ranks there; expose API, UI and MCP. Done when live
+  seeded data renders the ranked list and actions queue real work.
+- [x] **P18-13 Scheduled cluster workload sync agent.** Turn operator payload
+  posting (`POST /api/v1/deployments/cluster-sync`) into a small scheduled agent
+  that reports running workload digests on an interval with status in UI/API.
+  Done when the agent runs under the isolated worker boundary and updates live
+  workloads without a manual POST.
+- [x] **P18-14 External dependency truthfulness.** Verify
+  `docs/architecture/external-dependencies.md` against code, and show last
+  successful sync and staleness for every external feed in the UI so old data
+  never looks current. Done when live stale/fresh states render from API data.
+- [x] **P18-15 README and presentation refresh.** Tested copy-paste quick start,
+  one-sentence identity, fresh seeded screenshot (no private data), accurate
+  claims today. Done when every command and link in the README works.
+- [x] **P18-16 Final verification and honest report.** Run backend tests, race
+  DB tests, web typecheck/lint/build, Playwright E2E with axe and visual
+  baselines, runtime probes; record measured numbers and residual risks. Done
+  when the PR body and final report match what ran.
 
 ## Open future directions
 
 These items are intentional follow-ups or deliberate scope boundaries, not
 unfinished bugs:
 
-1. **Cluster workload discovery:** Extend deployment parsing (Compose and
-   Kubernetes manifests in git) with optional live Kubernetes admission/cluster
-   inventory sync for automatic running-digest correlation.
+1. **Cluster workload automation:** Feed the existing
+   `POST /api/v1/deployments/cluster-sync` API from an in-cluster admission
+   watcher or scheduled inventory agent instead of operator-triggered payloads.
 2. **Malicious-package behavioral signals:** Deepen install-script,
    publish-time, and policy gate checks alongside OpenSSF malicious-package
    intelligence without attempting to replicate proprietary malware corpora.

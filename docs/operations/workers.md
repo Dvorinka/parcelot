@@ -179,14 +179,21 @@ without a secret pull anonymously as before.
 
 ## Offline scanner / OSV mirror setups
 
+- Set `PARCELOT_OFFLINE_MODE=true` to block public outbound HTTP(S) dials
+  from API, CLI, and worker processes while keeping control-plane and
+  loopback/private endpoints reachable.
 - Scan workers with `artifact-only`/`none` network policy need no egress:
   provision engine DBs (`ensure-grype-db`, `ensure-trivy-db`) and let the
   control plane auto-sync intelligence mirrors, or point
   `PARCELOT_OSV_MIRROR_URL` at a local/file mirror and enable
-  `PARCELOT_OSV_MIRROR_ECOSYSTEMS` so quick scans match locally.
+  `PARCELOT_OSV_MIRROR_ECOSYSTEMS` so quick scans match locally. Trigger a
+  one-shot local mirror sync with `POST /api/v1/intelligence/osv-mirror/bootstrap`.
 - Air-gap bundles ship as `parcelot airgap keygen|export|verify|import`,
   creating, verifying, and importing Ed25519-signed `.tar.gz` bundles
   (`internal/airgap`) for disconnected scanner/intelligence data transfer.
+  Operators can also call admin `POST /api/v1/airgap/export` and multipart
+  `POST /api/v1/airgap/import` on the control plane; import verifies the
+  signature and every payload digest before upserting OSV records.
   Mirror the OSV export (`fileSource` in `internal/osvmirror/source.go`) and
   vendor pinned scanner binaries with `scripts/ensure-*` inside the bundle
   source directory. See [ci-cd.md](../integrations/ci-cd.md).

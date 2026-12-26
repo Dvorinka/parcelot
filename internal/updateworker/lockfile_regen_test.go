@@ -84,8 +84,12 @@ func TestWrapSandboxArgvWhenConfigured(t *testing.T) {
 	if len(wrapped) == 0 || wrapped[0] != "/usr/local/bin/parcelot-sandbox" {
 		t.Fatalf("expected sandbox wrap, got %v", wrapped)
 	}
-	if !strings.Contains(strings.Join(wrapped, " "), "--workspace=/work") {
+	joined := strings.Join(wrapped, " ")
+	if !strings.Contains(joined, "--workspace=/work") {
 		t.Fatalf("wrapped argv missing workspace: %v", wrapped)
+	}
+	if !strings.Contains(joined, "--work-mode=copy") {
+		t.Fatalf("wrapped argv missing writable-work mode: %v", wrapped)
 	}
 	if got := wrapSandboxArgv(Config{}, "/work", []string{"npm"}, 0); len(got) != 1 || got[0] != "npm" {
 		t.Fatalf("unconfigured sandbox must pass through, got %v", got)

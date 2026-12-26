@@ -9,7 +9,7 @@ The server is only an authenticated client of the Parcelot HTTP API. It does not
 connect to PostgreSQL, execute scanners or remediation agents, or read
 artifact bytes.
 
-**52 tools: 45 read-only by default, plus 7 opt-in write tools** exposed
+**54 tools: 47 read-only by default, plus 7 opt-in write tools** exposed
 only when `PARCELOT_MCP_ENABLE_WRITE=true` and the API token carries the
 required server-side scope. Human approval (`/approve`) is never exposed
 via MCP. Tool definitions live in `internal/mcp/tools.go`
@@ -87,11 +87,13 @@ optional paging arguments: `limit` (bounded, max 200 unless noted) and
 `offset`. `project_id` filters are optional on portfolio-wide tools.
 Required arguments are marked *(required)*.
 
-## Read-only tools (45)
+## Read-only tools (47)
 
 | Tool | Title | Parameters | Upstream |
 | --- | --- | --- | --- |
 | `parcelot_overview` | Parcelot overview | none | `GET /api/v1/overview` |
+| `parcelot_get_autonomy_status` | Get platform autonomy status | none | `GET /api/v1/system/autonomy` |
+| `parcelot_get_fix_this_week` | Get Fix this week | `limit` | `GET /api/v1/board/fix-this-week` |
 | `parcelot_list_projects` | List Parcelot projects | none | `GET /api/v1/projects` |
 | `parcelot_get_project_inventory` | Get project inventory | `project_id` *(required)*, `limit`, `offset` | `GET /api/v1/projects/{id}/inventory` |
 | `parcelot_list_jobs` | List Parcelot jobs | `limit` | `GET /api/v1/jobs` |

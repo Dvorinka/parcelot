@@ -152,4 +152,66 @@ func TestPortfolioFindingExposureDB(t *testing.T) {
 	if len(advisories) != 4 {
 		t.Fatalf("unknown-exposure advisories = %d, want 4", len(advisories))
 	}
+
+	board, boardGroups, boardFindings, err := st.PortfolioBoardPackages(ctx, orgID, PortfolioFindingsFilter{ProjectID: &proj.ID, Sort: "impact", Limit: 100})
+	if err != nil {
+		t.Fatalf("PortfolioBoardPackages: %v", err)
+	}
+	if boardGroups != len(fixtures)+1 || boardFindings != len(fixtures)+1 || len(board) != len(fixtures)+1 {
+		t.Fatalf("board groups/findings/rows = %d/%d/%d, want %d", boardGroups, boardFindings, len(board), len(fixtures)+1)
+	}
+	boardByPkg := map[string]BoardPackageGroup{}
+	for _, b := range board {
+		boardByPkg[b.PackageName] = b
+	}
+	for _, fx := range fixtures {
+		if got := boardByPkg[fx.name]; got.Exposure != fx.want || got.SuggestedVersion != "1.0.1" || !got.CanPlanUpdate {
+			t.Errorf("board %s: exposure %q suggested %q can_plan %v, want %q 1.0.1 true",
+				fx.name, got.Exposure, got.SuggestedVersion, got.CanPlanUpdate, fx.want)
+		}
+	}
+	if got := boardByPkg["orphan"]; got.Exposure != ExposureUnknown || got.FixableCount != 0 || got.Low != 1 {
+		t.Errorf("board orphan: exposure %q fixable %d low %d, want unknown/0/1", got.Exposure, got.FixableCount, got.Low)
+	}
+	page, pageGroups, pageFindings, err := st.PortfolioBoardPackages(ctx, orgID, PortfolioFindingsFilter{ProjectID: &proj.ID, Sort: "impact", Limit: 3, Offset: 2})
+	if err != nil {
+		t.Fatalf("PortfolioBoardPackages page: %v", err)
+	}
+	if len(page) != 3 || pageGroups != len(fixtures)+1 || pageFindings != len(fixtures)+1 {
+		t.Fatalf("board page rows/groups/findings = %d/%d/%d, want 3/%d/%d", len(page), pageGroups, pageFindings, len(fixtures)+1, len(fixtures)+1)
+	}
+	if _, _, _, err := st.PortfolioBoardPackages(ctx, orgID, PortfolioFindingsFilter{Sort: "bogus"}); err == nil {
+		t.Fatal("board unsupported sort should error")
+	}
+
+	// Open automation matched at the package group level: PR by package/source,
+	// issue with a repository-wide source_path='' rule matching the same package.
+	if _, err := st.pool.Exec(ctx, `INSERT INTO github_automation_items
+		(org_id, project_id, kind, dedup_key, status, title, external_number, external_url, package_name, ecosystem, source_path, vulnerability_ids)
+		VALUES ($1,$2,'pull_request','board-open-pr','open','fix runtime-dep',91,'https://example.invalid/pr/91','runtime-dep','npm','package-lock.json',ARRAY['GHSA-expo-sure-0000']),
+		       ($1,$2,'issue','board-open-issue','open','track runtime-dep',92,'https://example.invalid/issues/92','runtime-dep','npm','',ARRAY['GHSA-expo-sure-0000'])`,
+		orgID, proj.ID); err != nil {
+		t.Fatalf("insert open automation items: %v", err)
+	}
+	withAutomation, _, _, err := st.PortfolioBoardPackages(ctx, orgID, PortfolioFindingsFilter{ProjectID: &proj.ID, Sort: "impact", Limit: 100})
+	if err != nil {
+		t.Fatalf("PortfolioBoardPackages with automation: %v", err)
+	}
+	foundAutomation := false
+	for _, b := range withAutomation {
+		if b.PackageName != "runtime-dep" {
+			if b.OpenPRURL != "" || b.OpenIssueURL != "" {
+				t.Errorf("automation leaked to %s: pr=%q issue=%q", b.PackageName, b.OpenPRURL, b.OpenIssueURL)
+			}
+			continue
+		}
+		foundAutomation = true
+		if b.OpenPRURL != "https://example.invalid/pr/91" || b.OpenPRNumber != 91 ||
+			b.OpenIssueURL != "https://example.invalid/issues/92" || b.OpenIssueNumber != 92 {
+			t.Errorf("runtime-dep automation = pr %q #%d issue %q #%d", b.OpenPRURL, b.OpenPRNumber, b.OpenIssueURL, b.OpenIssueNumber)
+		}
+	}
+	if !foundAutomation {
+		t.Fatal("runtime-dep missing from board automation result")
+	}
 }

@@ -6,10 +6,13 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/dvorinka/parcelot/internal/egress"
 )
 
 // fallbackEOL maps product -> cycle -> EOL date. It is the offline authority
@@ -162,34 +165,74 @@ type eolAPIRelease struct {
 	EOL   json.RawMessage `json:"eol"`
 }
 
-func fetchEOLDate(ctx context.Context, client *http.Client, baseURL, product, cycle string) (time.Time, bool) {
+// eolSourceFallback is the truthful source label for values served by the
+// built-in EOL table rather than a live upstream response.
+const eolSourceFallback = "builtin-fallback"
+
+// validateEOLBaseURL checks the configured EOL API base URL. Plain http is
+// allowed only for a loopback/private source (for example a self-hosted mirror).
+func validateEOLBaseURL(raw string) (*url.URL, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || strings.ContainsAny(trimmed, "\x00\r\n") {
+		return nil, false
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return nil, false
+	}
+	scheme := strings.ToLower(u.Scheme)
+	if scheme != "https" && scheme != "http" {
+		return nil, false
+	}
+	if scheme == "http" && !egress.IsLocalHost(u.Hostname()) {
+		return nil, false
+	}
+	u.Scheme = scheme
+	u.Path = strings.TrimRight(u.Path, "/")
+	return u, true
+}
+
+func fetchEOLDate(ctx context.Context, client *http.Client, baseURL, product, cycle string) (time.Time, bool, string) {
+	fallback := func() (time.Time, bool, string) {
+		t, ok := fallbackEOLDate(product, cycle)
+		return t, ok, eolSourceFallback
+	}
 	if client == nil {
-		return fallbackEOLDate(product, cycle)
+		return fallback()
 	}
 	if baseURL == "" {
 		baseURL = "https://endoflife.date"
 	}
-	url := strings.TrimRight(baseURL, "/") + "/api/" + product + ".json"
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return fallbackEOLDate(product, cycle)
+	base, ok := validateEOLBaseURL(baseURL)
+	if !ok {
+		return fallback()
 	}
+	reqURL := base.String() + "/api/" + url.PathEscape(product) + ".json"
+	reqCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, reqURL, nil)
+	if err != nil {
+		return fallback()
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "Parcelot/1.0 supply-chain")
 	resp, err := client.Do(req)
 	if err != nil {
-		return fallbackEOLDate(product, cycle)
+		return fallback()
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return fallbackEOLDate(product, cycle)
+		return fallback()
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		return fallbackEOLDate(product, cycle)
+		return fallback()
 	}
 	var releases []eolAPIRelease
 	if err := json.Unmarshal(body, &releases); err != nil {
-		return fallbackEOLDate(product, cycle)
+		return fallback()
 	}
+	source := base.Hostname()
 	for _, r := range releases {
 		if r.Cycle != cycle {
 			continue
@@ -197,17 +240,17 @@ func fetchEOLDate(ctx context.Context, client *http.Client, baseURL, product, cy
 		var dateStr string
 		if err := json.Unmarshal(r.EOL, &dateStr); err == nil && dateStr != "" {
 			if t, perr := time.Parse("2006-01-02", dateStr); perr == nil {
-				return t, true
+				return t, true, source
 			}
 		}
 		var isEOL bool
 		if err := json.Unmarshal(r.EOL, &isEOL); err == nil && isEOL {
 			// API says EOL without a date: treat cutoff as yesterday for
 			// classification purposes only in detail; signal still flags.
-			return time.Time{}, true
+			return time.Time{}, true, source
 		}
 	}
-	return fallbackEOLDate(product, cycle)
+	return fallback()
 }
 
 func evaluateEOL(ctx context.Context, in Input) []Signal {
@@ -216,8 +259,9 @@ func evaluateEOL(ctx context.Context, in Input) []Signal {
 		return nil
 	}
 	var eolClient *http.Client
-	var eolBase string
-	if !in.Offline {
+	eolBase := strings.TrimSpace(in.EOLBaseURL)
+	offline := in.Offline || egress.OfflineRequested()
+	if !offline {
 		eolClient = defaultHTTPClient
 	}
 	now := in.Now
@@ -226,7 +270,7 @@ func evaluateEOL(ctx context.Context, in Input) []Signal {
 	}
 	var out []Signal
 	for _, ref := range refs {
-		eolDate, ok := fetchEOLDate(ctx, eolClient, eolBase, ref.product, ref.cycle)
+		eolDate, ok, source := fetchEOLDate(ctx, eolClient, eolBase, ref.product, ref.cycle)
 		if !ok {
 			continue
 		}
@@ -254,11 +298,12 @@ func evaluateEOL(ctx context.Context, in Input) []Signal {
 		out = append(out, Signal{
 			Kind: KindEOLRuntime, PackageName: ref.product, Ecosystem: "", Severity: severity,
 			Title:  fmt.Sprintf("%s %s runtime is %s (EOL %s)", ref.product, ref.version, status, eolStr),
-			Source: "endoflife.date",
+			Source: source,
 			Detail: map[string]any{
 				"product": ref.product, "cycle": ref.cycle, "version": ref.version,
 				"eol_date": eolStr, "eol": isEOL, "approaching_eol": approaching,
 				"days_until_eol": days, "source_path": ref.source,
+				"data_source": source, "offline": offline,
 			},
 		})
 	}

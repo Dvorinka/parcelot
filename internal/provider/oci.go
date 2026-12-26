@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dvorinka/parcelot/internal/egress"
+
 	"github.com/dvorinka/parcelot/internal/notifications"
 )
 
@@ -77,7 +79,7 @@ func insecureTransport(base http.RoundTripper) http.RoundTripper {
 		clone.TLSClientConfig.InsecureSkipVerify = true //nolint:gosec // operator-opted-in per connection
 		return clone
 	}
-	return &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}} //nolint:gosec
+	return egress.WrapTransport(&http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}) //nolint:gosec
 }
 
 // BaseURL returns the normalized registry base URL.

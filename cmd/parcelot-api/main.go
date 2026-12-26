@@ -1,4 +1,4 @@
-// parcelot-api runs the Parcelot control plane and internal job worker.
+// parcelot-api runs the Parcelot control plane and trusted orchestration worker.
 package main
 
 import (
@@ -17,11 +17,17 @@ import (
 	"github.com/dvorinka/parcelot/internal/auth"
 	"github.com/dvorinka/parcelot/internal/buildinfo"
 	"github.com/dvorinka/parcelot/internal/config"
+	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/dvorinka/parcelot/internal/jobs"
 	"github.com/dvorinka/parcelot/internal/osvmirror"
 	"github.com/dvorinka/parcelot/internal/secrets"
 	"github.com/dvorinka/parcelot/internal/store"
 	"github.com/dvorinka/parcelot/internal/telemetry"
+)
+
+const (
+	workerShutdownTimeout = 25 * time.Second
+	tracerShutdownTimeout = 10 * time.Second
 )
 
 func main() {
@@ -36,11 +42,13 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	log, err := zap.NewProduction()
+	egress.Install(cfg.OfflineMode)
+	logger, err := zap.NewProduction()
 	if err != nil {
 		return err
 	}
-	defer func() { _ = log.Sync() }()
+	defer func() { _ = logger.Sync() }()
+
 	ctx := context.Background()
 	st, err := store.OpenWithConfig(ctx, cfg.DatabaseURL, cfg.DBMaxConns)
 	if err != nil {
@@ -50,22 +58,93 @@ func run() error {
 	if err := st.Migrate(ctx, cfg.DatabaseURL); err != nil {
 		return err
 	}
-	passwordHash, err := auth.HashPassword(cfg.BootstrapPass)
-	if err != nil {
-		return err
-	}
-	if _, err := st.Bootstrap(ctx, cfg.BootstrapOrg, "Parcelot", cfg.BootstrapEmail, "Administrator", passwordHash); err != nil {
+	if err := bootstrapAdmin(ctx, st, cfg); err != nil {
 		return err
 	}
 	cipher, err := secrets.New(cfg.SecretKey)
 	if err != nil {
 		return err
 	}
+	artifactStore, err := artifacts.OpenWithConfig(artifactConfig(cfg))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = artifactStore.Close() }()
+	status := artifactStore.Status()
+	logger.Info("artifact storage configured",
+		zap.String("default_backend", status.DefaultBackend),
+		zap.Bool("control_plane_enabled", status.ControlPlaneEnabled),
+		zap.Bool("object_store_enabled", status.ObjectStoreEnabled),
+		zap.String("object_store_endpoint", status.ObjectStoreEndpoint),
+		zap.String("object_store_bucket", status.ObjectStoreBucket),
+	)
+	tracer, err := telemetry.New(tracerConfig(cfg), logger)
+	if err != nil {
+		return err
+	}
+	srv := api.New(cfg, st, cipher, logger, artifactStore)
+	if sentry := srv.SentryClient(); sentry != nil && sentry.Enabled() {
+		defer sentry.Flush(3 * time.Second)
+	}
+	srv.SetTracer(tracer)
+	if err := srv.EncryptLegacyNotificationURLs(context.Background()); err != nil {
+		return err
+	}
+
+	ctx, stopSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stopSignals()
+
+	workerDone := startJobWorker(ctx, cfg, st, logger, srv, tracer)
+	mirrorDone, err := startOSVMirror(ctx, cfg, st, logger)
+	if err != nil {
+		return err
+	}
+
+	httpServer := newHTTPServer(cfg.HTTPAddr, srv.Engine)
+	go func() {
+		<-ctx.Done()
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		_ = httpServer.Shutdown(shutdownCtx)
+	}()
+	logger.Info("parcelot api listening",
+		zap.String("addr", cfg.HTTPAddr),
+		zap.String("instance_id", cfg.InstanceID),
+		zap.String("region", cfg.Region),
+		zap.Int("job_concurrency", cfg.JobConcurrency),
+	)
+	serveErr := httpServer.ListenAndServe()
+
+	// Closing the store must wait until in-flight jobs and mirror writes finish.
+	stopSignals()
+	waitFor("job runner", workerDone, logger)
+	waitFor("OSV mirror", mirrorDone, logger)
+	tracerCtx, cancelTracer := context.WithTimeout(context.Background(), tracerShutdownTimeout)
+	defer cancelTracer()
+	_ = tracer.Shutdown(tracerCtx)
+
+	if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+		return serveErr
+	}
+	return nil
+}
+
+func bootstrapAdmin(ctx context.Context, st *store.Store, cfg *config.Config) error {
+	passwordHash, err := auth.HashPassword(cfg.BootstrapPass)
+	if err != nil {
+		return err
+	}
+	_, err = st.Bootstrap(ctx, cfg.BootstrapOrg, "Parcelot", cfg.BootstrapEmail, "Administrator", passwordHash)
+	return err
+}
+
+func artifactConfig(cfg *config.Config) artifacts.Config {
 	artifactCfg := artifacts.Config{
 		DefaultStorage: cfg.ArtifactStorage,
 		LocalDir:       cfg.ArtifactDir,
 	}
-	if cfg.ArtifactStorage == artifacts.StorageObjectStore || cfg.ArtifactS3Bucket != "" || cfg.ArtifactS3Endpoint != "" {
+	if cfg.ArtifactStorage == artifacts.StorageObjectStore ||
+		cfg.ArtifactS3Bucket != "" || cfg.ArtifactS3Endpoint != "" {
 		artifactCfg.S3 = &artifacts.S3Config{
 			Endpoint:          cfg.ArtifactS3Endpoint,
 			Bucket:            cfg.ArtifactS3Bucket,
@@ -79,20 +158,11 @@ func run() error {
 			RequestTimeout:    cfg.ArtifactS3Timeout,
 		}
 	}
-	artifactStore, err := artifacts.OpenWithConfig(artifactCfg)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = artifactStore.Close() }()
-	artifactStatus := artifactStore.Status()
-	log.Info("artifact storage configured",
-		zap.String("default_backend", artifactStatus.DefaultBackend),
-		zap.Bool("control_plane_enabled", artifactStatus.ControlPlaneEnabled),
-		zap.Bool("object_store_enabled", artifactStatus.ObjectStoreEnabled),
-		zap.String("object_store_endpoint", artifactStatus.ObjectStoreEndpoint),
-		zap.String("object_store_bucket", artifactStatus.ObjectStoreBucket),
-	)
-	tracer, err := telemetry.New(telemetry.Config{
+	return artifactCfg
+}
+
+func tracerConfig(cfg *config.Config) telemetry.Config {
+	return telemetry.Config{
 		ServiceName:        cfg.OTELServiceName,
 		ServiceVersion:     buildinfo.Current().Version,
 		Environment:        cfg.Env,
@@ -102,22 +172,21 @@ func run() error {
 		OTLPHeaders:        cfg.OTELHeaders,
 		SampleRatio:        cfg.OTELSampleRatio,
 		FlushInterval:      cfg.OTELFlushInterval,
-	}, log)
-	if err != nil {
-		return err
 	}
-	srv := api.New(cfg, st, cipher, log, artifactStore)
-	if sc := srv.SentryClient(); sc != nil && sc.Enabled() {
-		defer sc.Flush(3 * time.Second)
-	}
-	srv.SetTracer(tracer)
-	if err := srv.EncryptLegacyNotificationURLs(context.Background()); err != nil {
-		return err
-	}
+}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	worker := jobs.NewWithOptions(st, log, srv.ExecuteJob, cfg.JobPollInterval, jobs.HAOptions{
+func newHTTPServer(addr string, handler http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    1 << 20,
+	}
+}
+
+func startJobWorker(ctx context.Context, cfg *config.Config, st *store.Store, logger *zap.Logger, srv *api.Server, tracer *telemetry.Tracer) <-chan struct{} {
+	worker := jobs.NewWithOptions(st, logger, srv.ExecuteJob, cfg.JobPollInterval, jobs.HAOptions{
 		InstanceID:         cfg.InstanceID,
 		Region:             cfg.Region,
 		Concurrency:        cfg.JobConcurrency,
@@ -128,75 +197,51 @@ func run() error {
 	})
 	worker.SetBeforeTick(srv.ProcessDueSchedules)
 	worker.SetObserver(tracer, srv.Metrics)
-	workerDone := make(chan struct{})
+	done := make(chan struct{})
 	go func() {
-		defer close(workerDone)
+		defer close(done)
 		worker.Run(ctx)
 	}()
+	return done
+}
 
-	mirrorDone := make(chan struct{})
-	if len(cfg.OSVMirrorEcosystems) > 0 {
-		mirror, err := osvmirror.New(osvmirror.Config{
-			BaseURL:     cfg.OSVMirrorURL,
-			Ecosystems:  cfg.OSVMirrorEcosystems,
-			Interval:    cfg.OSVMirrorInterval,
-			FullRefresh: cfg.OSVMirrorFullRefresh,
-		}, st, log.Named("osv-mirror"))
-		if err != nil {
-			return err
-		}
-		log.Info("local OSV mirror enabled",
+func startOSVMirror(ctx context.Context, cfg *config.Config, st *store.Store, logger *zap.Logger) (<-chan struct{}, error) {
+	done := make(chan struct{})
+	if len(cfg.OSVMirrorEcosystems) == 0 {
+		close(done)
+		return done, nil
+	}
+	if !cfg.OSVMirrorSyncAllowed() {
+		logger.Info("offline mode disabled automatic OSV mirror downloads; only a file:// mirror URL is allowed",
 			zap.Strings("ecosystems", cfg.OSVMirrorEcosystems),
-			zap.String("source", osvmirror.Describe(cfg.OSVMirrorURL)),
-			zap.Duration("interval", cfg.OSVMirrorInterval))
-		go func() {
-			defer close(mirrorDone)
-			mirror.Run(ctx)
-		}()
-	} else {
-		close(mirrorDone)
+			zap.String("source", osvmirror.Describe(cfg.OSVMirrorURL)))
+		close(done)
+		return done, nil
 	}
-
-	httpServer := &http.Server{
-		Addr:              cfg.HTTPAddr,
-		Handler:           srv.Engine,
-		ReadHeaderTimeout: 10 * time.Second,
-		IdleTimeout:       60 * time.Second,
-		MaxHeaderBytes:    1 << 20,
+	mirror, err := osvmirror.New(osvmirror.Config{
+		BaseURL:     cfg.OSVMirrorURL,
+		Ecosystems:  cfg.OSVMirrorEcosystems,
+		Interval:    cfg.OSVMirrorInterval,
+		FullRefresh: cfg.OSVMirrorFullRefresh,
+	}, st, logger.Named("osv-mirror"))
+	if err != nil {
+		return nil, err
 	}
+	logger.Info("local OSV mirror enabled",
+		zap.Strings("ecosystems", cfg.OSVMirrorEcosystems),
+		zap.String("source", osvmirror.Describe(cfg.OSVMirrorURL)),
+		zap.Duration("interval", cfg.OSVMirrorInterval))
 	go func() {
-		<-ctx.Done()
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		_ = httpServer.Shutdown(shutdownCtx)
+		defer close(done)
+		mirror.Run(ctx)
 	}()
-	log.Info("parcelot api listening",
-		zap.String("addr", cfg.HTTPAddr),
-		zap.String("instance_id", cfg.InstanceID),
-		zap.String("region", cfg.Region),
-		zap.Int("job_concurrency", cfg.JobConcurrency),
-	)
-	serveErr := httpServer.ListenAndServe()
-	// Stop the job runner and wait for it (and its in-flight jobs) before the
-	// deferred store close can abort DB writes underneath running work.
-	stop()
-	// The mirror must finish before the deferred store close, like the
-	// job runner: an in-flight sync writing after Close would fail.
+	return done, nil
+}
+
+func waitFor(component string, done <-chan struct{}, logger *zap.Logger) {
 	select {
-	case <-workerDone:
-	case <-time.After(25 * time.Second):
-		log.Warn("timed out waiting for job runner shutdown")
+	case <-done:
+	case <-time.After(workerShutdownTimeout):
+		logger.Warn("timed out waiting for shutdown", zap.String("component", component), zap.Duration("timeout", workerShutdownTimeout))
 	}
-	select {
-	case <-mirrorDone:
-	case <-time.After(25 * time.Second):
-		log.Warn("timed out waiting for OSV mirror shutdown")
-	}
-	tracerCtx, tracerCancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer tracerCancel()
-	_ = tracer.Shutdown(tracerCtx)
-	if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
-		return serveErr
-	}
-	return nil
 }

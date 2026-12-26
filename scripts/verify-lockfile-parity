@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""Compare Parcelot and osv-scanner on five real pinned lockfiles.
+
+Uses the same repository revisions and SHA-256 checked files as
+scripts/parser-corpus.json. Prints a JSON summary and explains differences so
+the parity note in docs/development/lockfile-parity.md stays reproducible.
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CORPUS = json.loads((ROOT / "scripts/parser-corpus.json").read_text())
+CASES = ["go-kit", "npm-nodegoat", "pypi-pipenv", "cargo-ripgrep", "maven-jsoup"]
+CACHE = ROOT / ".cache" / "lockfile-parity"
+PARCELOT = ROOT / "bin" / "parcelot"
+OSV = ROOT / ".cache" / "tools" / "osv-scanner"
+
+
+def norm_name(value: str) -> str:
+    return (value or "").replace(":", "/")
+
+
+def clean_version(value: str) -> str:
+    value = (value or "").strip()
+    if value.startswith("v") and re.match(r"^v\d", value):
+        return value[1:]
+    return value
+
+
+def fetch_case(case: dict) -> Path:
+    target_dir = CACHE / case["id"]
+    target_dir.mkdir(parents=True, exist_ok=True)
+    for spec in case["files"]:
+        rel = spec["path"]
+        target = target_dir / rel
+        if target.exists() and hashlib.sha256(target.read_bytes()).hexdigest() == spec["sha256"]:
+            continue
+        url = f"https://raw.githubusercontent.com/{case['repository']}/{case['revision']}/{spec.get('source_path', rel)}"
+        req = urllib.request.Request(url, headers={"User-Agent": "parcelot-lockfile-parity"})
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            data = resp.read(32 * 1024 * 1024 + 1)
+        if len(data) > 32 * 1024 * 1024:
+            raise SystemExit(f"{case['id']} {rel}: file exceeds 32 MiB")
+        got = hashlib.sha256(data).hexdigest()
+        if got != spec["sha256"]:
+            raise SystemExit(f"{case['id']} {rel}: sha256 mismatch ({got} != {spec['sha256']})")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    return target_dir
+
+
+def run(cmd: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess:
+    return subprocess.run(cmd, cwd=cwd, text=True, capture_output=True, timeout=180)
+
+
+def summarize_parcelot(path: Path) -> tuple[list[dict], dict]:
+    data = json.loads(path.read_text())
+    findings = data.get("findings") or []
+    packages = data.get("packages") or []
+    return findings, {"packages": packages, "raw": data}
+
+
+def summarize_osv(path: Path) -> tuple[dict[tuple[str, str], list[set[str]]], dict]:
+    data = json.loads(path.read_text())
+    by_pkg: dict[tuple[str, str], list[set[str]]] = {}
+    results = data.get("results") or []
+    for result in results:
+        for pkg in result.get("packages", []):
+            p = pkg.get("package", {})
+            key = (norm_name(p.get("name", "")), clean_version(p.get("version", "")))
+            groups = by_pkg.setdefault(key, [])
+            seen = {frozenset(g) for g in groups}
+            for group in pkg.get("groups", []):
+                ids = {v for v in group.get("ids", []) if v}
+                if ids and frozenset(ids) not in seen:
+                    groups.append(ids)
+                    seen.add(frozenset(ids))
+            if not pkg.get("groups"):
+                for vuln in pkg.get("vulnerabilities", []):
+                    ids = {v for v in vuln.get("aliases", []) if v}
+                    if vuln.get("id"):
+                        ids.add(vuln["id"])
+                    if ids and frozenset(ids) not in seen:
+                        groups.append(ids)
+                        seen.add(frozenset(ids))
+    return by_pkg, {"sources": [r.get("source", {}) for r in results]}
+
+
+def compare(case: dict, work: Path) -> dict:
+    target = fetch_case(case)
+    parcelot_json = work / f"{case['id']}-parcelot.json"
+    osv_json = work / f"{case['id']}-osv.json"
+    p_proc = run([str(PARCELOT), "ci", "scan", str(target), "--json", str(parcelot_json), "--no-secrets", "--no-misconfig", "--quiet"])
+    if p_proc.returncode not in (0, 1):
+        raise SystemExit(f"parcelot scan {case['id']} failed: {p_proc.returncode}: {p_proc.stderr.strip()[:2000]}")
+    if not parcelot_json.exists():
+        raise SystemExit(f"parcelot scan {case['id']} produced no JSON: {p_proc.stdout.strip()[:1000]}")
+    o_proc = run([str(OSV), "scan", "source", "--format", "json", "--no-ignore", "--output", str(osv_json), "-r", str(target)])
+    if o_proc.returncode not in (0, 1):
+        raise SystemExit(f"osv-scanner {case['id']} failed: {o_proc.returncode}: {o_proc.stderr.strip()[:2000]}")
+    findings, p_meta = summarize_parcelot(parcelot_json)
+    osv_by_pkg, o_meta = summarize_osv(osv_json)
+    p_pkgs = {(norm_name(p["name"]), clean_version(p["version"])) for p in p_meta["packages"]}
+    p_by_pkg: dict[tuple[str, str], list[set[str]]] = {}
+    for f in findings:
+        key = (norm_name(f["package_name"]), clean_version(f["package_version"]))
+        ids = {f["vulnerability_id"], *(f.get("aliases") or [])}
+        ids.discard("")
+        p_by_pkg.setdefault(key, []).append(ids)
+    o_vuln = {k: v for k, v in osv_by_pkg.items() if v}
+    p_vuln = {k: v for k, v in p_by_pkg.items() if v}
+    matched_groups, total_groups = 0, 0
+    osv_only = []
+    for key, groups in o_vuln.items():
+        p_findings = p_by_pkg.get(key, [])
+        for g in groups:
+            total_groups += 1
+            if any(g & pids for pids in p_findings):
+                matched_groups += 1
+            else:
+                osv_only.append({"package": f"{key[0]}@{key[1]}", "advisory_ids": sorted(g)[:6]})
+    parcelot_only = []
+    for key, p_findings in p_vuln.items():
+        o_groups = o_vuln.get(key, [])
+        for pids in p_findings:
+            if not any(pids & g for g in o_groups):
+                primary = sorted(pids)[0]
+                parcelot_only.append({"package": f"{key[0]}@{key[1]}", "advisory_ids": sorted(pids)[:6], "primary": primary})
+    # Package presence difference, grouped by OSV result source.
+    return {
+        "id": case["id"],
+        "ecosystem": case["ecosystem"],
+        "parcelot_packages": len(p_pkgs),
+        "parcelot_findings": len(findings),
+        "parcelot_vulnerable_packages": len(p_vuln),
+        "osv_vulnerable_packages": len(o_vuln),
+        "osv_advisory_groups": total_groups,
+        "matched_advisory_groups": matched_groups,
+        "osv_only_advisories": osv_only[:25],
+        "parcelot_only_advisories": parcelot_only[:25],
+        "osv_sources": o_meta["sources"],
+    }
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=str(CACHE / "summary.json"))
+    ap.add_argument("--work", default=str(CACHE))
+    args = ap.parse_args()
+    if not PARCELOT.exists():
+        raise SystemExit("bin/parcelot is missing; run `just backend-build`")
+    if not OSV.exists():
+        raise SystemExit(".cache/tools/osv-scanner is missing; run `scripts/ensure-osv-scanner`")
+    work = Path(args.work)
+    work.mkdir(parents=True, exist_ok=True)
+    cases = {c["id"]: c for c in CORPUS["cases"]}
+    results = []
+    for case_id in CASES:
+        result = compare(cases[case_id], work)
+        results.append(result)
+        print(f"{case_id}: parcelot_findings={result['parcelot_findings']} parcelot_vuln_pkgs={result['parcelot_vulnerable_packages']} osv_vuln_pkgs={result['osv_vulnerable_packages']} matched_advisory_groups={result['matched_advisory_groups']}/{result['osv_advisory_groups']}")
+    out = {"schema": "parcelot.lockfile-parity.v1", "cases": results}
+    Path(args.out).write_text(json.dumps(out, indent=2) + "\n")
+    print(f"wrote {args.out}")
+
+
+if __name__ == "__main__":
+    main()

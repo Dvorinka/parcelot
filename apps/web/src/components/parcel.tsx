@@ -97,7 +97,9 @@ export function sevLevel(value?: string | null): 1 | 2 | 3 | 4 {
 	return 1;
 }
 
-export function groupLevel(g: PackageGroup): 1 | 2 | 3 | 4 {
+export function groupLevel(
+	g: Pick<PackageGroup, "effective_severity" | "max_severity">,
+): 1 | 2 | 3 | 4 {
 	return sevLevel(g.effective_severity || g.max_severity);
 }
 
@@ -107,7 +109,10 @@ export function MiniMap({
 	hot,
 	knight,
 }: {
-	groups: PackageGroup[];
+	groups: Pick<
+		PackageGroup,
+		"key" | "package_name" | "finding_count" | "effective_severity" | "max_severity"
+	>[];
 	hot?: string;
 	knight?: ReactNode;
 }) {

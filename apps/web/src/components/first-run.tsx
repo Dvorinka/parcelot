@@ -140,7 +140,10 @@ export function FirstRunFlow({
 		(s) => s.status === "queued" || s.status === "running",
 	).length;
 	const failedSources = sources.filter((s) => s.status === "failed").length;
-	const quickScanTarget = projects.find((p) => !p.scanned) ?? projects[0];
+	const quickScanTarget =
+		scannedProjects > 0
+			? (projects.find((p) => p.scanned) ?? projects[0])
+			: (projects.find((p) => !p.scanned) ?? projects[0]);
 
 	const providerDone = connectedConns.length > 0;
 	const reposDone = projectCount > 0;

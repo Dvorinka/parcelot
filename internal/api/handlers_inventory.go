@@ -280,10 +280,9 @@ func (s *Server) enqueueInventoryTarget(ctx context.Context, orgID, projectID uu
 	return s.enqueueInventoryTargetForce(ctx, orgID, projectID, targetCommitSHA, false)
 }
 
-// enqueueInventoryTargetForce enqueues inventory work; force=true records
-// "force": true in the payload so performProjectInventoryForce re-fetches
-// the tree even when a completed snapshot for the commit exists.
-func (s *Server) enqueueInventoryTargetForce(ctx context.Context, orgID, projectID uuid.UUID, targetCommitSHA string, force bool) error {
+// inventoryTargetPayload builds the project.inventory job payload; force=true
+// records "force": true so ExecuteJob dispatches to the force re-fetch path.
+func inventoryTargetPayload(projectID uuid.UUID, targetCommitSHA string, force bool) []byte {
 	targetCommitSHA = strings.ToLower(targetCommitSHA)
 	payloadMap := map[string]any{"project_id": projectID.String()}
 	if targetCommitSHA != "" {
@@ -293,15 +292,17 @@ func (s *Server) enqueueInventoryTargetForce(ctx context.Context, orgID, project
 		payloadMap["force"] = true
 	}
 	payload, _ := json.Marshal(payloadMap)
+	return payload
+}
+
+func (s *Server) enqueueInventoryTargetForce(ctx context.Context, orgID, projectID uuid.UUID, targetCommitSHA string, force bool) error {
+	payload := inventoryTargetPayload(projectID, targetCommitSHA, force)
 	_, _, err := s.Store.EnqueueInventoryJob(ctx, orgID, projectID, payload, 60)
 	return err
 }
 
+// performProjectInventory runs the default non-force inventory path.
 func (s *Server) performProjectInventory(ctx context.Context, orgID, projectID uuid.UUID, targetCommitSHA string) error {
-	// ponytail: the job dispatch that would pass the payload's "force" flag
-	// here lives in the connections handler (another wave's boundary);
-	// force currently reaches the tree re-fetch only through
-	// performProjectInventoryForce and enqueueInventoryTargetForce.
 	return s.performProjectInventoryForce(ctx, orgID, projectID, targetCommitSHA, false)
 }
 

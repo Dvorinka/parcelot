@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/dvorinka/parcelot/internal/egress"
 	"io"
 	"math/big"
 	"net"
@@ -76,6 +77,8 @@ func NewOIDCClient(cfg OIDCConfig, hc *http.Client) (*Client, error) {
 	if hc == nil {
 		hc = &http.Client{Timeout: 15 * time.Second}
 	}
+	copied := *hc
+	hc = egress.WrapClient(&copied)
 	return &Client{cfg: cfg, http: hc}, nil
 }
 

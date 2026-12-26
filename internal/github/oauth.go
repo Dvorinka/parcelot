@@ -42,7 +42,7 @@ func ExchangeUserOAuthCode(ctx context.Context, oauthBase, clientID, clientSecre
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
-	client := &http.Client{Timeout: 20 * time.Second, Transport: sharedTransport}
+	client := &http.Client{Timeout: 20 * time.Second, Transport: sharedHTTPTransport}
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", err
@@ -91,7 +91,7 @@ func UserCanAccessInstallation(ctx context.Context, apiBase, userAccessToken str
 			} `json:"installations"`
 		}
 		path := fmt.Sprintf("/user/installations?per_page=100&page=%d", page)
-		if err := client.do(ctx, http.MethodGet, path, nil, &res); err != nil {
+		if err := client.api(ctx, http.MethodGet, path, nil, &res); err != nil {
 			return false, err
 		}
 		for _, inst := range res.Installations {

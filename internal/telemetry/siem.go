@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/dvorinka/parcelot/internal/notifications"
 )
 
@@ -71,7 +72,8 @@ func DeliverSIEM(ctx context.Context, client *http.Client, cfg SIEMSinkConfig, e
 
 func httpClientFor(client *http.Client, allowPrivate bool, timeout time.Duration) *http.Client {
 	if client != nil {
-		return client
+		copied := *client
+		return egress.WrapClient(&copied)
 	}
 	if timeout <= 0 {
 		timeout = 10 * time.Second
@@ -247,6 +249,9 @@ func deliverSyslog(ctx context.Context, cfg SIEMSinkConfig, events []SIEMEvent) 
 			continue
 		}
 		addr = addr.Unmap()
+		if egress.Offline() && !egress.AllowedIP(addr) {
+			return fmt.Errorf("%w: public syslog destination %q is blocked", egress.ErrOfflineBlocked, host)
+		}
 		if addr.IsLinkLocalUnicast() || addr.IsLinkLocalMulticast() || addr.IsMulticast() || addr.IsUnspecified() {
 			return fmt.Errorf("syslog host resolves to a blocked address")
 		}

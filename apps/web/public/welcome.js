@@ -555,7 +555,6 @@ const DATA = {
 	const frame = (now) => {
 		raf = 0;
 		const target = solo && !manual ? clamp((scrollY - hero.offsetTop) / (H * 1.25)) : goal;
-		const prev = P;
 		P = P < 0 ? target : calm ? target : P + (target - P) * (solo ? 0.2 : 0.07);
 		if (Math.abs(target - P) < 0.0006) P = target;
 		if (intro > 0) intro = clamp(1 - (now - t0) / 1300);
@@ -916,7 +915,7 @@ const DATA = {
 			(a.onclick = (e) => {
 				e.preventDefault();
 				const t = $(a.getAttribute("href"));
-				t && t.scrollIntoView({ behavior: calm ? "auto" : "smooth" });
+				if (t) t.scrollIntoView({ behavior: calm ? "auto" : "smooth" });
 			}),
 	);
 	if (!solo) $("#shut").style.display = "block";
@@ -925,8 +924,7 @@ const DATA = {
 	map2();
 	layout();
 	document.fonts?.ready.then(layout);
-	let lw = innerWidth,
-		lh = innerHeight;
+	let lh = innerHeight;
 	const ro = new ResizeObserver(() => {
 		if (pin.clientWidth !== W) {
 			layout();
@@ -949,7 +947,7 @@ const DATA = {
 			url: "parcelot.local/",
 			kicker: "Overview board - rails/rails",
 			title: "Every vulnerable package, as a parcel.",
-			copy: "460 findings across six repositories at old commits. The treemap ships real advisory counts; the panel on the right shows the upgrade that clears 47 of them.",
+			copy: "460 findings across six repositories at pinned commits. The treemap ships real advisory counts; the panel on the right shows the upgrade that clears 47 of them.",
 			alt: "Parcelot overview board with 460 findings from seeded scans, led by nokogiri in rails/rails",
 		},
 		project: {

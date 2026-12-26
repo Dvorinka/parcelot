@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/dvorinka/parcelot/internal/egress"
 )
 
 const (
@@ -246,6 +248,9 @@ func SendEmail(ctx context.Context, cfg EmailConfig, rawPayload []byte, eventTyp
 		}
 		if err := validateResolvedIP(addr.Unmap(), allowPrivate); err != nil {
 			return 0, err
+		}
+		if egress.Offline() && !egress.AllowedIP(addr.Unmap()) {
+			return 0, fmt.Errorf("%w: public SMTP destination %q is blocked", egress.ErrOfflineBlocked, norm.Host)
 		}
 	}
 

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, GitPullRequest, ShieldCheck, Wrench } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { api, APIError, type ResponseOf } from "../lib/api";
+import { api, apiErrorMessage, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { shortSHA } from "../lib/format";
 import { Tabs as ParcelTabs, stateWords } from "../components/parcel";
@@ -58,10 +58,6 @@ function agentStatusTone(status: AgentTask["status"]): Tone {
 		default:
 			return "outline";
 	}
-}
-
-function apiErrorMessage(err: unknown, fallback = "Request failed."): string {
-	return err instanceof APIError ? err.message : err instanceof Error ? err.message : fallback;
 }
 
 function capabilityStrings(capabilities: Record<string, unknown>, key: string): string[] {

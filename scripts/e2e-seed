@@ -1,0 +1,184 @@
+#!/usr/bin/env bash
+# Seed deterministic E2E fixtures through real Parcelot APIs: a mock-OSV scanned
+# repository that matches the fixture KEV/EPSS/GHSA feeds, an incomplete scan,
+# synced intelligence feeds, and a cancelled scan. Run after scripts/dev-seed
+# against an API wired to scripts/intel_fixture_server.py.
+# usage: E2E_EMAIL=... E2E_PASSWORD=... scripts/e2e-seed [api-url]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+url="${1:-http://localhost:18080}"
+case "$url" in http://localhost:* | http://127.0.0.1:*) ;; *) echo "refusing non-local url: $url" >&2; exit 2 ;; esac
+email="${E2E_EMAIL:-${PARCELOT_EMAIL:-admin@parcelot.local}}"
+password="${E2E_PASSWORD:-${PARCELOT_PASSWORD:-parcelot-admin-password}}"
+work="$PWD/.cache/e2e-seed"
+mkdir -p "$work" .cache/tmp .cache/go-tmp bin
+TMPDIR="$PWD/.cache/tmp" GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="${GOCACHE:-$HOME/.cache/go-build}" go build -o bin/parcelot ./cmd/parcelot
+bin="$PWD/bin/parcelot"
+intel_base="${PARCELOT_E2E_INTEL_URL:-}"
+if [ -z "$intel_base" ] && [ -n "${PARCELOT_INTEL_KEV_URL:-}" ]; then
+  intel_base="${PARCELOT_INTEL_KEV_URL%/kev.json}"
+fi
+if [ -z "$intel_base" ] && [ -s .cache/intel-fixture-port ]; then
+  intel_base="http://127.0.0.1:$(cat .cache/intel-fixture-port)"
+fi
+if [ -z "$intel_base" ]; then
+  echo "e2e-seed: start scripts/intel_fixture_server.py or set PARCELOT_E2E_INTEL_URL" >&2
+  exit 1
+fi
+jar="$(mktemp)"
+trap 'rm -f "$jar"' EXIT
+jq -n --arg email "$email" --arg password "$password" '{email: $email, password: $password}' |
+  curl -sf -c "$jar" -H "Origin: $url" -H 'Content-Type: application/json' -d @- "$url/api/v1/auth/login" >/dev/null
+token="$(curl -sf -b "$jar" -H "Origin: $url" -H 'Content-Type: application/json' \
+  -d '{"name":"e2e-seed","scopes":["read","write"],"days":1}' "$url/api/v1/auth/tokens" | jq -r .token)"
+api() {
+  curl -sf -H "Authorization: Bearer $token" -H "Origin: $url" -H 'Content-Type: application/json' "$@"
+}
+intel_dir="$work/intel-fixture"
+rm -rf "$intel_dir"
+mkdir -p "$intel_dir"
+cat > "$intel_dir/package.json" <<'JSON'
+{"name":"e2e-fixture-app","version":"1.0.0","private":true,"dependencies":{"intel-fixture":"1.0.0"}}
+JSON
+cat > "$intel_dir/package-lock.json" <<'JSON'
+{"name":"e2e-fixture-app","version":"1.0.0","lockfileVersion":3,"requires":true,"packages":{"":{"name":"e2e-fixture-app","version":"1.0.0","dependencies":{"intel-fixture":"1.0.0"}},"node_modules/intel-fixture":{"version":"1.0.0","resolved":"https://registry.npmjs.org/intel-fixture/-/intel-fixture-1.0.0.tgz"}}}
+JSON
+incomplete_dir="$work/incomplete-fixture"
+rm -rf "$incomplete_dir"
+mkdir -p "$incomplete_dir"
+printf 'GEM\n  specs:\n    rack (broken\n' > "$incomplete_dir/Gemfile.lock"
+fix_week_dir="$work/fix-week-fixture"
+rm -rf "$fix_week_dir"
+mkdir -p "$fix_week_dir"
+cat > "$fix_week_dir/go.mod" <<EOF
+module e2e/fix-week-fixture
+
+go 1.24
+
+require example.com/pkg v1.0.0
+EOF
+cat > "$fix_week_dir/main.go" <<EOF
+package main
+
+import pkg "example.com/pkg"
+
+func main() {
+	pkg.Run()
+}
+EOF
+upload_scan() {
+  local dir="$1" repo="$2" commit="$3"
+  shift 3
+  local log="$work/upload-${repo//\//_}.log" status=0
+  (
+    cd "$dir" && env -u KERN_CI -u KERN_RUN_ID -u GITLAB_CI -u CI_JOB_ID \
+      GITHUB_ACTIONS=true GITHUB_REPOSITORY="$repo" GITHUB_REF_NAME=main \
+      GITHUB_REF=refs/heads/main GITHUB_SHA="$commit" GITHUB_RUN_ATTEMPT=1 \
+      GITHUB_RUN_ID="e2e-${repo//\//-}-${commit:0:8}" GITHUB_SERVER_URL=https://github.com \
+      PARCELOT_TOKEN="$token" "$bin" ci scan . --quiet --upload --branch main \
+      --commit "$commit" --url "$url" --token "$token" --repo "$repo" --provider github \
+      --step-summary=false "$@"
+  ) >"$log" 2>&1 || status=$?
+  if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then
+    if grep -q 'HTTP 409 (ci_scan_already_ingested)' "$log"; then
+      return 0
+    fi
+    cat "$log" >&2
+    return 1
+  fi
+}
+upload_scan "$intel_dir" "e2e/intel-fixture" "1111111111111111111111111111111111111111" --osv-url "$intel_base"
+upload_scan "$incomplete_dir" "e2e/incomplete-fixture" "2222222222222222222222222222222222222222" --offline
+upload_scan "$fix_week_dir" "e2e/fix-week-fixture" "3333333333333333333333333333333333333333" --osv-url "$intel_base"
+projects_json="$(api "$url/api/v1/projects")"
+intel_pid="$(jq -r '.projects[] | select((.repo_full_name // .full_name)=="e2e/intel-fixture") | .id' <<<"$projects_json" | head -1)"
+incomplete_pid="$(jq -r '.projects[] | select((.repo_full_name // .full_name)=="e2e/incomplete-fixture") | .id' <<<"$projects_json" | head -1)"
+if [ -z "$intel_pid" ] || [ "$intel_pid" = "null" ]; then
+  echo "e2e-seed: intel-fixture project was not created" >&2
+  exit 1
+fi
+if [ -z "$incomplete_pid" ] || [ "$incomplete_pid" = "null" ]; then
+  echo "e2e-seed: incomplete-fixture project was not created" >&2
+  exit 1
+fi
+sync_keys="cisa-kev first-epss ghsa nvd osv openssf-malicious"
+sources_json="$(api "$url/api/v1/intelligence/sources")"
+for key in $sync_keys; do
+  status="$(jq -r --arg key "$key" '.sources[] | select(.key == $key) | .status' <<<"$sources_json" | head -1)"
+  case "$status" in
+    idle | failed) api -X POST -d '{}' "$url/api/v1/intelligence/sources/$key/sync" >/dev/null ;;
+  esac
+done
+for _ in $(seq 1 360); do
+  sources_json="$(api "$url/api/v1/intelligence/sources")"
+  pending="$(jq -r --arg keys "$sync_keys" '
+    ($keys | split(" ") | map(select(length > 0))) as $want |
+    [.sources[] | select((.key as $k | $want | index($k)) != null) |
+      select(.status != "succeeded" and .status != "failed")] | length
+  ' <<<"$sources_json")"
+  [ "$pending" -eq 0 ] && break
+  sleep 0.5
+done
+sources_json="$(api "$url/api/v1/intelligence/sources")"
+failed_sources="$(jq -r --arg keys "$sync_keys" '
+  ($keys | split(" ") | map(select(length > 0))) as $want |
+  [.sources[] | select((.key as $k | $want | index($k)) != null) |
+    select(.status != "succeeded") | "\(.key)=\(.status)"] | join(", ")
+' <<<"$sources_json")"
+if [ -n "$failed_sources" ]; then
+  echo "e2e-seed: fixture intelligence sources failed: $failed_sources" >&2
+  exit 1
+fi
+matches_json="$(api "$url/api/v1/intelligence/matches?limit=1")"
+kev_count="$(jq -r '.summary.kev // 0' <<<"$matches_json")"
+if [ "$kev_count" -lt 1 ]; then
+  echo "e2e-seed: expected at least one KEV match after fixture sync" >&2
+  exit 1
+fi
+cancelled_body="$(jq -n --arg pid "$intel_pid" '{
+  project_id: $pid,
+  scan_type: "misconfiguration-detection",
+  target: { kind: "filesystem-archive", reference: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" },
+  engine: { name: "trivy", version: "0.60.0", config_sha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" },
+  isolation: {
+    disposable_workspace: true,
+    network_policy: "none",
+    credential_mode: "none",
+    read_only_root_filesystem: true,
+    no_new_privileges: true,
+    max_output_bytes: 16777216,
+    max_artifact_bytes: 16777216,
+    max_memory_mib: 512,
+    max_pids: 64,
+    max_cpu_millicores: 500,
+    max_disk_mib: 64
+  },
+  timeout_seconds: 300,
+  max_attempts: 1,
+  priority: 100,
+  idempotency_key: "e2e-cancelled-fixture"
+}')"
+created_file="$work/scan-request.json"
+created_code="$(curl -sS -o "$created_file" -w '%{http_code}' -H "Authorization: Bearer $token" \
+  -H "Origin: $url" -H 'Content-Type: application/json' -d "$cancelled_body" "$url/api/v1/scan-requests" || true)"
+case "$created_code" in
+  201)
+    queued_id="$(jq -r '.scan_request.id' "$created_file")"
+    api -X POST -d '{"reason":"e2e non-succeeded fixture"}' "$url/api/v1/scan-requests/$queued_id/cancel" >/dev/null
+    ;;
+  409)
+    queued_id="existing"
+    ;;
+  *)
+    cat "$created_file" >&2
+    echo "e2e-seed: failed to create cancelled scan fixture (HTTP $created_code)" >&2
+    exit 1
+    ;;
+esac
+fix_week_json="$(api "$url/api/v1/board/fix-this-week?limit=5")"
+fix_week_total="$(jq -r '.total // 0' <<<"$fix_week_json")"
+if [ "$fix_week_total" -lt 1 ]; then
+  echo "e2e-seed: expected at least one reachable fixable KEV item in Fix this week: $fix_week_json" >&2
+  exit 1
+fi
+echo "e2e-seed: seeded intel-fixture ($intel_pid), incomplete-fixture ($incomplete_pid), fix-week-fixture, $kev_count KEV matches, $fix_week_total Fix this week items, cancelled scan $queued_id"

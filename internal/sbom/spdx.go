@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/google/uuid"
@@ -67,9 +68,32 @@ type spdxDocument struct {
 // persisted scan evidence. Like CycloneDX exports, it uses NOASSERTION rather
 // than fabricating licenses, download URLs, copyright holders, or edges.
 func SPDX(evidence store.ScanEvidence, request store.ScanRequest, packages []store.ScanPackage) ([]byte, error) {
-	grouped, err := validateAndGroupPackages(evidence, request, packages)
+	doc, err := buildSPDX(evidence, request, packages)
 	if err != nil {
 		return nil, err
+	}
+	encoded, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	return append(encoded, '\n'), nil
+}
+
+// WriteSPDX streams the same deterministic SPDX 2.3 document to w.
+func WriteSPDX(w io.Writer, evidence store.ScanEvidence, request store.ScanRequest, packages []store.ScanPackage) error {
+	doc, err := buildSPDX(evidence, request, packages)
+	if err != nil {
+		return err
+	}
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(doc)
+}
+
+func buildSPDX(evidence store.ScanEvidence, request store.ScanRequest, packages []store.ScanPackage) (spdxDocument, error) {
+	grouped, err := validateAndGroupPackages(evidence, request, packages)
+	if err != nil {
+		return spdxDocument{}, err
 	}
 	serial := uuid.NewHash(sha1.New(), uuid.NameSpaceURL, []byte("parcelot-scan-spdx/"+evidence.NormalizedSHA256), 5)
 	doc := spdxDocument{
@@ -164,9 +188,5 @@ func SPDX(evidence store.ScanEvidence, request store.ScanRequest, packages []sto
 			RelatedSPDXElement: childID,
 		})
 	}
-	encoded, err := json.MarshalIndent(doc, "", "  ")
-	if err != nil {
-		return nil, err
-	}
-	return append(encoded, '\n'), nil
+	return doc, nil
 }

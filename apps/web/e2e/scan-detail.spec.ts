@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const EMAIL = process.env.E2E_EMAIL ?? "refresh@local.test";
-const PASSWORD = process.env.E2E_PASSWORD ?? "refresh-local-password";
+const EMAIL = process.env.E2E_EMAIL ?? "admin@parcelot.local";
+const PASSWORD = process.env.E2E_PASSWORD ?? "parcelot-admin-password";
 
 type ScanRow = { id: string; status: string; scan_type: string };
 
@@ -53,7 +53,7 @@ test.describe("scan detail story (T-14)", () => {
 					page,
 					(s) => s.status === "succeeded" && s.scan_type === "dependency-vulnerabilities",
 				);
-				test.skip(!scanId, "no succeeded dependency scan in the database");
+				if (!scanId) throw new Error("no succeeded dependency scan in the database");
 				const errors = await attachErrorWatch(page);
 				await page.goto(`/scans/${scanId}`, { waitUntil: "networkidle" });
 
@@ -84,7 +84,7 @@ test.describe("scan detail story (T-14)", () => {
 			page,
 			(s) => s.status === "succeeded" && s.scan_type === "dependency-vulnerabilities",
 		);
-		test.skip(!scanId, "no succeeded dependency scan in the database");
+		if (!scanId) throw new Error("no succeeded dependency scan in the database");
 		const findingsRes = await page.request.get(`/api/v1/scan-requests/${scanId}/findings?limit=1`);
 		const findingCount = findingsRes.ok()
 			? ((await findingsRes.json()).evidence?.finding_count ?? 0)
@@ -162,7 +162,7 @@ test.describe("scan detail story (T-14)", () => {
 				break;
 			}
 		}
-		test.skip(!incompleteId, "no scan with unread files in the database");
+		if (!incompleteId) throw new Error("no scan with unread files in the database");
 		const errors = await attachErrorWatch(page);
 		await page.goto(`/scans/${incompleteId}`, { waitUntil: "networkidle" });
 
@@ -178,7 +178,7 @@ test.describe("scan detail story (T-14)", () => {
 	test("non-succeeded scans tell an honest story", async ({ page }) => {
 		await login(page);
 		const scanId = await findScan(page, (s) => s.status !== "succeeded");
-		test.skip(!scanId, "no queued, running, failed or cancelled scan in the database");
+		if (!scanId) throw new Error("no queued, running, failed or cancelled scan in the database");
 		const errors = await attachErrorWatch(page);
 		await page.goto(`/scans/${scanId}`, { waitUntil: "networkidle" });
 		const story = page.getByRole("region", { name: "Scan story" });

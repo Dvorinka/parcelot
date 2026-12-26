@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
+	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/dvorinka/parcelot/internal/upgradeconfidence"
 )
 
@@ -53,8 +54,22 @@ func (s *Server) getUpgradeConfidence(c *gin.Context) {
 
 	// On a release-age cache miss, attempt one bounded registry fetch and cache
 	// the result. Failure leaves ReleaseAge nil (honest unknown).
-	if facts.ReleaseAge == nil {
-		fetcher := upgradeconfidence.NewRegistryFetcher()
+	if facts.ReleaseAge == nil && !egress.Offline() && (s.Cfg == nil || !s.Cfg.OfflineMode) {
+		urls := upgradeconfidence.DefaultRegistryURLs()
+		if s.Cfg != nil {
+			urls = upgradeconfidence.RegistryURLs{
+				NPM:       s.Cfg.NPMRegistryURL,
+				PyPI:      s.Cfg.PyPIURL,
+				Go:        s.Cfg.GoProxyURL,
+				CratesIO:  s.Cfg.CratesIOURL,
+				RubyGems:  s.Cfg.RubyGemsURL,
+				Packagist: s.Cfg.PackagistURL,
+				NuGet:     s.Cfg.NuGetURL,
+				Pub:       s.Cfg.PubURL,
+				Maven:     s.Cfg.MavenURL,
+			}
+		}
+		fetcher := upgradeconfidence.NewRegistryFetcherWithURLs(urls)
 		info := fetcher.FetchReleaseInfo(ctx, ecosystem, packageName, toVersion)
 		if info.ReleasedAt != nil {
 			if cacheErr := s.Store.CacheReleaseInfo(ctx, info); cacheErr == nil {

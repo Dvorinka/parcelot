@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { api, APIError, type ResponseOf } from "../lib/api";
+import { api, APIError, apiErrorMessage, type ResponseOf } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import { compactVersion, incompleteScanLabel } from "../lib/format";
 import { squarify, type Box } from "../lib/treemap";
 import { Knight } from "./brand";
@@ -10,11 +11,15 @@ import { Button, Notice } from "./ui";
 
 type PackagesResponse = ResponseOf<"/findings/packages", "get">;
 export type PackageGroup = PackagesResponse["packages"][number];
+type BoardBootstrapResponse = ResponseOf<"/board/bootstrap", "get">;
+type BoardPackage = BoardBootstrapResponse["packages"]["packages"][number];
 type OpenPRResponse = ResponseOf<"/projects/{id}/automation/open-pr", "post">;
 type OpenIssueResponse = ResponseOf<"/projects/{id}/automation/open-issue", "post">;
 type SecurityFixResponse = ResponseOf<"/projects/{id}/updates/security-fix", "post">;
+type BoardPlanResponse = ResponseOf<"/board/plan", "get">;
+type BoardPlanItem = BoardPlanResponse["items"][number];
 
-type Lens = "severity" | "effort" | "scope";
+type Lens = "severity" | "effort" | "scope" | "shared";
 type Effort = "patch" | "minor" | "major" | "none";
 type Result = { key: string; ok: boolean; text: string; url?: string; to?: string };
 
@@ -22,12 +27,15 @@ const LENSES: { id: Lens; label: string }[] = [
 	{ id: "severity", label: "Severity" },
 	{ id: "effort", label: "Upgrade size" },
 	{ id: "scope", label: "Where it runs" },
+	{ id: "shared", label: "Shared risk" },
 ];
 const LEVELS = ["Unknown", "Low", "Medium", "High", "Critical"] as const;
 const LENS_HELP: Record<Lens, string> = {
 	severity: "Bigger blocks carry more advisories. Stronger blocks are worse.",
 	effort: "The strongest blocks are the smallest upgrades. The faintest have no fix yet.",
 	scope: "Strong blocks ship to production. Fainter ones are for development, or not known.",
+	shared:
+		"Strong blocks appear across multiple repositories. Fixing them removes blast radius fleet-wide.",
 };
 const EFFORT_TONE: Record<Effort, number> = { patch: 4, minor: 3, major: 2, none: 1 };
 const EFFORT_LABEL: Record<Effort, string> = {
@@ -42,9 +50,25 @@ const SCOPE_LABEL: Record<string, string> = {
 };
 const PLAN_SIZE = 10;
 
+function planItem(g: BoardPackage): BoardPlanItem | null {
+	if (g.vulnerability_ids.length === 0) return null;
+	const target = route(g);
+	return {
+		key: g.key,
+		project_id: g.project_id,
+		package_name: g.package_name,
+		package_version: g.package_version,
+		ecosystem: g.ecosystem,
+		source_path: g.source_path,
+		suggested_version: g.suggested_version ?? "",
+		vulnerability_ids: g.vulnerability_ids.slice(0, 200),
+		...(target ? { target_route: target } : {}),
+	};
+}
+
 const advisories = (n: number) => `${n.toLocaleString()} ${n === 1 ? "advisory" : "advisories"}`;
 
-function level(g: PackageGroup): number {
+function level(g: BoardPackage): number {
 	const value = (g.effective_severity || g.max_severity).toUpperCase();
 	if (value === "MODERATE") return 2;
 	return Math.max(
@@ -53,7 +77,7 @@ function level(g: PackageGroup): number {
 	);
 }
 
-function effort(g: PackageGroup): Effort {
+function effort(g: BoardPackage): Effort {
 	if (!g.suggested_version || g.fixable_count === 0) return "none";
 	const parts = (v: string) => (v.match(/\d+/g) ?? []).map(Number);
 	const from = parts(g.package_version);
@@ -64,9 +88,17 @@ function effort(g: PackageGroup): Effort {
 	return "patch";
 }
 
-function tone(g: PackageGroup, lens: Lens): number {
+function pkgIdentity(g: BoardPackage): string {
+	return `${g.ecosystem.toLowerCase()}\0${g.package_name.toLowerCase()}`;
+}
+
+function tone(g: BoardPackage, lens: Lens, repoCountByPkg: Map<string, number>): number {
 	if (lens === "severity") return level(g) || 1;
 	if (lens === "effort") return EFFORT_TONE[effort(g)];
+	if (lens === "shared") {
+		const count = repoCountByPkg.get(pkgIdentity(g)) ?? 1;
+		return count >= 3 ? 4 : count === 2 ? 3 : 1;
+	}
 	return g.exposure === "runtime" ? 4 : g.exposure === "development" ? 1 : 2;
 }
 
@@ -91,22 +123,22 @@ const REGEN_ECOSYSTEMS = new Set([
  * How the plan can carry this fix. Null means the plan cannot: `can_plan_update` alone
  * is a Renovate plan, which is set up per repository on the Updates page.
  */
-function route(g: PackageGroup): "pr" | "update" | null {
+function route(g: BoardPackage): "pr" | "update" | null {
 	if (g.can_try_pr) return "pr";
 	const regenerates =
 		REGEN_FILES.test(g.source_path) || REGEN_ECOSYSTEMS.has(g.ecosystem.toLowerCase());
 	return g.can_plan_update && regenerates ? "update" : null;
 }
 
-const fixable = (g: PackageGroup) => effort(g) !== "none";
-const sum = (list: PackageGroup[]) => list.reduce((total, g) => total + g.fixable_count, 0);
+const fixable = (g: BoardPackage) => effort(g) !== "none";
+const sum = (list: BoardPackage[]) => list.reduce((total, g) => total + g.fixable_count, 0);
 /** Exploited packages first, then whatever clears the most. */
-const byImpact = (a: PackageGroup, b: PackageGroup) =>
+const byImpact = (a: BoardPackage, b: BoardPackage) =>
 	Number(b.kev_exploited) - Number(a.kev_exploited) ||
 	b.fixable_count - a.fixable_count ||
 	level(b) - level(a);
 
-async function submitFix(g: PackageGroup): Promise<Result> {
+async function submitFix(g: BoardPackage): Promise<Result> {
 	const base = `/projects/${encodeURIComponent(g.project_id)}`;
 	const body = {
 		package_name: g.package_name,
@@ -119,7 +151,7 @@ async function submitFix(g: PackageGroup): Promise<Result> {
 		if (route(g) === "pr") {
 			const res = await api.post<OpenPRResponse>(`${base}/automation/open-pr`, {
 				...body,
-				vulnerability_ids: g.vulnerability_ids,
+				vulnerability_ids: g.vulnerability_ids.slice(0, 200),
 			});
 			return {
 				key: g.key,
@@ -167,19 +199,19 @@ function useWidth() {
 	return [ref, width] as const;
 }
 
-type Placed = Box & { g: PackageGroup };
+type Placed = Box & { g: BoardPackage };
 type Area = { id: string; name: string; count: number; box: Box };
 
-function place(groups: PackageGroup[], focus: string, width: number, height: number) {
+function place(groups: BoardPackage[], focus: string, width: number, height: number) {
 	const cells = new Map<string, Placed>();
 	const areas: Area[] = [];
-	const fill = (list: PackageGroup[], box: Box) => {
+	const fill = (list: BoardPackage[], box: Box) => {
 		const items = list
 			.map((g) => ({ g, weight: g.finding_count }))
 			.sort((a, b) => b.weight - a.weight);
 		for (const c of squarify(items, box)) cells.set(c.g.key, c);
 	};
-	const byProject = new Map<string, PackageGroup[]>();
+	const byProject = new Map<string, BoardPackage[]>();
 	for (const g of groups) {
 		byProject.set(g.project_id, [...(byProject.get(g.project_id) ?? []), g]);
 	}
@@ -237,7 +269,7 @@ export function Board({
 	canAdmin,
 	incomplete,
 }: {
-	groups: PackageGroup[];
+	groups: BoardPackage[];
 	total: number;
 	packageTotal: number;
 	exploited: number;
@@ -245,25 +277,109 @@ export function Board({
 	incomplete?: { files: number; projects: number };
 }) {
 	const qc = useQueryClient();
+	const { user } = useAuth();
+	const canPersistPlan = canAdmin && (user?.role === "owner" || user?.role === "admin");
 	const [mapRef, width] = useWidth();
+	const spotlightRef = useRef<HTMLInputElement>(null);
 	const [lens, setLens] = useState<Lens>("severity");
 	const [focus, setFocus] = useState("");
 	const [selected, setSelected] = useState("");
+	const [spotlight, setSpotlight] = useState("");
+	const [previewAfter, setPreviewAfter] = useState(false);
 	const [hidden, setHidden] = useState<ReadonlySet<number>>(new Set());
-	// ponytail: the plan lives for this visit; store it per user if people build it over days.
 	const [plan, setPlan] = useState<string[]>([]);
+	const planRef = useRef<string[]>([]);
+	const [staleNotice, setStaleNotice] = useState<string | null>(null);
+	const [planError, setPlanError] = useState<string | null>(null);
+	const seededPlanRef = useRef(false);
+	const saveChainRef = useRef<Promise<void>>(Promise.resolve());
 	const [sent, setSent] = useState<ReadonlySet<string>>(new Set());
 	const [progress, setProgress] = useState<number | null>(null);
 	const [results, setResults] = useState<Result[]>([]);
+
+	const planQuery = useQuery({
+		queryKey: ["board-plan"],
+		queryFn: () => api.get<BoardPlanResponse>("/board/plan"),
+		enabled: canPersistPlan,
+		staleTime: Infinity,
+		refetchOnWindowFocus: false,
+		retry: 0,
+	});
+
+	useEffect(() => {
+		if (plan.length === 0 && previewAfter) setPreviewAfter(false);
+	}, [plan.length, previewAfter]);
+
+	useEffect(() => {
+		const onGlobalKey = (e: globalThis.KeyboardEvent) => {
+			if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+			const target = e.target as HTMLElement | null;
+			if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+			e.preventDefault();
+			spotlightRef.current?.focus();
+			spotlightRef.current?.select();
+		};
+		window.addEventListener("keydown", onGlobalKey);
+		return () => window.removeEventListener("keydown", onGlobalKey);
+	}, []);
 
 	const height = width < 560 ? 560 : 500;
 	const { cells, areas } = useMemo(
 		() => place(groups, focus, width, height),
 		[groups, focus, width, height],
 	);
+	const repoCountByPkg = useMemo(() => {
+		const repos = new Map<string, Set<string>>();
+		for (const g of groups) {
+			const id = pkgIdentity(g);
+			const set = repos.get(id) ?? new Set<string>();
+			set.add(g.project_id);
+			repos.set(id, set);
+		}
+		return new Map([...repos].map(([id, set]) => [id, set.size]));
+	}, [groups]);
+	const spotlightQuery = spotlight.trim().toLowerCase();
+	const spotlightMatches = useMemo(() => {
+		if (!spotlightQuery) return null;
+		const matched = new Set<string>();
+		for (const g of groups) {
+			const hit =
+				g.package_name.toLowerCase().includes(spotlightQuery) ||
+				g.project_name.toLowerCase().includes(spotlightQuery) ||
+				g.ecosystem.toLowerCase().includes(spotlightQuery) ||
+				g.vulnerability_ids.some((id) => id.toLowerCase().includes(spotlightQuery));
+			if (hit) matched.add(g.key);
+		}
+		return matched;
+	}, [groups, spotlightQuery]);
 	const byKey = useMemo(() => new Map(groups.map((g) => [g.key, g])), [groups]);
+
+	useEffect(() => {
+		if (!canPersistPlan || !planQuery.data || seededPlanRef.current) return;
+		seededPlanRef.current = true;
+		const saved = planQuery.data.items;
+		const seen = new Set<string>();
+		const valid: string[] = [];
+		for (const item of saved) {
+			if (byKey.has(item.key) && !seen.has(item.key)) {
+				valid.push(item.key);
+				seen.add(item.key);
+			}
+		}
+		const stale = saved.length - valid.length;
+		if (stale > 0) {
+			setStaleNotice(
+				`${stale} saved plan ${stale === 1 ? "item no longer matches" : "items no longer match"} current findings. ${stale === 1 ? "It" : "They"} will be dropped on the next save.`,
+			);
+		}
+		if (planRef.current.length === 0 && valid.length > 0) {
+			planRef.current = valid;
+			setPlan(valid);
+		}
+	}, [canPersistPlan, planQuery.data, byKey]);
+
 	const ranked = useMemo(() => groups.filter(fixable).sort(byImpact), [groups]);
-	const handled = (g: PackageGroup) => g.open_pr_url !== "" || sent.has(g.key);
+	const handled = (g: BoardPackage) => g.open_pr_url !== "" || sent.has(g.key);
 	const open = ranked.filter(
 		(g) => !handled(g) && !plan.includes(g.key) && (!focus || g.project_id === focus),
 	);
@@ -273,6 +389,8 @@ export function Board({
 	const current = byKey.get(selected) ?? next ?? groups[0];
 	const inUpdates = ranked.filter(handled);
 	const cleared = sum(planned);
+	const remainingAfterPlan = Math.max(0, total - cleared);
+	const clearedPct = Math.round((cleared / Math.max(total, 1)) * 100);
 	const focusName = groups.find((g) => g.project_id === focus)?.project_name;
 	const focusTotal = groups
 		.filter((g) => !focus || g.project_id === focus)
@@ -284,8 +402,37 @@ export function Board({
 		setFocus(id);
 		setSelected("");
 	};
-	const add = (keys: string[]) => setPlan((p) => [...new Set([...p, ...keys])]);
-	const drop = (key: string) => setPlan((p) => p.filter((k) => k !== key));
+	const persistPlan = (nextKeys: string[]) => {
+		if (!canPersistPlan) return;
+		const items = nextKeys
+			.map((key) => byKey.get(key))
+			.map((g) => (g ? planItem(g) : null))
+			.filter((item): item is BoardPlanItem => item !== null);
+		setPlanError(null);
+		saveChainRef.current = saveChainRef.current
+			.then(async () => {
+				try {
+					if (items.length === 0) {
+						await api.delete<BoardPlanResponse>("/board/plan");
+					} else {
+						await api.put<BoardPlanResponse>("/board/plan", { items });
+					}
+					setStaleNotice(null);
+					void qc.invalidateQueries({ queryKey: ["board-plan"] });
+				} catch (err) {
+					setPlanError(apiErrorMessage(err, "Could not save your board plan."));
+				}
+			})
+			.catch(() => {});
+	};
+	const applyPlan = (next: string[]) => {
+		const unique = [...new Set(next)];
+		planRef.current = unique;
+		setPlan(unique);
+		persistPlan(unique);
+	};
+	const add = (keys: string[]) => applyPlan([...planRef.current, ...keys]);
+	const drop = (key: string) => applyPlan(planRef.current.filter((k) => k !== key));
 
 	const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
 		if (e.key === "Escape" && focus) return zoom("");
@@ -310,7 +457,9 @@ export function Board({
 		}
 		const ok = done.filter((r) => r.ok).map((r) => r.key);
 		setSent((s) => new Set([...s, ...ok]));
-		setPlan((p) => p.filter((key) => !ok.includes(key)));
+		if (ok.length > 0) {
+			applyPlan(planRef.current.filter((key) => !ok.includes(key)));
+		}
 		setResults(done);
 		setProgress(null);
 		void qc.invalidateQueries({ queryKey: ["portfolio-packages"] });
@@ -319,7 +468,7 @@ export function Board({
 		void qc.invalidateQueries({ queryKey: ["update-requests"] });
 	};
 
-	const track = async (g: PackageGroup) => {
+	const track = async (g: BoardPackage) => {
 		setProgress(1);
 		try {
 			const res = await api.post<OpenIssueResponse>(
@@ -329,7 +478,7 @@ export function Board({
 					package_name: g.package_name,
 					ecosystem: g.ecosystem,
 					source_path: g.source_path,
-					vulnerability_ids: g.vulnerability_ids,
+					vulnerability_ids: g.vulnerability_ids.slice(0, 200),
 				},
 			);
 			const text = `${res.updated ? "Updated" : "Opened"} issue #${res.item.external_number} for ${g.package_name}.`;
@@ -356,11 +505,13 @@ export function Board({
 			)}
 			<header className="bd-head">
 				<h1>
-					{planned.length > 0
-						? `Your plan clears ${Math.round((cleared / Math.max(total, 1)) * 100)}% of the problem.`
-						: `${(focus ? focusTotal : total).toLocaleString()} known ${(focus ? focusTotal : total) === 1 ? "vulnerability" : "vulnerabilities"}. ${
-								next ? `Start with ${next.package_name}.` : "Every available fix is under way."
-							}`}
+					{previewAfter && planned.length > 0
+						? `After plan: ${remainingAfterPlan.toLocaleString()} ${remainingAfterPlan === 1 ? "vulnerability" : "vulnerabilities"} remain (${clearedPct}% cleared).`
+						: planned.length > 0
+							? `Your plan clears ${clearedPct}% of the problem.`
+							: `${(focus ? focusTotal : total).toLocaleString()} known ${(focus ? focusTotal : total) === 1 ? "vulnerability" : "vulnerabilities"}. ${
+									next ? `Start with ${next.package_name}.` : "Every available fix is under way."
+								}`}
 				</h1>
 				<p>
 					{exploited > 0 && (
@@ -393,6 +544,30 @@ export function Board({
 									<b>All repositories</b>
 									<span>Click a repository name to zoom in</span>
 								</>
+							)}
+						</div>
+						<div className="bd-spotlight-wrap">
+							<input
+								ref={spotlightRef}
+								type="search"
+								className="bd-spotlight"
+								value={spotlight}
+								onChange={(e) => setSpotlight(e.target.value)}
+								onKeyDown={(e) => {
+									if (e.key === "Escape") {
+										e.preventDefault();
+										setSpotlight("");
+										e.currentTarget.blur();
+									}
+								}}
+								placeholder="Spotlight package or repo (/)"
+								aria-label="Spotlight packages on board"
+								spellCheck={false}
+							/>
+							{spotlightMatches && (
+								<span className="bd-spotlight-count pn-num" aria-live="polite">
+									{spotlightMatches.size} of {groups.length} matching
+								</span>
 							)}
 						</div>
 						<div className="bd-lens" role="group" aria-label="Shade the board by">
@@ -434,14 +609,24 @@ export function Board({
 									key={g.key}
 									g={g}
 									box={cells.get(g.key)}
-									tone={tone(g, lens)}
+									tone={tone(g, lens, repoCountByPkg)}
 									zoomed={focus !== ""}
 									next={g === next}
 									current={g === current}
+									preview={previewAfter && plan.includes(g.key)}
 									status={
-										plan.includes(g.key) ? "On your plan" : handled(g) ? "In updates" : undefined
+										plan.includes(g.key)
+											? previewAfter
+												? "Cleared by plan"
+												: "On your plan"
+											: handled(g)
+												? "In updates"
+												: undefined
 									}
-									dim={lens === "severity" && hidden.has(level(g) || 1)}
+									dim={
+										(lens === "severity" && hidden.has(level(g) || 1)) ||
+										(spotlightMatches !== null && !spotlightMatches.has(g.key))
+									}
 									onPick={() => setSelected(g.key)}
 								/>
 							))}
@@ -449,6 +634,7 @@ export function Board({
 					<Legend
 						groups={groups}
 						lens={lens}
+						repoCountByPkg={repoCountByPkg}
 						hidden={hidden}
 						onToggle={(n) =>
 							setHidden((h) => {
@@ -460,7 +646,7 @@ export function Board({
 					/>
 				</div>
 				{current && (
-					<Inspector g={current}>
+					<Inspector g={current} sharedRepos={repoCountByPkg.get(pkgIdentity(current)) ?? 1}>
 						{handled(current) ? (
 							current.open_pr_url ? (
 								<a className="btn" href={current.open_pr_url} target="_blank" rel="noreferrer">
@@ -573,12 +759,27 @@ export function Board({
 								the most.
 							</>
 						)}
+						{!canPersistPlan && (
+							<span className="muted">
+								{" "}
+								Saving plans requires an admin session; this plan stays local to this visit.
+							</span>
+						)}
 					</p>
 					<div className="bd-dock-actions">
 						{planned.length > 0 && (
-							<Button disabled={busy} onClick={() => setPlan([])}>
-								Clear
-							</Button>
+							<>
+								<Button
+									aria-pressed={previewAfter}
+									disabled={busy}
+									onClick={() => setPreviewAfter((v) => !v)}
+								>
+									{previewAfter ? "Exit preview" : "Preview after plan"}
+								</Button>
+								<Button disabled={busy} onClick={() => applyPlan([])}>
+									Clear
+								</Button>
+							</>
 						)}
 						{planned.length < PLAN_SIZE && plannable.length > 0 && (
 							<Button
@@ -607,6 +808,16 @@ export function Board({
 						)}
 					</div>
 				</div>
+			</div>
+
+			<div aria-live="polite" className="bd-plan-notices">
+				{staleNotice && <Notice tone="warn">{staleNotice}</Notice>}
+				{planError && <Notice tone="err">{planError}</Notice>}
+				{planQuery.isError && (
+					<Notice tone="warn">
+						{apiErrorMessage(planQuery.error, "Could not load your saved board plan.")}
+					</Notice>
+				)}
 			</div>
 
 			<div aria-live="polite">
@@ -643,16 +854,18 @@ function Cell({
 	zoomed,
 	next,
 	current,
+	preview,
 	status,
 	dim,
 	onPick,
 }: {
-	g: PackageGroup;
+	g: BoardPackage;
 	box?: Placed;
 	tone: number;
 	zoomed: boolean;
 	next: boolean;
 	current: boolean;
+	preview: boolean;
 	status?: string;
 	dim: boolean;
 	onPick: () => void;
@@ -672,6 +885,7 @@ function Cell({
 			data-large={large || undefined}
 			data-tiny={tiny || undefined}
 			data-planned={status !== undefined || undefined}
+			data-planned-preview={preview ? "true" : undefined}
 			data-dim={dim || undefined}
 			data-out={!box || undefined}
 			aria-pressed={current}
@@ -692,11 +906,13 @@ function Cell({
 function Legend({
 	groups,
 	lens,
+	repoCountByPkg,
 	hidden,
 	onToggle,
 }: {
-	groups: PackageGroup[];
+	groups: BoardPackage[];
 	lens: Lens;
+	repoCountByPkg: Map<string, number>;
 	hidden: ReadonlySet<number>;
 	onToggle: (level: number) => void;
 }) {
@@ -728,24 +944,38 @@ function Legend({
 					[2, "Major"],
 					[1, "No fix yet"],
 				]
-			: [
-					[4, "Ships to production"],
-					[2, "Not known"],
-					[1, "Development only"],
-				];
+			: lens === "shared"
+				? [
+						[4, "3+ repos"],
+						[3, "2 repos"],
+						[1, "1 repo"],
+					]
+				: [
+						[4, "Ships to production"],
+						[2, "Not known"],
+						[1, "Development only"],
+					];
 	return (
 		<div className="bd-key">
 			{entries.map(([n, label]) => (
 				<span key={n}>
 					<i data-tone={n} />
-					{label} <span>{groups.filter((g) => tone(g, lens) === n).length}</span>
+					{label} <span>{groups.filter((g) => tone(g, lens, repoCountByPkg) === n).length}</span>
 				</span>
 			))}
 		</div>
 	);
 }
 
-function Inspector({ g, children }: { g: PackageGroup; children: ReactNode }) {
+function Inspector({
+	g,
+	sharedRepos,
+	children,
+}: {
+	g: BoardPackage;
+	sharedRepos: number;
+	children: ReactNode;
+}) {
 	const parts = [
 		{ n: g.critical, name: "critical", tone: 4 },
 		{ n: g.high, name: "high", tone: 3 },
@@ -798,6 +1028,7 @@ function Inspector({ g, children }: { g: PackageGroup; children: ReactNode }) {
 				<ul>
 					<li>{parts.map((p) => `${p.n} ${p.name}`).join(", ")}</li>
 					{g.kev_exploited && <li className="bd-kev">Known to be exploited in the wild</li>}
+					{sharedRepos >= 2 && <li>Shared across {sharedRepos} repositories</li>}
 					<li>{EFFORT_LABEL[size]}</li>
 					<li>{SCOPE_LABEL[g.exposure] ?? "Where it runs is not known"}</li>
 					{size !== "none" && route(g) === null && (

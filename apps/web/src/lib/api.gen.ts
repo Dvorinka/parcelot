@@ -614,6 +614,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/board/bootstrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Batched Overview/Board initial state combining overview counts, recent scans, portfolio report, posture trends, fleet status, connections, top intelligence matches, and package groups in one concurrent response. */
+        get: operations["getBoardBootstrap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/board/fix-this-week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Short ranked list of exploited-in-the-wild, reachable and fixable findings, each with one safe action and the reason it ranks there. */
+        get: operations["getFixThisWeek"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/board/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Return the authenticated user's persisted Board remediation plan. A user with no saved plan receives an empty items array. */
+        get: operations["getBoardPlan"];
+        /** @description Replace all items in the authenticated user's Board plan. Items are bounded to 50 with unique keys, required fields, string length limits, valid project UUIDs, and project read visibility under existing RBAC. API tokens require the write scope. */
+        put: operations["putBoardPlan"];
+        post?: never;
+        /** @description Clear the authenticated user's persisted Board plan idempotently. API tokens require the write scope. */
+        delete: operations["deleteBoardPlan"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/observability/status": {
         parameters: {
             query?: never;
@@ -622,6 +675,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getObservabilityStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/autonomy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Secret-free live inventory of self-hosted, hybrid-cached, and external component boundaries for the authenticated organization. */
+        get: operations["getSystemAutonomy"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1014,6 +1084,40 @@ export interface paths {
         };
         /** @description List repository deployments and environments extracted from Docker Compose and Kubernetes configuration, production first, with linked registry image digests when resolved. */
         get: operations["listDeployments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deployments/cluster-sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Persist one bounded live-cluster workload snapshot (max 500 workloads) atomically, parsing image repository/tag/digest safely. With prune true (default), stale rows for the same org, cluster, and source(s) are removed. Invalid input returns 400 with no partial writes. API tokens require the write scope. */
+        post: operations["syncClusterWorkloads"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deployments/cluster-workloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List org-visible live cluster workloads enriched with their matched registry image digest, linked project, and latest container-vulnerability finding/KEV counts. */
+        get: operations["listClusterWorkloads"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1650,6 +1754,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["downloadScanSBOM"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scan-requests/{id}/sarif": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Stream persisted normalized scan findings and redacted observations as SARIF 2.1.0 for code-scanning upload. */
+        get: operations["downloadScanSARIF"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2416,10 +2537,61 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Settings and per-ecosystem sync state of the opt-in local OSV mirror (PARCELOT_OSV_MIRROR_ECOSYSTEMS). The mirror holds public advisory data shared by every organisation. */
+        /** @description Settings and per-ecosystem sync state of the opt-in local OSV mirror (PARCELOT_OSV_MIRROR_ECOSYSTEMS), including runtime-mirrored ecosystems, offline-mode blocking state, and whether mirror downloads are allowed. The mirror holds public advisory data shared by every organisation. */
         get: operations["getOSVMirrorStatus"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/osv-mirror/bootstrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Start a one-shot local OSV mirror sync for the configured or supplied ecosystems. Offline mode only permits a file:// mirror source; concurrent starts are rejected by the shared mirror lock. Admin role and write scope required. */
+        post: operations["bootstrapOSVMirror"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/airgap/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Export factual local OSV mirror records as an Ed25519-signed tar.gz bundle (manifest.json, signature.json, files/osv_mirror/<ecosystem>.jsonl). Admin role and write scope required. */
+        post: operations["exportAirgapBundle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/airgap/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Verify a signed Ed25519 air-gap OSV mirror bundle and import its records idempotently before trusting any payload. Admin role and write scope required. */
+        post: operations["importAirgapBundle"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2790,6 +2962,23 @@ export interface paths {
         put?: never;
         /** @description Plan a bounded, credential-free portfolio update sweep across active repositories, incrementally scoping monorepos to changed workspaces and skipping unchanged or busy projects. */
         post: operations["createPortfolioUpdateCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/portfolio/consolidate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Queue real lockfile-regen security-fix update requests for visible active repositories whose latest inventory uses a version of the package older than target_version. Bounded to 100 repositories; each repository requires maintain permission and is reported honestly as queued or skipped with a reason. No pull requests are fabricated. API tokens require the write scope. */
+        post: operations["consolidatePortfolioSprawl"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3441,6 +3630,8 @@ export interface components {
             commit?: string;
             built_at?: string;
             api: string;
+            /** @description Whether PARCELOT_OFFLINE_MODE blocks public outbound HTTP(S) */
+            offline_mode: boolean;
         };
         LoginRequest: {
             /** Format: email */
@@ -4266,6 +4457,91 @@ export interface components {
             /** Format: date-time */
             expires_at?: string | null;
         };
+        BoardPackageGroup: {
+            key: string;
+            /** Format: uuid */
+            project_id: string;
+            project_name: string;
+            ecosystem: string;
+            package_name: string;
+            package_version: string;
+            source_path: string;
+            exposure: string;
+            finding_count: number;
+            critical: number;
+            high: number;
+            medium: number;
+            low: number;
+            unknown: number;
+            fixable_count: number;
+            max_severity: string;
+            effective_severity: string;
+            kev_exploited: boolean;
+            vulnerability_ids: string[];
+            suggested_version?: string;
+            can_try_pr: boolean;
+            pr_blocker: string;
+            can_track_issue: boolean;
+            can_plan_update: boolean;
+            open_pr_url: string;
+            open_pr_number: number;
+            open_issue_url: string;
+            open_issue_number: number;
+        };
+        BoardPackagesSummary: {
+            /** @description Total findings represented by the Board package groups before the 200-row board limit */
+            total: number;
+        };
+        FixThisWeekAction: {
+            /** @enum {string} */
+            kind: "queue_security_fix" | "review_pr" | "review";
+            label: string;
+            method?: string;
+            path?: string;
+            body?: {
+                [key: string]: unknown;
+            };
+            href?: string;
+        };
+        FixThisWeekItem: {
+            rank: number;
+            /** Format: uuid */
+            project_id: string;
+            project_name: string;
+            ecosystem: string;
+            package_name: string;
+            package_version: string;
+            source_path: string;
+            vulnerability_ids: string[];
+            suggested_version?: string;
+            max_severity: string;
+            effective_severity: string;
+            kev_exploited: boolean;
+            max_epss: number | null;
+            reachability: string;
+            finding_count: number;
+            critical: number;
+            high: number;
+            medium: number;
+            low: number;
+            open_pr_url?: string;
+            reason: string;
+            rank_reason: string;
+            action: components["schemas"]["FixThisWeekAction"];
+        };
+        ExternalFreshnessEntry: {
+            key: string;
+            name: string;
+            /** @enum {string} */
+            category: "feed" | "registry" | "worker" | "forge" | "notification";
+            required: boolean;
+            /** Format: date-time */
+            last_success_at?: string | null;
+            stale: boolean;
+            /** Format: int64 */
+            stale_after_seconds: number;
+            detail: string;
+        };
         IntelligenceSource: {
             /** Format: uuid */
             id: string;
@@ -4290,6 +4566,9 @@ export interface components {
             last_started_at: string | null;
             /** Format: date-time */
             last_finished_at: string | null;
+            /** Format: date-time */
+            last_succeeded_at: string | null;
+            stale: boolean;
             matched_findings: number;
             matched_projects: number;
             /** Format: date-time */
@@ -4304,6 +4583,10 @@ export interface components {
             interval_seconds: number;
             full_refresh_seconds: number;
             ecosystems: components["schemas"]["OSVMirrorEcosystem"][];
+            /** @description Whether PARCELOT_OFFLINE_MODE is active */
+            offline_mode: boolean;
+            /** @description Whether background OSV mirror downloads are permitted (file:// sources only in offline mode) */
+            sync_allowed: boolean;
         };
         OSVMirrorEcosystem: {
             /** @description OSV ecosystem name */
@@ -6995,6 +7278,210 @@ export interface components {
             redacted: number;
             errors: string[];
         };
+        BoardPlanItem: {
+            key: string;
+            /** Format: uuid */
+            project_id: string;
+            package_name: string;
+            package_version: string;
+            ecosystem: string;
+            source_path: string;
+            suggested_version: string;
+            vulnerability_ids: string[];
+            target_route?: string;
+        };
+        BoardPlanResponse: {
+            items: components["schemas"]["BoardPlanItem"][];
+        };
+        BoardPlanReplaceRequest: {
+            items: components["schemas"]["BoardPlanItem"][];
+        };
+        PortfolioConsolidateRequest: {
+            package_name: string;
+            namespace?: string;
+            /** @enum {string} */
+            ecosystem: "npm" | "golang" | "pypi" | "cargo" | "gem" | "composer" | "maven" | "nuget" | "pub" | "docker" | "githubactions" | "terraform";
+            target_version: string;
+            project_ids?: string[];
+            engine_version?: string;
+        };
+        PortfolioConsolidateResult: {
+            /** Format: uuid */
+            project_id: string;
+            repo_full_name: string;
+            /** @enum {string} */
+            status: "queued" | "skipped";
+            reason: string;
+            from_versions: string[];
+            source_paths: string[];
+            /** Format: uuid */
+            update_request_id?: string | null;
+            target_paths: string[];
+        };
+        PortfolioConsolidateTotals: {
+            matched: number;
+            queued: number;
+            skipped: number;
+        };
+        PortfolioConsolidateResponse: {
+            package_name: string;
+            namespace: string;
+            ecosystem: string;
+            target_version: string;
+            results: components["schemas"]["PortfolioConsolidateResult"][];
+            totals: components["schemas"]["PortfolioConsolidateTotals"];
+            truncated: boolean;
+        };
+        ClusterWorkload: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            org_id: string;
+            cluster: string;
+            namespace: string;
+            workload: string;
+            kind: string;
+            image_reference: string;
+            repository: string;
+            tag: string;
+            digest: string;
+            /** @enum {string} */
+            environment: "production" | "staging" | "development" | "unknown";
+            node: string;
+            source: string;
+            /** Format: date-time */
+            observed_at: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ClusterWorkloadInput: {
+            namespace?: string;
+            workload: string;
+            kind?: string;
+            image_reference: string;
+            tag?: string;
+            digest?: string;
+            /**
+             * @default unknown
+             * @enum {string}
+             */
+            environment: "production" | "staging" | "development" | "unknown";
+            node?: string;
+            source?: string;
+            /** Format: date-time */
+            observed_at?: string;
+        };
+        ClusterWorkloadSyncRequest: {
+            cluster: string;
+            /** @default kubernetes */
+            source: string;
+            /** @default true */
+            prune: boolean;
+            workloads?: components["schemas"]["ClusterWorkloadInput"][];
+        };
+        ClusterWorkloadSyncResponse: {
+            cluster: string;
+            synced_count: number;
+            pruned_count: number;
+            workloads: components["schemas"]["ClusterWorkload"][];
+        };
+        ClusterWorkloadRow: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            org_id: string;
+            cluster: string;
+            namespace: string;
+            workload: string;
+            kind: string;
+            image_reference: string;
+            repository: string;
+            tag: string;
+            digest: string;
+            /** @enum {string} */
+            environment: "production" | "staging" | "development" | "unknown";
+            node: string;
+            source: string;
+            /** Format: date-time */
+            observed_at: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            matched_digest?: string;
+            matched_tag?: string;
+            /** Format: uuid */
+            registry_image_digest_id?: string | null;
+            /** Format: uuid */
+            project_id?: string | null;
+            project_name?: string;
+            /** Format: uuid */
+            scan_request_id?: string | null;
+            /** Format: uuid */
+            scan_run_id?: string | null;
+            finding_count: number;
+            kev_finding_count: number;
+            kev_exploited: boolean;
+            max_severity?: string;
+        };
+        ClusterWorkloadListResponse: {
+            workloads: components["schemas"]["ClusterWorkloadRow"][];
+            page: {
+                limit: number;
+                offset: number;
+                total: number;
+            };
+        };
+        RuntimeKEVSummary: {
+            workloads: number;
+            matched_digests: number;
+            kev_findings: number;
+            /** Format: date-time */
+            last_synced_at?: string;
+            sources?: string[];
+        };
+        RuntimeKEVFinding: {
+            /** Format: uuid */
+            workload_id: string;
+            cluster: string;
+            namespace: string;
+            workload: string;
+            kind: string;
+            /** @enum {string} */
+            environment: "production" | "staging" | "development" | "unknown";
+            image_reference: string;
+            /** Format: date-time */
+            observed_at: string;
+            matched_digest: string;
+            matched_tag?: string;
+            /** Format: uuid */
+            project_id?: string | null;
+            project_name?: string;
+            /** Format: uuid */
+            scan_request_id: string;
+            /** Format: uuid */
+            scan_run_id: string;
+            /** Format: uuid */
+            scan_finding_id: string;
+            vulnerability_id: string;
+            summary: string;
+            severity: string;
+            package_name: string;
+            package_version: string;
+            ecosystem: string;
+            kev_exploited: boolean;
+            max_epss?: number | null;
+            kev_external_ids: string[];
+            /** Format: date-time */
+            scan_finished_at: string;
+        };
+        RuntimeKEVReport: {
+            summary: components["schemas"]["RuntimeKEVSummary"];
+            findings: components["schemas"]["RuntimeKEVFinding"][];
+            truncated: boolean;
+        };
     };
     responses: {
         /** @description Authentication required */
@@ -8889,6 +9376,207 @@ export interface operations {
             };
         };
     };
+    getBoardBootstrap: {
+        parameters: {
+            query?: {
+                trend_days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Batched Board bootstrap payload */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        overview: components["schemas"]["OverviewResponse"];
+                        scans: {
+                            scan_requests: components["schemas"]["ScanRequest"][];
+                            summary: components["schemas"]["ScanRequestsSummary"];
+                            page: {
+                                limit: number;
+                                offset: number;
+                                total: number;
+                            };
+                        };
+                        portfolio: components["schemas"]["PortfolioReport"];
+                        trends: components["schemas"]["PostureTrendsReport"];
+                        fleet: {
+                            fleet: components["schemas"]["FleetStatus"];
+                        };
+                        connections: {
+                            connections: components["schemas"]["Connection"][];
+                        };
+                        intelligence: {
+                            matches: components["schemas"]["IntelligenceMatch"][];
+                            summary: components["schemas"]["IntelligenceMatchSummary"];
+                            policy: components["schemas"]["SeverityPolicy"];
+                            page: {
+                                limit: number;
+                                offset: number;
+                                total: number;
+                            };
+                        };
+                        packages: {
+                            packages: components["schemas"]["BoardPackageGroup"][];
+                            summary: components["schemas"]["BoardPackagesSummary"];
+                            page: {
+                                limit: number;
+                                offset: number;
+                                total: number;
+                            };
+                        };
+                        runtime_kev: components["schemas"]["RuntimeKEVReport"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getFixThisWeek: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ranked Fix this week items */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["FixThisWeekItem"][];
+                        total: number;
+                        scope?: string;
+                    };
+                };
+            };
+            /** @description Invalid limit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getBoardPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stored Board plan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardPlanResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putBoardPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoardPlanReplaceRequest"];
+            };
+        };
+        responses: {
+            /** @description Stored Board plan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardPlanResponse"];
+                };
+            };
+            /** @description Invalid Board plan input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing write scope or project visibility */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Referenced project not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    deleteBoardPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cleared Board plan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardPlanResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing write scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     getObservabilityStatus: {
         parameters: {
             query?: never;
@@ -8906,6 +9594,51 @@ export interface operations {
                 content: {
                     "application/json": {
                         observability: components["schemas"]["ObservabilityStatus"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getSystemAutonomy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live platform sovereignty and external dependency status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        freshness: components["schemas"]["ExternalFreshnessEntry"][];
+                        components: {
+                            id: string;
+                            name: string;
+                            layer: string;
+                            /** @enum {string} */
+                            control: "self_hosted" | "hybrid_cached" | "external_default" | "external_opt_in";
+                            active: boolean;
+                            target?: string;
+                            detail: string;
+                            offline_fallback: string;
+                            remediation_hint?: string;
+                        }[];
+                        summary: {
+                            self_hosted_count: number;
+                            hybrid_cached_count: number;
+                            external_active_count: number;
+                            external_optional_inactive_count: number;
+                            airgap_ready_pct: number;
+                            next_action: string;
+                            offline_mode: boolean;
+                        };
+                        offline_mode: boolean;
                     };
                 };
             };
@@ -10188,6 +10921,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeploymentListResponse"];
+                };
+            };
+            /** @description Invalid filter or pagination */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    syncClusterWorkloads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClusterWorkloadSyncRequest"];
+            };
+        };
+        responses: {
+            /** @description Synced cluster workloads */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterWorkloadSyncResponse"];
+                };
+            };
+            /** @description Invalid cluster sync payload */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing write scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listClusterWorkloads: {
+        parameters: {
+            query?: {
+                cluster?: string;
+                environment?: "production" | "staging" | "development" | "unknown";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cluster workloads */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterWorkloadListResponse"];
                 };
             };
             /** @description Invalid filter or pagination */
@@ -12065,6 +12876,55 @@ export interface operations {
             };
             /** @description Persisted evidence is incomplete or truncated */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    downloadScanSARIF: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SARIF 2.1.0 report generated from persisted scan evidence */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/sarif+json": string;
+                };
+            };
+            /** @description Invalid scan request id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Scan or persisted evidence not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Scan has not succeeded */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14259,6 +15119,190 @@ export interface operations {
             };
         };
     };
+    bootstrapOSVMirror: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Optional OSV ecosystem names; defaults to PARCELOT_OSV_MIRROR_ECOSYSTEMS */
+                    ecosystems?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description OSV mirror bootstrap started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "started";
+                        ecosystems: string[];
+                        offline_mode: boolean;
+                    };
+                };
+            };
+            /** @description Invalid JSON or ecosystems */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mirror disabled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request body too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    exportAirgapBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    private_key_pem: string;
+                    ecosystems?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Signed air-gap OSV mirror bundle */
+            200: {
+                headers: {
+                    "X-Parcelot-Airgap-Key-Id"?: string;
+                    "X-Parcelot-Airgap-Files"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/gzip": string;
+                };
+            };
+            /** @description Invalid JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description No OSV mirror records stored for export */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request or bundle exceeds size limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    importAirgapBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    bundle: string;
+                    public_key_pem: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Verified air-gap bundle imported */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "imported";
+                        manifest: {
+                            schema: string;
+                            /** Format: date-time */
+                            created_at: string;
+                            key_id: string;
+                            files: {
+                                path: string;
+                                size_bytes: number;
+                                sha256: string;
+                            }[];
+                        };
+                        ecosystems: {
+                            ecosystem: string;
+                            records: number;
+                            /** Format: date-time */
+                            last_modified?: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Invalid multipart form */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Bundle exceeds size limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     syncIntelligenceSource: {
         parameters: {
             query?: never;
@@ -15384,6 +16428,59 @@ export interface operations {
             };
             /** @description Invalid portfolio planning input or unsafe update policy */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing write scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    consolidatePortfolioSprawl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortfolioConsolidateRequest"];
+            };
+        };
+        responses: {
+            /** @description Per-repository consolidation results and totals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioConsolidateResponse"];
+                };
+            };
+            /** @description Invalid consolidation input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing write scope */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
