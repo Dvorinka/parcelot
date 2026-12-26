@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.1.1 (2026-12-27)
+
+### Fixed
+- Built-in quick scans now keep HTTP/2 enabled through the egress-guarded HTTP transport. Google's OSV API replies with HTTP/2 frames even when a wrapped client offers HTTP/1.1, which broke daily automation quick scans with `malformed HTTP response`; the wrapped transport now sets `ForceAttemptHTTP2` and a regression test covers it.
+
 ## v2.1.0 (2026-12-26)
 
 ### Added
