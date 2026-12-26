@@ -364,6 +364,78 @@ func TestMCPSessionStoreEvictsOnlyExpiredSessions(t *testing.T) {
 	}
 }
 
+func TestMCPSessionCapIgnoresCookieVariantsAndSeparatesTokens(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	s := &Server{}
+	router := gin.New()
+	router.POST("/api/v1/mcp", func(c *gin.Context) {
+		if bearer(c) == "" {
+			c.AbortWithStatus(http.StatusUnauthorized)
+			return
+		}
+		c.Set(ctxAuthKind, authKindAPIToken)
+		c.Set(ctxAPIScopes, json.RawMessage(`["read"]`))
+		c.Next()
+	}, s.mcpPOST)
+	init := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"c-session","version":"1.0"}}}`
+	call := func(authHeader, cookie, body, session string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/mcp", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		if authHeader != "" {
+			req.Header.Set("Authorization", authHeader)
+		}
+		if cookie != "" {
+			req.Header.Set("Cookie", cookie)
+		}
+		if session != "" {
+			req.Header.Set(mcpSessionHeader, session)
+		}
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+	rec := call("Bearer token-a", "mcp_probe=1", init, "")
+	victim := rec.Header().Get(mcpSessionHeader)
+	if rec.Code != http.StatusOK || victim == "" {
+		t.Fatalf("token-a initialize status=%d session=%q body=%s", rec.Code, victim, rec.Body.String())
+	}
+	// Cookie variants and header casing/spacing do not change token identity.
+	rec = call("bearer    token-a", "mcp_probe=2; other=value", `{"jsonrpc":"2.0","id":2,"method":"ping"}`, victim)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("same token with cookie variant ping status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	rejected := 0
+	for i := 0; i < mcpMaxSessionsPerCaller+8; i++ {
+		rec = call("Bearer token-a", fmt.Sprintf("mcp_probe=%d", i), init, "")
+		if rec.Code == http.StatusTooManyRequests {
+			rejected++
+			if rec.Header().Get(mcpSessionHeader) != "" {
+				t.Fatal("cookie-variant capped initialize returned a session header")
+			}
+			continue
+		}
+		if rec.Code != http.StatusOK || rec.Header().Get(mcpSessionHeader) == "" {
+			t.Fatalf("token-a cookie variant %d status=%d body=%s", i, rec.Code, rec.Body.String())
+		}
+	}
+	if rejected == 0 {
+		t.Fatal("cookie variants bypassed the per-caller session cap")
+	}
+	if rec := call("Bearer token-a", "mcp_probe=again", `{"jsonrpc":"2.0","id":3,"method":"ping"}`, victim); rec.Code != http.StatusOK {
+		t.Fatalf("active token-a victim session evicted: %d %s", rec.Code, rec.Body.String())
+	}
+	// A second token must still initialize while the first token sits at its cap.
+	rec = call("Bearer token-b", "mcp_probe=1000", init, "")
+	if rec.Code != http.StatusOK || rec.Header().Get(mcpSessionHeader) == "" {
+		t.Fatalf("token-b initialize blocked by token-a cap: status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	// A different token cannot hijack token-a's session.
+	if rec := call("Bearer token-b", "mcp_probe=1", `{"jsonrpc":"2.0","id":4,"method":"ping"}`, victim); rec.Code != http.StatusNotFound {
+		t.Fatalf("cross-token session reuse status=%d, want 404", rec.Code)
+	}
+}
+
 func TestMCPTokenRedactionErrorAndMapKeys(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	const token = "parcelot_secret_token_123"
@@ -386,6 +458,26 @@ func TestMCPTokenRedactionErrorAndMapKeys(t *testing.T) {
 	encoded, _ := json.Marshal(object)
 	if strings.Contains(string(encoded), token) || !strings.Contains(string(encoded), "[redacted]") {
 		t.Fatalf("decodeMCPMap did not redact map keys and values: %s", encoded)
+	}
+}
+
+func TestMCPErrorDetailRedactsBeforeTruncation(t *testing.T) {
+	const token = "parcelot_long_secret_value_1234567890"
+	prefix := strings.Repeat("p", 290)
+	for name, body := range map[string]string{
+		"plain text": prefix + token,
+		"envelope":   `{"error":{"message":"` + prefix + token + `"}}`,
+	} {
+		detail := mcpErrorDetail([]byte(body), token)
+		if strings.Contains(detail, token) || strings.Contains(detail, token[:12]) {
+			t.Fatalf("%s leaked a truncated token prefix: %q", name, detail)
+		}
+		if !strings.Contains(detail, "[redacted]") {
+			t.Fatalf("%s missing redaction marker: %q", name, detail)
+		}
+		if len(detail) > 304 {
+			t.Fatalf("%s detail length = %d, want bounded ~300", name, len(detail))
+		}
 	}
 }
 

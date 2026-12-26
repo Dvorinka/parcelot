@@ -114,6 +114,40 @@ test.describe("left sub-navigation on every operations page", () => {
 		).toBeVisible();
 	});
 
+	test("settings tokens setup responds at 1440 and 390 without overflow", async ({ page }) => {
+		await login(page);
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.goto("/settings", { waitUntil: "networkidle" });
+		const tokenCard = page.locator(".pn-token-create-card");
+		const accountCard = page.locator(".pn-account-card");
+		await expect(tokenCard).toBeVisible();
+		await expect(accountCard).toBeVisible();
+		const desktop = await page.evaluate(() => {
+			const token = document.querySelector(".pn-token-create-card")?.getBoundingClientRect();
+			const account = document.querySelector(".pn-account-card")?.getBoundingClientRect();
+			return {
+				tokenHeight: token?.height ?? 0,
+				accountHeight: account?.height ?? 0,
+				overflow: document.documentElement.scrollWidth - window.innerWidth,
+			};
+		});
+		expect(Math.abs(desktop.tokenHeight - desktop.accountHeight)).toBeLessThanOrEqual(2);
+		expect(desktop.overflow).toBeLessThanOrEqual(1);
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.reload({ waitUntil: "networkidle" });
+		const mobile = await page.evaluate(() => {
+			const token = document.querySelector(".pn-token-create-card")?.getBoundingClientRect();
+			const account = document.querySelector(".pn-account-card")?.getBoundingClientRect();
+			return {
+				tokenTop: token?.top ?? 0,
+				accountTop: account?.top ?? 0,
+				overflow: document.documentElement.scrollWidth - window.innerWidth,
+			};
+		});
+		expect(mobile.tokenTop).toBeLessThan(mobile.accountTop);
+		expect(mobile.overflow).toBeLessThanOrEqual(1);
+	});
+
 	test("jobs sub-nav switches between queue and fleet", async ({ page }) => {
 		await login(page);
 		await page.goto("/jobs", { waitUntil: "networkidle" });
@@ -210,6 +244,35 @@ test.describe("jobs lanes timeline", () => {
 				expect(overlapX && overlapY, `lane boxes ${i} and ${j} overlap`).toBe(false);
 			}
 		}
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.reload({ waitUntil: "networkidle" });
+		await expect(buttons).toHaveCount(clustered.length);
+		await expect(page.locator(".pn-lanes-hint")).toBeVisible();
+		await expect
+			.poll(() =>
+				page.evaluate(() => {
+					const wrap = document.querySelector(".pn-lanes-wrap") as HTMLElement | null;
+					return wrap?.scrollLeft ?? 0;
+				}),
+			)
+			.toBeGreaterThan(0);
+		const mobile = await page.evaluate(() => {
+			const wrap = document.querySelector(".pn-lanes-wrap") as HTMLElement | null;
+			if (!wrap) return { overflow: 0, visible: 0, atRightEdge: false };
+			const wrapRect = wrap.getBoundingClientRect();
+			const visible = Array.from(document.querySelectorAll(".pn-lane button")).filter((el) => {
+				const rect = el.getBoundingClientRect();
+				return rect.right > wrapRect.left + 1 && rect.left < wrapRect.right - 1;
+			}).length;
+			return {
+				overflow: document.documentElement.scrollWidth - window.innerWidth,
+				visible,
+				atRightEdge: wrap.scrollLeft + wrap.clientWidth >= wrap.scrollWidth - 2,
+			};
+		});
+		expect(mobile.atRightEdge).toBe(true);
+		expect(mobile.visible).toBeGreaterThan(0);
+		expect(mobile.overflow).toBeLessThanOrEqual(1);
 	});
 
 	test("lanes render with failures first when jobs exist", async ({ page }) => {

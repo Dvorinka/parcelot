@@ -337,7 +337,8 @@ Independent review findings fixed with regression tests:
 - [x] **P19-F09 MCP token redaction:** Redact tokens in formatted error strings and response map keys. Done when adapter and decode regression tests find no raw token.
 - [x] **P19-F10 Connect page polish:** Define token name/prefix inline gap, wrap CLI snippets without clipping and fix `parcelot doctor checks` copy. Done when Playwright 1440/390 Ink/Paper checks pass.
 - [x] **P19-F11 Jobs timeline readability:** Stack overlapping job intervals into readable sub-rows with a minimum block width. Done when clustered timeline tests show zero overlap and zero clipped labels at 1440/390.
-- [x] **P19-F12 Project detail grammar:** Pluralize advisory, package and fixed-version counts for 1 and more. Done when Playwright verifies singular and plural header copy.
+- [x] **P19-F12 Project detail grammar:** Pluralize advisory, package and fixed-version counts for 1 and more, including the minimap hero footer. Done when Playwright verifies singular and plural header and footer copy plus labelled minimap cells.
+- [x] **P19-F13 Verification follow-up:** Key MCP sessions by authenticated token or session identity, ignore cookie variants, short-circuit help for legacy CLI aliases, harden Connect token-list/revoke error and focus states, redact tokens before truncation, remove duplicated coverage prefixes, and polish Project detail minimap, mobile Jobs timeline visibility and Settings token layout. Done when regression tests, screenshots at 1440/390 in Ink and Paper, and CI pass.
 
 ## Open future directions
 

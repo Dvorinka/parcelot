@@ -153,6 +153,21 @@ func TestMCPActionLookupIsUniqueAndSyncConnectionIsReachable(t *testing.T) {
 	}
 }
 
+func TestCoverageDocMCPCellsUseSinglePrefix(t *testing.T) {
+	root := repoRoot(t)
+	doc, err := GenerateCoverageDoc(root)
+	if err != nil {
+		t.Fatalf("GenerateCoverageDoc: %v", err)
+	}
+	text := string(doc)
+	if strings.Contains(text, "`parcelot parcelot_") {
+		t.Fatal("generated coverage doc duplicates the parcelot prefix on MCP cells")
+	}
+	if !strings.Contains(text, "| `syncConnection` | POST | `/connections/{id}/sync` | `parcelot connection sync` | `parcelot_automation_actions:sync_connection` |") {
+		t.Fatal("generated coverage doc missing expected CLI and MCP cells for syncConnection")
+	}
+}
+
 func TestExternalSideEffectOperationsRequireConfirmation(t *testing.T) {
 	ids := []string{
 		"openSecurityPR", "openSecurityIssue", "sendNotificationDigest", "evaluateNotificationAlerts",

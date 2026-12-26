@@ -354,5 +354,8 @@ func coverageCell(value, kind string) string {
 	if strings.HasPrefix(value, "resource:") {
 		return "resource `" + strings.TrimPrefix(value, "resource:") + "`"
 	}
-	return "`parcelot " + value + "`"
+	if kind == "command" {
+		return "`parcelot " + value + "`"
+	}
+	return "`" + value + "`"
 }

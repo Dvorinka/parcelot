@@ -17,7 +17,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/dvorinka/parcelot/internal/auth"
 	"github.com/dvorinka/parcelot/internal/mcp"
+	"github.com/dvorinka/parcelot/internal/store"
 )
 
 const (
@@ -173,12 +175,12 @@ func mcpErrorDetail(data []byte, token string) string {
 		detail = strings.TrimSpace(envelope.Error.Message)
 	} else {
 		detail = strings.TrimSpace(string(data))
-		if len(detail) > 300 {
-			detail = detail[:300] + "..."
-		}
 	}
 	if token != "" {
 		detail = strings.ReplaceAll(detail, token, "[redacted]")
+	}
+	if len(detail) > 300 {
+		detail = detail[:300] + "..."
 	}
 	return detail
 }
@@ -322,9 +324,36 @@ func (a mcpAPIAdapter) GetRaw(ctx context.Context, method, path string, query ur
 
 func mcpCallerFingerprint(c *gin.Context) string {
 	h := sha256.New()
-	_, _ = h.Write([]byte(c.GetHeader("Authorization")))
-	_, _ = h.Write([]byte{0})
-	_, _ = h.Write([]byte(c.GetHeader("Cookie")))
+	switch c.GetString(ctxAuthKind) {
+	case authKindAPIToken:
+		if actor, ok := store.AuditActorFromContext(c.Request.Context()); ok && actor.TokenID != "" {
+			_, _ = h.Write([]byte("token-id\x00"))
+			_, _ = h.Write([]byte(actor.TokenID))
+		} else if token := bearer(c); token != "" {
+			_, _ = h.Write([]byte("bearer\x00"))
+			_, _ = h.Write([]byte(token))
+		} else {
+			_, _ = h.Write([]byte("api-token\x00"))
+		}
+	case authKindSession:
+		if cookie, err := c.Cookie(auth.SessionCookie); err == nil && cookie != "" {
+			_, _ = h.Write([]byte("session\x00"))
+			_, _ = h.Write([]byte(cookie))
+		} else if user, ok := currentUser(c); ok {
+			_, _ = h.Write([]byte("user\x00"))
+			_, _ = h.Write([]byte(user.ID.String()))
+		} else {
+			_, _ = h.Write([]byte("session\x00"))
+		}
+	default:
+		if token := bearer(c); token != "" {
+			_, _ = h.Write([]byte("bearer\x00"))
+			_, _ = h.Write([]byte(token))
+		} else if cookie, err := c.Cookie(auth.SessionCookie); err == nil && cookie != "" {
+			_, _ = h.Write([]byte("session\x00"))
+			_, _ = h.Write([]byte(cookie))
+		}
+	}
 	return hex.EncodeToString(h.Sum(nil))
 }
 

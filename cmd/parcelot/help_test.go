@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -141,4 +142,46 @@ func TestCLISpecialHelpDoesNotExecuteCommands(t *testing.T) {
 			t.Fatalf("runCI --help error = %v", err)
 		}
 	})
+}
+
+func TestCLILegacyAliasesHelpShortCircuitWithoutNetworkOrConfig(t *testing.T) {
+	legacy := []string{
+		"status", "projects", "scans", "fix-week", "autonomy", "health", "jobs",
+		"connections", "fleet", "intel", "findings", "quick-scan", "automation",
+		"cluster-sync", "sbom", "vex",
+	}
+	for _, command := range legacy {
+		for _, helpArg := range []string{"--help", "-h", "help"} {
+			t.Run(command+" "+helpArg, func(t *testing.T) {
+				isolateCLIHelpTest(t)
+				t.Setenv("PARCELOT_URL", "http://127.0.0.1:9")
+				t.Setenv("PARCELOT_TOKEN", "legacy-help-token")
+				path, err := configFilePath()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				badConfig := []byte("{not-valid-json\n")
+				if err := os.WriteFile(path, badConfig, 0o600); err != nil {
+					t.Fatal(err)
+				}
+				out, err := captureStdout(t, func() error { return run([]string{command, helpArg}) })
+				if err != nil {
+					t.Fatalf("%s %s error = %v", command, helpArg, err)
+				}
+				if !strings.Contains(out, "Usage: parcelot "+command) {
+					t.Fatalf("%s %s output = %q", command, helpArg, out)
+				}
+				after, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if string(after) != string(badConfig) {
+					t.Fatalf("%s %s modified config: %s", command, helpArg, after)
+				}
+			})
+		}
+	}
 }

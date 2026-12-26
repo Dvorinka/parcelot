@@ -103,7 +103,7 @@ func (c *Client) doJSON(ctx context.Context, method, path string, query url.Valu
 		}
 	}
 	if !statusOK {
-		return nil, fmt.Errorf("the Parcelot API returned status %d: %s", res.StatusCode, c.redact(errorDetail(data)))
+		return nil, fmt.Errorf("the Parcelot API returned status %d: %s", res.StatusCode, c.redact(errorDetailWithToken(data, c.token)))
 	}
 	var value any
 	decoder := json.NewDecoder(bytes.NewReader(data))
@@ -167,7 +167,7 @@ func (c *Client) Do(ctx context.Context, method, path string, query url.Values, 
 		return nil, fmt.Errorf("the Parcelot API response exceeds the %d byte limit", maxAPIResponseBytes)
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return nil, fmt.Errorf("the Parcelot API returned status %d: %s", res.StatusCode, c.redact(errorDetail(data)))
+		return nil, fmt.Errorf("the Parcelot API returned status %d: %s", res.StatusCode, c.redact(errorDetailWithToken(data, c.token)))
 	}
 	if len(bytes.TrimSpace(data)) == 0 {
 		return map[string]any{}, nil
@@ -216,7 +216,7 @@ func (c *Client) GetRaw(ctx context.Context, method, path string, query url.Valu
 		return RawResponse{}, fmt.Errorf("the Parcelot API resource response exceeds the %d byte limit", MaxResourceBytes)
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return RawResponse{}, fmt.Errorf("the Parcelot API returned status %d: %s", res.StatusCode, c.redact(errorDetail(data)))
+		return RawResponse{}, fmt.Errorf("the Parcelot API returned status %d: %s", res.StatusCode, c.redact(errorDetailWithToken(data, c.token)))
 	}
 	if c.token != "" {
 		data = bytes.ReplaceAll(data, []byte(c.token), []byte("[redacted]"))
@@ -225,19 +225,34 @@ func (c *Client) GetRaw(ctx context.Context, method, path string, query url.Valu
 }
 
 func errorDetail(data []byte) string {
+	text := boundedLine(rawErrorDetail(data), 300)
+	if text == "" {
+		return "empty error response"
+	}
+	return text
+}
+
+func errorDetailWithToken(data []byte, token string) string {
+	if token == "" {
+		return errorDetail(data)
+	}
+	text := boundedLine(strings.ReplaceAll(rawErrorDetail(data), token, "[redacted]"), 300)
+	if text == "" {
+		return "empty error response"
+	}
+	return text
+}
+
+func rawErrorDetail(data []byte) string {
 	var body struct {
 		Error struct {
 			Message string `json:"message"`
 		} `json:"error"`
 	}
 	if json.Unmarshal(data, &body) == nil && strings.TrimSpace(body.Error.Message) != "" {
-		return boundedLine(body.Error.Message, 300)
+		return body.Error.Message
 	}
-	text := boundedLine(string(data), 300)
-	if text == "" {
-		return "empty error response"
-	}
-	return text
+	return string(data)
 }
 
 func boundedLine(value string, max int) string {

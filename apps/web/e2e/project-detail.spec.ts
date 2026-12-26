@@ -150,13 +150,26 @@ test.describe("project detail page", () => {
 		await page.goto(`/projects/${projectId}`, { waitUntil: "networkidle" });
 		const heading = page.getByRole("heading", { level: 1 });
 		await expect(heading).toHaveText("1 advisory across 1 package. 1 has a fixed version.");
+		await expect(page.getByText("clears 1 of 1 advisory")).toBeVisible();
+		await expect(page.getByText("1 advisory · open in Vulnerabilities")).toBeVisible();
+		await expect(page.locator(".pn-map-label")).toContainText("lodash");
+		await expect(page.locator(".pn-map-label")).toContainText("1 advisory");
+		await expect(page.getByText(/1 advisories/)).toHaveCount(0);
 		packages = [
-			basePackage,
-			{ ...basePackage, key: "pkg:npm/minimist@1.2.5", package_name: "minimist" },
+			{ ...basePackage, finding_count: 2, fixable_count: 2 },
+			{
+				...basePackage,
+				key: "pkg:npm/minimist@1.2.5",
+				package_name: "minimist",
+				finding_count: 2,
+				fixable_count: 2,
+			},
 		];
 		summary = { ...baseSummary, total: 2, fixable: 2, total_packages: 2, fixable_packages: 2 };
 		await page.reload({ waitUntil: "networkidle" });
 		await expect(heading).toHaveText("2 advisories across 2 packages. 2 have a fixed version.");
+		await expect(page.getByText("clears 2 of 2 advisories")).toBeVisible();
+		await expect(page.getByText("2 advisories · open in Vulnerabilities")).toBeVisible();
 	});
 
 	test("fixes tab lists packages with advisories or shows the calm empty state", async ({

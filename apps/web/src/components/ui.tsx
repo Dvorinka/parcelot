@@ -8,6 +8,7 @@ import {
 	type CSSProperties,
 	type InputHTMLAttributes,
 	type ReactNode,
+	type Ref,
 } from "react";
 import { Link } from "react-router-dom";
 import { Check, Copy, X } from "lucide-react";
@@ -166,6 +167,7 @@ export function Card({
 	foot,
 	className,
 	testId,
+	headingRef,
 }: {
 	title?: ReactNode;
 	sub?: ReactNode;
@@ -174,13 +176,18 @@ export function Card({
 	foot?: ReactNode;
 	className?: string;
 	testId?: string;
+	headingRef?: Ref<HTMLHeadingElement>;
 }) {
 	return (
 		<section className={cn("card", className)} data-testid={testId}>
 			{(title || actions) && (
 				<header className="card-head">
 					<div className="card-heading">
-						{title && <h2 className="card-title">{title}</h2>}
+						{title && (
+							<h2 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="card-title">
+								{title}
+							</h2>
+						)}
 						{sub && <p className="card-sub">{sub}</p>}
 					</div>
 					{actions && <div className="card-actions">{actions}</div>}

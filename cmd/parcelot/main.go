@@ -157,6 +157,11 @@ var specialHelpCommands = map[string]bool{
 	"doctor": true, "profile": true, "completion": true, "mcp": true,
 	"mcp-config": true, "ci": true, "airgap": true, "github-app": true,
 	"app": true, "version": true,
+	// Legacy top-level aliases kept for one release.
+	"status": true, "projects": true, "scans": true, "fix-week": true,
+	"autonomy": true, "health": true, "jobs": true, "connections": true,
+	"fleet": true, "intel": true, "findings": true, "quick-scan": true,
+	"automation": true, "cluster-sync": true, "sbom": true, "vex": true,
 }
 
 func wantsHelp(args []string) bool {
@@ -199,9 +204,45 @@ func specialUsage(command string) string {
 		return "Usage: parcelot github-app <status|reconcile|sync|disconnect|connect>\n\nManage the GitHub App connection and reconciliation workflows.\n"
 	case "version":
 		return "Usage: parcelot version\n\nPrint CLI version, commit and build timestamp.\n"
+	case "status":
+		return "Usage: parcelot status\n\nShow the control-plane overview. Legacy alias for `parcelot overview`.\n"
+	case "health":
+		return "Usage: parcelot health\n\nShow API health. Legacy alias.\n"
+	case "projects":
+		return "Usage: parcelot projects [--json]\n\nLegacy alias for `parcelot project list`.\n"
+	case "scans":
+		return "Usage: parcelot scans [--json]\n\nLegacy alias for `parcelot scan list`.\n"
+	case "jobs":
+		return "Usage: parcelot jobs [--json]\n\nLegacy alias for `parcelot job list`.\n"
+	case "connections":
+		return "Usage: parcelot connections [--json]\n\nLegacy alias for `parcelot connection list`.\n"
+	case "intel":
+		return "Usage: parcelot intel [--json]\n\nLegacy alias for `parcelot intelligence match-list`.\n"
+	case "fix-week":
+		return "Usage: parcelot fix-week [--limit N]\n\nShow the ranked Fix this week findings (limit 1-10).\n"
+	case "autonomy":
+		return "Usage: parcelot autonomy\n\nShow system autonomy status. Legacy alias.\n"
+	case "fleet":
+		return "Usage: parcelot fleet\n\nShow HA fleet status. Legacy alias.\n"
+	case "findings":
+		return "Usage: parcelot findings [--project ID] [--severity LIST] [--ecosystem ECO] [--q TEXT] [--fixable] [--kev] [--unassessed] [--limit N] [--offset N]\n\nSearch portfolio findings. Legacy alias for `parcelot finding list`.\n"
+	case "quick-scan":
+		return "Usage: parcelot quick-scan <project-id> | --all\n\nQueue quick OSV scans for one project or the portfolio. Legacy alias.\n"
+	case "automation":
+		return automationUsageText()
+	case "cluster-sync":
+		return "Usage: parcelot cluster-sync [--profile NAME] [--url URL] [--cluster NAME] [--namespace NS] [--source LABEL] [--dry-run]\n\nSync Kubernetes cluster workloads to the control plane. Legacy alias.\n"
+	case "sbom":
+		return "Usage: parcelot sbom <scan-id>\n\nDownload the persisted SBOM for a scan request. Legacy alias.\n"
+	case "vex":
+		return "Usage: parcelot vex <project-id>\n\nDownload the project OpenVEX document. Legacy alias.\n"
 	default:
 		return "Usage: parcelot --help\n"
 	}
+}
+
+func automationUsageText() string {
+	return "Usage: parcelot automation <items|sync|open-pr|open-issue|reconcile|policies|apply-policy> [flags]\n\nManage GitHub security automation items, policies and actions.\n"
 }
 
 func mustOperation(id string) agentsurface.Operation {

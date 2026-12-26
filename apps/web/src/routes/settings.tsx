@@ -415,8 +415,8 @@ export function SettingsPage() {
 				<div className="pn">
 					{activeTab === "tokens" && (
 						<>
-							<div className="grid-2">
-								<Card title="Account" sub="Authenticated operator">
+							<div className="grid-2 pn-token-setup">
+								<Card title="Account" sub="Authenticated operator" className="pn-account-card">
 									<div className="pad stack-sm">
 										<KV
 											rows={[
@@ -432,7 +432,11 @@ export function SettingsPage() {
 										</div>
 									</div>
 								</Card>
-								<Card title="Create API token" sub="Least-privilege presets">
+								<Card
+									title="Create API token"
+									sub="Least-privilege presets"
+									className="pn-token-create-card"
+								>
 									<form className="pad stack-sm" onSubmit={onCreate}>
 										<div className="actions-row" role="group" aria-label="Token scope presets">
 											<span className="note">Presets:</span>

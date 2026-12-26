@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, ShieldCheck, Terminal } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useState, useRef, type FormEvent } from "react";
 import { api, apiErrorMessage, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import {
@@ -97,6 +97,9 @@ export function ConnectPage() {
 	const [days, setDays] = useState("30");
 	const [created, setCreated] = useState("");
 	const [error, setError] = useState<string | null>(null);
+	const [revokeError, setRevokeError] = useState<string | null>(null);
+	const [revokeNotice, setRevokeNotice] = useState<string | null>(null);
+	const activityHeadingRef = useRef<HTMLHeadingElement>(null);
 	const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:18080";
 	const tokenValue = created || "${PARCELOT_TOKEN}";
 	const snippet = clientConfig(client, transport, origin, tokenValue);
@@ -131,7 +134,16 @@ export function ConnectPage() {
 	});
 	const revoke = useMutation({
 		mutationFn: (id: string) => api.delete(`/auth/tokens/${id}`),
-		onSuccess: () => void qc.invalidateQueries({ queryKey: ["tokens"] }),
+		onSuccess: () => {
+			setRevokeError(null);
+			setRevokeNotice("Token revoked.");
+			void qc.invalidateQueries({ queryKey: ["tokens"] });
+			requestAnimationFrame(() => activityHeadingRef.current?.focus());
+		},
+		onError: (err) => {
+			setRevokeNotice(null);
+			setRevokeError(apiErrorMessage(err, "Could not revoke token."));
+		},
 	});
 
 	const onCreate = (event: FormEvent) => {
@@ -330,94 +342,127 @@ export function ConnectPage() {
 				title="Agent activity"
 				sub="Last connection timestamps come from token last-used metadata"
 				testId="connect-activity-card"
+				headingRef={activityHeadingRef}
 			>
 				<div className="pad stack-sm">
-					<KV
-						rows={[
-							["Last agent connection", <Time key="last" value={lastUsed?.last_used_at ?? null} />],
-							[
-								"Last token used",
-								lastUsed ? (
-									<span key="name">
-										{lastUsed.name} <code>{lastUsed.prefix}…</code>
-									</span>
-								) : (
-									"none yet"
-								),
-							],
-							["Active tokens", activeRows.length.toLocaleString()],
-						]}
-					/>
-					{rows.length === 0 ? (
-						<EmptyState
-							title="No tokens created yet"
-							hint="Create a read-only agent token above, then run a tool over stdio or streamable HTTP; its last-connected time appears here."
-						/>
+					{revokeNotice && <Notice tone="ok">{revokeNotice}</Notice>}
+					{revokeError && <Notice tone="err">{revokeError}</Notice>}
+					{tokens.isError ? (
+						<Notice tone="err">
+							<div className="stack-xs">
+								<span>{apiErrorMessage(tokens.error, "Could not load agent tokens.")}</span>
+								<div>
+									<Button
+										size="sm"
+										disabled={tokens.isFetching}
+										onClick={() => void tokens.refetch()}
+									>
+										{tokens.isFetching ? "Retrying…" : "Retry"}
+									</Button>
+								</div>
+							</div>
+						</Notice>
+					) : tokens.isPending ? (
+						<p className="note" aria-live="polite">
+							Loading agent tokens…
+						</p>
 					) : (
-						<Table<Token>
-							rows={rows}
-							rowKey={(row) => row.id}
-							testId="connect-tokens-table"
-							columns={[
-								{
-									key: "name",
-									label: "Token",
-									primary: true,
-									render: (row) => (
-										<span className="stack-inline">
-											<b>{row.name}</b>
-											<code>{row.prefix}…</code>
-										</span>
-									),
-								},
-								{
-									key: "scopes",
-									label: "Scopes",
-									render: (row) => (
-										<span className="actions-row">
-											{row.scopes.map((scope) => (
-												<Tag key={scope} tone={scope === "read" ? "outline" : "warn"}>
-													{scope}
-												</Tag>
-											))}
-										</span>
-									),
-								},
-								{
-									key: "last",
-									label: "Last connected",
-									render: (row) => <Time value={row.last_used_at ?? null} />,
-								},
-								{
-									key: "created",
-									label: "Created",
-									render: (row) => <Time value={row.created_at} />,
-								},
-								{
-									key: "status",
-									label: "Status",
-									render: (row) =>
-										row.revoked_at ? <StatusTag status="revoked" /> : <StatusTag status="active" />,
-								},
-								{
-									key: "actions",
-									label: "Actions",
-									hideLabel: true,
-									align: "right",
-									render: (row) =>
-										row.revoked_at ? null : (
-											<Button
-												size="sm"
-												variant="danger"
-												disabled={revoke.isPending}
-												onClick={() => revoke.mutate(row.id)}
-											>
-												Revoke
-											</Button>
+						<>
+							<KV
+								rows={[
+									[
+										"Last agent connection",
+										<Time key="last" value={lastUsed?.last_used_at ?? null} />,
+									],
+									[
+										"Last token used",
+										lastUsed ? (
+											<span key="name">
+												{lastUsed.name} <code>{lastUsed.prefix}…</code>
+											</span>
+										) : (
+											"none yet"
 										),
-								},
-							]}
-						/>
+									],
+									["Active tokens", activeRows.length.toLocaleString()],
+								]}
+							/>
+							{rows.length === 0 ? (
+								<EmptyState
+									title="No tokens created yet"
+									hint="Create a read-only agent token above, then run a tool over stdio or streamable HTTP; its last-connected time appears here."
+								/>
+							) : (
+								<Table<Token>
+									rows={rows}
+									rowKey={(row) => row.id}
+									testId="connect-tokens-table"
+									columns={[
+										{
+											key: "name",
+											label: "Token",
+											primary: true,
+											render: (row) => (
+												<span className="stack-inline">
+													<b>{row.name}</b>
+													<code>{row.prefix}…</code>
+												</span>
+											),
+										},
+										{
+											key: "scopes",
+											label: "Scopes",
+											render: (row) => (
+												<span className="actions-row">
+													{row.scopes.map((scope) => (
+														<Tag key={scope} tone={scope === "read" ? "outline" : "warn"}>
+															{scope}
+														</Tag>
+													))}
+												</span>
+											),
+										},
+										{
+											key: "last",
+											label: "Last connected",
+											render: (row) => <Time value={row.last_used_at ?? null} />,
+										},
+										{
+											key: "created",
+											label: "Created",
+											render: (row) => <Time value={row.created_at} />,
+										},
+										{
+											key: "status",
+											label: "Status",
+											render: (row) =>
+												row.revoked_at ? (
+													<StatusTag status="revoked" />
+												) : (
+													<StatusTag status="active" />
+												),
+										},
+										{
+											key: "actions",
+											label: "Actions",
+											hideLabel: true,
+											align: "right",
+											render: (row) =>
+												row.revoked_at ? null : (
+													<Button
+														size="sm"
+														variant="danger"
+														disabled={revoke.isPending}
+														onClick={() => revoke.mutate(row.id)}
+													>
+														Revoke
+													</Button>
+												),
+										},
+									]}
+								/>
+							)}
+						</>
 					)}
 				</div>
 			</Card>

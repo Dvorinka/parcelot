@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { Search } from "lucide-react";
+import { countLabel } from "../lib/format";
 import { squarify } from "../lib/treemap";
 import type { PackageGroup } from "./board";
 
@@ -108,6 +109,7 @@ export function MiniMap({
 	groups,
 	hot,
 	knight,
+	showLabels = false,
 }: {
 	groups: Pick<
 		PackageGroup,
@@ -115,6 +117,7 @@ export function MiniMap({
 	>[];
 	hot?: string;
 	knight?: ReactNode;
+	showLabels?: boolean;
 }) {
 	// Match the prototype thumb: a 160x100 squarify box scaled to percentages,
 	// with calc()-based gaps between cells.
@@ -132,7 +135,7 @@ export function MiniMap({
 		);
 	}
 	return (
-		<div className="pn-tile-map" aria-hidden="true">
+		<div className={`pn-tile-map${showLabels ? " pn-tile-map-detail" : ""}`} aria-hidden="true">
 			{placed.map((c) => (
 				<u
 					key={c.g.key}
@@ -143,7 +146,14 @@ export function MiniMap({
 						width: `calc(${(c.w / 160) * 100}% - 2px)`,
 						height: `calc(${c.h}% - 2px)`,
 					}}
-				/>
+				>
+					{showLabels && c.w * c.h >= 900 && (
+						<span className="pn-map-label">
+							<b>{c.g.package_name}</b>
+							<em>{countLabel(c.g.finding_count, "advisory", "advisories")}</em>
+						</span>
+					)}
+				</u>
 			))}
 		</div>
 	);

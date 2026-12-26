@@ -218,6 +218,21 @@ func TestTokenIsNeverDisclosedInErrorsOrStructuredContent(t *testing.T) {
 			t.Fatalf("tool error did not prove redaction: %q", text)
 		}
 	})
+	t.Run("long prefix error redaction", func(t *testing.T) {
+		long := "parcelot_long_test_secret_abcdefghijklmnopqrstuvwxyz"
+		responses, _, closeServer := callAgainstUpstream(t, long, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = fmt.Fprintf(w, `%s%s`, strings.Repeat("x", 290), long)
+		}, "parcelot_overview", `{}`)
+		defer closeServer()
+		text := resultText(t, toolResult(t, responses))
+		if strings.Contains(text, long) || strings.Contains(text, long[:12]) {
+			t.Fatalf("tool error leaked a truncated token prefix: %q", text)
+		}
+		if !strings.Contains(text, "[redacted]") {
+			t.Fatalf("long prefix tool error did not prove redaction: %q", text)
+		}
+	})
 	t.Run("structured content redaction", func(t *testing.T) {
 		responses, recorder, closeServer := callAgainstUpstream(t, token, func(w http.ResponseWriter, r *http.Request) {
 			_, _ = fmt.Fprintf(w, `{"overview":{"nested":["%s"],"note":"%s"}}`, token, token)

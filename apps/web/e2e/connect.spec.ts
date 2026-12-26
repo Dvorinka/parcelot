@@ -94,6 +94,132 @@ test.describe("Connect page for agents and CLI", () => {
 		await expect(activity).not.toContainText("none yet");
 	});
 
+	test("token list failure shows retryable error instead of false empty state", async ({
+		page,
+	}) => {
+		await login(page);
+		let failuresRemain = true;
+		let tokenGets = 0;
+		await page.route(/\/api\/v1\/auth\/tokens$/, async (route) => {
+			if (route.request().method() !== "GET") {
+				await route.continue();
+				return;
+			}
+			tokenGets++;
+			if (failuresRemain) {
+				await route.fulfill({
+					status: 500,
+					contentType: "application/json",
+					body: JSON.stringify({
+						error: { code: "internal_error", message: "Token list unavailable" },
+					}),
+				});
+				return;
+			}
+			await route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: JSON.stringify({ tokens: [] }),
+			});
+		});
+		await page.goto("/connect", { waitUntil: "networkidle" });
+		const activity = page.getByTestId("connect-activity-card");
+		await expect(activity.getByRole("alert")).toContainText("Token list unavailable");
+		await expect(activity.getByText("No tokens created yet")).toHaveCount(0);
+		failuresRemain = false;
+		await activity.getByRole("button", { name: "Retry" }).click();
+		await expect(activity.getByText("No tokens created yet")).toBeVisible();
+		expect(tokenGets).toBeGreaterThanOrEqual(2);
+	});
+
+	test("revoke failure shows a visible alert and keeps the token row", async ({ page }) => {
+		await login(page);
+		const token = {
+			id: "11111111-1111-4111-8111-111111111111",
+			user_id: "22222222-2222-4222-8222-222222222222",
+			name: "mock-agent-token",
+			prefix: "parcelot_mock",
+			scopes: ["read"],
+			expires_at: null,
+			last_used_at: null,
+			created_at: "2026-12-25T00:00:00Z",
+			revoked_at: null,
+		};
+		await page.route(/\/api\/v1\/auth\/tokens(\/[^/?]+)?$/, async (route) => {
+			const request = route.request();
+			if (request.method() === "GET") {
+				await route.fulfill({
+					status: 200,
+					contentType: "application/json",
+					body: JSON.stringify({ tokens: [token] }),
+				});
+				return;
+			}
+			if (request.method() === "DELETE") {
+				await route.fulfill({
+					status: 500,
+					contentType: "application/json",
+					body: JSON.stringify({
+						error: { code: "internal_error", message: "Revoke backend failed" },
+					}),
+				});
+				return;
+			}
+			await route.continue();
+		});
+		await page.goto("/connect", { waitUntil: "networkidle" });
+		const activity = page.getByTestId("connect-activity-card");
+		const row = activity.locator("tr", { hasText: "mock-agent-token" });
+		await expect(row).toBeVisible();
+		await row.getByRole("button", { name: "Revoke" }).click();
+		await expect(activity.getByRole("alert")).toContainText("Revoke backend failed");
+		await expect(row).toBeVisible();
+		await row.getByRole("button", { name: "Revoke" }).click();
+		await expect(activity.getByRole("alert")).toContainText("Revoke backend failed");
+	});
+
+	test("successful revoke announces success and moves focus to Agent activity heading", async ({
+		page,
+	}) => {
+		await login(page);
+		const token = {
+			id: "33333333-3333-4333-8333-333333333333",
+			user_id: "44444444-4444-4444-8444-444444444444",
+			name: "mock-revoke-token",
+			prefix: "parcelot_rev",
+			scopes: ["read"],
+			expires_at: null,
+			last_used_at: null,
+			created_at: "2026-12-25T00:00:00Z",
+			revoked_at: null as string | null,
+		};
+		await page.route(/\/api\/v1\/auth\/tokens(\/[^/?]+)?$/, async (route) => {
+			const request = route.request();
+			if (request.method() === "GET") {
+				await route.fulfill({
+					status: 200,
+					contentType: "application/json",
+					body: JSON.stringify({ tokens: [token] }),
+				});
+				return;
+			}
+			if (request.method() === "DELETE") {
+				token.revoked_at = "2026-12-26T00:00:00Z";
+				await route.fulfill({ status: 204 });
+				return;
+			}
+			await route.continue();
+		});
+		await page.goto("/connect", { waitUntil: "networkidle" });
+		const activity = page.getByTestId("connect-activity-card");
+		const row = activity.locator("tr", { hasText: "mock-revoke-token" });
+		await expect(row).toBeVisible();
+		await row.getByRole("button", { name: "Revoke" }).click();
+		await expect(activity).toContainText("Token revoked.");
+		await expect(activity.getByRole("heading", { name: "Agent activity" })).toBeFocused();
+		await expect(row).toContainText(/revoked/i);
+	});
+
 	for (const theme of ["ink", "paper"] as const) {
 		for (const width of [1440, 390] as const) {
 			test(`responsive, axe clean and zero overflow: ${theme} ${width}`, async ({ page }) => {

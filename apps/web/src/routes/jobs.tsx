@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { APIError, api, type ResponseOf } from "../lib/api";
@@ -826,6 +826,7 @@ function JobLanes({
 	selectedId: string;
 	onSelect: (id: string) => void;
 }) {
+	const lanesWrapRef = useRef<HTMLDivElement>(null);
 	const windows = useMemo(() => {
 		const ends = jobs.map((j) =>
 			Date.parse(j.completed_at || j.updated_at || j.started_at || j.created_at),
@@ -845,13 +846,21 @@ function JobLanes({
 			.filter((lane) => lane.rows.length > 0);
 		return { start, now, lanes };
 	}, [jobs]);
+	useEffect(() => {
+		const el = lanesWrapRef.current;
+		if (!el || el.scrollWidth <= el.clientWidth) return;
+		el.scrollLeft = el.scrollWidth - el.clientWidth;
+	}, [windows]);
 	const selected =
 		jobs.find((j) => j.id === selectedId) ?? jobs.find((j) => j.status === "failed") ?? jobs[0];
 	if (!selected) return null;
 	return (
 		<div className="pn">
 			<section className="pn-parcel">
-				<div className="pn-lanes-wrap">
+				<p className="note pn-lanes-hint">
+					Scroll the timeline horizontally for earlier times; the latest jobs are at the right.
+				</p>
+				<div className="pn-lanes-wrap" ref={lanesWrapRef}>
 					<div className="pn-axis" aria-hidden="true">
 						{["60 min ago", "45", "30", "15", "Now"].map((t) => (
 							<span key={t}>{t}</span>
