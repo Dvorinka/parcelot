@@ -69,6 +69,7 @@ GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go test -v ./internal/
 
 - Migrations (`migrations/*.sql`) are embedded in `parcelot-api` (`migrations.FS`) and applied forward-only at API startup (`store.Migrate`).
 - Never edit previously shipped migration files or run down migrations in production. Take a logical backup **before** upgrading `parcelot-api` across schema releases.
+- Migration `0064` narrows the cluster workload unique key to the exact five-column legacy constraint and preserves unrelated unique constraints. Its downgrade aborts before changing constraints or rows with `cannot downgrade migration 0064` when a workload identity has rows in multiple namespaces; resolve those duplicate namespace rows first, because the downgrade never deletes data.
 
 ### Online backup (`pg_dump`)
 
