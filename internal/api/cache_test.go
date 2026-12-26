@@ -75,6 +75,56 @@ func TestWriteJSONETagReturns304OnMatchingETag(t *testing.T) {
 	}
 }
 
+func TestWriteJSONETagHEADReturnsHeadersAndEmptyBody(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	payload := gin.H{"overview": gin.H{"projects": 2}, "generated_at": "2026-12-25T00:00:00Z"}
+
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	c.Request = httptest.NewRequest(http.MethodHead, "/api/v1/overview", nil)
+	writeJSONETag(c, payload)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("HEAD status = %d, want 200", rec.Code)
+	}
+	if rec.Body.Len() != 0 {
+		t.Fatalf("HEAD body = %q, want empty", rec.Body.String())
+	}
+	etag := rec.Header().Get("ETag")
+	if etag == "" {
+		t.Fatal("HEAD missing ETag header")
+	}
+	if cacheControl := rec.Header().Get("Cache-Control"); !strings.Contains(cacheControl, "private") || !strings.Contains(cacheControl, "no-cache") {
+		t.Fatalf("HEAD Cache-Control = %q, want private, no-cache", cacheControl)
+	}
+	vary := strings.ToLower(rec.Header().Get("Vary"))
+	for _, token := range []string{"accept-encoding", "cookie", "authorization"} {
+		if !strings.Contains(vary, token) {
+			t.Fatalf("HEAD Vary = %q, missing %s", rec.Header().Get("Vary"), token)
+		}
+	}
+
+	rec304 := httptest.NewRecorder()
+	c304, _ := gin.CreateTestContext(rec304)
+	c304.Request = httptest.NewRequest(http.MethodHead, "/api/v1/overview", nil)
+	c304.Request.Header.Set("If-None-Match", etag)
+	writeJSONETag(c304, payload)
+	if rec304.Code != http.StatusNotModified {
+		t.Fatalf("HEAD matching ETag status = %d, want 304", rec304.Code)
+	}
+	if rec304.Body.Len() != 0 {
+		t.Fatalf("HEAD 304 body = %q, want empty", rec304.Body.String())
+	}
+	if rec304.Header().Get("ETag") != etag {
+		t.Fatalf("HEAD 304 ETag = %q, want %q", rec304.Header().Get("ETag"), etag)
+	}
+	if rec304.Header().Get("Cache-Control") != "private, no-cache" {
+		t.Fatalf("HEAD 304 Cache-Control = %q", rec304.Header().Get("Cache-Control"))
+	}
+	if rec304.Header().Get("Vary") == "" {
+		t.Fatal("HEAD 304 missing Vary header")
+	}
+}
+
 func TestStreamCSVWritesRowsDirectly(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	rec := httptest.NewRecorder()

@@ -124,6 +124,9 @@ func writeJSONETag(c *gin.Context, payload any) {
 	}
 	c.Header("Content-Type", "application/json; charset=utf-8")
 	c.Status(http.StatusOK)
+	if c.Request.Method == http.MethodHead {
+		return
+	}
 	_, _ = c.Writer.Write(raw)
 }
 
