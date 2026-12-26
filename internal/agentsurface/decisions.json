@@ -1,7 +1,8 @@
 {
   "applyAllAutomationPolicies": {
     "cli": "automation apply-all",
-    "mcp": "parcelot_automation_actions:apply_all_policies"
+    "mcp": "parcelot_automation_actions:apply_all_policies",
+    "confirm_required": true
   },
   "approveAgentTask": {
     "cli": "excluded:human_approval_only",
@@ -21,7 +22,8 @@
   },
   "bootstrapOSVMirror": {
     "cli": "intelligence osv-bootstrap",
-    "mcp": "parcelot_config_actions:bootstrap_osv_mirror"
+    "mcp": "parcelot_config_actions:bootstrap_osv_mirror",
+    "confirm_required": true
   },
   "callbackProviderOAuth": {
     "cli": "excluded:browser_only_stream",
@@ -89,7 +91,8 @@
   },
   "consolidatePortfolioSprawl": {
     "cli": "update consolidate",
-    "mcp": "parcelot_remediation_actions:consolidate"
+    "mcp": "parcelot_remediation_actions:consolidate",
+    "confirm_required": true
   },
   "createAgentWorker": {
     "cli": "agent-worker create",
@@ -113,7 +116,8 @@
   },
   "createPortfolioUpdateCampaign": {
     "cli": "update campaign-create",
-    "mcp": "parcelot_remediation_actions:create_campaign"
+    "mcp": "parcelot_remediation_actions:create_campaign",
+    "confirm_required": true
   },
   "createRegistryConnection": {
     "cli": "registry-connection create",
@@ -257,7 +261,8 @@
   },
   "evaluateNotificationAlerts": {
     "cli": "notification evaluate",
-    "mcp": "parcelot_notification_actions:evaluate"
+    "mcp": "parcelot_notification_actions:evaluate",
+    "confirm_required": true
   },
   "exportAirgapBundle": {
     "cli": "airgap remote-export",
@@ -417,7 +422,8 @@
   },
   "importAirgapBundle": {
     "cli": "airgap remote-import",
-    "mcp": "parcelot_config_actions:import_airgap"
+    "mcp": "parcelot_config_actions:import_airgap",
+    "confirm_required": true
   },
   "importProjectSBOM": {
     "cli": "project-sbom import",
@@ -685,11 +691,13 @@
   },
   "openSecurityIssue": {
     "cli": "project automation-open-issue",
-    "mcp": "parcelot_automation_actions:open_issue"
+    "mcp": "parcelot_automation_actions:open_issue",
+    "confirm_required": true
   },
   "openSecurityPR": {
     "cli": "project automation-open-pr",
-    "mcp": "parcelot_automation_actions:open_pr"
+    "mcp": "parcelot_automation_actions:open_pr",
+    "confirm_required": true
   },
   "pollCLIDeviceAuth": {
     "cli": "connect",
@@ -709,11 +717,13 @@
   },
   "publishCommitStatus": {
     "cli": "project automation-commit-status",
-    "mcp": "parcelot_automation_actions:publish_commit_status"
+    "mcp": "parcelot_automation_actions:publish_commit_status",
+    "confirm_required": true
   },
   "publishProjectGate": {
     "cli": "project-policy publish-gate",
-    "mcp": "parcelot_remediation_actions:publish_gate"
+    "mcp": "parcelot_remediation_actions:publish_gate",
+    "confirm_required": true
   },
   "putBoardPlan": {
     "cli": "board-plan set",
@@ -917,7 +927,8 @@
   },
   "sendNotificationDigest": {
     "cli": "notification digest",
-    "mcp": "parcelot_notification_actions:digest"
+    "mcp": "parcelot_notification_actions:digest",
+    "confirm_required": true
   },
   "startCLIDeviceAuth": {
     "cli": "connect",
@@ -965,7 +976,7 @@
   },
   "syncConnection": {
     "cli": "connection sync",
-    "mcp": "parcelot_automation_actions:sync"
+    "mcp": "parcelot_automation_actions:sync_connection"
   },
   "syncIntelligenceSource": {
     "cli": "intelligence sync-source",

@@ -30,7 +30,7 @@ type BinaryFile struct {
 // IsDestructive reports whether the operation changes or removes state in a
 // way that requires explicit confirmation.
 func (o Operation) IsDestructive() bool {
-	if o.Method == "DELETE" {
+	if o.ConfirmRequired || o.Method == "DELETE" {
 		return true
 	}
 	id := strings.ToLower(o.OperationID)

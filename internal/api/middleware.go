@@ -556,7 +556,7 @@ func (s *Server) gzipMiddleware() gin.HandlerFunc {
 func (s *Server) auditTokenWrites() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Next()
-		if s.Store == nil || c.GetString(ctxAuthKind) != authKindAPIToken || isReadMethod(c.Request.Method) {
+		if s.Store == nil || c.GetString(ctxAuthKind) != authKindAPIToken || isReadMethod(c.Request.Method) || c.FullPath() == "/api/v1/mcp" {
 			return
 		}
 		status := c.Writer.Status()

@@ -13,7 +13,12 @@ import (
 	"time"
 )
 
-const maxAPIResponseBytes = 8 << 20
+const (
+	maxAPIResponseBytes = 8 << 20
+	// MaxResourceBytes caps MCP resource reads so an oversized SBOM, SARIF,
+	// diff, VEX or report cannot be buffered without bound.
+	MaxResourceBytes = 24 << 10
+)
 
 // Backend is the upstream API contract used by MCP tools. Client uses HTTP;
 // the embedded API server uses an in-process adapter so streamable HTTP calls
@@ -203,12 +208,12 @@ func (c *Client) GetRaw(ctx context.Context, method, path string, query url.Valu
 		return RawResponse{}, fmt.Errorf("the Parcelot API request failed: %s", c.redact(err.Error()))
 	}
 	defer func() { _ = res.Body.Close() }()
-	data, readErr := io.ReadAll(io.LimitReader(res.Body, maxAPIResponseBytes+1))
+	data, readErr := io.ReadAll(io.LimitReader(res.Body, MaxResourceBytes+1))
 	if readErr != nil {
 		return RawResponse{}, fmt.Errorf("read Parcelot API response: %s", c.redact(readErr.Error()))
 	}
-	if len(data) > maxAPIResponseBytes {
-		return RawResponse{}, fmt.Errorf("the Parcelot API response exceeds the %d byte limit", maxAPIResponseBytes)
+	if len(data) > MaxResourceBytes {
+		return RawResponse{}, fmt.Errorf("the Parcelot API resource response exceeds the %d byte limit", MaxResourceBytes)
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		return RawResponse{}, fmt.Errorf("the Parcelot API returned status %d: %s", res.StatusCode, c.redact(errorDetail(data)))
@@ -256,20 +261,40 @@ func redactJSONStrings(value any, token string) {
 	}
 	switch typed := value.(type) {
 	case map[string]any:
+		cleaned := make(map[string]any, len(typed))
 		for key, item := range typed {
-			if text, ok := item.(string); ok {
-				typed[key] = strings.ReplaceAll(text, token, "[redacted]")
-			} else {
-				redactJSONStrings(item, token)
-			}
+			cleaned[strings.ReplaceAll(key, token, "[redacted]")] = redactJSONValue(item, token)
+		}
+		for key := range typed {
+			delete(typed, key)
+		}
+		for key, item := range cleaned {
+			typed[key] = item
 		}
 	case []any:
 		for i, item := range typed {
-			if text, ok := item.(string); ok {
-				typed[i] = strings.ReplaceAll(text, token, "[redacted]")
-			} else {
-				redactJSONStrings(item, token)
-			}
+			typed[i] = redactJSONValue(item, token)
 		}
+	}
+}
+
+func redactJSONValue(value any, token string) any {
+	switch typed := value.(type) {
+	case string:
+		return strings.ReplaceAll(typed, token, "[redacted]")
+	case map[string]any:
+		cleaned := make(map[string]any, len(typed))
+		for key, item := range typed {
+			cleaned[strings.ReplaceAll(key, token, "[redacted]")] = redactJSONValue(item, token)
+		}
+		return cleaned
+	case []any:
+		out := make([]any, len(typed))
+		for i, item := range typed {
+			out[i] = redactJSONValue(item, token)
+		}
+		return out
+	default:
+		return value
 	}
 }

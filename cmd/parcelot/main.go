@@ -48,6 +48,12 @@ func run(args []string) error {
 		return nil
 	}
 	command, rest := args[0], args[1:]
+	// Help must short-circuit special commands before they prompt, call the API
+	// or mutate local profile config.
+	if specialHelpCommands[command] && wantsHelp(rest) {
+		fmt.Print(specialUsage(command))
+		return nil
+	}
 	// Special commands and lint-safe local workflows.
 	switch command {
 	case "connect":
@@ -144,6 +150,58 @@ func run(args []string) error {
 		return runCatalogCommand(command, rest)
 	}
 	return &exitError{code: exitUsage, msg: fmt.Sprintf("unknown command %q; run `parcelot --help`", command)}
+}
+
+var specialHelpCommands = map[string]bool{
+	"connect": true, "login": true, "logout": true, "whoami": true,
+	"doctor": true, "profile": true, "completion": true, "mcp": true,
+	"mcp-config": true, "ci": true, "airgap": true, "github-app": true,
+	"app": true, "version": true,
+}
+
+func wantsHelp(args []string) bool {
+	if len(args) > 0 && args[0] == "help" {
+		return true
+	}
+	for _, arg := range args {
+		if arg == "-h" || arg == "--help" {
+			return true
+		}
+	}
+	return false
+}
+
+func specialUsage(command string) string {
+	switch command {
+	case "connect":
+		return "Usage: parcelot connect [--url URL] [--profile NAME] [--token-stdin]\n\nConnect this workstation with device authorization, PARCELOT_TOKEN or a token read from stdin.\n"
+	case "login":
+		return "Usage: parcelot login [--url URL] [--email EMAIL] [--name NAME] [--profile NAME]\n\nExchange email and password (PARCELOT_PASSWORD or stdin) for an API token and save it to a profile.\n"
+	case "logout":
+		return "Usage: parcelot logout [--profile NAME]\n\nCall logout and clear the stored profile token locally.\n"
+	case "whoami":
+		return "Usage: parcelot whoami\n\nShow the authenticated identity for the active profile or PARCELOT_TOKEN.\n"
+	case "doctor":
+		return "Usage: parcelot doctor [--json]\n\nCheck config permissions, active profile, server reachability, readiness, auth and token scopes.\n"
+	case "profile":
+		return "Usage: parcelot profile <list|use|show|delete|current> [name] [--json]\n\nManage multiple server profiles in the mode-0600 CLI config.\n"
+	case "completion":
+		return "Usage: parcelot completion <bash|zsh|fish>\n\nPrint shell completion for top-level commands, nouns and verbs.\n"
+	case "mcp":
+		return "Usage: parcelot mcp <install|config> [flags]\n\nInstall MCP client configuration with a preview diff, or print a client configuration snippet.\n"
+	case "mcp-config":
+		return "Usage: parcelot mcp-config [--client C] [--http]\n\nPrint the MCP client configuration snippet.\n"
+	case "ci":
+		return "Usage: parcelot ci <subcommand> [flags]\n\nSubcommands:\n  scan [path]    Standalone secret/misconfig/OSV scan or --upload to the control plane\n\nRun `parcelot ci scan --help` for scan flags.\n"
+	case "airgap":
+		return "Usage: parcelot airgap <keygen|export|verify|import>\n\nLocal Ed25519 airgap bundle tooling.\n"
+	case "github-app", "app":
+		return "Usage: parcelot github-app <status|reconcile|sync|disconnect|connect>\n\nManage the GitHub App connection and reconciliation workflows.\n"
+	case "version":
+		return "Usage: parcelot version\n\nPrint CLI version, commit and build timestamp.\n"
+	default:
+		return "Usage: parcelot --help\n"
+	}
 }
 
 func mustOperation(id string) agentsurface.Operation {

@@ -24,6 +24,7 @@ func ValidateCoverage(ops []Operation) error {
 	for _, rt := range ResourceTemplates {
 		resources[rt.Name] = true
 	}
+	mcpActions := map[string]string{}
 	exclusions := map[string]bool{
 		"login_session": true, "identity_provisioning": true, "human_approval_only": true,
 		"ingest_endpoint": true, "webhook_receiver": true, "worker_protocol": true,
@@ -53,6 +54,11 @@ func ValidateCoverage(ops []Operation) error {
 			if _, ok := tools[tool]; !ok || action == "" {
 				return fmt.Errorf("%s references unknown MCP tool/action %q", op.OperationID, mcpVal)
 			}
+			key := tool + "\x00" + action
+			if previous, exists := mcpActions[key]; exists {
+				return fmt.Errorf("%s duplicates MCP action %s already mapped by %s", op.OperationID, mcpVal, previous)
+			}
+			mcpActions[key] = op.OperationID
 		}
 	}
 	return nil

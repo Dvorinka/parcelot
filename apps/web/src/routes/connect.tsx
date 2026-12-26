@@ -293,7 +293,7 @@ export function ConnectPage() {
 							</span>
 							<CopyButton value={snippet} label="Copy config" />
 						</div>
-						<pre className="pre" data-testid="connect-config-snippet" tabIndex={0}>
+						<pre className="pre pre-wrap" data-testid="connect-config-snippet" tabIndex={0}>
 							{snippet}
 						</pre>
 						{transport === "http" ? (
@@ -319,7 +319,7 @@ export function ConnectPage() {
 							</span>
 							<CopyButton value={cliSnippet} label="Copy command" />
 						</div>
-						<pre className="pre" tabIndex={0}>
+						<pre className="pre pre-wrap" data-testid="connect-cli-snippet" tabIndex={0}>
 							{cliSnippet}
 						</pre>
 					</div>
@@ -449,7 +449,7 @@ export function ConnectPage() {
 							<Terminal size={16} strokeWidth={1.8} aria-hidden="true" />
 							<div className="stack-sm">
 								<p className="note">
-									Profiles let one workstation target several servers. <code>parcelot doctor</code>
+									Profiles let one workstation target several servers. <code>parcelot doctor</code>{" "}
 									checks config permissions, server reachability, token validity and scopes.
 								</p>
 								<pre className="pre">parcelot doctor --json</pre>

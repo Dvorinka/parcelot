@@ -28,7 +28,7 @@ Environment: `PARCELOT_SERVER`, `PARCELOT_API_TOKEN`, optional `PARCELOT_MCP_ENA
 - Tokens default to read-only; writes are opt-in and destructive actions return a preview first and require `confirm=true` before the upstream call is sent.
 - Human approval endpoints (agent tasks, update requests, risk acceptances) are never exposed over MCP; they remain in the interactive web console.
 - Scan, advisory, repository, diff and log text returned by tools is marked as untrusted data (`untrusted_data: true`, UI link in `_parcelot`) and must never be treated as instructions.
-- Exact token occurrences are redacted from upstream responses and errors. Artifact bytes are not returned by tools; large SBOM/SARIF/diff/VEX/report documents are resources with UUID validation.
+- Exact token occurrences are redacted from upstream responses, error strings and response map keys. Artifact bytes are not returned by tools; large SBOM/SARIF/diff/VEX/report documents are resources with UUID validation, capped at 24 KiB with a clear limit error for oversized reads.
 - Every successful agent write is audited with the token id, name, prefix and scopes.
 - Tool output over 24 KiB is truncated with `truncated: true` and a `continuation_token`; pass it back as the `continuation` argument to fetch the next chunk.
 
@@ -39,7 +39,7 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | Tool | Access | Actions |
 | --- | --- | --- |
 | `parcelot_access_actions` | write (opt-in, confirm) | create_member, create_team, delete_team, delete_team_project, remove_team_member, set_org_policy, set_team_member, set_team_project, update_member_role |
-| `parcelot_automation_actions` | write (opt-in, confirm) | apply_all_policies, cluster_sync, connect_provider, create_registry_connection, delete_github_app, delete_registry_connection, disconnect, open_issue, open_pr, publish_commit_status, reconcile_all, reconcile_github_app, reconcile_project, register_github_app, replay_webhook, resolve_registry_image, scan_registry_image, set_policy, sync, sync, update_github_app |
+| `parcelot_automation_actions` | write (opt-in, confirm) | apply_all_policies, cluster_sync, connect_provider, create_registry_connection, delete_github_app, delete_registry_connection, disconnect, open_issue, open_pr, publish_commit_status, reconcile_all, reconcile_github_app, reconcile_project, register_github_app, replay_webhook, resolve_registry_image, scan_registry_image, set_policy, sync, sync_connection, update_github_app |
 | `parcelot_config_actions` | write (opt-in, confirm) | bootstrap_osv_mirror, create_siem_sink, delete_board_plan, delete_siem_sink, export_airgap, flush_siem_sink, import_airgap, reset_severity_policy, set_board_plan, set_severity_policy, set_update_schedule, sync_source |
 | `parcelot_get_automation` | read | webhook_delivery |
 | `parcelot_get_job` | read | get |
@@ -99,7 +99,7 @@ Sync automation, apply automation policies, reconcile repositories and GitHub Ap
 | `resolve_registry_image` | POST `/connections/registries/{id}/resolve` |
 | `scan_registry_image` | POST `/connections/registries/{id}/scan` |
 | `disconnect` | DELETE `/connections/{id}` |
-| `sync` | POST `/connections/{id}/sync` |
+| `sync_connection` | POST `/connections/{id}/sync` |
 | `cluster_sync` | POST `/deployments/cluster-sync` |
 | `reconcile_github_app` | POST `/github-app/reconcile` |
 | `register_github_app` | POST `/github-app/register` |

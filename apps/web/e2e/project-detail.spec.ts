@@ -67,6 +67,98 @@ test.describe("project detail page", () => {
 		}
 	}
 
+	test("header pluralizes advisory, package and fixed-version grammar", async ({ page }) => {
+		await login(page);
+		const projectId = await firstProjectId(page);
+		const basePackage = {
+			key: "pkg:npm/lodash@4.17.20",
+			project_id: projectId,
+			project_name: "acme/demo",
+			ecosystem: "npm",
+			package_name: "lodash",
+			package_version: "4.17.20",
+			package_purl: "pkg:npm/lodash@4.17.20",
+			source_path: "package-lock.json",
+			exposure: "runtime",
+			environments: ["production"],
+			production: true,
+			reachability: "reachable",
+			reachability_source: "imported",
+			finding_count: 1,
+			critical: 0,
+			high: 1,
+			medium: 0,
+			low: 0,
+			unknown: 0,
+			fixable_count: 1,
+			unassessed_count: 0,
+			max_severity: "HIGH",
+			effective_severity: "HIGH",
+			kev_exploited: false,
+			max_epss: null,
+			vulnerability_ids: ["GHSA-test"],
+			source_keys: ["osv"],
+			suggested_version: "4.17.21",
+			can_try_pr: true,
+			pr_blocker: "",
+			can_track_issue: true,
+			can_plan_update: false,
+			open_pr_url: "",
+			open_pr_number: 0,
+			open_issue_url: "",
+			open_issue_number: 0,
+			finished_at: "2026-12-25T00:00:00Z",
+		};
+		const baseSummary = {
+			total: 1,
+			critical: 0,
+			high: 1,
+			medium: 0,
+			low: 0,
+			unknown: 0,
+			fixable: 1,
+			kev: 0,
+			unassessed: 0,
+			total_packages: 1,
+			fixable_packages: 1,
+			ecosystems: [],
+			exposure_runtime: 1,
+			exposure_development: 0,
+			exposure_unknown: 0,
+			reachability_reachable: 1,
+			reachability_imported: 0,
+			reachability_unreachable: 0,
+			reachability_unknown: 0,
+			environment_production: 1,
+			environment_staging: 0,
+			environment_development: 0,
+			environment_unknown: 0,
+		};
+		let packages: Record<string, unknown>[] = [basePackage];
+		let summary = baseSummary;
+		await page.route(/\/api\/v1\/findings\/packages\?/, async (route) => {
+			await route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: JSON.stringify({
+					packages,
+					summary,
+					page: { limit: 200, offset: 0, total: packages.length },
+				}),
+			});
+		});
+		await page.goto(`/projects/${projectId}`, { waitUntil: "networkidle" });
+		const heading = page.getByRole("heading", { level: 1 });
+		await expect(heading).toHaveText("1 advisory across 1 package. 1 has a fixed version.");
+		packages = [
+			basePackage,
+			{ ...basePackage, key: "pkg:npm/minimist@1.2.5", package_name: "minimist" },
+		];
+		summary = { ...baseSummary, total: 2, fixable: 2, total_packages: 2, fixable_packages: 2 };
+		await page.reload({ waitUntil: "networkidle" });
+		await expect(heading).toHaveText("2 advisories across 2 packages. 2 have a fixed version.");
+	});
+
 	test("fixes tab lists packages with advisories or shows the calm empty state", async ({
 		page,
 	}) => {

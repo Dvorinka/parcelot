@@ -74,7 +74,7 @@ CI fails when a new OpenAPI operation has no decision in `internal/agentsurface/
 | `resolveRegistryImage` | POST | `/connections/registries/{id}/resolve` | `parcelot registry-image resolve` | `parcelot parcelot_automation_actions:resolve_registry_image` |
 | `scanRegistryImage` | POST | `/connections/registries/{id}/scan` | `parcelot registry-image scan` | `parcelot parcelot_automation_actions:scan_registry_image` |
 | `disconnectConnection` | DELETE | `/connections/{id}` | `parcelot connection disconnect` | `parcelot parcelot_automation_actions:disconnect` |
-| `syncConnection` | POST | `/connections/{id}/sync` | `parcelot connection sync` | `parcelot parcelot_automation_actions:sync` |
+| `syncConnection` | POST | `/connections/{id}/sync` | `parcelot connection sync` | `parcelot parcelot_automation_actions:sync_connection` |
 | `listCredentialGrants` | GET | `/credential-grants` | `parcelot credential-grant list` | `parcelot parcelot_search_remediation:credential_grants` |
 | `dependencyIndex` | GET | `/dependency-index` | `parcelot dependency index` | `parcelot parcelot_search_dependencies:index` |
 | `dependencyPackages` | GET | `/dependency-packages` | `parcelot dependency packages` | `parcelot parcelot_search_dependencies:packages` |

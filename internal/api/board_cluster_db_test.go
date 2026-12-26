@@ -417,6 +417,94 @@ func TestPortfolioConsolidateAPIDB(t *testing.T) {
 	}
 }
 
+func TestClusterWorkloadsMultiNamespaceAPIDB(t *testing.T) {
+	st, ctx := openAPIDBTestStore(t)
+	password := "parcelot-dbtest-pass-1234"
+	owner := seedAuthOrgUser(t, st, ctx, password)
+	srv := newAPIDBTestServer(t, st)
+	cookie := sessionCookieFromLogin(t, srv, owner.Email, password)
+	t.Cleanup(func() {
+		bg := context.Background()
+		_, _ = st.Pool().Exec(bg, `DELETE FROM cluster_workloads WHERE org_id=$1`, owner.OrgID)
+		_, _ = st.Pool().Exec(bg, `DELETE FROM orgs WHERE id=$1`, owner.OrgID)
+	})
+	baseItem := func(namespace, node string) map[string]any {
+		return map[string]any{
+			"namespace": namespace, "workload": "web", "kind": "Deployment",
+			"image_reference": "ghcr.io/acme/app:1.2.3", "environment": "production", "node": node,
+		}
+	}
+	rec := doJSONRequest(srv, http.MethodPost, "/api/v1/deployments/cluster-sync", map[string]any{
+		"cluster": "prod-eu", "source": "agent", "prune": false,
+		"workloads": []any{baseItem("prod", "node-1"), baseItem("staging", "node-2")},
+	}, nil, cookie)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("multi-namespace cluster-sync = %d: %s", rec.Code, rec.Body.String())
+	}
+	var syncResp struct {
+		SyncedCount int                     `json:"synced_count"`
+		PrunedCount int                     `json:"pruned_count"`
+		Workloads   []store.ClusterWorkload `json:"workloads"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &syncResp); err != nil {
+		t.Fatalf("decode multi-namespace sync: %v body=%s", err, rec.Body.String())
+	}
+	if syncResp.SyncedCount != 2 || syncResp.PrunedCount != 0 || len(syncResp.Workloads) != 2 ||
+		syncResp.Workloads[0].Namespace == syncResp.Workloads[1].Namespace ||
+		syncResp.Workloads[0].ID == syncResp.Workloads[1].ID {
+		t.Fatalf("multi-namespace cluster-sync response = %+v", syncResp)
+	}
+	prodID, stagingID := syncResp.Workloads[0].ID, syncResp.Workloads[1].ID
+	// A duplicate inside one namespace is still rejected.
+	rec = doJSONRequest(srv, http.MethodPost, "/api/v1/deployments/cluster-sync", map[string]any{
+		"cluster": "prod-eu", "source": "agent", "prune": false,
+		"workloads": []any{baseItem("prod", "node-1"), baseItem("prod", "node-1")},
+	}, nil, cookie)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "duplicate_workload") {
+		t.Fatalf("same-namespace duplicate cluster-sync = %d: %s", rec.Code, rec.Body.String())
+	}
+	// Sequential prune=false update in staging must preserve the prod row.
+	rec = doJSONRequest(srv, http.MethodPost, "/api/v1/deployments/cluster-sync", map[string]any{
+		"cluster": "prod-eu", "source": "agent", "prune": false,
+		"workloads": []any{baseItem("staging", "node-9")},
+	}, nil, cookie)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("sequential staging cluster-sync = %d: %s", rec.Code, rec.Body.String())
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &syncResp); err != nil {
+		t.Fatalf("decode sequential sync: %v body=%s", err, rec.Body.String())
+	}
+	if syncResp.SyncedCount != 1 || len(syncResp.Workloads) != 1 || syncResp.Workloads[0].ID != stagingID || syncResp.Workloads[0].Node != "node-9" {
+		t.Fatalf("sequential staging sync = %+v", syncResp)
+	}
+	rec = doJSONRequest(srv, http.MethodGet, "/api/v1/deployments/cluster-workloads?cluster=prod-eu", nil, nil, cookie)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET cluster-workloads = %d: %s", rec.Code, rec.Body.String())
+	}
+	var listResp struct {
+		Workloads []store.ClusterWorkloadRow `json:"workloads"`
+		Page      struct {
+			Total int `json:"total"`
+		} `json:"page"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &listResp); err != nil {
+		t.Fatalf("decode cluster-workloads: %v body=%s", err, rec.Body.String())
+	}
+	if listResp.Page.Total != 2 || len(listResp.Workloads) != 2 {
+		t.Fatalf("cluster-workloads after multi-namespace sync = %+v", listResp)
+	}
+	byNamespace := map[string]store.ClusterWorkloadRow{}
+	for _, row := range listResp.Workloads {
+		byNamespace[row.Namespace] = row
+	}
+	if byNamespace["prod"].ID != prodID || byNamespace["prod"].Node != "node-1" {
+		t.Fatalf("prod row changed by staging sync: %+v", byNamespace["prod"])
+	}
+	if byNamespace["staging"].ID != stagingID || byNamespace["staging"].Node != "node-9" {
+		t.Fatalf("staging row after sequential sync = %+v", byNamespace["staging"])
+	}
+}
+
 func TestClusterWorkloadsAPISyncCorrelationAndRuntimeKEVDB(t *testing.T) {
 	st, ctx := openAPIDBTestStore(t)
 	password := "parcelot-dbtest-pass-1234"

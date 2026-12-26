@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/csv"
 	"net/http"
 	"net/http/httptest"
@@ -122,6 +123,32 @@ func TestWriteJSONETagHEADReturnsHeadersAndEmptyBody(t *testing.T) {
 	}
 	if rec304.Header().Get("Vary") == "" {
 		t.Fatal("HEAD 304 missing Vary header")
+	}
+}
+
+func TestStreamCSVCallbackErrorFlushesRowsAndSurfacesError(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	c.Request = httptest.NewRequest(http.MethodGet, "/api/v1/audit-events?format=csv", nil)
+	streamCSV(c, "audit-events.csv", []string{"id", "subject"}, func(w csvRowWriter) error {
+		if err := w.Write([]string{"row-1", "buffered row"}); err != nil {
+			return err
+		}
+		return context.Canceled
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200 because streaming already started", rec.Code)
+	}
+	parsed, err := csv.NewReader(strings.NewReader(rec.Body.String())).ReadAll()
+	if err != nil {
+		t.Fatalf("parse streamed CSV after callback error: %v", err)
+	}
+	if len(parsed) != 2 || parsed[1][0] != "row-1" || parsed[1][1] != "buffered row" {
+		t.Fatalf("buffered row was lost after callback error: %v", parsed)
+	}
+	if len(c.Errors) == 0 || !strings.Contains(c.Errors.String(), "context canceled") {
+		t.Fatalf("callback error was swallowed: errors=%v", c.Errors)
 	}
 }
 

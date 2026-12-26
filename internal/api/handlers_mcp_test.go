@@ -2,15 +2,19 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/dvorinka/parcelot/internal/config"
+	"github.com/dvorinka/parcelot/internal/mcp"
 )
 
 func newMCPTransportTestServer(t *testing.T, scopes string) (*Server, *gin.Engine) {
@@ -234,6 +238,154 @@ func TestStreamableHTTPSessionBoundToCallerToken(t *testing.T) {
 	// Different caller cannot hijack the session.
 	if rec := do("token-b", `{"jsonrpc":"2.0","id":3,"method":"ping"}`, session); rec.Code != http.StatusNotFound {
 		t.Fatalf("cross-caller session reuse status = %d, want 404", rec.Code)
+	}
+}
+
+func TestMCPAPIAdapterBoundsResponseBytes(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.GET("/api/v1/large", func(c *gin.Context) {
+		c.Header("Content-Type", "application/json")
+		c.Status(http.StatusOK)
+		_, _ = c.Writer.Write(bytes.Repeat([]byte("x"), 4096))
+	})
+	router.GET("/api/v1/resource", func(c *gin.Context) {
+		c.Header("Content-Type", "application/json")
+		c.Status(http.StatusOK)
+		_, _ = c.Writer.Write(bytes.Repeat([]byte("r"), mcp.MaxResourceBytes+1))
+	})
+	adapter := mcpAPIAdapter{engine: router, headers: http.Header{}, token: "tok", responseLimit: 1024}
+	status, _, data, err := adapter.do(context.Background(), http.MethodGet, "/api/v1/large", nil, nil, "", nil)
+	if err == nil || status != 0 || len(data) != 0 || !strings.Contains(err.Error(), "1024") {
+		t.Fatalf("oversized JSON response = status=%d len=%d err=%v, want bounded error", status, len(data), err)
+	}
+	if _, err := adapter.GetRaw(context.Background(), http.MethodGet, "/api/v1/resource", nil, nil); err == nil || !strings.Contains(err.Error(), "exceeds") {
+		t.Fatalf("oversized resource response error = %v, want limit error", err)
+	}
+}
+
+func TestMCPMalformedInitializeStoresNoSession(t *testing.T) {
+	s, router := newMCPTransportTestServer(t, `["read"]`)
+	rec := mcpPOSTRequest(t, router, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`, "", "")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"code":-32602`) {
+		t.Fatalf("malformed initialize status=%d body=%s, want JSON-RPC invalid params", rec.Code, rec.Body.String())
+	}
+	if header := rec.Header().Get(mcpSessionHeader); header != "" {
+		t.Fatalf("malformed initialize returned session header %q", header)
+	}
+	s.mcpSessionsMu.Lock()
+	defer s.mcpSessionsMu.Unlock()
+	if len(s.mcpSessions) != 0 {
+		t.Fatalf("malformed initialize stored %d sessions", len(s.mcpSessions))
+	}
+}
+
+func TestMCPSessionCapLeavesActiveSessionsIntact(t *testing.T) {
+	s, router := newMCPTransportTestServer(t, `["read"]`)
+	init := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"http-test","version":"1.0"}}}`
+	rec := mcpPOSTRequest(t, router, init, "", "")
+	victim := rec.Header().Get(mcpSessionHeader)
+	if rec.Code != http.StatusOK || victim == "" {
+		t.Fatalf("victim initialize status=%d session=%q", rec.Code, victim)
+	}
+	rejected := 0
+	for i := 0; i < mcpMaxSessionsPerCaller+10; i++ {
+		rec = mcpPOSTRequest(t, router, init, "", "")
+		if rec.Code == http.StatusTooManyRequests {
+			rejected++
+			if rec.Header().Get(mcpSessionHeader) != "" {
+				t.Fatal("rejected initialize returned a session header")
+			}
+			if !strings.Contains(rec.Body.String(), "too many active MCP sessions") {
+				t.Fatalf("rejected initialize body = %s", rec.Body.String())
+			}
+			continue
+		}
+		if rec.Code != http.StatusOK || rec.Header().Get(mcpSessionHeader) == "" {
+			t.Fatalf("initialize %d status=%d header=%q", i, rec.Code, rec.Header().Get(mcpSessionHeader))
+		}
+	}
+	if rejected == 0 {
+		t.Fatal("per-caller session cap never rejected excess sessions")
+	}
+	rec = mcpPOSTRequest(t, router, `{"jsonrpc":"2.0","id":9,"method":"ping"}`, victim, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("active victim session evicted: status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	s.mcpSessionsMu.Lock()
+	defer s.mcpSessionsMu.Unlock()
+	if s.mcpSessions[victim] == nil {
+		t.Fatal("victim session missing from active map")
+	}
+	if len(s.mcpSessions) > mcpMaxSessionsPerCaller {
+		t.Fatalf("active sessions = %d, want <= caller cap %d", len(s.mcpSessions), mcpMaxSessionsPerCaller)
+	}
+}
+
+func TestMCPSessionStoreEvictsOnlyExpiredSessions(t *testing.T) {
+	s := &Server{mcpSessions: map[string]*mcpHTTPSession{}}
+	now := time.Now()
+	for i := 0; i < mcpMaxSessions-1; i++ {
+		s.mcpSessions[fmt.Sprintf("active-%d", i)] = &mcpHTTPSession{
+			callerHash: "active-caller",
+			lastSeen:   now,
+		}
+	}
+	s.mcpSessions["expired"] = &mcpHTTPSession{
+		callerHash: "expired-caller",
+		lastSeen:   now.Add(-mcpSessionTTL - time.Minute),
+	}
+	if !s.putMCPSession("new-caller-session", &mcpHTTPSession{callerHash: "new-caller", lastSeen: now}) {
+		t.Fatal("expired session was not purged to admit a new session")
+	}
+	if _, ok := s.mcpSessions["expired"]; ok {
+		t.Fatal("expired session was not removed")
+	}
+	if _, ok := s.mcpSessions["new-caller-session"]; !ok {
+		t.Fatal("new session missing after expired eviction")
+	}
+	if len(s.mcpSessions) != mcpMaxSessions {
+		t.Fatalf("active sessions after purge = %d, want %d", len(s.mcpSessions), mcpMaxSessions)
+	}
+	// Global cap is full of active sessions: a new caller is rejected without
+	// evicting any active session.
+	added := s.putMCPSession("overflow", &mcpHTTPSession{callerHash: "overflow-caller", lastSeen: now})
+	if added {
+		t.Fatal("global session cap did not reject overflow session")
+	}
+	if _, ok := s.mcpSessions["overflow"]; ok {
+		t.Fatal("overflow session was stored")
+	}
+	if _, ok := s.mcpSessions["active-0"]; !ok {
+		t.Fatal("active session was evicted when global cap was full")
+	}
+	if len(s.mcpSessions) != mcpMaxSessions {
+		t.Fatalf("global cap changed active session count to %d", len(s.mcpSessions))
+	}
+}
+
+func TestMCPTokenRedactionErrorAndMapKeys(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	const token = "parcelot_secret_token_123"
+	router := gin.New()
+	router.GET("/api/v1/fail", func(c *gin.Context) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": gin.H{"message": "rejected token " + token}})
+	})
+	adapter := mcpAPIAdapter{engine: router, headers: http.Header{}, token: token}
+	_, err := adapter.Get(context.Background(), "/api/v1/fail", nil)
+	if err == nil {
+		t.Fatal("adapter.Get error = nil, want 400 error")
+	}
+	if strings.Contains(err.Error(), token) || !strings.Contains(err.Error(), "[redacted]") {
+		t.Fatalf("adapter.Get error did not redact token: %v", err)
+	}
+	object, err := decodeMCPMap([]byte(`{"`+token+`":"value `+token+`","nested":{"k-`+token+`":["`+token+`"]}}`), token)
+	if err != nil {
+		t.Fatalf("decodeMCPMap: %v", err)
+	}
+	encoded, _ := json.Marshal(object)
+	if strings.Contains(string(encoded), token) || !strings.Contains(string(encoded), "[redacted]") {
+		t.Fatalf("decodeMCPMap did not redact map keys and values: %s", encoded)
 	}
 }
 

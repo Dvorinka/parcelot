@@ -80,6 +80,7 @@
 .pre {
 	margin: 0;
 	padding: 12px 14px;
+	min-width: 0;
 	max-width: 100%;
 	overflow-x: auto;
 	border: 1px solid var(--line);
@@ -89,6 +90,11 @@
 	font-family: var(--font-mono);
 	font-size: 12px;
 	line-height: 1.55;
+}
+.pre-wrap {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	overflow-x: hidden;
 }
 .card-toolbar {
 	display: flex;
@@ -173,10 +179,20 @@
 	flex-direction: column;
 	gap: 14px;
 }
+.stack-sm > * {
+	min-width: 0;
+}
 .stack-xs {
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
+}
+.stack-inline {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
 }
 .row-actions {
 	display: flex;

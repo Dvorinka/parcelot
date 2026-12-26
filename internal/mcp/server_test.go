@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -100,6 +101,48 @@ func TestProtocolErrorsAndLifecycle(t *testing.T) {
 				t.Fatalf("error code = %v, want %v in %#v", errObject["code"], tc.wantCode, errObject)
 			}
 		})
+	}
+}
+
+type oversizedRawBackend struct{}
+
+func (oversizedRawBackend) BaseURL() string { return "" }
+func (oversizedRawBackend) Get(context.Context, string, url.Values) (map[string]any, error) {
+	return nil, nil
+}
+func (oversizedRawBackend) Post(context.Context, string, map[string]any) (map[string]any, error) {
+	return nil, nil
+}
+func (oversizedRawBackend) Do(context.Context, string, string, url.Values, map[string]any, []byte, string, map[string]string) (map[string]any, error) {
+	return nil, nil
+}
+func (oversizedRawBackend) GetRaw(context.Context, string, string, url.Values, map[string]string) (RawResponse, error) {
+	return RawResponse{Status: 200, ContentType: "application/json", Body: bytes.Repeat([]byte("x"), MaxResourceBytes+1)}, nil
+}
+
+func TestResourceReadRejectsOversizedDocument(t *testing.T) {
+	server := NewServerWithBackend(oversizedRawBackend{}, ServerOptions{})
+	_, _, err := server.readResource(context.Background(), "parcelot://scan-requests/"+testUUID+"/sbom")
+	if err == nil || !strings.Contains(err.Error(), "limit") || !strings.Contains(err.Error(), fmt.Sprint(MaxResourceBytes)) {
+		t.Fatalf("oversized readResource error = %v, want clear limit error", err)
+	}
+	input := initializeFrame(1, protocolVersion) + initializedFrame() +
+		`{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"parcelot://scan-requests/` + testUUID + `/sbom"}}` + "\n"
+	responses := serveInput(t, server, input)
+	last := responses[len(responses)-1]
+	errObject, ok := last["error"].(map[string]any)
+	if !ok || !strings.Contains(fmt.Sprint(errObject["message"]), "limit") {
+		t.Fatalf("oversized resources/read response = %#v, want limit error", last)
+	}
+}
+
+func TestMCPClientRedactsMapKeys(t *testing.T) {
+	const token = "parcelot_secret_map_token"
+	value := map[string]any{"key-" + token: []any{"value-" + token}}
+	redactJSONStrings(value, token)
+	encoded, _ := json.Marshal(value)
+	if strings.Contains(string(encoded), token) || !strings.Contains(string(encoded), "[redacted]") {
+		t.Fatalf("redactJSONStrings did not redact map keys and values: %s", encoded)
 	}
 }
 

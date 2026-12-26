@@ -19,16 +19,17 @@ type Param struct {
 // Operation is the generated metadata for one OpenAPI operation plus its
 // CLI/MCP coverage decision.
 type Operation struct {
-	OperationID string  `json:"operation_id"`
-	Method      string  `json:"method"`
-	Path        string  `json:"path"`
-	Summary     string  `json:"summary,omitempty"`
-	Description string  `json:"description,omitempty"`
-	Params      []Param `json:"params,omitempty"`
-	BodyFields  []Param `json:"body_fields,omitempty"`
-	BodyType    string  `json:"body_type,omitempty"`
-	CLI         string  `json:"cli"`
-	MCP         string  `json:"mcp"`
+	OperationID     string  `json:"operation_id"`
+	Method          string  `json:"method"`
+	Path            string  `json:"path"`
+	Summary         string  `json:"summary,omitempty"`
+	Description     string  `json:"description,omitempty"`
+	Params          []Param `json:"params,omitempty"`
+	BodyFields      []Param `json:"body_fields,omitempty"`
+	BodyType        string  `json:"body_type,omitempty"`
+	CLI             string  `json:"cli"`
+	MCP             string  `json:"mcp"`
+	ConfirmRequired bool    `json:"confirm_required,omitempty"`
 }
 
 // Decoded MCP decision helpers.

@@ -47,6 +47,10 @@ type ciUploadResponse struct {
 }
 
 func runCI(args []string) error {
+	if wantsHelp(args) {
+		fmt.Print(specialUsage("ci"))
+		return nil
+	}
 	if len(args) == 0 {
 		return fmt.Errorf("usage: parcelot ci scan [path] [flags]")
 	}

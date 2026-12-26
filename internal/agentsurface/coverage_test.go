@@ -103,6 +103,76 @@ func TestEveryAPIOperationHasCoverageDecision(t *testing.T) {
 	}
 }
 
+func TestMCPActionLookupIsUniqueAndSyncConnectionIsReachable(t *testing.T) {
+	ops, err := Build(repoRoot(t))
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	if err := ValidateCoverage(ops); err != nil {
+		t.Fatalf("ValidateCoverage: %v", err)
+	}
+	seen := map[string]string{}
+	for _, op := range ops {
+		if op.ExcludedMCP() != "" {
+			continue
+		}
+		if strings.HasPrefix(op.MCP, "resource:") {
+			continue
+		}
+		tool, action := op.MCPTool(), op.MCPAction()
+		key := tool + "\x00" + action
+		if previous, exists := seen[key]; exists {
+			t.Fatalf("duplicate MCP action %s:%s mapped by both %s and %s", tool, action, previous, op.OperationID)
+		}
+		seen[key] = op.OperationID
+		resolved, ok := LookupMCP(tool, action)
+		if !ok || resolved.OperationID != op.OperationID {
+			t.Fatalf("LookupMCP(%s, %s) = (%s, %v), want %s", tool, action, resolved.OperationID, ok, op.OperationID)
+		}
+	}
+	for _, spec := range ToolSpecs {
+		actions := MCPActions(spec.Name)
+		if len(actions) == 0 {
+			t.Fatalf("tool %s has no actions", spec.Name)
+		}
+		seenActions := map[string]bool{}
+		for _, action := range actions {
+			if seenActions[action] {
+				t.Fatalf("tool %s action enum contains duplicate %q", spec.Name, action)
+			}
+			seenActions[action] = true
+		}
+	}
+	connection, ok := LookupMCP("parcelot_automation_actions", "sync_connection")
+	if !ok || connection.OperationID != "syncConnection" || connection.Method != "POST" || connection.Path != "/connections/{id}/sync" {
+		t.Fatalf("sync_connection lookup = %+v ok=%v, want syncConnection POST /connections/{id}/sync", connection, ok)
+	}
+	automation, ok := LookupMCP("parcelot_automation_actions", "sync")
+	if !ok || automation.OperationID != "syncAutomationItems" || automation.Path != "/automation/sync" {
+		t.Fatalf("sync lookup = %+v ok=%v, want syncAutomationItems /automation/sync", automation, ok)
+	}
+}
+
+func TestExternalSideEffectOperationsRequireConfirmation(t *testing.T) {
+	ids := []string{
+		"openSecurityPR", "openSecurityIssue", "sendNotificationDigest", "evaluateNotificationAlerts",
+		"publishCommitStatus", "publishProjectGate", "applyAllAutomationPolicies",
+		"consolidatePortfolioSprawl", "createPortfolioUpdateCampaign", "importAirgapBundle", "bootstrapOSVMirror",
+	}
+	for _, id := range ids {
+		op, ok := ByID(id)
+		if !ok {
+			t.Fatalf("operation %s missing", id)
+		}
+		if !op.ConfirmRequired {
+			t.Fatalf("%s ConfirmRequired = false, want true", id)
+		}
+		if !op.IsDestructive() {
+			t.Fatalf("%s IsDestructive = false, want true", id)
+		}
+	}
+}
+
 func TestNewOperationWithoutDecisionFailsBuild(t *testing.T) {
 	root := t.TempDir()
 	openapi := `openapi: 3.1.0

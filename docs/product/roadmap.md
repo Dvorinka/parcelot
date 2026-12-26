@@ -1,6 +1,6 @@
 # Parcelot roadmap
 
-Status: build `2.0.1`, schema `0001`..`0063`, 7 binaries, 53 MCP tools.
+Status: build `2.0.1`, schema `0001`..`0064`, 7 binaries, 53 MCP tools.
 Machine-readable execution history lives in
 [execution-state.json](../development/execution-state.json). Release notes live
 in [CHANGELOG.md](../../CHANGELOG.md).
@@ -61,7 +61,8 @@ are complete and verified on `main`:
   (`.facet-chip`, `.spectrum-*`, `.projects-toolbar`) plus inverted triage
   `<Severity>` contrast.
 - **Phase 17 sovereignty, depth, and craft:** Migration `0062` (per-user org-scoped
-  Board plans) and `0063` (live cluster workloads); `PARCELOT_OFFLINE_MODE`
+  Board plans) and `0063` (live cluster workloads), plus `0064` (namespace in
+  the workload identity key); `PARCELOT_OFFLINE_MODE`
   hard egress guard across all 7 binaries and HTTP clients; one-shot OSV mirror
   bootstrap plus admin Ed25519-signed air-gap export/import APIs (verify before
   upsert); private registry/EOL mirror overrides and install-script behavioral
@@ -320,6 +321,23 @@ agent over MCP, with human approval strictly outside MCP.
   "scan, rank, propose a fix" using ONLY stdio MCP, ONLY streamable HTTP MCP,
   and ONLY the CLI. Report before/after tool count, API coverage % and
   serialized tool-list token/byte size. Done when all three tests run in CI.
+
+## Phase 3 review fix-back (PR #86)
+
+Independent review findings fixed with regression tests:
+
+- [x] **P19-F01 Bounded MCP responses:** Replace unbounded response buffering with a byte-capped writer and cap resource reads at 24 KiB with a clear limit error. Done when oversized adapter and resource probes fail cleanly.
+- [x] **P19-F02 MCP session isolation:** Validate initialize before allocating a session, purge only expired sessions when the cap is full, enforce a per-caller cap and reject overflow without evicting active sessions. Done when regression tests keep active sessions alive and malformed initialize stores nothing.
+- [x] **P19-F03 External side-effect confirmation:** Mark risky external writes in `decisions.json` and the generated catalog so CLI refuses without `--yes` and previews with `--dry-run`. Done when all 11 operations are covered by CLI tests.
+- [x] **P19-F04 Unique MCP action names:** Rename `syncConnection` to `sync_connection` and fail validation on duplicate tool/action mappings. Done when lookup tests prove both sync operations resolve uniquely.
+- [x] **P19-F05 Namespace-scoped workload identity:** Add migration `0064` with namespace in the unique key, update the upsert and snapshot key. Done when DB and API multi-namespace tests pass for single and sequential `prune=false` syncs.
+- [x] **P19-F06 MCP write audit:** Skip the outer `/api/v1/mcp` write audit and rely on the inner endpoint audit. Done when read-only calls and previews emit zero `api.write` rows and a confirmed write emits exactly one.
+- [x] **P19-F07 CLI help safety:** Short-circuit `-h`, `--help` and `help` on special commands with usage and exit 0. Done when logout, login, whoami and ci help tests prove zero writes, requests and prompts.
+- [x] **P19-F08 CSV stream errors:** Flush buffered rows and surface callback errors through Gin errors and logs. Done when the error-path test preserves the row and records the error.
+- [x] **P19-F09 MCP token redaction:** Redact tokens in formatted error strings and response map keys. Done when adapter and decode regression tests find no raw token.
+- [x] **P19-F10 Connect page polish:** Define token name/prefix inline gap, wrap CLI snippets without clipping and fix `parcelot doctor checks` copy. Done when Playwright 1440/390 Ink/Paper checks pass.
+- [x] **P19-F11 Jobs timeline readability:** Stack overlapping job intervals into readable sub-rows with a minimum block width. Done when clustered timeline tests show zero overlap and zero clipped labels at 1440/390.
+- [x] **P19-F12 Project detail grammar:** Pluralize advisory, package and fixed-version counts for 1 and more. Done when Playwright verifies singular and plural header copy.
 
 ## Open future directions
 

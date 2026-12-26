@@ -117,6 +117,70 @@ func TestCLIDestructiveRequiresYesAndSupportsDryRun(t *testing.T) {
 	}
 }
 
+func TestCLIExternalSideEffectOperationsRequireYesAndPreview(t *testing.T) {
+	var mu sync.Mutex
+	hits := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		hits++
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer server.Close()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("PARCELOT_URL", server.URL)
+	t.Setenv("PARCELOT_TOKEN", "write-token")
+	t.Setenv("PARCELOT_PROFILE", "")
+	id := "550e8400-e29b-41d4-a716-446655440000"
+	bundle := filepath.Join(t.TempDir(), "bundle.tgz")
+	if err := os.WriteFile(bundle, []byte("test bundle placeholder"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name string
+		args []string
+		path string
+	}{
+		{"open security PR", []string{"project", "automation-open-pr", id}, "/api/v1/projects/" + id + "/automation/open-pr"},
+		{"open security issue", []string{"project", "automation-open-issue", id}, "/api/v1/projects/" + id + "/automation/open-issue"},
+		{"send notification digest", []string{"notification", "digest"}, "/api/v1/notifications/digest"},
+		{"evaluate notification alerts", []string{"notification", "evaluate"}, "/api/v1/notifications/evaluate-alerts"},
+		{"publish commit status", []string{"project", "automation-commit-status", id, "--commit_sha", strings.Repeat("a", 40), "--state", "success"}, "/api/v1/projects/" + id + "/automation/commit-status"},
+		{"publish project gate", []string{"project-policy", "publish-gate", id}, "/api/v1/projects/" + id + "/policy/publish-gate"},
+		{"apply all automation policies", []string{"automation", "apply-all"}, "/api/v1/automation/policies/apply-all"},
+		{"consolidate portfolio sprawl", []string{"update", "consolidate", "--ecosystem", "npm", "--package_name", "lodash", "--target_version", "2.0.0"}, "/api/v1/updates/portfolio/consolidate"},
+		{"create portfolio update campaign", []string{"update", "campaign-create"}, "/api/v1/updates/portfolio/plan"},
+		{"import airgap bundle", []string{"airgap", "remote-import", "--bundle", bundle, "--public_key_pem", "-----BEGIN PUBLIC KEY-----"}, "/api/v1/airgap/import"},
+		{"bootstrap OSV mirror", []string{"intelligence", "osv-bootstrap"}, "/api/v1/intelligence/osv-mirror/bootstrap"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := run(tc.args)
+			var exit *exitError
+			if !errors.As(err, &exit) || exit.code != exitConfirmation {
+				t.Fatalf("%v without --yes error = %v, want exit 5", tc.args, err)
+			}
+			if !strings.Contains(err.Error(), "--yes") || !strings.Contains(err.Error(), "--dry-run") {
+				t.Fatalf("%s refusal should suggest --yes/--dry-run: %q", tc.name, err.Error())
+			}
+			out, err := captureStdout(t, func() error { return run(append(append([]string{}, tc.args...), "--dry-run")) })
+			if err != nil {
+				t.Fatalf("%s dry-run failed: %v", tc.name, err)
+			}
+			if !strings.Contains(out, `"dry_run": true`) || !strings.Contains(out, tc.path) {
+				t.Fatalf("%s dry-run preview incorrect: %s", tc.name, out)
+			}
+		})
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if hits != 0 {
+		t.Fatalf("unconfirmed or dry-run side-effect operations hit server %d times", hits)
+	}
+}
+
 func TestCLIWriteDryRunPreviewAndValidationExitCodes(t *testing.T) {
 	hits := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits++ }))

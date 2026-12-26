@@ -81,6 +81,14 @@ test.describe("Connect page for agents and CLI", () => {
 		await expect(row).toContainText("read");
 		await expect(row.locator("time")).not.toHaveCount(0);
 		await expect(row).not.toContainText("never");
+		const tokenStack = row.locator(".stack-inline");
+		await expect(tokenStack).toBeVisible();
+		const stackStyle = await tokenStack.evaluate((el) => {
+			const style = getComputedStyle(el);
+			return { display: style.display, columnGap: style.columnGap };
+		});
+		expect(stackStyle.display).toBe("inline-flex");
+		expect(stackStyle.columnGap).not.toBe("0px");
 		const activity = page.getByTestId("connect-activity-card");
 		await expect(activity.locator("time").first()).toBeVisible();
 		await expect(activity).not.toContainText("none yet");
@@ -96,6 +104,21 @@ test.describe("Connect page for agents and CLI", () => {
 				await expect(
 					page.getByRole("heading", { level: 1, name: "Connect agents and CLI" }),
 				).toBeVisible();
+				await expect(page.locator("p.note", { hasText: /parcelot doctor checks/ })).toBeVisible();
+				await expect(page.getByTestId("connect-cli-snippet")).toContainText("parcelot connect");
+				await expect(page.getByTestId("connect-cli-snippet")).toContainText("PARCELOT_TOKEN");
+				const preClipping = await page.locator("pre.pre").evaluateAll((elements) =>
+					elements.map((el) => ({
+						scrollWidth: el.scrollWidth,
+						clientWidth: el.clientWidth,
+						whiteSpace: getComputedStyle(el).whiteSpace,
+					})),
+				);
+				for (const pre of preClipping) {
+					expect(pre.scrollWidth, `${theme}@${width} pre horizontal clipping`).toBeLessThanOrEqual(
+						pre.clientWidth + 1,
+					);
+				}
 				const overflow = await page.evaluate(
 					() => document.documentElement.scrollWidth - window.innerWidth,
 				);
