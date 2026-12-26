@@ -154,6 +154,7 @@ test.describe("project detail page", () => {
 		await expect(page.getByText("1 advisory · open in Vulnerabilities")).toBeVisible();
 		await expect(page.locator(".pn-map-label")).toContainText("lodash");
 		await expect(page.locator(".pn-map-label")).toContainText("1 advisory");
+		await expect(page.locator(".pn-map-label em")).toHaveCSS("opacity", "1");
 		await expect(page.getByText(/1 advisories/)).toHaveCount(0);
 		packages = [
 			{ ...basePackage, finding_count: 2, fixable_count: 2 },
