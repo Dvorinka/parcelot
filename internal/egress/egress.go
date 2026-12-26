@@ -183,6 +183,9 @@ func WrapTransport(t *http.Transport) *http.Transport {
 		prev = d.DialContext
 	}
 	clone.DialContext = guardedDialContext(prev)
+	// A custom DialContext makes net/http disable automatic HTTP/2 unless
+	// ForceAttemptHTTP2 is set; keep HTTP/2 for wrapped HTTPS clients.
+	clone.ForceAttemptHTTP2 = true
 	wrappedTransports[clone] = true
 	return clone
 }
