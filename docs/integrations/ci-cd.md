@@ -59,7 +59,7 @@ session to approve scopes at `/api/v1/auth/device/approve` (rejecting
 non-interactive API tokens), performs single-use AES-GCM token pickup at
 `/api/v1/auth/device/poll`, verifies `/api/v1/auth/me`, and saves the named
 profile under `~/.config/parcelot/config.json` (mode `0600`). For automated
-environments use `PARCELOT_URL`/`PARCELOT_TOKEN` or `--url`/`--token` flags.
+environments use `PARCELOT_URL`/`PARCELOT_TOKEN` environment variables or a saved profile; token values are never passed as CLI arguments.
 
 ## Standalone CI Scan
 

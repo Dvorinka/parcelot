@@ -3,6 +3,8 @@ export const loadLoginPage = () =>
 export const loadCLIAuthPage = () =>
 	import("../routes/cli-auth").then((m) => ({ default: m.CLIAuthPage }));
 export const loadDocsPage = () => import("../routes/docs").then((m) => ({ default: m.DocsPage }));
+export const loadConnectPage = () =>
+	import("../routes/connect").then((m) => ({ default: m.ConnectPage }));
 export const loadOverviewPage = () =>
 	import("../routes/overview").then((m) => ({ default: m.OverviewPage }));
 export const loadProjectsPage = () =>
@@ -39,6 +41,7 @@ const ROUTE_LOADERS: Record<string, () => Promise<unknown>> = {
 	"/login": loadLoginPage,
 	"/cli-auth": loadCLIAuthPage,
 	"/docs": loadDocsPage,
+	"/connect": loadConnectPage,
 	"/projects": loadProjectsPage,
 	"/scans": loadScansPage,
 	"/vulnerabilities": loadVulnerabilitiesPage,

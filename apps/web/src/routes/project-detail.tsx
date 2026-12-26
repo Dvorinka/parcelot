@@ -11,7 +11,7 @@ import { ProjectPackagesTab } from "../components/project-detail/packages";
 import { ProjectScansTab } from "../components/project-detail/scans";
 import { ProjectAutomationTab } from "../components/project-detail/automation";
 import { ProjectSettingsTab } from "../components/project-detail/settings";
-import { scanTypeLabel, shortSHA, targetRef } from "../lib/format";
+import { countLabel, scanTypeLabel, shortSHA, targetRef } from "../lib/format";
 import { StatusTag } from "../components/ui";
 import type { ProjectTab } from "../components/project-detail/model";
 
@@ -95,7 +95,7 @@ export function ProjectDetailPage() {
 						style={{ display: "flex", flexDirection: "column", gap: 12, padding: 12 }}
 					>
 						<div style={{ height: 360, position: "relative" }}>
-							<MiniMap groups={projectGroups} hot={nextGroup?.package_name} />
+							<MiniMap groups={projectGroups} hot={nextGroup?.package_name} showLabels />
 						</div>
 						<div
 							style={{
@@ -113,12 +113,14 @@ export function ProjectDetailPage() {
 								{nextGroup && (
 									<span className="pn-muted">
 										{" "}
-										clears {nextGroup.fixable_count} of {nextGroup.finding_count} advisories
+										clears {nextGroup.fixable_count} of{" "}
+										{countLabel(nextGroup.finding_count, "advisory", "advisories")}
 									</span>
 								)}
 							</span>
 							<span className="pn-link">
-								{pkgSummary?.total ?? projectGroups.length} advisories · open in Vulnerabilities
+								{countLabel(pkgSummary?.total ?? projectGroups.length, "advisory", "advisories")} ·
+								open in Vulnerabilities
 							</span>
 						</div>
 					</Link>

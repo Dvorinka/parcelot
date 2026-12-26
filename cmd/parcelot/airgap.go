@@ -23,6 +23,8 @@ func runAirgap(args []string) error {
 		return airgapVerify(args[1:])
 	case "import":
 		return airgapImport(args[1:])
+	case "remote-export", "remote-import":
+		return runCatalogCommand("airgap", args)
 	case "help", "-h", "--help":
 		airgapUsage()
 		return nil

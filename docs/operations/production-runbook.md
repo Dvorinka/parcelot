@@ -1,6 +1,6 @@
 # Parcelot Production Operations Runbook
 
-Date: 2026-12-24. Authoritative operational guide for running Parcelot in production. Schema `0001`..`0060` (60 migrations); see also [workers.md](workers.md), [enterprise.md](enterprise.md), and [performance.md](performance.md).
+Date: 2026-12-24. Authoritative operational guide for running Parcelot in production. Schema `0001`..`0064` (64 migrations); see also [workers.md](workers.md), [enterprise.md](enterprise.md), and [performance.md](performance.md).
 
 ## 1. Deployment topology
 
@@ -10,20 +10,20 @@ Parcelot separates control-plane state from untrusted parser, scanner, and updat
 2. **PostgreSQL 16**: sole durable system of record (users, orgs, installations, immutable snapshots/blobs, dependency occurrences, scan requests/runs/findings/evidence, intelligence mirrors, OpenVEX assessments, update requests/runs, control-plane leases, audit events).
 3. **Isolated scan workers** (`cmd/parcelot-scan-worker` + `cmd/parcelot-sandbox`): execute only inside isolated containers/hosts, pull work over HTTPS (`Authorization: Bearer parcelot_scanworker_...`) matched by `pool` (`worker_pool`) up to `PARCELOT_SCAN_WORKER_CONCURRENCY` (1–16 slots per worker, registered `max_concurrency`), run pinned `osv-scanner` (`2.3.1`), `grype` (`0.122.1`), `trivy` (`0.76.2`), and `syft` (`1.57.2`), hold **zero PostgreSQL or GitHub credentials**.
 4. **Isolated update & remediation agent workers (`parcelot.update.v1` / ADR 0002 & `parcelot.agent.v1`)**: operator-deployed external runtimes (`cmd/parcelot-update-worker` + opt-in `deployments/update-worker.Dockerfile` / `deployments/docker-compose.update-worker.yml` wrapping `renovate/renovate:39.0.0`, plus `cmd/parcelot-agent-worker` supporting `command`/`claude-code`/`codex` adapters) pulling leases via `/api/v1/update-worker/*` (`Authorization: Bearer parcelot_updateworker_...`) and `/api/v1/agent-worker/*` (`Authorization: Bearer parcelot_agentworker_...`). `plan`/`propose` run credential-free (`ALLOW_APPLY=false` by default); `apply` runs only after operator approval of the exact immutable digest with `automerge: false` and repository hooks disabled.
-5. **MCP server (`cmd/parcelot-mcp`)**: optional local/operator stdio client authenticating exclusively over HTTP API tokens (never direct PostgreSQL access; **54 tools: 47 read-only by default plus 7 opt-in write tools** gated on `PARCELOT_MCP_ENABLE_WRITE=true` and server-side scopes, never `/approve`). Full reference: [docs/integrations/mcp.md](../integrations/mcp.md).
+5. **MCP server (`cmd/parcelot-mcp` and `POST /api/v1/mcp`)**: official stdio and streamable HTTP transports authenticating exclusively over HTTP API tokens (never direct PostgreSQL access; **27 task-shaped tools: 20 read-only by default plus 7 opt-in write tools** gated on `PARCELOT_MCP_ENABLE_WRITE=true` or write token scopes and server-side scopes; writes preview first with `confirm=true`; 54 legacy aliases remain callable; never `/approve`). Full reference: [docs/mcp.md](../mcp.md).
 
 Deployment shapes: production Compose overlay
 (`deployments/docker-compose.yml` + `deployments/docker-compose.prod.yml`):
 the production overlay pulls the published GHCR release images
 (`ghcr.io/dvorinka/parcelot-api`, `-scan-worker`, `-update-worker`,
-`-agent-worker`, tag `2.0.1` by default or `${PARCELOT_VERSION}` override) and
+`-agent-worker`, tag `2.1.0` by default or `${PARCELOT_VERSION}` override) and
 removes local builds; workers are behind the per-worker profiles
 `scan-worker`/`update-worker`/`agent-worker` - there is no single `workers`
 profile. Systemd fleet
 (`deployments/systemd/parcelot-{api,scan-worker,update-worker,agent-worker}.service`
 with `/etc/parcelot/*.env` environment files, `User=parcelot`, `ProtectSystem=strict`,
 `ReadWritePaths=/var/lib/parcelot/work`), or the production Helm chart
-(`deployments/helm/parcelot/`, chart `2.0.1`, app `2.0.1`: API deployment + service
+(`deployments/helm/parcelot/`, chart `2.1.0`, app `2.1.0`: API deployment + service
 + ingress/HPA/PDB/NetworkPolicy, configmap/secret, and scan/update/agent
 worker deployments), which defaults to the same GHCR images:
 
@@ -69,6 +69,7 @@ GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go test -v ./internal/
 
 - Migrations (`migrations/*.sql`) are embedded in `parcelot-api` (`migrations.FS`) and applied forward-only at API startup (`store.Migrate`).
 - Never edit previously shipped migration files or run down migrations in production. Take a logical backup **before** upgrading `parcelot-api` across schema releases.
+- Migration `0064` narrows the cluster workload unique key to the exact five-column legacy constraint and preserves unrelated unique constraints. Its downgrade aborts before changing constraints or rows with `cannot downgrade migration 0064` when a workload identity has rows in multiple namespaces; resolve those duplicate namespace rows first, because the downgrade never deletes data.
 
 ### Online backup (`pg_dump`)
 

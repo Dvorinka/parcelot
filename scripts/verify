@@ -21,6 +21,9 @@ if [ -n "$unformatted" ]; then
 fi
 (cd apps/web && pnpm format)
 
+echo '== generated API coverage map and docs freshness =='
+GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" go run ./internal/agentsurface/gen -check
+
 echo '== generated OpenAPI client freshness =='
 generated_tmp="$(mktemp "$PWD/.cache/api.gen.XXXXXX.ts")"
 if ! (cd apps/web && pnpm exec openapi-typescript ../../openapi.yaml -o "$generated_tmp" >/dev/null); then

@@ -94,17 +94,25 @@ func loadCLIConfig() cliConfig {
 	return cfg
 }
 
-func saveProfileConfig(profileName, url, token string) error {
-	profileName = strings.TrimSpace(profileName)
-	if profileName == "" {
-		profileName = "default"
-	}
+func writeCLIConfig(cfg cliConfig) error {
 	path, err := configFilePath()
 	if err != nil {
 		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
+	}
+	raw, err := json.MarshalIndent(cfg, "", "  ")
+	if err != nil {
+		return err
+	}
+	return writeFileAtomic(path, append(raw, '\n'), 0o600)
+}
+
+func saveProfileConfig(profileName, url, token string) error {
+	profileName = strings.TrimSpace(profileName)
+	if profileName == "" {
+		profileName = "default"
 	}
 	cfg := loadCLIConfig()
 	if cfg.Profiles == nil {
@@ -118,11 +126,7 @@ func saveProfileConfig(profileName, url, token string) error {
 		cfg.URL = normalizedURL
 		cfg.Token = normalizedToken
 	}
-	raw, err := json.MarshalIndent(cfg, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(path, append(raw, '\n'), 0o600)
+	return writeCLIConfig(cfg)
 }
 
 func selectCLIProfile(cfg cliConfig, override string) string {

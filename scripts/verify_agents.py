@@ -196,7 +196,7 @@ ready_frame = {"jsonrpc": "2.0", "method": "notifications/initialized"}
 task_id = None
 if MCP_BIN:
     assert os.path.isfile(MCP_BIN), f"PARCELOT_VERIFY_MCP not found: {MCP_BIN}"
-    # 2a. Default read-only MCP lists 47 tools and rejects parcelot_queue_agent_task
+    # 2a. Default read-only MCP lists 20 task-shaped tools and rejects write aliases
     ro_resps = run_mcp(
         MCP_BIN,
         ro_token,
@@ -214,7 +214,7 @@ if MCP_BIN:
         ],
     )
     ro_tool_names = {t["name"] for t in ro_resps[1]["result"]["tools"]}
-    assert len(ro_resps[1]["result"]["tools"]) == 47, len(ro_resps[1]["result"]["tools"])
+    assert len(ro_resps[1]["result"]["tools"]) == 20, len(ro_resps[1]["result"]["tools"])
     assert not any("approve" in name for name in ro_tool_names), "read-only MCP must not expose approval"
     assert ro_resps[2].get("error", {}).get("code") == -32602, ro_resps[2]
 
@@ -231,12 +231,12 @@ if MCP_BIN:
                 "jsonrpc": "2.0",
                 "id": 3,
                 "method": "tools/call",
-                "params": {"name": "parcelot_queue_agent_task", "arguments": {"project_id": project_id, "title": "Need agent:write", "objective": "Server must enforce agent:write scope cleanly."}},
+                "params": {"name": "parcelot_queue_agent_task", "arguments": {"confirm": True, "project_id": project_id, "title": "Need agent:write", "objective": "Server must enforce agent:write scope cleanly."}},
             },
         ],
     )
     write_tool_names = {t["name"] for t in denied_write[1]["result"]["tools"]}
-    assert len(denied_write[1]["result"]["tools"]) == 54
+    assert len(denied_write[1]["result"]["tools"]) == 27
     assert not any("approve" in name for name in write_tool_names), "write MCP must not expose approval"
     assert denied_write[2]["result"]["isError"] is True and "403" in denied_write[2]["result"]["content"][0]["text"]
 
@@ -255,6 +255,7 @@ if MCP_BIN:
                 "params": {
                     "name": "parcelot_queue_agent_task",
                     "arguments": {
+                        "confirm": True,
                         "project_id": project_id,
                         "title": "Upgrade express via MCP",
                         "objective": "Bump express to 4.21.0 in package.json with tests.",
@@ -270,6 +271,7 @@ if MCP_BIN:
                 "params": {
                     "name": "parcelot_queue_agent_task",
                     "arguments": {
+                        "confirm": True,
                         "project_id": project_id,
                         "title": "Throwaway cancel task",
                         "objective": "Queue then immediately cancel via parcelot_cancel_agent_task.",
@@ -288,7 +290,7 @@ if MCP_BIN:
         [
             init_frame,
             ready_frame,
-            {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "parcelot_cancel_agent_task", "arguments": {"agent_task_id": throwaway_id, "reason": "mcp verify cancel"}}},
+            {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "parcelot_cancel_agent_task", "arguments": {"confirm": True, "agent_task_id": throwaway_id, "reason": "mcp verify cancel"}}},
             {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "parcelot_get_agent_task", "arguments": {"agent_task_id": throwaway_id}}},
         ],
     )

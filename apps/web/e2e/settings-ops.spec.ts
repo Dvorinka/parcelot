@@ -114,6 +114,40 @@ test.describe("left sub-navigation on every operations page", () => {
 		).toBeVisible();
 	});
 
+	test("settings tokens setup responds at 1440 and 390 without overflow", async ({ page }) => {
+		await login(page);
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.goto("/settings", { waitUntil: "networkidle" });
+		const tokenCard = page.locator(".pn-token-create-card");
+		const accountCard = page.locator(".pn-account-card");
+		await expect(tokenCard).toBeVisible();
+		await expect(accountCard).toBeVisible();
+		const desktop = await page.evaluate(() => {
+			const token = document.querySelector(".pn-token-create-card")?.getBoundingClientRect();
+			const account = document.querySelector(".pn-account-card")?.getBoundingClientRect();
+			return {
+				tokenHeight: token?.height ?? 0,
+				accountHeight: account?.height ?? 0,
+				overflow: document.documentElement.scrollWidth - window.innerWidth,
+			};
+		});
+		expect(Math.abs(desktop.tokenHeight - desktop.accountHeight)).toBeLessThanOrEqual(2);
+		expect(desktop.overflow).toBeLessThanOrEqual(1);
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.reload({ waitUntil: "networkidle" });
+		const mobile = await page.evaluate(() => {
+			const token = document.querySelector(".pn-token-create-card")?.getBoundingClientRect();
+			const account = document.querySelector(".pn-account-card")?.getBoundingClientRect();
+			return {
+				tokenTop: token?.top ?? 0,
+				accountTop: account?.top ?? 0,
+				overflow: document.documentElement.scrollWidth - window.innerWidth,
+			};
+		});
+		expect(mobile.tokenTop).toBeLessThan(mobile.accountTop);
+		expect(mobile.overflow).toBeLessThanOrEqual(1);
+	});
+
 	test("jobs sub-nav switches between queue and fleet", async ({ page }) => {
 		await login(page);
 		await page.goto("/jobs", { waitUntil: "networkidle" });
@@ -135,6 +169,112 @@ test.describe("left sub-navigation on every operations page", () => {
 });
 
 test.describe("jobs lanes timeline", () => {
+	test("clustered jobs stack into readable non-overlapping rows", async ({ page }) => {
+		await login(page);
+		const now = Date.now();
+		const clustered = Array.from({ length: 8 }, (_, index) => {
+			const start = new Date(now - 12 * 60 * 1000 + index * 4000).toISOString();
+			const end = new Date(now - 12 * 60 * 1000 + index * 4000 + 30000).toISOString();
+			return {
+				id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+				type: "intelligence.sync",
+				status: index === 0 ? "failed" : "succeeded",
+				attempts: 1,
+				max_attempts: 3,
+				created_at: start,
+				started_at: start,
+				updated_at: end,
+				completed_at: end,
+				error: index === 0 ? "feed unavailable" : null,
+			};
+		});
+		await page.route(/\/api\/v1\/jobs\?/, async (route) => {
+			if (route.request().method() !== "GET") {
+				await route.continue();
+				return;
+			}
+			await route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: JSON.stringify({
+					jobs: clustered,
+					summary: {
+						total: clustered.length,
+						queued: 0,
+						running: 0,
+						failed: 1,
+						succeeded: 7,
+						active: 0,
+						types: ["intelligence.sync"],
+					},
+					page: { limit: 25, offset: 0, total: clustered.length },
+				}),
+			});
+		});
+		await page.goto("/jobs", { waitUntil: "networkidle" });
+		const buttons = page.locator(".pn-lane button");
+		await expect(buttons).toHaveCount(clustered.length);
+		const boxes = await buttons.evaluateAll((elements) =>
+			elements.map((el) => {
+				const rect = el.getBoundingClientRect();
+				const span = el.querySelector("span");
+				return {
+					left: rect.left,
+					right: rect.right,
+					top: rect.top,
+					bottom: rect.bottom,
+					label: span?.textContent ?? "",
+					spanClientWidth: span ? span.clientWidth : 0,
+					spanScrollWidth: span ? span.scrollWidth : 0,
+				};
+			}),
+		);
+		for (const box of boxes) {
+			expect(box.label).toBe("intelligence.sync");
+			expect(box.spanScrollWidth, "clipped lane label").toBeLessThanOrEqual(
+				box.spanClientWidth + 1,
+			);
+		}
+		for (let i = 0; i < boxes.length; i++) {
+			for (let j = i + 1; j < boxes.length; j++) {
+				const a = boxes[i];
+				const b = boxes[j];
+				const overlapX = a.left < b.right - 1 && b.left < a.right - 1;
+				const overlapY = a.top < b.bottom - 1 && b.top < a.bottom - 1;
+				expect(overlapX && overlapY, `lane boxes ${i} and ${j} overlap`).toBe(false);
+			}
+		}
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.reload({ waitUntil: "networkidle" });
+		await expect(buttons).toHaveCount(clustered.length);
+		await expect(page.locator(".pn-lanes-hint")).toBeVisible();
+		await expect
+			.poll(() =>
+				page.evaluate(() => {
+					const wrap = document.querySelector(".pn-lanes-wrap") as HTMLElement | null;
+					return wrap?.scrollLeft ?? 0;
+				}),
+			)
+			.toBeGreaterThan(0);
+		const mobile = await page.evaluate(() => {
+			const wrap = document.querySelector(".pn-lanes-wrap") as HTMLElement | null;
+			if (!wrap) return { overflow: 0, visible: 0, atRightEdge: false };
+			const wrapRect = wrap.getBoundingClientRect();
+			const visible = Array.from(document.querySelectorAll(".pn-lane button")).filter((el) => {
+				const rect = el.getBoundingClientRect();
+				return rect.right > wrapRect.left + 1 && rect.left < wrapRect.right - 1;
+			}).length;
+			return {
+				overflow: document.documentElement.scrollWidth - window.innerWidth,
+				visible,
+				atRightEdge: wrap.scrollLeft + wrap.clientWidth >= wrap.scrollWidth - 2,
+			};
+		});
+		expect(mobile.atRightEdge).toBe(true);
+		expect(mobile.visible).toBeGreaterThan(0);
+		expect(mobile.overflow).toBeLessThanOrEqual(1);
+	});
+
 	test("lanes render with failures first when jobs exist", async ({ page }) => {
 		await login(page);
 		await page.goto("/jobs", { waitUntil: "networkidle" });

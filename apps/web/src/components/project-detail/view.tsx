@@ -1,6 +1,7 @@
 import type { ProjectDetailController } from "./controller";
 import type { Projects } from "./model";
 import type { PackageGroup } from "../board";
+import { countLabel } from "../../lib/format";
 
 type ProjectRow = NonNullable<Projects["projects"]>[number];
 
@@ -75,7 +76,8 @@ export function buildProjectDetailView(
 		const sum = packagesQuery.data?.summary;
 		const pkgs = packagesQuery.data?.packages ?? [];
 		if (sum && sum.total > 0) {
-			return `${sum.total.toLocaleString()} advisories across ${pkgs.length.toLocaleString()} packages. ${(sum.fixable ?? 0).toLocaleString()} have a fixed version.`;
+			const fixable = sum.fixable ?? 0;
+			return `${countLabel(sum.total, "advisory", "advisories")} across ${countLabel(pkgs.length, "package")}. ${fixable.toLocaleString()} ${fixable === 1 ? "has" : "have"} a fixed version.`;
 		}
 		if (snapshot)
 			return `${project.repo_full_name}: ${(snapshot.lockfile_count + snapshot.manifest_count).toLocaleString()} dependency files read, no known advisories.`;

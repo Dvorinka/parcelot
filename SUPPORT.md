@@ -11,7 +11,7 @@ every deployed instance at `/docs` for offline search:
 - Enterprise SSO, SAML, SCIM, SIEM, and compliance: [docs/operations/enterprise.md](docs/operations/enterprise.md)
 - Forges, webhooks, and OCI registries: [docs/integrations/providers.md](docs/integrations/providers.md)
 - Standalone and connected CLI / CI integration: [docs/integrations/ci-cd.md](docs/integrations/ci-cd.md)
-- MCP server (52 tools): [docs/integrations/mcp.md](docs/integrations/mcp.md)
+- MCP server (27 task-shaped tools, stdio + streamable HTTP, 54 legacy aliases): [docs/mcp.md](docs/mcp.md)
 
 ## Bugs and Feature Requests
 

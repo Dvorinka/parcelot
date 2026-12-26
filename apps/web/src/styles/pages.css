@@ -408,6 +408,37 @@ button.pn-row:hover,
 }
 .pn-tile-map u.pn-go {
 	background: var(--coral) !important;
+	color: var(--on-coral);
+}
+.pn-map-label {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 2px;
+	padding: 10px;
+	overflow: hidden;
+	color: inherit;
+	font-family: var(--font-sans);
+	font-size: 12px;
+	line-height: 1.25;
+	text-align: center;
+}
+.pn-map-label b {
+	max-width: 100%;
+	overflow: hidden;
+	font-size: 13px;
+	font-weight: 650;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.pn-map-label em {
+	font-size: 11.5px;
+	font-style: normal;
+	color: inherit;
+	opacity: 1;
 }
 .pn-tile-map .knight {
 	width: 46%;
@@ -711,17 +742,26 @@ button.pn-row:hover,
 }
 .pn-lanes-wrap {
 	overflow-x: auto;
+	scrollbar-width: thin;
+}
+.pn-lanes-hint {
+	display: none;
+	margin: 0 0 8px;
 }
 .pn-lane,
 .pn-axis {
 	display: grid;
 	grid-template-columns: 82px minmax(560px, 1fr);
-	align-items: center;
+	align-items: start;
 	gap: 10px;
 	margin-top: 6px;
 }
+.pn-lane > b {
+	padding-top: 9px;
+}
 .pn-axis {
 	display: flex;
+	align-items: center;
 	justify-content: space-between;
 	padding-left: 92px;
 	padding-right: 20px;
@@ -730,9 +770,15 @@ button.pn-row:hover,
 	margin: 0;
 	min-width: 648px;
 }
-.pn-lane > div {
+.pn-lane-track {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-height: 36px;
+}
+.pn-lane-row {
 	position: relative;
-	height: 46px;
+	height: 36px;
 	background: var(--bg);
 	border-radius: 2px;
 }
@@ -742,8 +788,8 @@ button.pn-row:hover,
 	background: var(--sev-high);
 	color: var(--on-high);
 	border-radius: 2px;
-	padding: 0 9px;
-	font-size: 13.5px;
+	padding: 0 8px;
+	font-size: 12.5px;
 	font-weight: 600;
 	overflow: hidden;
 	white-space: nowrap;
@@ -826,6 +872,10 @@ button.pn-row:hover,
 	font-size: 12.5px;
 	font-variant-numeric: tabular-nums;
 }
+.grid-2.pn-token-setup {
+	grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+	align-items: stretch;
+}
 
 @media (max-width: 1040px) {
 	.pn-split,
@@ -858,6 +908,20 @@ button.pn-row:hover,
 	.pn-set,
 	.pn-steps {
 		grid-template-columns: minmax(0, 1fr);
+	}
+	.pn-lanes-hint {
+		display: block;
+	}
+	.grid-2.pn-token-setup {
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+	}
+	.grid-2.pn-token-setup .pn-token-create-card {
+		order: 1;
+	}
+	.grid-2.pn-token-setup .pn-account-card {
+		order: 2;
 	}
 	.pn-steps {
 		grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -87,8 +87,8 @@ func TestClusterWorkloadSyncUpsertPruneAndIsolationDB(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second sync: %v", err)
 	}
-	if res.SyncedCount != 2 || res.PrunedCount != 1 {
-		t.Fatalf("second sync = %+v, want synced 2 pruned 1", res)
+	if res.SyncedCount != 2 || res.PrunedCount != 2 {
+		t.Fatalf("second sync = %+v, want synced 2 pruned 2 (namespace identity replaces stale rows)", res)
 	}
 	rows, total, err := st.ListClusterWorkloads(ctx, orgID, ClusterWorkloadFilter{Limit: 100})
 	if err != nil || total != 2 || len(rows) != 2 {
@@ -100,7 +100,7 @@ func TestClusterWorkloadSyncUpsertPruneAndIsolationDB(t *testing.T) {
 	}
 	web := byWorkload["web"]
 	if web.Namespace != "edge" || web.Tag != "1.0" || web.Digest != digestB || web.Node != "n3" ||
-		!web.ObservedAt.Equal(t1) || web.ID != webID || web.ID != res.Workloads[0].ID {
+		!web.ObservedAt.Equal(t1) || web.ID == webID || web.ID != res.Workloads[0].ID {
 		t.Fatalf("upserted web = %+v", web)
 	}
 	if _, ok := byWorkload["worker"]; ok {
@@ -147,6 +147,59 @@ func TestClusterWorkloadSyncUpsertPruneAndIsolationDB(t *testing.T) {
 	otherRows, otherTotal, err := st.ListClusterWorkloads(ctx, otherOrgID, ClusterWorkloadFilter{Limit: 100})
 	if err != nil || otherTotal != 1 || len(otherRows) != 1 || otherRows[0].Workload != "other" {
 		t.Fatalf("other org rows = %+v total=%d err=%v", otherRows, otherTotal, err)
+	}
+}
+
+func TestClusterWorkloadNamespaceIdentityDB(t *testing.T) {
+	st, ctx := openDBTestStore(t)
+	orgID, _ := newDBTestOrgAndUser(t, st, ctx)
+	t0 := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
+	res, err := st.SyncClusterWorkloads(ctx, orgID, "prod-eu", "agent", false, []ClusterWorkloadInput{
+		{Namespace: "prod", Workload: "web", Kind: "Deployment", ImageReference: "ghcr.io/acme/web:1.0", Repository: "ghcr.io/acme/web", Tag: "1.0", Environment: "production", Node: "n1", Source: "agent", ObservedAt: t0},
+		{Namespace: "staging", Workload: "web", Kind: "Deployment", ImageReference: "ghcr.io/acme/web:1.0", Repository: "ghcr.io/acme/web", Tag: "1.0", Environment: "staging", Node: "n2", Source: "agent", ObservedAt: t0},
+	})
+	if err != nil {
+		t.Fatalf("multi-namespace single sync: %v", err)
+	}
+	if res.SyncedCount != 2 || len(res.Workloads) != 2 || res.Workloads[0].ID == res.Workloads[1].ID {
+		t.Fatalf("multi-namespace single sync = %+v", res)
+	}
+	prodID := res.Workloads[0].ID
+	stagingID := res.Workloads[1].ID
+	rows, total, err := st.ListClusterWorkloads(ctx, orgID, ClusterWorkloadFilter{Cluster: "prod-eu", Limit: 100})
+	if err != nil || total != 2 || len(rows) != 2 {
+		t.Fatalf("list after multi-namespace sync total=%d len=%d err=%v", total, len(rows), err)
+	}
+	byNamespace := map[string]ClusterWorkloadRow{}
+	for _, row := range rows {
+		byNamespace[row.Namespace] = row
+	}
+	if byNamespace["prod"].ID != prodID || byNamespace["prod"].Node != "n1" || byNamespace["staging"].ID != stagingID || byNamespace["staging"].Node != "n2" {
+		t.Fatalf("multi-namespace rows = %+v", rows)
+	}
+	t1 := t0.Add(time.Minute)
+	res, err = st.SyncClusterWorkloads(ctx, orgID, "prod-eu", "agent", false, []ClusterWorkloadInput{
+		{Namespace: "staging", Workload: "web", Kind: "Deployment", ImageReference: "ghcr.io/acme/web:1.0", Repository: "ghcr.io/acme/web", Tag: "1.0", Environment: "staging", Node: "n9", Source: "agent", ObservedAt: t1},
+	})
+	if err != nil {
+		t.Fatalf("sequential prune=false sync: %v", err)
+	}
+	if res.SyncedCount != 1 || res.PrunedCount != 0 || res.Workloads[0].ID != stagingID || res.Workloads[0].Node != "n9" {
+		t.Fatalf("sequential prune=false sync = %+v, want staging row updated in place", res)
+	}
+	rows, total, err = st.ListClusterWorkloads(ctx, orgID, ClusterWorkloadFilter{Cluster: "prod-eu", Limit: 100})
+	if err != nil || total != 2 || len(rows) != 2 {
+		t.Fatalf("list after sequential sync total=%d len=%d err=%v", total, len(rows), err)
+	}
+	byNamespace = map[string]ClusterWorkloadRow{}
+	for _, row := range rows {
+		byNamespace[row.Namespace] = row
+	}
+	if byNamespace["prod"].ID != prodID || byNamespace["prod"].Node != "n1" {
+		t.Fatalf("sequential staging sync replaced prod row: %+v", byNamespace["prod"])
+	}
+	if byNamespace["staging"].ID != stagingID || byNamespace["staging"].Node != "n9" {
+		t.Fatalf("sequential staging sync = %+v", byNamespace["staging"])
 	}
 }
 

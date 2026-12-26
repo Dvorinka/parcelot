@@ -6,6 +6,39 @@ info:
 servers:
   - url: /api/v1
 paths:
+  /mcp:
+    post:
+      operationId: mcpStreamableHTTP
+      description: Streamable HTTP MCP transport (JSON-RPC 2.0). Initialize without a session header to receive Mcp-Session-Id, then send notifications and calls with that header. Large documents are exposed as resources.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200': { description: JSON-RPC response or SSE event-stream message }
+        '202': { description: Notification accepted }
+        '400': { description: Invalid JSON-RPC request or missing session, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Unknown or expired MCP session }
+    get:
+      operationId: mcpStreamableHTTPGet
+      description: Streamable HTTP MCP GET is answered with 405 because Parcelot delivers server messages on POST responses and exposes large documents as resources.
+      responses:
+        '405': { description: Method not allowed }
+    delete:
+      operationId: mcpStreamableHTTPSessionDelete
+      description: Terminate a streamable HTTP MCP session.
+      parameters:
+        - name: Mcp-Session-Id
+          in: header
+          required: true
+          schema: { type: string }
+      responses:
+        '204': { description: Session terminated }
+        '404': { description: Unknown or expired MCP session }
   /meta:
     get:
       operationId: getMeta

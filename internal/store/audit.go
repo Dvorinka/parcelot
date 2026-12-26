@@ -168,10 +168,38 @@ func (s *Store) Audit(ctx context.Context, orgID uuid.UUID, userID *uuid.UUID, a
 	s.AuditWithMeta(ctx, orgID, userID, action, subject, nil)
 }
 
-// AuditWithMeta records one tenant-scoped audit event with JSON metadata.
+// AuditActor identifies the API token behind an authenticated agent write.
+type AuditActor struct {
+	TokenID     string   `json:"token_id"`
+	TokenName   string   `json:"token_name"`
+	TokenPrefix string   `json:"token_prefix"`
+	Scopes      []string `json:"scopes,omitempty"`
+	AuthKind    string   `json:"auth_kind"`
+}
+
+type auditActorKey struct{}
+
+// WithAuditActor attaches token identity to a request context.
+func WithAuditActor(ctx context.Context, actor AuditActor) context.Context {
+	return context.WithValue(ctx, auditActorKey{}, actor)
+}
+
+// AuditActorFromContext returns the token identity attached by API middleware.
+func AuditActorFromContext(ctx context.Context) (AuditActor, bool) {
+	actor, ok := ctx.Value(auditActorKey{}).(AuditActor)
+	return actor, ok
+}
+
+// AuditWithMeta records one tenant-scoped audit event with JSON metadata and
+// automatically attaches API token identity when present on the context.
 func (s *Store) AuditWithMeta(ctx context.Context, orgID uuid.UUID, userID *uuid.UUID, action, subject string, meta map[string]any) {
 	if meta == nil {
 		meta = map[string]any{}
+	}
+	if actor, ok := AuditActorFromContext(ctx); ok {
+		if _, exists := meta["auth_token"]; !exists {
+			meta["auth_token"] = actor
+		}
 	}
 	metadata, _ := json.Marshal(meta)
 	_, _ = s.pool.Exec(ctx, `

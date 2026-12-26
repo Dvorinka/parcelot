@@ -106,7 +106,7 @@ func (s *Server) syncClusterWorkloads(c *gin.Context) {
 			fail(c, http.StatusBadRequest, "invalid_image_reference", fmt.Sprintf("workloads[%d].image_reference must be 1-1024 single-line characters", i))
 			return
 		}
-		key := workload + "\x00" + kind + "\x00" + imageReference
+		key := namespace + "\x00" + workload + "\x00" + kind + "\x00" + imageReference
 		if seenKeys[key] {
 			fail(c, http.StatusBadRequest, "duplicate_workload", fmt.Sprintf("workloads[%d] duplicates another workload image in this snapshot", i))
 			return

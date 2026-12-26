@@ -53,6 +53,8 @@ type Server struct {
 	webhookSecretCachedAt  time.Time
 	osvBootstrapRunning    atomic.Bool
 	osvBootstrap           func(context.Context, []string) error
+	mcpSessionsMu          sync.Mutex
+	mcpSessions            map[string]*mcpHTTPSession
 }
 
 var sharedOSVHTTPClient = &http.Client{
@@ -256,8 +258,12 @@ func (s *Server) registerWorkerRoutes(router *gin.Engine) {
 }
 
 func (s *Server) registerAuthenticatedRoutes(router *gin.Engine) {
-	authed := router.Group("/api/v1", s.requireAuth())
-	admin := router.Group("/api/v1", s.requireAuth(), s.requireRole("admin"))
+	authed := router.Group("/api/v1", s.requireAuth(), s.auditTokenWrites())
+	admin := router.Group("/api/v1", s.requireAuth(), s.auditTokenWrites(), s.requireRole("admin"))
+
+	authed.POST("/mcp", s.mcpPOST)
+	authed.GET("/mcp", s.mcpGET)
+	authed.DELETE("/mcp", s.mcpDELETE)
 
 	authed.POST("/auth/logout", s.logout)
 	authed.GET("/auth/me", s.me)
