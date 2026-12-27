@@ -33,7 +33,7 @@ Parcelot orchestrates proven tools instead of reimplementing them: OSV-Scanner,
 Syft, Grype, Trivy, and Renovate execute strictly outside `parcelot-api` in
 leased, sandboxed workers with zero PostgreSQL credentials.
 
-Status: build `2.1.1`, schema `0001`..`0064`. The full product roadmap and
+Status: build `2.1.2`, schema `0001`..`0064`. The full product roadmap and
 release history live in [docs/product/roadmap.md](docs/product/roadmap.md) and
 [CHANGELOG.md](CHANGELOG.md).
 
@@ -149,7 +149,7 @@ curl -fsSL https://github.com/Dvorinka/parcelot/releases/latest/download/install
 "$HOME/.local/bin/parcelot" version
 ```
 
-Pin a version with `PARCELOT_VERSION=v2.1.1`, choose a directory with
+Pin a version with `PARCELOT_VERSION=v2.1.2`, choose a directory with
 `PARCELOT_INSTALL_DIR=/usr/local/bin`, or set `PARCELOT_INSTALL_ALL=1` to
 install all seven binaries. Verify the signature with Cosign:
 
@@ -227,7 +227,7 @@ from repository markdown).
 ## Deployment
 
 Production Compose pulls multi-arch GHCR images (`ghcr.io/dvorinka/parcelot-*`,
-default tag `2.1.1`; override with `PARCELOT_VERSION`) and fails closed unless
+default tag `2.1.2`; override with `PARCELOT_VERSION`) and fails closed unless
 secrets and `PARCELOT_PUBLIC_URL` are explicitly configured:
 
 ```sh
