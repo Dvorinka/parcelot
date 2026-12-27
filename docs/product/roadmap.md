@@ -370,3 +370,53 @@ that state.
 ### R-03 Name clearance
 No formal trademark clearance has been completed for "Parcelot". Run a web,
 domain, registry, and trademark search before commercial use.
+
+## Next workstream: Settings from app, CLI, MCP and ENV (v2.2)
+
+Status: planned. Contract: [configuration contract](../architecture/configuration-contract.md).
+Goal: every runtime setup option is controllable from Settings, `parcelot`
+CLI, and MCP; persisted app/CLI/MCP settings win over ENV and update the
+managed ENV file. Only bootstrap values stay ENV-only.
+
+- [ ] **CFG-01 Typed runtime settings registry.** Declare one registry for every
+  non-bootstrap field in `internal/config/config.go`: key, type, default, ENV
+  variable, scope, secret flag, validation, hot/restart behavior, and
+  bootstrap-only flags. Expose `GET /api/v1/settings/runtime/schema`. Cover
+  providers, storage/S3, intelligence/OSV mirrors, registries, quotas,
+  scheduling/HA, observability, session/origin, and egress settings. Done when
+  registry tests prove every non-bootstrap `PARCELOT_*` plus `SENTRY_DSN`/OTEL
+  keys is mapped exactly once and bootstrap-only keys are rejected for write.
+- [ ] **CFG-02 Persisted overrides and effective resolution.** Add migration 0065 (`instance_settings`; key, non-secret value, sealed
+  secret value, revision, updated_by, timestamps), seal secrets with
+  `PARCELOT_SECRET_KEY`, and add a new settings package resolver with precedence persisted override >
+  ENV > default and cache invalidation on write. Refactor `config.Load` and
+  callers to read effective values instead of raw ENV. Done when precedence
+  matrix unit tests cover override, ENV drift, unset, secrets, hot reload, and
+  restart-required fields.
+- [ ] **CFG-03 Runtime API, managed ENV writeback, and Settings UI.** Add
+  runtime settings GET/PATCH/reset/sync routes with admin/owner RBAC, scopes,
+  CSRF, audit redaction, and atomic ENV writeback (`PARCELOT_ENV_FILE`, default
+  `/etc/parcelot/api.env`; worker path via `PARCELOT_WORKERS_ENV_FILE`):
+  comment/order preservation, mode 0600, symlink refusal, per-file lock,
+  bounded backups, and explicit `env_sync` status. Add a schema-driven Runtime
+  tab in `apps/web/src/routes/settings.tsx` with source badges, secret
+  write-only fields, reset, preview, sync, and restart markers. Done when a
+  fresh install sets providers/storage/OSV/observability from the UI without
+  editing ENV and tests prove writeback/drift/rollback behavior.
+- [ ] **CFG-04 CLI and MCP parity.** Add `parcelot settings
+  list|get|set|unset|sync|diff|schema` and MCP tools
+  `parcelot_get_runtime_settings`, `parcelot_set_runtime_setting`,
+  `parcelot_reset_runtime_setting`, `parcelot_sync_runtime_env` using the same
+  API, scopes, redaction, preview, and confirm rules. Include settings in the
+  API coverage map, generated `docs/cli.md`/`docs/mcp.md`/`llms.txt`, and
+  Connect docs; keep read-only tokens read-only. Done when CLI, stdio/HTTP MCP,
+  and UI each complete the same setup flow and produce identical audit and ENV
+  state.
+- [ ] **CFG-05 Close the ENV-only setup paths and prove it end to end.** Move
+  documented provider, storage, observability, intelligence, registry, and
+  worker setup flows to settings/CLI/MCP; retain only bootstrap and
+  release-lifecycle ENV in runbooks. Add an E2E that starts with bootstrap ENV
+  only, configures via UI, CLI, and MCP, survives restart, detects manual ENV
+  drift, syncs back, unsets, and verifies secrets never appear in API/CLI/MCP
+  responses or logs. Done when the settings contract acceptance gates pass in
+  CI and systemd/Compose/Helm docs show the managed ENV path.
