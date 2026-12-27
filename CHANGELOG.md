@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.1.2 (2026-12-27)
+
+### Changed
+- Added the shared configuration and settings contract plus the v2.2 roadmap workstream (CFG-01..CFG-05): every non-bootstrap runtime setting can be managed from Settings, the `parcelot` CLI and MCP, with persisted overrides taking precedence over ENV and synchronizing back into the managed ENV file. Documentation only; runtime implementation remains planned.
+
 ## v2.1.1 (2026-12-27)
 
 ### Fixed
