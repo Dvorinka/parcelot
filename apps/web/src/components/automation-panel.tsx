@@ -6,6 +6,7 @@ import { api, APIError, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { shortSHA } from "../lib/format";
 import { Severity } from "./findings";
+import { Select, Switch } from "./controls";
 import {
 	Button,
 	Card,
@@ -29,12 +30,28 @@ type AutomationPoliciesResponse = ResponseOf<"/automation/policies", "get">;
 type ApplyAllAutomationPolicyResponse = ResponseOf<"/automation/policies/apply-all", "put">;
 type ReconcileAllAutomationResponse = ResponseOf<"/automation/reconcile-all", "post">;
 type Disclosure = AutomationPolicyResponse["policy"]["disclosure"];
+type SeverityThreshold = "critical" | "high" | "medium" | "low";
 
 const disclosureOptions: { value: Disclosure; label: string }[] = [
 	{ value: "auto", label: "Auto (confidential when public)" },
 	{ value: "confidential", label: "Confidential" },
 	{ value: "public", label: "Full detail on GitHub" },
 ];
+
+const severityOptions: { value: SeverityThreshold; label: string }[] = [
+	{ value: "critical", label: "Critical" },
+	{ value: "high", label: "High" },
+	{ value: "medium", label: "Medium" },
+	{ value: "low", label: "Low - every reported finding" },
+];
+
+function asSeverity(raw: string | undefined): SeverityThreshold {
+	return raw === "critical" || raw === "high" || raw === "medium" || raw === "low" ? raw : "high";
+}
+
+function asGrouping(raw: string | null | undefined): "package" | "ecosystem" | "all" {
+	return raw === "ecosystem" || raw === "all" ? raw : "package";
+}
 
 function automationStatusTone(status: AutomationItem["status"]): Tone {
 	switch (status) {
@@ -51,6 +68,177 @@ function automationStatusTone(status: AutomationItem["status"]): Tone {
 
 function errMsg(err: unknown, fallback = "Request failed."): string {
 	return err instanceof APIError ? err.message : err instanceof Error ? err.message : fallback;
+}
+
+function PolicyFields({
+	autoPR,
+	onAutoPR,
+	autoIssue,
+	onAutoIssue,
+	prMinSeverity,
+	onPRMinSeverity,
+	issueMinSeverity,
+	onIssueMinSeverity,
+	grouping,
+	onGrouping,
+	maxOpenPRs,
+	onMaxOpenPRs,
+	labelsText,
+	onLabelsText,
+	disclosure,
+	onDisclosure,
+	kevOnly,
+	onKevOnly,
+	fixSuggestions,
+	onFixSuggestions,
+	confidential,
+	idPrefix,
+}: {
+	autoPR: boolean;
+	onAutoPR: (v: boolean) => void;
+	autoIssue: boolean;
+	onAutoIssue: (v: boolean) => void;
+	prMinSeverity: SeverityThreshold;
+	onPRMinSeverity: (v: SeverityThreshold) => void;
+	issueMinSeverity: SeverityThreshold;
+	onIssueMinSeverity: (v: SeverityThreshold) => void;
+	grouping: "package" | "ecosystem" | "all";
+	onGrouping: (v: "package" | "ecosystem" | "all") => void;
+	maxOpenPRs: number;
+	onMaxOpenPRs: (v: number) => void;
+	labelsText: string;
+	onLabelsText: (v: string) => void;
+	disclosure: Disclosure;
+	onDisclosure: (v: Disclosure) => void;
+	kevOnly: boolean;
+	onKevOnly: (v: boolean) => void;
+	fixSuggestions: boolean;
+	onFixSuggestions: (v: boolean) => void;
+	confidential: boolean;
+	idPrefix: string;
+}) {
+	return (
+		<>
+			<div className="automation-policy-channels">
+				<div className="automation-channel">
+					<Switch
+						checked={autoPR}
+						onChange={onAutoPR}
+						label="Auto-open fix PRs"
+						description="Open deterministic manifest bumps after each scan for findings that meet the PR threshold."
+						data-testid={`${idPrefix}-auto-pr`}
+					/>
+					<label className="field">
+						<span>Minimum severity for PRs</span>
+						<Select
+							aria-label="Minimum severity for automatic pull requests"
+							value={prMinSeverity}
+							onChange={(e) => onPRMinSeverity(e.target.value as SeverityThreshold)}
+						>
+							{severityOptions.map((o) => (
+								<option key={o.value} value={o.value}>
+									{o.label}
+								</option>
+							))}
+						</Select>
+					</label>
+				</div>
+				<div className="automation-channel">
+					<Switch
+						checked={autoIssue}
+						onChange={onAutoIssue}
+						label="Auto-open tracking issues"
+						description={
+							confidential
+								? "Confidential disclosure keeps issues out of GitHub for this repository."
+								: "Maintain one deduplicated digest issue with remediation guidance and verification auto-close."
+						}
+						disabled={confidential}
+						data-testid={`${idPrefix}-auto-issue`}
+					/>
+					<label className="field">
+						<span>Minimum severity for issues</span>
+						<Select
+							aria-label="Minimum severity for automatic tracking issues"
+							value={issueMinSeverity}
+							onChange={(e) => onIssueMinSeverity(e.target.value as SeverityThreshold)}
+							disabled={confidential}
+						>
+							{severityOptions.map((o) => (
+								<option key={o.value} value={o.value}>
+									{o.label}
+								</option>
+							))}
+						</Select>
+					</label>
+				</div>
+			</div>
+			<div className="automation-policy-grid">
+				<label className="field">
+					<span>PR grouping</span>
+					<Select
+						aria-label="PR grouping mode"
+						value={grouping}
+						onChange={(e) => onGrouping(e.target.value as "package" | "ecosystem" | "all")}
+					>
+						<option value="package">One PR per package</option>
+						<option value="ecosystem">Grouped per ecosystem</option>
+						<option value="all">Single PR (all ecosystems)</option>
+					</Select>
+				</label>
+				<label className="field">
+					<span>Max open PRs</span>
+					<input
+						className="input"
+						type="number"
+						min={1}
+						max={25}
+						value={maxOpenPRs}
+						onChange={(e) => onMaxOpenPRs(Math.min(25, Math.max(1, Number(e.target.value) || 5)))}
+					/>
+				</label>
+				<label className="field">
+					<span>Disclosure on GitHub</span>
+					<Select
+						aria-label="How much vulnerability detail Parcelot writes to GitHub"
+						value={disclosure}
+						onChange={(e) => onDisclosure(e.target.value as Disclosure)}
+					>
+						{disclosureOptions.map((o) => (
+							<option key={o.value} value={o.value}>
+								{o.label}
+							</option>
+						))}
+					</Select>
+				</label>
+				<label className="field">
+					<span>Labels</span>
+					<input
+						className="input"
+						value={labelsText}
+						onChange={(e) => onLabelsText(e.target.value)}
+						placeholder="parcelot, security, dependencies"
+					/>
+				</label>
+			</div>
+			<div className="automation-policy-channels">
+				<Switch
+					checked={kevOnly}
+					onChange={onKevOnly}
+					label="CISA KEV only"
+					description="Restrict PRs and issues to findings listed in CISA Known Exploited Vulnerabilities."
+					data-testid={`${idPrefix}-kev-only`}
+				/>
+				<Switch
+					checked={fixSuggestions}
+					onChange={onFixSuggestions}
+					label="Include fix suggestions"
+					description="Add the safe upgrade version, deterministic lockfile commands, and verification steps to opened PRs and issues."
+					data-testid={`${idPrefix}-fix-suggestions`}
+				/>
+			</div>
+		</>
+	);
 }
 
 export function ProjectAutomationPanel({
@@ -83,7 +271,9 @@ export function ProjectAutomationPanel({
 	const [autoPRDraft, setAutoPRDraft] = useState<boolean | null>(null);
 	const [autoIssueDraft, setAutoIssueDraft] = useState<boolean | null>(null);
 	const [kevOnlyDraft, setKevOnlyDraft] = useState<boolean | null>(null);
-	const [minSevDraft, setMinSevDraft] = useState<string | null>(null);
+	const [fixSuggestionsDraft, setFixSuggestionsDraft] = useState<boolean | null>(null);
+	const [prMinDraft, setPRMinDraft] = useState<SeverityThreshold | null>(null);
+	const [issueMinDraft, setIssueMinDraft] = useState<SeverityThreshold | null>(null);
 	const [groupingDraft, setGroupingDraft] = useState<string | null>(null);
 	const [maxPRsDraft, setMaxPRsDraft] = useState<number | null>(null);
 	const [labelsDraft, setLabelsDraft] = useState<string | null>(null);
@@ -98,8 +288,12 @@ export function ProjectAutomationPanel({
 	const autoPR = autoPRDraft ?? policy?.auto_pr_enabled ?? false;
 	const autoIssue = autoIssueDraft ?? policy?.auto_issue_enabled ?? false;
 	const kevOnly = kevOnlyDraft ?? policy?.kev_only ?? false;
-	const minSeverity = minSevDraft ?? policy?.min_severity ?? "high";
-	const grouping = groupingDraft ?? policy?.grouping ?? "package";
+	const fixSuggestions = fixSuggestionsDraft ?? policy?.fix_suggestions_enabled ?? true;
+	const prMinSeverity = asSeverity(prMinDraft ?? policy?.pr_min_severity ?? policy?.min_severity);
+	const issueMinSeverity = asSeverity(
+		issueMinDraft ?? policy?.issue_min_severity ?? policy?.min_severity,
+	);
+	const grouping = asGrouping(groupingDraft ?? policy?.grouping);
 	const maxOpenPRs = maxPRsDraft ?? policy?.max_open_prs ?? 5;
 	const labelsText =
 		labelsDraft ?? (policy?.labels ?? ["parcelot", "security", "dependencies"]).join(", ");
@@ -118,9 +312,11 @@ export function ProjectAutomationPanel({
 				.filter(Boolean);
 			return api.put<AutomationPolicyResponse>(`/projects/${encoded}/automation/policy`, {
 				auto_pr_enabled: autoPR,
-				auto_issue_enabled: autoIssue,
+				auto_issue_enabled: confidential ? false : autoIssue,
+				pr_min_severity: prMinSeverity,
+				issue_min_severity: issueMinSeverity,
+				fix_suggestions_enabled: fixSuggestions,
 				kev_only: kevOnly,
-				min_severity: minSeverity,
 				grouping,
 				max_open_prs: maxOpenPRs,
 				labels,
@@ -131,7 +327,9 @@ export function ProjectAutomationPanel({
 			setAutoPRDraft(null);
 			setAutoIssueDraft(null);
 			setKevOnlyDraft(null);
-			setMinSevDraft(null);
+			setFixSuggestionsDraft(null);
+			setPRMinDraft(null);
+			setIssueMinDraft(null);
 			setGroupingDraft(null);
 			setMaxPRsDraft(null);
 			setLabelsDraft(null);
@@ -150,7 +348,7 @@ export function ProjectAutomationPanel({
 		mutationFn: () =>
 			api.post<OpenIssueResponse>(`/projects/${encoded}/automation/open-issue`, {
 				mode: "digest",
-				min_severity: minSeverity,
+				min_severity: issueMinSeverity,
 			}),
 		onSuccess: (res) => {
 			setFeedback({
@@ -241,100 +439,43 @@ export function ProjectAutomationPanel({
 					</Notice>
 				)}
 				{canAdmin && (
-					<div className="schedule-box" data-testid="automation-policy-form">
-						<div className="section-label">Automation policy</div>
-						<div className="schedule-actions">
-							<label className="check">
-								<input
-									type="checkbox"
-									checked={autoPR}
-									onChange={(e) => setAutoPRDraft(e.target.checked)}
-								/>
-								Auto-open security PRs after scans
-							</label>
-							<label className="check">
-								<input
-									type="checkbox"
-									checked={autoIssue}
-									onChange={(e) => setAutoIssueDraft(e.target.checked)}
-								/>
-								Auto-open digest issue after scans
-								{confidential ? " (not on confidential repos)" : ""}
-							</label>
-							<label className="check">
-								<input
-									type="checkbox"
-									checked={kevOnly}
-									onChange={(e) => setKevOnlyDraft(e.target.checked)}
-								/>
-								KEV exploited only
-							</label>
+					<div className="automation-policy" data-testid="automation-policy-form">
+						<div className="automation-policy-head">
+							<div className="section-label">Automation policy</div>
+							<span className="hint">
+								Findings at or above each channel's effective severity open automatically; KEV
+								findings bypass the threshold unless KEV-only is on.
+							</span>
 						</div>
-						<div className="schedule-actions">
-							<label className="field w-40 max-w-full">
-								<span>Min severity</span>
-								<select
-									className="input"
-									aria-label="Minimum severity for automation"
-									value={minSeverity}
-									onChange={(e) => setMinSevDraft(e.target.value)}
-								>
-									<option value="critical">critical</option>
-									<option value="high">high</option>
-									<option value="medium">medium</option>
-									<option value="low">low</option>
-								</select>
-							</label>
-							<label className="field w-52 max-w-full">
-								<span>PR grouping</span>
-								<select
-									className="input"
-									aria-label="PR grouping mode"
-									value={grouping}
-									onChange={(e) => setGroupingDraft(e.target.value)}
-								>
-									<option value="package">One PR per package</option>
-									<option value="ecosystem">Grouped per ecosystem</option>
-									<option value="all">Single PR (all ecosystems)</option>
-								</select>
-							</label>
-							<label className="field w-28 max-w-full">
-								<span>Max open PRs</span>
-								<input
-									className="input"
-									type="number"
-									min={1}
-									max={25}
-									value={maxOpenPRs}
-									onChange={(e) =>
-										setMaxPRsDraft(Math.min(25, Math.max(1, Number(e.target.value) || 5)))
-									}
-								/>
-							</label>
-							<label className="field w-64 max-w-full">
-								<span>Labels</span>
-								<input
-									className="input"
-									value={labelsText}
-									onChange={(e) => setLabelsDraft(e.target.value)}
-									placeholder="parcelot, security, dependencies"
-								/>
-							</label>
-							<label className="field w-64 max-w-full">
-								<span>Disclosure on GitHub</span>
-								<select
-									className="input"
-									aria-label="How much vulnerability detail Parcelot writes to GitHub"
-									value={disclosure}
-									onChange={(e) => setDisclosureDraft(e.target.value as Disclosure)}
-								>
-									{disclosureOptions.map((o) => (
-										<option key={o.value} value={o.value}>
-											{o.label}
-										</option>
-									))}
-								</select>
-							</label>
+						<PolicyFields
+							autoPR={autoPR}
+							onAutoPR={setAutoPRDraft}
+							autoIssue={autoIssue}
+							onAutoIssue={setAutoIssueDraft}
+							prMinSeverity={prMinSeverity}
+							onPRMinSeverity={setPRMinDraft}
+							issueMinSeverity={issueMinSeverity}
+							onIssueMinSeverity={setIssueMinDraft}
+							grouping={grouping}
+							onGrouping={(v) => setGroupingDraft(v)}
+							maxOpenPRs={maxOpenPRs}
+							onMaxOpenPRs={setMaxPRsDraft}
+							labelsText={labelsText}
+							onLabelsText={setLabelsDraft}
+							disclosure={disclosure}
+							onDisclosure={setDisclosureDraft}
+							kevOnly={kevOnly}
+							onKevOnly={setKevOnlyDraft}
+							fixSuggestions={fixSuggestions}
+							onFixSuggestions={setFixSuggestionsDraft}
+							confidential={confidential}
+							idPrefix="project-automation"
+						/>
+						<div className="automation-policy-footer">
+							<span className="hint">
+								Low includes every reported finding. Disabled channels stay off regardless of
+								threshold.
+							</span>
 							<Button
 								size="sm"
 								variant="primary"
@@ -372,7 +513,9 @@ export function PortfolioAutomationCard() {
 	const [showDefaults, setShowDefaults] = useState(false);
 	const [autoPR, setAutoPR] = useState(false);
 	const [autoIssue, setAutoIssue] = useState(false);
-	const [minSeverity, setMinSeverity] = useState<"critical" | "high" | "medium" | "low">("high");
+	const [prMinSeverity, setPRMinSeverity] = useState<SeverityThreshold>("high");
+	const [issueMinSeverity, setIssueMinSeverity] = useState<SeverityThreshold>("high");
+	const [fixSuggestions, setFixSuggestions] = useState(true);
 	const [kevOnly, setKevOnly] = useState(false);
 	const [grouping, setGrouping] = useState<"package" | "ecosystem" | "all">("package");
 	const [maxOpenPRs, setMaxOpenPRs] = useState(5);
@@ -434,8 +577,10 @@ export function PortfolioAutomationCard() {
 				.filter(Boolean);
 			return api.put<ApplyAllAutomationPolicyResponse>("/automation/policies/apply-all", {
 				auto_pr_enabled: autoPR,
-				auto_issue_enabled: autoIssue,
-				min_severity: minSeverity,
+				auto_issue_enabled: defaultDisclosure === "confidential" ? false : autoIssue,
+				pr_min_severity: prMinSeverity,
+				issue_min_severity: issueMinSeverity,
+				fix_suggestions_enabled: fixSuggestions,
 				kev_only: kevOnly,
 				grouping,
 				max_open_prs: Number.isFinite(maxOpenPRs) ? Math.min(25, Math.max(1, maxOpenPRs)) : 5,
@@ -476,17 +621,17 @@ export function PortfolioAutomationCard() {
 							{ id: "issue", label: "Issues" },
 						]}
 					/>
-					<select
+					<Select
 						className="input w-auto max-w-full"
 						aria-label="Filter automation items by status"
 						value={statusFilter}
 						onChange={(e) => setStatusFilter(e.target.value as "" | "open" | "merged" | "closed")}
 					>
 						<option value="">All states</option>
-						<option value="open">open</option>
-						<option value="merged">merged</option>
-						<option value="closed">closed</option>
-					</select>
+						<option value="open">Open</option>
+						<option value="merged">Merged</option>
+						<option value="closed">Closed</option>
+					</Select>
 					{canAdmin && (
 						<>
 							<Button
@@ -516,14 +661,9 @@ export function PortfolioAutomationCard() {
 										if (seed) {
 											setAutoPR(seed.auto_pr_enabled);
 											setAutoIssue(seed.auto_issue_enabled);
-											if (
-												seed.min_severity === "critical" ||
-												seed.min_severity === "high" ||
-												seed.min_severity === "medium" ||
-												seed.min_severity === "low"
-											) {
-												setMinSeverity(seed.min_severity);
-											}
+											setPRMinSeverity(asSeverity(seed.pr_min_severity || seed.min_severity));
+											setIssueMinSeverity(asSeverity(seed.issue_min_severity || seed.min_severity));
+											setFixSuggestions(seed.fix_suggestions_enabled ?? true);
 											setKevOnly(seed.kev_only);
 											if (
 												seed.grouping === "package" ||
@@ -548,11 +688,11 @@ export function PortfolioAutomationCard() {
 			}
 		>
 			{policySummary && (
-				<div className="pad flex flex-wrap items-center justify-between gap-2 border-b border-(--line) text-[12.5px] text-(--text-2)">
-					<span className="tabular-nums">
-						{policySummary.total_github_projects} active GitHub repositories · Auto-PR enabled on{" "}
-						<strong className="text-(--text)">{policySummary.auto_pr_enabled}</strong> · Auto-Issue
-						enabled on <strong className="text-(--text)">{policySummary.auto_issue_enabled}</strong>
+				<div className="automation-summary-strip">
+					<span>
+						<strong>{policySummary.total_github_projects}</strong> active GitHub repositories ·
+						Auto-PR enabled on <strong>{policySummary.auto_pr_enabled}</strong> · Auto-Issue enabled
+						on <strong>{policySummary.auto_issue_enabled}</strong>
 					</span>
 					<span className="muted">
 						PRs open under your connected GitHub App bot identity (`@parcelot rebase`, `close`,
@@ -562,113 +702,55 @@ export function PortfolioAutomationCard() {
 			)}
 			{canAdmin && showDefaults && (
 				<form
-					className="pad stack-sm border-b border-(--line) bg-(--surface-2)"
+					className="automation-policy-defaults"
 					onSubmit={(e) => {
 						e.preventDefault();
 						applyAllMutation.mutate();
 					}}
 				>
-					<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-						<label className="field cursor-pointer">
-							<span>Auto-PR mode</span>
-							<span className="flex items-center gap-2 font-normal text-(--text-2)">
-								<input
-									type="checkbox"
-									checked={autoPR}
-									onChange={(e) => setAutoPR(e.target.checked)}
-								/>
-								Enable automatic fix PRs
+					<div className="automation-policy-head">
+						<div className="section-label">Portfolio defaults</div>
+						<span className="hint">
+							Applies to every active GitHub repository. Per-project overrides stay available in
+							each project's Automation tab.
+						</span>
+					</div>
+					<div className="automation-policy">
+						<PolicyFields
+							autoPR={autoPR}
+							onAutoPR={setAutoPR}
+							autoIssue={autoIssue}
+							onAutoIssue={setAutoIssue}
+							prMinSeverity={prMinSeverity}
+							onPRMinSeverity={setPRMinSeverity}
+							issueMinSeverity={issueMinSeverity}
+							onIssueMinSeverity={setIssueMinSeverity}
+							grouping={grouping}
+							onGrouping={setGrouping}
+							maxOpenPRs={maxOpenPRs}
+							onMaxOpenPRs={setMaxOpenPRs}
+							labelsText={labelsText}
+							onLabelsText={setLabelsText}
+							disclosure={defaultDisclosure}
+							onDisclosure={setDefaultDisclosure}
+							kevOnly={kevOnly}
+							onKevOnly={setKevOnly}
+							fixSuggestions={fixSuggestions}
+							onFixSuggestions={setFixSuggestions}
+							confidential={defaultDisclosure === "confidential"}
+							idPrefix="portfolio-automation"
+						/>
+						<div className="automation-policy-footer">
+							<span className="hint">
+								Confidential disclosure keeps issues off GitHub and redacts security detail from
+								PRs.
 							</span>
-						</label>
-						<label className="field cursor-pointer">
-							<span>Auto-Issue digests</span>
-							<span className="flex items-center gap-2 font-normal text-(--text-2)">
-								<input
-									type="checkbox"
-									checked={autoIssue}
-									onChange={(e) => setAutoIssue(e.target.checked)}
-								/>
-								Enable tracking digest issues
-							</span>
-						</label>
-						<label className="field">
-							<span>Minimum effective severity</span>
-							<select
-								className="input"
-								value={minSeverity}
-								onChange={(e) =>
-									setMinSeverity(e.target.value as "critical" | "high" | "medium" | "low")
-								}
-							>
-								<option value="critical">critical</option>
-								<option value="high">high</option>
-								<option value="medium">medium</option>
-								<option value="low">low</option>
-							</select>
-						</label>
-						<label className="field">
-							<span>PR grouping</span>
-							<select
-								className="input"
-								value={grouping}
-								onChange={(e) => setGrouping(e.target.value as "package" | "ecosystem" | "all")}
-							>
-								<option value="package">One PR per package</option>
-								<option value="ecosystem">Grouped per ecosystem</option>
-								<option value="all">Single PR (all ecosystems)</option>
-							</select>
-						</label>
-						<label className="field">
-							<span>Max open PRs / repo</span>
-							<input
-								className="input"
-								type="number"
-								min={1}
-								max={25}
-								value={maxOpenPRs}
-								onChange={(e) => setMaxOpenPRs(Number(e.target.value) || 5)}
-							/>
-						</label>
-						<label className="field">
-							<span>Labels (comma-separated)</span>
-							<input
-								className="input"
-								type="text"
-								value={labelsText}
-								onChange={(e) => setLabelsText(e.target.value)}
-								placeholder="security,parcelot"
-							/>
-						</label>
-						<label className="field cursor-pointer">
-							<span>KEV gate</span>
-							<span className="flex items-center gap-2 font-normal text-(--text-2)">
-								<input
-									type="checkbox"
-									checked={kevOnly}
-									onChange={(e) => setKevOnly(e.target.checked)}
-								/>
-								Only CISA KEV exploited
-							</span>
-						</label>
-						<label className="field">
-							<span>Disclosure on GitHub</span>
-							<select
-								className="input"
-								value={defaultDisclosure}
-								onChange={(e) => setDefaultDisclosure(e.target.value as Disclosure)}
-							>
-								{disclosureOptions.map((o) => (
-									<option key={o.value} value={o.value}>
-										{o.label}
-									</option>
-								))}
-							</select>
-						</label>
+							<Button size="sm" type="submit" disabled={applyAllMutation.isPending}>
+								{applyAllMutation.isPending ? "Applying…" : "Apply to all GitHub repos"}
+							</Button>
+						</div>
 					</div>
 					<div className="row-actions">
-						<Button size="sm" type="submit" disabled={applyAllMutation.isPending}>
-							{applyAllMutation.isPending ? "Applying…" : "Apply to all GitHub repos"}
-						</Button>
 						<Button size="sm" onClick={() => setShowDefaults(false)}>
 							Cancel
 						</Button>

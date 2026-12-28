@@ -1,3 +1,4 @@
+import { confirmDialog } from "../controls";
 import { APIError } from "../../lib/api";
 import { Link } from "react-router-dom";
 import { RefreshCw, ShieldCheck } from "lucide-react";
@@ -203,11 +204,14 @@ export function ProjectFixesTab({ view }: { view: ProjectDetailView }) {
 										size="sm"
 										data-testid="publish-gate-button"
 										disabled={publishGate.isPending}
-										onClick={() => {
+										onClick={async () => {
 											if (
-												!window.confirm(
-													`Publish the policy verdict for ${project.repo_full_name} as a check on the forge?`,
-												)
+												!(await confirmDialog({
+													title: "Publish policy verdict",
+													message: `Publish the policy verdict for ${project.repo_full_name} as a check on the forge?`,
+													confirmLabel: "Publish verdict",
+													tone: "primary",
+												}))
 											)
 												return;
 											setGateResult(null);

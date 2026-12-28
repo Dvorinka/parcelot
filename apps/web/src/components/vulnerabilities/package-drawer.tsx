@@ -1,3 +1,4 @@
+import { Select, DateField } from "../controls";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -109,7 +110,7 @@ export function PortfolioAssessmentControl({
 			>
 				<label>
 					State
-					<select
+					<Select
 						className="input"
 						name="state"
 						defaultValue={finding.assessment_state || "under_investigation"}
@@ -118,18 +119,18 @@ export function PortfolioAssessmentControl({
 						<option value="affected">Affected</option>
 						<option value="fixed">Fixed</option>
 						<option value="not_affected">Not affected</option>
-					</select>
+					</Select>
 				</label>
 				<label>
 					Justification for not affected
-					<select className="input" name="justification" defaultValue="">
+					<Select className="input" name="justification" defaultValue="">
 						<option value="">Not applicable</option>
 						{JUSTIFICATIONS.map(([value, label]) => (
 							<option key={value} value={value}>
 								{label}
 							</option>
 						))}
-					</select>
+					</Select>
 				</label>
 				<label>
 					Detail
@@ -142,7 +143,7 @@ export function PortfolioAssessmentControl({
 				</label>
 				<label>
 					Expires
-					<input className="input" name="expires_at" type="date" />
+					<DateField className="input" name="expires_at" aria-label="Assessment expiry" />
 				</label>
 				{save.isError && <Notice tone="err">{save.error.message}</Notice>}
 				<Button variant="primary" size="sm" type="submit" disabled={save.isPending}>

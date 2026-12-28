@@ -1,3 +1,4 @@
+import { Select } from "../controls";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import { Button, Input } from "../ui";
@@ -112,31 +113,10 @@ export function DependencyFilterBar({
 			remove: () => onPatch({ sort: null }),
 		});
 	}
-	if (vulnerableOnly) {
-		chips.push({
-			key: "vulnerable",
-			label: "Vulnerable only",
-			remove: () => onPatch({ vulnerable: false }),
-		});
-	}
-	if (kevOnly) {
-		chips.push({
-			key: "kev",
-			label: "KEV only",
-			remove: () => onPatch({ kev: false }),
-		});
-	}
-	if (sprawlOnly) {
-		chips.push({
-			key: "sprawl",
-			label: "Version sprawl",
-			remove: () => onPatch({ sprawl: false }),
-		});
-	}
-	const menuFilterCount = chips.length + (searchInput.trim() ? 1 : 0);
+	const menuFilterCount = chips.length;
 
 	return (
-		<div className="filter-bar-wrap" ref={menuRef}>
+		<div className="filter-bar-wrap deps-filter-wrap" ref={menuRef}>
 			<div className="filter-bar" role="group" aria-label="Filter dependencies">
 				<Input
 					id="dep-search"
@@ -147,6 +127,41 @@ export function DependencyFilterBar({
 					value={searchInput}
 					onChange={(event) => onSearchInput(event.target.value)}
 				/>
+				<div className="filter-menu-toggles" role="group" aria-label="Quick filters">
+					<button
+						type="button"
+						className="facet-chip"
+						aria-pressed={vulnerableOnly}
+						data-testid="deps-vulnerable-toggle"
+						onClick={() => onPatch({ vulnerable: !vulnerableOnly })}
+					>
+						{vulnerableOnly && <Check size={12} strokeWidth={2} aria-hidden="true" />}
+						<span>Vulnerable</span>
+						<span className="facet-count">{counts.vulnerable.toLocaleString()}</span>
+					</button>
+					<button
+						type="button"
+						className="facet-chip"
+						aria-pressed={kevOnly}
+						data-testid="deps-kev-toggle"
+						onClick={() => onPatch({ kev: !kevOnly })}
+					>
+						{kevOnly && <Check size={12} strokeWidth={2} aria-hidden="true" />}
+						<span>KEV</span>
+					</button>
+					<button
+						type="button"
+						className="facet-chip"
+						aria-pressed={sprawlOnly}
+						data-testid="deps-sprawl-toggle"
+						title="Packages with more than one distinct version"
+						onClick={() => onPatch({ sprawl: !sprawlOnly })}
+					>
+						{sprawlOnly && <Check size={12} strokeWidth={2} aria-hidden="true" />}
+						<span>Sprawl</span>
+						<span className="facet-count">{counts.sprawl.toLocaleString()}</span>
+					</button>
+				</div>
 				<div className="filter-menu-anchor">
 					<button
 						ref={buttonRef}
@@ -172,7 +187,7 @@ export function DependencyFilterBar({
 							<div className="filter-menu-grid">
 								<label className="filter-menu-field">
 									<span className="filter-menu-label">Repository</span>
-									<select
+									<Select
 										className="input"
 										aria-label="Repository"
 										value={projectFilter}
@@ -184,11 +199,11 @@ export function DependencyFilterBar({
 												{project.repo_full_name}
 											</option>
 										))}
-									</select>
+									</Select>
 								</label>
 								<label className="filter-menu-field">
 									<span className="filter-menu-label">Relationship</span>
-									<select
+									<Select
 										className="input"
 										aria-label="Relationship"
 										value={relationshipFilter}
@@ -202,11 +217,11 @@ export function DependencyFilterBar({
 										<option value="direct">Direct only</option>
 										<option value="transitive">Transitive only</option>
 										<option value="unknown">Unspecified</option>
-									</select>
+									</Select>
 								</label>
 								<label className="filter-menu-field">
 									<span className="filter-menu-label">Sort</span>
-									<select
+									<Select
 										className="input"
 										aria-label="Sort"
 										value={sortBy}
@@ -220,43 +235,8 @@ export function DependencyFilterBar({
 										<option value="vulns">Vulnerabilities</option>
 										<option value="occurrences">Occurrences</option>
 										<option value="name">Package A-Z</option>
-									</select>
+									</Select>
 								</label>
-							</div>
-							<div className="filter-menu-toggles" role="group" aria-label="Quick filters">
-								<button
-									type="button"
-									className="facet-chip"
-									aria-pressed={vulnerableOnly}
-									data-testid="deps-vulnerable-toggle"
-									onClick={() => onPatch({ vulnerable: !vulnerableOnly })}
-								>
-									{vulnerableOnly && <Check size={12} strokeWidth={2} aria-hidden="true" />}
-									<span>Vulnerable only</span>
-									<span className="facet-count">{counts.vulnerable.toLocaleString()}</span>
-								</button>
-								<button
-									type="button"
-									className="facet-chip"
-									aria-pressed={kevOnly}
-									data-testid="deps-kev-toggle"
-									onClick={() => onPatch({ kev: !kevOnly })}
-								>
-									{kevOnly && <Check size={12} strokeWidth={2} aria-hidden="true" />}
-									<span>KEV only</span>
-								</button>
-								<button
-									type="button"
-									className="facet-chip"
-									aria-pressed={sprawlOnly}
-									data-testid="deps-sprawl-toggle"
-									title="Packages with more than one distinct version"
-									onClick={() => onPatch({ sprawl: !sprawlOnly })}
-								>
-									{sprawlOnly && <Check size={12} strokeWidth={2} aria-hidden="true" />}
-									<span>Sprawl only</span>
-									<span className="facet-count">{counts.sprawl.toLocaleString()}</span>
-								</button>
 							</div>
 							<div className="filter-menu-footer">
 								<Button size="sm" variant="ghost" onClick={onResetAll}>
@@ -266,26 +246,28 @@ export function DependencyFilterBar({
 						</div>
 					)}
 				</div>
-			</div>
-			{chips.length > 0 && (
-				<div className="filter-chips" role="group" aria-label="Active filters">
-					{chips.map((chip) => (
-						<span key={chip.key} className="filter-chip">
-							<span>{chip.label}</span>
-							<button
-								type="button"
-								aria-label={`Remove filter: ${chip.label}`}
-								onClick={chip.remove}
-							>
-								<X size={12} strokeWidth={2} aria-hidden="true" />
-							</button>
-						</span>
-					))}
+				{chips.length > 0 && (
+					<div className="filter-chips" role="group" aria-label="Active filters">
+						{chips.map((chip) => (
+							<span key={chip.key} className="filter-chip">
+								<span>{chip.label}</span>
+								<button
+									type="button"
+									aria-label={`Remove filter: ${chip.label}`}
+									onClick={chip.remove}
+								>
+									<X size={12} strokeWidth={2} aria-hidden="true" />
+								</button>
+							</span>
+						))}
+					</div>
+				)}
+				{(chips.length > 0 || vulnerableOnly || kevOnly || sprawlOnly) && (
 					<Button size="sm" variant="ghost" onClick={onResetAll}>
-						Reset all
+						Reset
 					</Button>
-				</div>
-			)}
+				)}
+			</div>
 		</div>
 	);
 }

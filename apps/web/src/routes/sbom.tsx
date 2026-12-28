@@ -1,3 +1,4 @@
+import { Select, FileField } from "../components/controls";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -221,7 +222,7 @@ export function SBOMPage() {
 						}}
 					>
 						<div className="inline-controls">
-							<select
+							<Select
 								className="input w-64 max-w-full"
 								aria-label="Import target project"
 								value={effectiveImportProjectID}
@@ -233,14 +234,12 @@ export function SBOMPage() {
 										{p.repo_full_name}
 									</option>
 								))}
-							</select>
-							<input
+							</Select>
+							<FileField
 								key={fileInputKey}
-								className="input"
-								type="file"
 								accept=".json,application/json"
-								aria-label="SBOM JSON file"
-								onChange={(event) => setImportFile(event.target.files?.[0] ?? null)}
+								ariaLabel="SBOM JSON file"
+								onChange={setImportFile}
 							/>
 							<Button
 								type="submit"
@@ -305,7 +304,7 @@ export function SBOMPage() {
 								setSearch(event.target.value);
 							}}
 						/>
-						<select
+						<Select
 							className="input"
 							value={projectID}
 							onChange={(event) => {
@@ -320,8 +319,8 @@ export function SBOMPage() {
 									{p.repo_full_name}
 								</option>
 							))}
-						</select>
-						<select
+						</Select>
+						<Select
 							className="input"
 							value={scanType}
 							onChange={(event) => {
@@ -333,7 +332,7 @@ export function SBOMPage() {
 							<option value="">All scan types</option>
 							<option value="sbom-analysis">Syft SBOM</option>
 							<option value="dependency-vulnerabilities">OSV dependency scan</option>
-						</select>
+						</Select>
 					</div>
 					<div className="toolbar-facets">
 						<button
@@ -680,7 +679,7 @@ export function SBOMPage() {
 				actions={
 					rows.length >= 2 && (
 						<div className="inline-controls">
-							<select
+							<Select
 								className="input"
 								value={baseID}
 								onChange={(event) => setSelectedBase(event.target.value)}
@@ -691,8 +690,8 @@ export function SBOMPage() {
 										Base: {optionLabel(entry)}
 									</option>
 								))}
-							</select>
-							<select
+							</Select>
+							<Select
 								className="input"
 								value={headID}
 								onChange={(event) => setSelectedHead(event.target.value)}
@@ -703,7 +702,7 @@ export function SBOMPage() {
 										Head: {optionLabel(entry)}
 									</option>
 								))}
-							</select>
+							</Select>
 						</div>
 					)
 				}

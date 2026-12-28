@@ -1,3 +1,4 @@
+import { FileField, Select, confirmDialog } from "./controls";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -229,7 +230,7 @@ export function ProjectScanPanel({
 						<div className="section-label">Worker scans</div>
 						<div className="schedule-actions">
 							{poolOptions.length > 1 && (
-								<select
+								<Select
 									aria-label="Target worker pool"
 									value={workerPool}
 									disabled={start.isPending || archiveScan.isPending}
@@ -241,9 +242,9 @@ export function ProjectScanPanel({
 											pool: {pool}
 										</option>
 									))}
-								</select>
+								</Select>
 							)}
-							<select
+							<Select
 								aria-label="Dependency scan engine"
 								value={depEngine}
 								disabled={!snapshotReady || !!activeDependency || start.isPending}
@@ -255,7 +256,7 @@ export function ProjectScanPanel({
 								<option value="osv-scanner">OSV-Scanner</option>
 								<option value="grype">Grype</option>
 								<option value="trivy">Trivy</option>
-							</select>
+							</Select>
 							<Button
 								size="sm"
 								disabled={!snapshotReady || !!activeDependency || start.isPending}
@@ -280,7 +281,7 @@ export function ProjectScanPanel({
 										? `SBOM ${activeSBOM.status}`
 										: "Generate SBOM"}
 							</Button>
-							<select
+							<Select
 								aria-label="Observation scan scope"
 								value={obsScope}
 								disabled={!snapshotReady || !!activeSecret || !!activeMisconfig || start.isPending}
@@ -291,7 +292,7 @@ export function ProjectScanPanel({
 							>
 								<option value="manifest">Manifest scope</option>
 								<option value="full-repository">Full repo archive</option>
-							</select>
+							</Select>
 							<Button
 								size="sm"
 								disabled={!snapshotReady || !!activeSecret || start.isPending}
@@ -362,7 +363,7 @@ export function ProjectScanPanel({
 								archiveScan.mutate();
 							}}
 						>
-							<select
+							<Select
 								aria-label="Archive scan type"
 								className="input"
 								value={archiveScanType}
@@ -374,14 +375,12 @@ export function ProjectScanPanel({
 							>
 								<option value="secret-detection">Secret detection</option>
 								<option value="misconfiguration-detection">IaC misconfiguration</option>
-							</select>
-							<input
+							</Select>
+							<FileField
 								key={archiveInputKey}
-								className="input w-auto max-w-full"
-								type="file"
 								accept=".tar,.tar.gz,.tgz,application/x-tar,application/gzip"
-								aria-label="Repository tar archive"
-								onChange={(event) => setArchiveFile(event.target.files?.[0] ?? null)}
+								ariaLabel="Repository tar archive"
+								onChange={setArchiveFile}
 							/>
 							<Button
 								type="submit"
@@ -526,7 +525,7 @@ function ScanScheduleControl({ projectId }: { projectId: string }) {
 						/>
 						Scan after pushes
 					</label>
-					<select
+					<Select
 						className="input"
 						value={shownInterval}
 						disabled={save.isPending}
@@ -538,13 +537,21 @@ function ScanScheduleControl({ projectId }: { projectId: string }) {
 								{option.label}
 							</option>
 						))}
-					</select>
+					</Select>
 					<Button
 						size="sm"
 						data-testid="save-schedule-button"
 						disabled={save.isPending}
-						onClick={() => {
-							if (!window.confirm("Save this scan automation policy?")) return;
+						onClick={async () => {
+							if (
+								!(await confirmDialog({
+									title: "Save automation policy",
+									message: "Save this scan automation policy?",
+									confirmLabel: "Save policy",
+									tone: "primary",
+								}))
+							)
+								return;
 							setSaveNotice(null);
 							save.mutate({ enabled: schedule?.enabled ?? true, action: "save" });
 						}}
@@ -556,8 +563,16 @@ function ScanScheduleControl({ projectId }: { projectId: string }) {
 							size="sm"
 							data-testid="enable-schedule-button"
 							disabled={save.isPending}
-							onClick={() => {
-								if (!window.confirm("Enable recurring scans for this project?")) return;
+							onClick={async () => {
+								if (
+									!(await confirmDialog({
+										title: "Enable recurring scans",
+										message: "Enable recurring scans for this project?",
+										confirmLabel: "Enable recurring",
+										tone: "primary",
+									}))
+								)
+									return;
 								setSaveNotice(null);
 								save.mutate({ enabled: true, action: "enable" });
 							}}
@@ -570,8 +585,14 @@ function ScanScheduleControl({ projectId }: { projectId: string }) {
 							size="sm"
 							data-testid="disable-schedule-button"
 							disabled={save.isPending}
-							onClick={() => {
-								if (!window.confirm("Disable recurring scans? Manual scans remain available."))
+							onClick={async () => {
+								if (
+									!(await confirmDialog({
+										title: "Disable recurring scans",
+										message: "Disable recurring scans? Manual scans remain available.",
+										confirmLabel: "Disable recurring",
+									}))
+								)
 									return;
 								setSaveNotice(null);
 								save.mutate({ enabled: false, action: "disable" });

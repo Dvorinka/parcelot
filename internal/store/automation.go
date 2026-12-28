@@ -19,6 +19,9 @@ type GitHubAutomationPolicy struct {
 	AutoPREnabled    bool       `json:"auto_pr_enabled"`
 	AutoIssueEnabled bool       `json:"auto_issue_enabled"`
 	MinSeverity      string     `json:"min_severity"`
+	PRMinSeverity    string     `json:"pr_min_severity"`
+	IssueMinSeverity string     `json:"issue_min_severity"`
+	FixSuggestions   bool       `json:"fix_suggestions_enabled"`
 	KEVOnly          bool       `json:"kev_only"`
 	Grouping         string     `json:"grouping"`
 	MaxOpenPRs       int        `json:"max_open_prs"`
@@ -32,13 +35,16 @@ type GitHubAutomationPolicy struct {
 // DefaultGitHubAutomationPolicy returns safe opt-in defaults for a repository.
 func DefaultGitHubAutomationPolicy(orgID, projectID uuid.UUID) GitHubAutomationPolicy {
 	return GitHubAutomationPolicy{
-		OrgID:       orgID,
-		ProjectID:   projectID,
-		MinSeverity: "high",
-		Grouping:    "package",
-		MaxOpenPRs:  5,
-		Labels:      []string{"parcelot", "security", "dependencies"},
-		Disclosure:  DisclosureAuto,
+		OrgID:            orgID,
+		ProjectID:        projectID,
+		MinSeverity:      "high",
+		PRMinSeverity:    "high",
+		IssueMinSeverity: "high",
+		FixSuggestions:   true,
+		Grouping:         "package",
+		MaxOpenPRs:       5,
+		Labels:           []string{"parcelot", "security", "dependencies"},
+		Disclosure:       DisclosureAuto,
 	}
 }
 
@@ -50,12 +56,12 @@ const (
 	DisclosureConfidential = "confidential"
 )
 
-const ghAutomationPolicyCols = `id, org_id, project_id, auto_pr_enabled, auto_issue_enabled, min_severity, kev_only, grouping, max_open_prs, labels, disclosure, updated_by, created_at, updated_at`
+const ghAutomationPolicyCols = `id, org_id, project_id, auto_pr_enabled, auto_issue_enabled, min_severity, pr_min_severity, issue_min_severity, fix_suggestions_enabled, kev_only, grouping, max_open_prs, labels, disclosure, updated_by, created_at, updated_at`
 
 func scanGitHubAutomationPolicy(row interface{ Scan(...any) error }) (GitHubAutomationPolicy, error) {
 	var p GitHubAutomationPolicy
 	err := row.Scan(&p.ID, &p.OrgID, &p.ProjectID, &p.AutoPREnabled, &p.AutoIssueEnabled, &p.MinSeverity,
-		&p.KEVOnly, &p.Grouping, &p.MaxOpenPRs, &p.Labels, &p.Disclosure, &p.UpdatedBy, &p.CreatedAt, &p.UpdatedAt)
+		&p.PRMinSeverity, &p.IssueMinSeverity, &p.FixSuggestions, &p.KEVOnly, &p.Grouping, &p.MaxOpenPRs, &p.Labels, &p.Disclosure, &p.UpdatedBy, &p.CreatedAt, &p.UpdatedAt)
 	p.Labels = nonNil(p.Labels)
 	return p, err
 }
@@ -79,6 +85,12 @@ func (s *Store) UpsertGitHubAutomationPolicy(ctx context.Context, p GitHubAutoma
 	if p.MinSeverity == "" {
 		p.MinSeverity = "high"
 	}
+	if p.PRMinSeverity == "" {
+		p.PRMinSeverity = p.MinSeverity
+	}
+	if p.IssueMinSeverity == "" {
+		p.IssueMinSeverity = p.MinSeverity
+	}
 	if p.Grouping == "" {
 		p.Grouping = "package"
 	}
@@ -89,12 +101,15 @@ func (s *Store) UpsertGitHubAutomationPolicy(ctx context.Context, p GitHubAutoma
 		p.Disclosure = DisclosureAuto
 	}
 	return scanGitHubAutomationPolicy(s.pool.QueryRow(ctx, `
-		INSERT INTO github_automation_policies (org_id, project_id, auto_pr_enabled, auto_issue_enabled, min_severity, kev_only, grouping, max_open_prs, labels, disclosure, updated_by)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+		INSERT INTO github_automation_policies (org_id, project_id, auto_pr_enabled, auto_issue_enabled, min_severity, pr_min_severity, issue_min_severity, fix_suggestions_enabled, kev_only, grouping, max_open_prs, labels, disclosure, updated_by)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
 		ON CONFLICT (project_id) DO UPDATE SET
 			auto_pr_enabled = EXCLUDED.auto_pr_enabled,
 			auto_issue_enabled = EXCLUDED.auto_issue_enabled,
 			min_severity = EXCLUDED.min_severity,
+			pr_min_severity = EXCLUDED.pr_min_severity,
+			issue_min_severity = EXCLUDED.issue_min_severity,
+			fix_suggestions_enabled = EXCLUDED.fix_suggestions_enabled,
 			kev_only = EXCLUDED.kev_only,
 			grouping = EXCLUDED.grouping,
 			max_open_prs = EXCLUDED.max_open_prs,
@@ -104,6 +119,7 @@ func (s *Store) UpsertGitHubAutomationPolicy(ctx context.Context, p GitHubAutoma
 			updated_at = now()
 		RETURNING `+ghAutomationPolicyCols,
 		p.OrgID, p.ProjectID, p.AutoPREnabled, p.AutoIssueEnabled, p.MinSeverity,
+		p.PRMinSeverity, p.IssueMinSeverity, p.FixSuggestions,
 		p.KEVOnly, p.Grouping, p.MaxOpenPRs, p.Labels, p.Disclosure, p.UpdatedBy))
 }
 
@@ -284,7 +300,8 @@ func (s *Store) ListGitHubAutomationPolicies(ctx context.Context, orgID uuid.UUI
 	where, args = appendProjectVisibilityFilter(ctx, "$1", "p.project_id", where, args)
 	rows, err := s.pool.Query(ctx, `
 		SELECT p.id, p.org_id, p.project_id, p.auto_pr_enabled, p.auto_issue_enabled,
-			p.min_severity, p.kev_only, p.grouping, p.max_open_prs, p.labels,
+			p.min_severity, p.pr_min_severity, p.issue_min_severity, p.fix_suggestions_enabled,
+			p.kev_only, p.grouping, p.max_open_prs, p.labels,
 			p.disclosure, p.updated_by, p.created_at, p.updated_at
 		FROM github_automation_policies p
 		WHERE `+where+`
@@ -312,7 +329,8 @@ func (s *Store) ProjectsNeedingAutomationQuickScan(ctx context.Context, olderTha
 	}
 	rows, err := s.pool.Query(ctx, `
 		SELECT p.id, p.org_id, p.project_id, p.auto_pr_enabled, p.auto_issue_enabled,
-			p.min_severity, p.kev_only, p.grouping, p.max_open_prs, p.labels,
+			p.min_severity, p.pr_min_severity, p.issue_min_severity, p.fix_suggestions_enabled,
+			p.kev_only, p.grouping, p.max_open_prs, p.labels,
 			p.disclosure, p.updated_by, p.created_at, p.updated_at
 		FROM github_automation_policies p
 		JOIN projects pr ON pr.id = p.project_id AND pr.org_id = p.org_id

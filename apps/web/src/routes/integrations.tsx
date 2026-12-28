@@ -1,3 +1,4 @@
+import { confirmDialog } from "../components/controls";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -416,11 +417,13 @@ export function IntegrationsPage() {
 													size="sm"
 													variant="danger"
 													disabled={removeGitHubApp.isPending}
-													onClick={() => {
+													onClick={async () => {
 														if (
-															window.confirm(
-																`Remove GitHub App "${a.name || a.slug}" from Parcelot?`,
-															)
+															await confirmDialog({
+																title: "Remove GitHub App",
+																message: `Remove GitHub App "${a.name || a.slug}" from Parcelot?`,
+																confirmLabel: "Remove app",
+															})
 														) {
 															removeGitHubApp.mutate(a.id);
 														}
@@ -698,8 +701,14 @@ export function IntegrationsPage() {
 										<Button
 											size="sm"
 											variant="danger"
-											onClick={() => {
-												if (window.confirm("Disconnect this provider connection?")) {
+											onClick={async () => {
+												if (
+													await confirmDialog({
+														title: "Disconnect provider",
+														message: "Disconnect this provider connection?",
+														confirmLabel: "Disconnect",
+													})
+												) {
 													disconnect.mutate(c.id);
 												}
 											}}

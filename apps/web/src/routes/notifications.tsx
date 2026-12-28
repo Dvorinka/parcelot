@@ -1,3 +1,4 @@
+import { Select, confirmDialog } from "../components/controls";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
@@ -348,8 +349,14 @@ export function NotificationsPage() {
 														<Button
 															size="sm"
 															variant="danger"
-															onClick={() => {
-																if (window.confirm("Delete this webhook destination?")) {
+															onClick={async () => {
+																if (
+																	await confirmDialog({
+																		title: "Delete webhook destination",
+																		message: "Delete this webhook destination?",
+																		confirmLabel: "Delete destination",
+																	})
+																) {
 																	remove.mutate(d.id);
 																}
 															}}
@@ -397,7 +404,7 @@ export function NotificationsPage() {
 												required
 											/>
 										)}
-										<select
+										<Select
 											className="input"
 											value={mode}
 											onChange={(e) => {
@@ -411,7 +418,7 @@ export function NotificationsPage() {
 													{MODE_LABELS[m]}
 												</option>
 											))}
-										</select>
+										</Select>
 										<Button type="submit" variant="primary" disabled={create.isPending}>
 											{create.isPending ? "Adding…" : "Add"}
 										</Button>
@@ -428,7 +435,7 @@ export function NotificationsPage() {
 												max={65535}
 												required
 											/>
-											<select
+											<Select
 												className="input"
 												value={smtpTLS}
 												onChange={(e) => {
@@ -446,7 +453,7 @@ export function NotificationsPage() {
 												<option value="starttls">STARTTLS (587)</option>
 												<option value="smtps">SMTPS TLS (465)</option>
 												<option value="none">Plaintext (local dev only)</option>
-											</select>
+											</Select>
 											<Input
 												value={smtpFrom}
 												onChange={(e) => setSmtpFrom(e.target.value)}
@@ -536,8 +543,14 @@ export function NotificationsPage() {
 													<Button
 														size="sm"
 														variant="danger"
-														onClick={() => {
-															if (window.confirm("Delete this notification rule?")) {
+														onClick={async () => {
+															if (
+																await confirmDialog({
+																	title: "Delete notification rule",
+																	message: "Delete this notification rule?",
+																	confirmLabel: "Delete rule",
+																})
+															) {
 																removeRule.mutate(r.id);
 															}
 														}}
@@ -560,7 +573,7 @@ export function NotificationsPage() {
 											required
 											maxLength={80}
 										/>
-										<select
+										<Select
 											className="input"
 											value={ruleDestination || destinationRows[0]?.id}
 											onChange={(e) => setRuleDestination(e.target.value)}
@@ -571,8 +584,8 @@ export function NotificationsPage() {
 													{d.name}
 												</option>
 											))}
-										</select>
-										<select
+										</Select>
+										<Select
 											className="input"
 											value={ruleProject}
 											onChange={(e) => setRuleProject(e.target.value)}
@@ -584,7 +597,7 @@ export function NotificationsPage() {
 													{p.repo_full_name}
 												</option>
 											))}
-										</select>
+										</Select>
 										<Input
 											value={ruleOwner}
 											onChange={(e) => setRuleOwner(e.target.value)}
@@ -592,7 +605,7 @@ export function NotificationsPage() {
 											aria-label="Route by owner"
 											maxLength={160}
 										/>
-										<select
+										<Select
 											className="input"
 											value={ruleEvent}
 											onChange={(e) => setRuleEvent(e.target.value)}
@@ -603,8 +616,8 @@ export function NotificationsPage() {
 													{c.label}
 												</option>
 											))}
-										</select>
-										<select
+										</Select>
+										<Select
 											className="input"
 											value={ruleSeverity}
 											onChange={(e) =>
@@ -619,7 +632,7 @@ export function NotificationsPage() {
 													min {s}
 												</option>
 											))}
-										</select>
+										</Select>
 										<Button type="submit" variant="primary" disabled={createRule.isPending}>
 											{createRule.isPending ? "Adding…" : "Add rule"}
 										</Button>

@@ -1,3 +1,4 @@
+import { Select } from "../components/controls";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, GitPullRequest, ShieldCheck, Wrench } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -676,7 +677,7 @@ export function AgentsPage() {
 						<form className="pad stack-sm" onSubmit={onQueueSubmit}>
 							<label className="stack-xs">
 								<span className="note">Repository</span>
-								<select
+								<Select
 									className="input"
 									aria-label="Target repository"
 									value={effectiveProjectID}
@@ -695,12 +696,12 @@ export function AgentsPage() {
 											</option>
 										))
 									)}
-								</select>
+								</Select>
 							</label>
 							<div className="grid-2">
 								<label className="stack-xs">
 									<span className="note">Agent provider</span>
-									<select
+									<Select
 										className="input"
 										aria-label="Agent provider"
 										value={provider}
@@ -711,11 +712,11 @@ export function AgentsPage() {
 												{item.label}
 											</option>
 										))}
-									</select>
+									</Select>
 								</label>
 								<label className="stack-xs">
 									<span className="note">Linked remediation plan (optional)</span>
-									<select
+									<Select
 										className="input"
 										aria-label="Linked remediation plan"
 										value={remediationPlanID}
@@ -727,7 +728,7 @@ export function AgentsPage() {
 												{pl.title} ({pl.status})
 											</option>
 										))}
-									</select>
+									</Select>
 								</label>
 							</div>
 							<label className="stack-xs">
@@ -792,7 +793,7 @@ export function AgentsPage() {
 						sub="Immutable propose diffs, digest-pinned approvals, and PR outcomes"
 						testId="agent-tasks-card"
 						actions={
-							<select
+							<Select
 								className="input"
 								aria-label="Filter agent tasks by status"
 								value={statusFilter}
@@ -807,7 +808,7 @@ export function AgentsPage() {
 								<option value="rejected">rejected</option>
 								<option value="failed">failed</option>
 								<option value="cancelled">cancelled</option>
-							</select>
+							</Select>
 						}
 					>
 						{tasks.length === 0 ? (
@@ -956,7 +957,7 @@ export function AgentsPage() {
 										spellCheck={false}
 										required
 									/>
-									<select
+									<Select
 										className="input w-auto max-w-full"
 										aria-label="Agent worker phases"
 										value={workerPhases}
@@ -964,7 +965,7 @@ export function AgentsPage() {
 									>
 										<option value="propose,apply">propose + apply</option>
 										<option value="propose">propose only</option>
-									</select>
+									</Select>
 									<Button
 										type="submit"
 										variant="primary"

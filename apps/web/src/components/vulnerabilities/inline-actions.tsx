@@ -1,3 +1,4 @@
+import { Select, DateField } from "../controls";
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, apiErrorMessage, type ResponseOf } from "../../lib/api";
@@ -282,7 +283,7 @@ export function InlineFindingActions({
 					<div className="inline-action-grid">
 						<label className="inline-field">
 							<span>OpenVEX state</span>
-							<select
+							<Select
 								className="input"
 								value={vexState}
 								onChange={(e) => setVexState(e.target.value as VexState)}
@@ -293,12 +294,12 @@ export function InlineFindingActions({
 										{option.label}
 									</option>
 								))}
-							</select>
+							</Select>
 						</label>
 						{vexState === "not_affected" && (
 							<label className="inline-field">
 								<span>Justification</span>
-								<select
+								<Select
 									className="input"
 									value={vexJustification}
 									onChange={(e) => setVexJustification(e.target.value)}
@@ -311,18 +312,18 @@ export function InlineFindingActions({
 											{label}
 										</option>
 									))}
-								</select>
+								</Select>
 							</label>
 						)}
 						<label className="inline-field">
 							<span>Expiry (optional)</span>
-							<input
+							<DateField
 								className="input"
-								type="date"
 								value={vexExpiry}
 								min={isoDatePlusDays(1)}
-								onChange={(e) => setVexExpiry(e.target.value)}
+								onChange={setVexExpiry}
 								disabled={saveVex.isPending}
+								aria-label="VEX assessment expiry"
 							/>
 						</label>
 						<label className="inline-field inline-field-wide">
@@ -373,7 +374,7 @@ export function InlineFindingActions({
 						</label>
 						<label className="inline-field">
 							<span>OpenVEX state</span>
-							<select
+							<Select
 								className="input"
 								value={riskState}
 								onChange={(e) => {
@@ -385,12 +386,12 @@ export function InlineFindingActions({
 							>
 								<option value="affected">Affected</option>
 								<option value="not_affected">Not affected</option>
-							</select>
+							</Select>
 						</label>
 						{riskState === "not_affected" && (
 							<label className="inline-field">
 								<span>Justification</span>
-								<select
+								<Select
 									className="input"
 									value={riskJustification}
 									onChange={(e) => setRiskJustification(e.target.value)}
@@ -403,20 +404,20 @@ export function InlineFindingActions({
 											{label}
 										</option>
 									))}
-								</select>
+								</Select>
 							</label>
 						)}
 						<label className="inline-field">
 							<span>Expires</span>
-							<input
+							<DateField
 								className="input"
-								type="date"
 								value={riskExpiry}
 								min={isoDatePlusDays(1)}
 								max={isoDatePlusDays(365)}
-								onChange={(e) => setRiskExpiry(e.target.value)}
-								aria-required="true"
+								onChange={setRiskExpiry}
+								required
 								disabled={requestRiskAcceptance.isPending}
+								aria-label="Risk acceptance expiry"
 							/>
 						</label>
 						<label className="inline-field inline-field-wide">

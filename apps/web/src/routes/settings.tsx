@@ -1,3 +1,4 @@
+import { Select, confirmDialog } from "../components/controls";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -493,7 +494,7 @@ export function SettingsPage() {
 												className="flex-1 min-w-44"
 												required
 											/>
-											<select
+											<Select
 												className="input w-36 max-w-full"
 												aria-label="Token expiry"
 												value={tokenDays}
@@ -504,7 +505,7 @@ export function SettingsPage() {
 												<option value="90">90 days</option>
 												<option value="365">365 days</option>
 												<option value="0">No expiry</option>
-											</select>
+											</Select>
 										</div>
 										<div className="row-actions" role="group" aria-label="Token scopes">
 											<span className="note">Scopes:</span>
@@ -601,11 +602,14 @@ export function SettingsPage() {
 														<Button
 															size="sm"
 															variant="danger"
-															onClick={() => {
+															onClick={async () => {
 																if (
-																	window.confirm(
-																		"Revoke this API token? Active scripts using it will fail.",
-																	)
+																	await confirmDialog({
+																		title: "Revoke API token",
+																		message:
+																			"Revoke this API token? Active scripts using it will fail.",
+																		confirmLabel: "Revoke token",
+																	})
 																) {
 																	revoke.mutate(t.id);
 																}
@@ -673,7 +677,7 @@ export function SettingsPage() {
 												className="w-44 max-w-full"
 												required
 											/>
-											<select
+											<Select
 												className="input w-32 max-w-full"
 												aria-label="Member role"
 												value={memberRole}
@@ -681,7 +685,7 @@ export function SettingsPage() {
 											>
 												<option value="member">member</option>
 												<option value="admin">admin</option>
-											</select>
+											</Select>
 											<Button
 												type="submit"
 												variant="primary"
@@ -738,7 +742,7 @@ export function SettingsPage() {
 													const selectedRole = roleEdits[m.user_id] ?? toEditableOrgRole(m.role);
 													return (
 														<div className="row-actions">
-															<select
+															<Select
 																className="input w-28 max-w-full"
 																aria-label={`Role for ${m.email}`}
 																disabled={!canEditRow || updateOrgMemberRole.isPending}
@@ -755,7 +759,7 @@ export function SettingsPage() {
 																{(isOwner || m.role === "owner") && (
 																	<option value="owner">owner</option>
 																)}
-															</select>
+															</Select>
 															<Button
 																size="sm"
 																disabled={
@@ -889,11 +893,13 @@ export function SettingsPage() {
 																	size="sm"
 																	variant="danger"
 																	disabled={deleteTeam.isPending}
-																	onClick={() => {
+																	onClick={async () => {
 																		if (
-																			window.confirm(
-																				`Delete team "${t.name}" and revoke its repository grants?`,
-																			)
+																			await confirmDialog({
+																				title: "Delete team",
+																				message: `Delete team "${t.name}" and revoke its repository grants?`,
+																				confirmLabel: "Delete team",
+																			})
 																		) {
 																			deleteTeam.mutate(t.id);
 																		}
@@ -935,7 +941,7 @@ export function SettingsPage() {
 																	}
 																}}
 															>
-																<select
+																<Select
 																	className="input w-52 max-w-full"
 																	aria-label="Select org member for team"
 																	value={effectiveUserSelect}
@@ -946,8 +952,8 @@ export function SettingsPage() {
 																			{m.email} ({m.role})
 																		</option>
 																	))}
-																</select>
-																<select
+																</Select>
+																<Select
 																	className="input w-36 max-w-full"
 																	aria-label="Team member role"
 																	value={assignTeamRole}
@@ -955,7 +961,7 @@ export function SettingsPage() {
 																>
 																	<option value="member">member</option>
 																	<option value="maintainer">maintainer</option>
-																</select>
+																</Select>
 																<Button
 																	type="submit"
 																	size="sm"
@@ -1040,7 +1046,7 @@ export function SettingsPage() {
 																	}
 																}}
 															>
-																<select
+																<Select
 																	className="input w-56 max-w-full"
 																	aria-label="Select repository for team grant"
 																	value={effectiveProjectSelect}
@@ -1051,8 +1057,8 @@ export function SettingsPage() {
 																			{p.repo_full_name}
 																		</option>
 																	))}
-																</select>
-																<select
+																</Select>
+																<Select
 																	className="input w-36 max-w-full"
 																	aria-label="Repository ACL permission"
 																	value={grantPerm}
@@ -1061,7 +1067,7 @@ export function SettingsPage() {
 																	<option value="read">read</option>
 																	<option value="triage">triage</option>
 																	<option value="maintain">maintain</option>
-																</select>
+																</Select>
 																<Button
 																	type="submit"
 																	size="sm"

@@ -1,3 +1,4 @@
+import { Select } from "../components/controls";
 import { useEffect, useState, type FormEvent } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -236,7 +237,7 @@ export function CLIAuthPage() {
 
 									<label className="field">
 										Token expiry
-										<select
+										<Select
 											className="input"
 											value={days}
 											onChange={(e) => setDays(e.target.value)}
@@ -245,7 +246,7 @@ export function CLIAuthPage() {
 											<option value="90">90 days</option>
 											<option value="365">365 days</option>
 											<option value="0">No automatic expiry</option>
-										</select>
+										</Select>
 									</label>
 
 									<div className="flex flex-wrap gap-2 pt-1">

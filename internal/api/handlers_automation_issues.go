@@ -68,7 +68,7 @@ func (s *Server) openSecurityIssue(c *gin.Context) {
 
 	stored, updatedIssue, statusCode, errCode, err := s.executeOpenSecurityIssue(
 		ctx, user.OrgID, user.ID, project,
-		mode, req.PackageName, req.Ecosystem, req.SourcePath, req.MinSeverity, req.VulnerabilityIDs,
+		mode, req.PackageName, req.Ecosystem, req.SourcePath, req.MinSeverity, false, req.VulnerabilityIDs,
 	)
 	if err != nil {
 		if statusCode >= 500 && errCode == "internal_error" {
@@ -86,6 +86,7 @@ func (s *Server) executeOpenSecurityIssue(
 	orgID, actorID uuid.UUID,
 	project store.Project,
 	mode, pkgName, ecosystem, sourcePath, minSeverity string,
+	kevOnly bool,
 	vulnerabilityIDs []string,
 ) (store.GitHubAutomationItem, bool, int, string, error) {
 	if project.Archived {
@@ -159,6 +160,8 @@ func (s *Server) executeOpenSecurityIssue(
 			if len(wantVulns) > 0 && !wantVulns[f.VulnerabilityID] {
 				continue
 			}
+		} else if mode == "digest" && kevOnly && !f.KEVExploited {
+			continue
 		} else if minSev != "all" && automationSeverityRank(f.EffectiveSeverity) < minRank && !f.KEVExploited {
 			continue
 		}
@@ -182,7 +185,7 @@ func (s *Server) executeOpenSecurityIssue(
 		dedupKey = fmt.Sprintf("digest:%s", minSev)
 		title = fmt.Sprintf("[Parcelot][%s] Security advisories for %s (%d active findings)", maxSev, project.RepoFullName, len(matched))
 	}
-	body := buildSecurityIssueBody(s.Cfg.PublicBaseURL, project, dedupKey, matched)
+	body := buildSecurityIssueBody(s.Cfg.PublicBaseURL, project, dedupKey, matched, policy.FixSuggestions)
 
 	labels := buildAutomationLabels(policy.Labels, maxSev, hasKEV)
 	forge.ensureLabels(ctx, labels)

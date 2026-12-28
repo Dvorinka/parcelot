@@ -43,15 +43,14 @@ async function projectWithPolicyEval(page: Page): Promise<string> {
 	throw new Error("no project with a policy evaluation found");
 }
 
-/** Accepts the next window.confirm and returns its message. */
-function acceptNextConfirm(page: Page): Promise<string> {
-	return new Promise((resolve) => {
-		page.once("dialog", (dialog) => {
-			const message = dialog.message();
-			void dialog.accept();
-			resolve(message);
-		});
-	});
+/** Confirms the next custom Parcelot confirm dialog and returns its text. */
+async function acceptNextConfirm(page: Page): Promise<string> {
+	const dialog = page.getByRole("alertdialog");
+	await expect(dialog).toBeVisible();
+	const text = (await dialog.textContent()) ?? "";
+	await dialog.locator("button").last().click();
+	await expect(dialog).toHaveCount(0);
+	return text;
 }
 
 test.describe("T-22 controls render healthy", () => {

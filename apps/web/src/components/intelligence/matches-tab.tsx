@@ -1,3 +1,4 @@
+import { Select } from "../controls";
 import { Eye } from "lucide-react";
 import { Link } from "react-router-dom";
 import { compactVersion } from "../../lib/format";
@@ -145,7 +146,7 @@ export function MatchesTab({
 								}}
 							/>
 							{allSources.length > 0 && (
-								<select
+								<Select
 									className="input"
 									aria-label="Filter matches by intelligence source"
 									value={sourceFilter}
@@ -157,10 +158,10 @@ export function MatchesTab({
 											{src.name} ({src.matched_findings.toLocaleString()})
 										</option>
 									))}
-								</select>
+								</Select>
 							)}
 							{matchEcosystems.length > 0 && (
-								<select
+								<Select
 									className="input"
 									aria-label="Filter matches by ecosystem"
 									value={matchEcosystem}
@@ -175,9 +176,9 @@ export function MatchesTab({
 											{ecosystemLabel(eco)}
 										</option>
 									))}
-								</select>
+								</Select>
 							)}
-							<select
+							<Select
 								className="input"
 								aria-label="Sort threat matches"
 								value={matchSort}
@@ -190,7 +191,7 @@ export function MatchesTab({
 								<option value="epss">Sort: Highest EPSS</option>
 								<option value="severity">Sort: Severity</option>
 								<option value="recent">Sort: Most recent</option>
-							</select>
+							</Select>
 							{matchFiltersActive && (
 								<Button size="sm" variant="ghost" onClick={onResetFilters}>
 									Reset

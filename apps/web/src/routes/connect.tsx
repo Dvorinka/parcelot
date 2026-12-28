@@ -1,3 +1,4 @@
+import { Select } from "../components/controls";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, ShieldCheck, Terminal } from "lucide-react";
 import { useState, useRef, type FormEvent } from "react";
@@ -225,7 +226,7 @@ export function ConnectPage() {
 								className="flex-1 min-w-44"
 								required
 							/>
-							<select
+							<Select
 								className="input w-36 max-w-full"
 								aria-label="Token expiry"
 								value={days}
@@ -236,7 +237,7 @@ export function ConnectPage() {
 								<option value="90">90 days</option>
 								<option value="365">365 days</option>
 								<option value="0">No expiry</option>
-							</select>
+							</Select>
 						</div>
 						<div className="row-actions" role="group" aria-label="Token scopes">
 							<span className="note">Scopes:</span>

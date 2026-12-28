@@ -281,8 +281,7 @@ func (s *Server) executeReconcileProjectAutomation(ctx context.Context, orgID, p
 	if err != nil {
 		sevPolicy = intel.DefaultSeverityPolicy()
 	}
-	minRank := automationSeverityRank(policy.MinSeverity)
-	var eligible []store.PortfolioFinding
+	var candidates []store.PortfolioFinding
 	for _, f := range findings {
 		if automationSuppressed(f) {
 			continue
@@ -294,179 +293,101 @@ func (s *Server) executeReconcileProjectAutomation(ctx context.Context, orgID, p
 			SourceKeys:   f.SourceKeys,
 		})
 		f.EffectiveSeverity = eval.EffectiveSeverity
-		if policy.KEVOnly {
-			if !f.KEVExploited {
+		candidates = append(candidates, f)
+	}
+	eligibleFor := func(minSeverity string) []store.PortfolioFinding {
+		minRank := automationSeverityRank(minSeverity)
+		out := make([]store.PortfolioFinding, 0, len(candidates))
+		for _, f := range candidates {
+			if policy.KEVOnly {
+				if !f.KEVExploited {
+					continue
+				}
+			} else if automationSeverityRank(f.EffectiveSeverity) < minRank && !f.KEVExploited {
 				continue
 			}
-		} else if automationSeverityRank(f.EffectiveSeverity) < minRank && !f.KEVExploited {
-			continue
+			out = append(out, f)
 		}
-		eligible = append(eligible, f)
-	}
-	if len(eligible) == 0 {
-		return summary, nil
+		return out
 	}
 
+	prMinSeverity := policy.PRMinSeverity
+	if prMinSeverity == "" {
+		prMinSeverity = policy.MinSeverity
+	}
 	if policy.AutoPREnabled {
-		openPRs, prListErr := s.Store.OpenGitHubAutomationItems(ctx, orgID, &projectID, "pull_request")
-		if prListErr != nil {
-			summary.Errors = append(summary.Errors, prListErr.Error())
-		} else {
-			openCount := len(openPRs)
-			openByDedup := make(map[string]store.GitHubAutomationItem, len(openPRs))
-			for _, it := range openPRs {
-				openByDedup[it.DedupKey] = it
-			}
+		eligible := eligibleFor(prMinSeverity)
+		if len(eligible) > 0 {
+			openPRs, prListErr := s.Store.OpenGitHubAutomationItems(ctx, orgID, &projectID, "pull_request")
+			if prListErr != nil {
+				summary.Errors = append(summary.Errors, prListErr.Error())
+			} else {
+				openCount := len(openPRs)
+				openByDedup := make(map[string]store.GitHubAutomationItem, len(openPRs))
+				for _, it := range openPRs {
+					openByDedup[it.DedupKey] = it
+				}
 
-			openGroupedPRForFindings := func(groupSlug string, groupFindings []store.PortfolioFinding, existingGroupPR store.GitHubAutomationItem, hasGroupPR bool) {
-				hasUncovered := false
-				for _, f := range groupFindings {
-					if f.OpenPRNumber == 0 {
-						hasUncovered = true
-						break
-					}
-				}
-				if !hasUncovered {
-					return
-				}
-				if !hasGroupPR && openCount >= policy.MaxOpenPRs {
-					summary.Skipped += len(groupFindings)
-					return
-				}
-				type pkgKey struct {
-					eco string
-					pkg string
-					src string
-				}
-				pkgInputsMap := map[pkgKey]*GroupedPRPackageInput{}
-				var pkgOrder []pkgKey
-				for _, f := range groupFindings {
-					if f.OpenPRNumber != 0 && (!hasGroupPR || f.OpenPRNumber != existingGroupPR.ExternalNumber) {
-						continue
-					}
-					k := pkgKey{
-						eco: normalizeAutomationEcosystem(f.Ecosystem),
-						pkg: strings.ToLower(f.PackageName),
-						src: f.SourcePath,
-					}
-					inp, exists := pkgInputsMap[k]
-					if !exists {
-						inp = &GroupedPRPackageInput{
-							PackageName: f.PackageName,
-							Ecosystem:   f.Ecosystem,
-							SourcePath:  f.SourcePath,
+				openGroupedPRForFindings := func(groupSlug string, groupFindings []store.PortfolioFinding, existingGroupPR store.GitHubAutomationItem, hasGroupPR bool) {
+					hasUncovered := false
+					for _, f := range groupFindings {
+						if f.OpenPRNumber == 0 {
+							hasUncovered = true
+							break
 						}
-						pkgInputsMap[k] = inp
-						pkgOrder = append(pkgOrder, k)
 					}
-					inp.VulnerabilityIDs = append(inp.VulnerabilityIDs, f.VulnerabilityID)
-				}
-				if len(pkgOrder) == 0 {
-					return
-				}
-				explicit := make([]GroupedPRPackageInput, 0, len(pkgOrder))
-				for _, k := range pkgOrder {
-					explicit = append(explicit, *pkgInputsMap[k])
-				}
-				_, updatedPR, _, skippedPkgs, _, _, _, prErr := s.executeOpenGroupedSecurityPR(
-					ctx, orgID, actorID, project, groupSlug, explicit,
-				)
-				summary.Skipped += len(skippedPkgs)
-				if prErr != nil {
-					if s.Log != nil {
-						s.Log.Debug("auto grouped security PR skipped", zap.String("project_id", projectID.String()), zap.String("group", groupSlug), zap.Error(prErr))
+					if !hasUncovered {
+						return
 					}
-					summary.Errors = append(summary.Errors, fmt.Sprintf("%s: %v", groupSlug, prErr))
-					return
-				}
-				if updatedPR {
-					summary.UpdatedPRs++
-				} else {
-					summary.OpenedPRs++
-					openCount++
-				}
-			}
-
-			switch policy.Grouping {
-			case "all":
-				allEcos := map[string]bool{}
-				var singleEco string
-				for _, f := range eligible {
-					if n := normalizeAutomationEcosystem(f.Ecosystem); n != "" {
-						allEcos[n] = true
-						singleEco = n
+					if !hasGroupPR && openCount >= policy.MaxOpenPRs {
+						summary.Skipped += len(groupFindings)
+						return
 					}
-				}
-				existingGroupPR, hasGroupPR := openByDedup["pr:group:all"]
-				if !hasGroupPR && len(allEcos) == 1 && singleEco != "" {
-					existingGroupPR, hasGroupPR = openByDedup["pr:group:"+sanitizeGitBranchSegment(singleEco)]
-				}
-				openGroupedPRForFindings("all", eligible, existingGroupPR, hasGroupPR)
-			case "ecosystem":
-				byEco := map[string][]store.PortfolioFinding{}
-				for _, f := range eligible {
-					eco := normalizeAutomationEcosystem(f.Ecosystem)
-					byEco[eco] = append(byEco[eco], f)
-				}
-				ecos := make([]string, 0, len(byEco))
-				for eco := range byEco {
-					ecos = append(ecos, eco)
-				}
-				sort.Strings(ecos)
-
-				for _, eco := range ecos {
-					existingGroupPR, hasGroupPR := openByDedup["pr:group:"+eco]
-					openGroupedPRForFindings(eco, byEco[eco], existingGroupPR, hasGroupPR)
-				}
-			default:
-				type groupKey struct {
-					ecosystem   string
-					packageName string
-					sourcePath  string
-				}
-				groups := map[groupKey][]store.PortfolioFinding{}
-				var order []groupKey
-				for _, f := range eligible {
-					if f.OpenPRNumber > 0 {
-						continue
+					type pkgKey struct {
+						eco string
+						pkg string
+						src string
 					}
-					k := groupKey{
-						ecosystem:   strings.ToLower(f.Ecosystem),
-						packageName: f.PackageName,
-						sourcePath:  f.SourcePath,
+					pkgInputsMap := map[pkgKey]*GroupedPRPackageInput{}
+					var pkgOrder []pkgKey
+					for _, f := range groupFindings {
+						if f.OpenPRNumber != 0 && (!hasGroupPR || f.OpenPRNumber != existingGroupPR.ExternalNumber) {
+							continue
+						}
+						k := pkgKey{
+							eco: normalizeAutomationEcosystem(f.Ecosystem),
+							pkg: strings.ToLower(f.PackageName),
+							src: f.SourcePath,
+						}
+						inp, exists := pkgInputsMap[k]
+						if !exists {
+							inp = &GroupedPRPackageInput{
+								PackageName: f.PackageName,
+								Ecosystem:   f.Ecosystem,
+								SourcePath:  f.SourcePath,
+							}
+							pkgInputsMap[k] = inp
+							pkgOrder = append(pkgOrder, k)
+						}
+						inp.VulnerabilityIDs = append(inp.VulnerabilityIDs, f.VulnerabilityID)
 					}
-					if _, seen := groups[k]; !seen {
-						order = append(order, k)
+					if len(pkgOrder) == 0 {
+						return
 					}
-					groups[k] = append(groups[k], f)
-				}
-				for _, k := range order {
-					if openCount >= policy.MaxOpenPRs {
-						summary.Skipped += len(groups[k])
-						continue
+					explicit := make([]GroupedPRPackageInput, 0, len(pkgOrder))
+					for _, k := range pkgOrder {
+						explicit = append(explicit, *pkgInputsMap[k])
 					}
-					grp := groups[k]
-					perFindingFixed := make([][]string, 0, len(grp))
-					vulnIDs := make([]string, 0, len(grp))
-					for _, f := range grp {
-						perFindingFixed = append(perFindingFixed, f.FixedVersions)
-						vulnIDs = append(vulnIDs, f.VulnerabilityID)
-					}
-					targetVer := remediation.SelectSafeFixedVersionForGroup(grp[0].PackageVersion, perFindingFixed)
-					if targetVer == "" {
-						summary.Skipped++
-						continue
-					}
-					_, updatedPR, _, _, _, prErr := s.executeOpenSecurityPR(
-						ctx, orgID, actorID, project,
-						k.packageName, grp[0].Ecosystem, k.sourcePath, targetVer, vulnIDs,
+					_, updatedPR, _, skippedPkgs, _, _, _, prErr := s.executeOpenGroupedSecurityPR(
+						ctx, orgID, actorID, project, groupSlug, explicit,
 					)
+					summary.Skipped += len(skippedPkgs)
 					if prErr != nil {
-						summary.Skipped++
 						if s.Log != nil {
-							s.Log.Debug("auto security PR skipped", zap.String("project_id", projectID.String()), zap.String("package", k.packageName), zap.Error(prErr))
+							s.Log.Debug("auto grouped security PR skipped", zap.String("project_id", projectID.String()), zap.String("group", groupSlug), zap.Error(prErr))
 						}
-						continue
+						summary.Errors = append(summary.Errors, fmt.Sprintf("%s: %v", groupSlug, prErr))
+						return
 					}
 					if updatedPR {
 						summary.UpdatedPRs++
@@ -475,20 +396,116 @@ func (s *Server) executeReconcileProjectAutomation(ctx context.Context, orgID, p
 						openCount++
 					}
 				}
+
+				switch policy.Grouping {
+				case "all":
+					allEcos := map[string]bool{}
+					var singleEco string
+					for _, f := range eligible {
+						if n := normalizeAutomationEcosystem(f.Ecosystem); n != "" {
+							allEcos[n] = true
+							singleEco = n
+						}
+					}
+					existingGroupPR, hasGroupPR := openByDedup["pr:group:all"]
+					if !hasGroupPR && len(allEcos) == 1 && singleEco != "" {
+						existingGroupPR, hasGroupPR = openByDedup["pr:group:"+sanitizeGitBranchSegment(singleEco)]
+					}
+					openGroupedPRForFindings("all", eligible, existingGroupPR, hasGroupPR)
+				case "ecosystem":
+					byEco := map[string][]store.PortfolioFinding{}
+					for _, f := range eligible {
+						eco := normalizeAutomationEcosystem(f.Ecosystem)
+						byEco[eco] = append(byEco[eco], f)
+					}
+					ecos := make([]string, 0, len(byEco))
+					for eco := range byEco {
+						ecos = append(ecos, eco)
+					}
+					sort.Strings(ecos)
+
+					for _, eco := range ecos {
+						existingGroupPR, hasGroupPR := openByDedup["pr:group:"+eco]
+						openGroupedPRForFindings(eco, byEco[eco], existingGroupPR, hasGroupPR)
+					}
+				default:
+					type groupKey struct {
+						ecosystem   string
+						packageName string
+						sourcePath  string
+					}
+					groups := map[groupKey][]store.PortfolioFinding{}
+					var order []groupKey
+					for _, f := range eligible {
+						if f.OpenPRNumber > 0 {
+							continue
+						}
+						k := groupKey{
+							ecosystem:   strings.ToLower(f.Ecosystem),
+							packageName: f.PackageName,
+							sourcePath:  f.SourcePath,
+						}
+						if _, seen := groups[k]; !seen {
+							order = append(order, k)
+						}
+						groups[k] = append(groups[k], f)
+					}
+					for _, k := range order {
+						if openCount >= policy.MaxOpenPRs {
+							summary.Skipped += len(groups[k])
+							continue
+						}
+						grp := groups[k]
+						perFindingFixed := make([][]string, 0, len(grp))
+						vulnIDs := make([]string, 0, len(grp))
+						for _, f := range grp {
+							perFindingFixed = append(perFindingFixed, f.FixedVersions)
+							vulnIDs = append(vulnIDs, f.VulnerabilityID)
+						}
+						targetVer := remediation.SelectSafeFixedVersionForGroup(grp[0].PackageVersion, perFindingFixed)
+						if targetVer == "" {
+							summary.Skipped++
+							continue
+						}
+						_, updatedPR, _, _, _, prErr := s.executeOpenSecurityPR(
+							ctx, orgID, actorID, project,
+							k.packageName, grp[0].Ecosystem, k.sourcePath, targetVer, vulnIDs,
+						)
+						if prErr != nil {
+							summary.Skipped++
+							if s.Log != nil {
+								s.Log.Debug("auto security PR skipped", zap.String("project_id", projectID.String()), zap.String("package", k.packageName), zap.Error(prErr))
+							}
+							continue
+						}
+						if updatedPR {
+							summary.UpdatedPRs++
+						} else {
+							summary.OpenedPRs++
+							openCount++
+						}
+					}
+				}
 			}
 		}
 	}
 
 	if policy.AutoIssueEnabled && !confidential {
-		_, updatedIssue, _, _, issErr := s.executeOpenSecurityIssue(
-			ctx, orgID, actorID, project, "digest", "", "", "", policy.MinSeverity, nil,
-		)
-		if issErr != nil {
-			summary.Errors = append(summary.Errors, issErr.Error())
-		} else if updatedIssue {
-			summary.UpdatedIssues++
-		} else {
-			summary.OpenedIssues++
+		issueMinSeverity := policy.IssueMinSeverity
+		if issueMinSeverity == "" {
+			issueMinSeverity = policy.MinSeverity
+		}
+		if len(eligibleFor(issueMinSeverity)) > 0 {
+			_, updatedIssue, _, _, issErr := s.executeOpenSecurityIssue(
+				ctx, orgID, actorID, project, "digest", "", "", "", issueMinSeverity, policy.KEVOnly, nil,
+			)
+			if issErr != nil {
+				summary.Errors = append(summary.Errors, issErr.Error())
+			} else if updatedIssue {
+				summary.UpdatedIssues++
+			} else {
+				summary.OpenedIssues++
+			}
 		}
 	}
 	return summary, nil

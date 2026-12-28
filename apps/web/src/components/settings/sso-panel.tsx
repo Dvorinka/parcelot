@@ -1,3 +1,4 @@
+import { Select, confirmDialog } from "../controls";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { APIError, api, type ResponseOf } from "../../lib/api";
@@ -241,14 +242,14 @@ export function SsoPanel() {
 							/>
 						</Field>
 						<Field label="Default role for JIT users">
-							<select
+							<Select
 								className="input"
 								value={defaultRole}
 								onChange={(e) => setDefaultRole(e.target.value as DefaultRole)}
 							>
 								<option value="member">member</option>
 								<option value="admin">admin</option>
-							</select>
+							</Select>
 						</Field>
 						<Field label="Group claim" hint="OIDC claim carrying group names, e.g. groups.">
 							<Input
@@ -374,8 +375,15 @@ export function SsoPanel() {
 										size="sm"
 										variant="danger"
 										disabled={remove.isPending}
-										onClick={() => {
-											if (window.confirm(`Delete SSO provider "${p.slug}"?`)) remove.mutate(p.id);
+										onClick={async () => {
+											if (
+												await confirmDialog({
+													title: "Delete SSO provider",
+													message: `Delete SSO provider "${p.slug}"?`,
+													confirmLabel: "Delete provider",
+												})
+											)
+												remove.mutate(p.id);
 										}}
 									>
 										Delete
@@ -429,14 +437,14 @@ export function SsoPanel() {
 							/>
 						</Field>
 						<Field label="Default role for JIT users">
-							<select
+							<Select
 								className="input"
 								value={samlRole}
 								onChange={(e) => setSamlRole(e.target.value as "member" | "admin")}
 							>
 								<option value="member">member</option>
 								<option value="admin">admin</option>
-							</select>
+							</Select>
 						</Field>
 					</FormGrid>
 					<Field
@@ -557,8 +565,14 @@ export function SsoPanel() {
 											size="sm"
 											variant="danger"
 											disabled={removeSaml.isPending}
-											onClick={() => {
-												if (window.confirm(`Delete SAML provider "${p.slug}"?`))
+											onClick={async () => {
+												if (
+													await confirmDialog({
+														title: "Delete SAML provider",
+														message: `Delete SAML provider "${p.slug}"?`,
+														confirmLabel: "Delete provider",
+													})
+												)
 													removeSaml.mutate(p.id);
 											}}
 										>
@@ -684,8 +698,15 @@ export function SsoPanel() {
 										size="sm"
 										variant="danger"
 										disabled={revokeScim.isPending || !!t.revoked_at}
-										onClick={() => {
-											if (window.confirm(`Revoke SCIM token "${t.name}"?`)) revokeScim.mutate(t.id);
+										onClick={async () => {
+											if (
+												await confirmDialog({
+													title: "Revoke SCIM token",
+													message: `Revoke SCIM token "${t.name}"?`,
+													confirmLabel: "Revoke token",
+												})
+											)
+												revokeScim.mutate(t.id);
 										}}
 									>
 										Revoke

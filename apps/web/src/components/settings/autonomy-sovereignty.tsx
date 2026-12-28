@@ -1,3 +1,4 @@
+import { FileField } from "../controls";
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, apiErrorMessage, type ResponseOf } from "../../lib/api";
@@ -409,13 +410,12 @@ export function AirgapCard({ canAdmin }: { canAdmin: boolean }) {
 					</p>
 					<form className="aut-mirror-form" onSubmit={(e) => void importBundle(e)}>
 						<Field label="Bundle file (.tar.gz)" hint="Signed air-gap bundle, up to 64 MiB.">
-							<input
+							<FileField
 								key={fileInputKey}
-								className="input aut-file-input"
-								type="file"
+								className="aut-file-input"
 								accept=".tar.gz,.tgz,.gz,application/gzip"
-								aria-label="Air-gap bundle file"
-								onChange={(e) => setBundleFile(e.target.files?.[0] ?? null)}
+								ariaLabel="Air-gap bundle file"
+								onChange={setBundleFile}
 								disabled={!canAdmin || importPending}
 							/>
 						</Field>

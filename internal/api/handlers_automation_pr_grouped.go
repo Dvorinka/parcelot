@@ -367,7 +367,7 @@ func (s *Server) executeOpenGroupedSecurityPR(
 	commitMsg := fmt.Sprintf("chore(security): update %d %s packages\n\nFixes: %s\nSeverity: %s\nAutomated by Parcelot",
 		len(patched), label, strings.Join(vulnIDs, ", "), maxSev)
 	prTitle := fmt.Sprintf("chore(security): update %d %s packages (%s)", len(patched), label, maxSev)
-	prBody := buildGroupedSecurityPRBody(s.Cfg.PublicBaseURL, project, label, dedupKey, patched, skipped, patchedFindings)
+	prBody := buildGroupedSecurityPRBody(s.Cfg.PublicBaseURL, project, label, dedupKey, patched, skipped, patchedFindings, policy.FixSuggestions)
 	if confidential {
 		commitMsg = fmt.Sprintf("chore(deps): update %d %s packages\n\nAutomated by Parcelot", len(patched), label)
 		prTitle = confidentialGroupedPRTitle(len(patched), label)

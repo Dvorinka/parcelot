@@ -1,3 +1,4 @@
+import { confirmDialog } from "../components/controls";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -542,11 +543,15 @@ export function OverviewPage() {
 									size="sm"
 									data-testid="capture-snapshot-button"
 									disabled={captureSnapshot.isPending}
-									onClick={() => {
+									onClick={async () => {
 										if (
-											!window.confirm(
-												"Capture today's posture snapshot from the latest scan of each repository?",
-											)
+											!(await confirmDialog({
+												title: "Capture posture snapshot",
+												message:
+													"Capture today's posture snapshot from the latest scan of each repository?",
+												confirmLabel: "Capture snapshot",
+												tone: "primary",
+											}))
 										)
 											return;
 										setSnapshotNotice(null);

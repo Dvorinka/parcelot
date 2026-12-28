@@ -29,6 +29,7 @@ import {
 } from "./lib/routes-loader";
 import { Layout } from "./components/layout";
 import { RouteErrorBoundary } from "./components/route-error";
+import { ConfirmHost } from "./components/controls";
 import { Loading } from "./components/ui";
 
 const LoginPage = lazy(loadLoginPage);
@@ -108,6 +109,7 @@ createRoot(document.getElementById("root")!).render(
 		<QueryClientProvider client={qc}>
 			<AuthProvider>
 				<RouterProvider router={router} />
+				<ConfirmHost />
 			</AuthProvider>
 		</QueryClientProvider>
 	</StrictMode>,

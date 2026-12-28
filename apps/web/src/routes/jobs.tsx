@@ -1,3 +1,4 @@
+import { Select, confirmDialog } from "../components/controls";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
@@ -167,17 +168,11 @@ export function JobsPage() {
 	return (
 		<>
 			<PageHeader
-				title={
-					failedCount > 0
-						? `${failedCount} job${failedCount === 1 ? "" : "s"} failed. The rest are fine.`
-						: activeJobs > 0
-							? `${activeJobs} job${activeJobs === 1 ? "" : "s"} running now.`
-							: "Everything is running."
-				}
+				title="Jobs"
 				desc={
 					failedCount > 0
-						? "Failed work is listed first below with its error. Retry it, or open the type filter to narrow the queue."
-						: `${queuedCount.toLocaleString()} queued, ${runningCount.toLocaleString()} running, ${succeededCount.toLocaleString()} finished. Jobs below are the latest ${jobs.length}.`
+						? `${failedCount.toLocaleString()} failed · ${activeJobs.toLocaleString()} active · ${succeededCount.toLocaleString()} finished. Failed work is listed first with its error.`
+						: `${queuedCount.toLocaleString()} queued · ${runningCount.toLocaleString()} running · ${succeededCount.toLocaleString()} finished · latest ${jobs.length.toLocaleString()} shown.`
 				}
 			/>
 			<div className="pn-set">
@@ -195,16 +190,52 @@ export function JobsPage() {
 					))}
 				</nav>
 				<div className="pn">
+					{tab === "queue" && (
+						<div className="jobs-stat-strip" data-testid="jobs-summary">
+							{(
+								[
+									{ id: "all", label: "All jobs", count: totalAll, hint: `${jobs.length} shown` },
+									{
+										id: "active",
+										label: "Active",
+										count: activeJobs,
+										hint: `${queuedCount} queued · ${runningCount} running`,
+										tone: activeJobs > 0 ? "live" : undefined,
+									},
+									{
+										id: "failed",
+										label: "Failed",
+										count: failedCount,
+										hint: failedCount > 0 ? "need attention" : "none",
+										tone: failedCount > 0 ? "err" : undefined,
+									},
+									{
+										id: "succeeded",
+										label: "Finished",
+										count: succeededCount,
+										hint: "succeeded",
+									},
+								] as const
+							).map((tile) => (
+								<button
+									key={tile.id}
+									type="button"
+									className={`jobs-stat${statusFilter === tile.id ? " is-active" : ""}${tile.id === "failed" && tile.count > 0 ? " is-err" : ""}`}
+									aria-pressed={statusFilter === tile.id}
+									onClick={() => {
+										setOffset(0);
+										setStatusFilter(tile.id);
+									}}
+								>
+									<span className="jobs-stat-label">{tile.label}</span>
+									<b className="jobs-stat-value">{tile.count.toLocaleString()}</b>
+									<span className="jobs-stat-hint">{tile.hint}</span>
+								</button>
+							))}
+						</div>
+					)}
 					{tab === "queue" && jobs.length > 0 && (
-						<JobLanes
-							jobs={jobs}
-							queued={queuedCount}
-							running={runningCount}
-							failed={failedCount}
-							succeeded={succeededCount}
-							selectedId={selectedJobId}
-							onSelect={setSelectedJobId}
-						/>
+						<JobLanes jobs={jobs} selectedId={selectedJobId} onSelect={setSelectedJobId} />
 					)}
 
 					{tab === "fleet" && obs && (
@@ -521,8 +552,15 @@ export function JobsPage() {
 																			size="sm"
 																			data-testid={`enable-worker-${w.id}`}
 																			disabled={workerAction.isPending}
-																			onClick={() => {
-																				if (!window.confirm(`Enable scan worker ${w.name}?`))
+																			onClick={async () => {
+																				if (
+																					!(await confirmDialog({
+																						title: "Enable scan worker",
+																						message: `Enable scan worker ${w.name}?`,
+																						confirmLabel: "Enable worker",
+																						tone: "primary",
+																					}))
+																				)
 																					return;
 																				workerAction.mutate({
 																					id: w.id,
@@ -538,11 +576,13 @@ export function JobsPage() {
 																				size="sm"
 																				data-testid={`drain-worker-${w.id}`}
 																				disabled={workerAction.isPending}
-																				onClick={() => {
+																				onClick={async () => {
 																					if (
-																						!window.confirm(
-																							`Drain scan worker ${w.name}? It finishes active runs without claiming new work.`,
-																						)
+																						!(await confirmDialog({
+																							title: "Drain scan worker",
+																							message: `Drain scan worker ${w.name}? It finishes active runs without claiming new work.`,
+																							confirmLabel: "Drain worker",
+																						}))
 																					)
 																						return;
 																					workerAction.mutate({
@@ -557,11 +597,13 @@ export function JobsPage() {
 																				size="sm"
 																				data-testid={`disable-worker-${w.id}`}
 																				disabled={workerAction.isPending}
-																				onClick={() => {
+																				onClick={async () => {
 																					if (
-																						!window.confirm(
-																							`Disable scan worker ${w.name}? It stops claiming scan work until re-enabled.`,
-																						)
+																						!(await confirmDialog({
+																							title: "Disable scan worker",
+																							message: `Disable scan worker ${w.name}? It stops claiming scan work until re-enabled.`,
+																							confirmLabel: "Disable worker",
+																						}))
 																					)
 																						return;
 																					workerAction.mutate({
@@ -647,7 +689,7 @@ export function JobsPage() {
 											}}
 										/>
 										{jobTypes.length > 0 && (
-											<select
+											<Select
 												className="input"
 												aria-label="Filter jobs by type"
 												value={jobType}
@@ -662,7 +704,7 @@ export function JobsPage() {
 														{t}
 													</option>
 												))}
-											</select>
+											</Select>
 										)}
 										{anyFilter && (
 											<Button
@@ -708,15 +750,21 @@ export function JobsPage() {
 									rows={jobs}
 									rowKey={(j) => j.id}
 									minWidth={0}
+									testId="jobs-table"
 									columns={[
 										{
 											key: "type",
-											label: "Type",
+											label: "Job",
 											primary: true,
 											render: (j) => (
 												<>
 													<code>{j.type}</code>
-													<div className="cell-sub mono">{shortSHA(j.id, 12)}</div>
+													<div className="cell-sub mono">
+														{shortSHA(j.id, 12)} · attempt {j.attempts}/{j.max_attempts}
+													</div>
+													{j.error && (
+														<div className="cell-sub errtext jobs-row-error">{j.error}</div>
+													)}
 												</>
 											),
 										},
@@ -725,16 +773,6 @@ export function JobsPage() {
 											label: "Status",
 											nowrap: true,
 											render: (j) => <StatusTag status={j.status} />,
-										},
-										{
-											key: "attempts",
-											label: "Attempts",
-											nowrap: true,
-											render: (j) => (
-												<span className="num">
-													{j.attempts}/{j.max_attempts}
-												</span>
-											),
 										},
 										{
 											key: "created",
@@ -749,14 +787,10 @@ export function JobsPage() {
 											render: (j) => <Time value={j.completed_at} />,
 										},
 										{
-											key: "error",
-											label: "Error",
-											render: (j) =>
-												j.error ? (
-													<span className="errtext">{j.error}</span>
-												) : (
-													<span className="muted">—</span>
-												),
+											key: "updated",
+											label: "Updated",
+											nowrap: true,
+											render: (j) => <Time value={j.updated_at} />,
 										},
 									]}
 								/>
@@ -811,18 +845,10 @@ function laneFor(job: Job): string {
 
 function JobLanes({
 	jobs,
-	queued,
-	running,
-	failed,
-	succeeded,
 	selectedId,
 	onSelect,
 }: {
 	jobs: Job[];
-	queued: number;
-	running: number;
-	failed: number;
-	succeeded: number;
 	selectedId: string;
 	onSelect: (id: string) => void;
 }) {
@@ -855,8 +881,30 @@ function JobLanes({
 		jobs.find((j) => j.id === selectedId) ?? jobs.find((j) => j.status === "failed") ?? jobs[0];
 	if (!selected) return null;
 	return (
-		<div className="pn">
-			<section className="pn-parcel">
+		<div className="jobs-lanes-shell">
+			<section className="pn-parcel jobs-lanes-card">
+				<div className="jobs-lanes-head">
+					<div>
+						<h2 className="jobs-section-title">Timeline</h2>
+						<p className="pn-muted jobs-section-sub">
+							Jobs from the last 60 minutes, grouped by lane. Select a block to inspect it.
+						</p>
+					</div>
+					<div className="jobs-lane-legend" aria-hidden="true">
+						<span>
+							<i className="jobs-dot is-run" />
+							Active
+						</span>
+						<span>
+							<i className="jobs-dot" />
+							Done
+						</span>
+						<span>
+							<i className="jobs-dot is-err" />
+							Failed
+						</span>
+					</div>
+				</div>
 				<p className="note pn-lanes-hint">
 					Scroll the timeline horizontally for earlier times; the latest jobs are at the right.
 				</p>
@@ -901,54 +949,72 @@ function JobLanes({
 					))}
 				</div>
 			</section>
-			<div className="pn-grid pn-split">
-				<section
-					className={`pn-parcel${selected.status === "failed" ? " pn-coral" : ""}`}
-					aria-live="polite"
-				>
-					<h2 className="pn-mid">{selected.type.replaceAll("_", " ")}</h2>
-					<p
-						className={selected.status === "failed" ? "" : "pn-muted"}
-						style={{ margin: "6px 0 14px" }}
-					>
-						{selected.error
-							? selected.error
-							: `Status ${selected.status} · attempt ${selected.attempts} of ${selected.max_attempts} · updated ${new Date(selected.updated_at).toLocaleString()}`}
-					</p>
-					<div className="pn-actions">
-						<Button
-							size="sm"
-							variant={selected.status === "failed" ? "primary" : "default"}
-							onClick={() => {
-								navigator.clipboard?.writeText(selected.id).catch(() => {});
-							}}
+			<section
+				className={`pn-parcel jobs-selected${selected.status === "failed" ? " is-failed" : ""}`}
+				aria-live="polite"
+			>
+				<div className="jobs-selected-head">
+					<div style={{ minWidth: 0 }}>
+						<span className="section-label">Selected job</span>
+						<h2 className="jobs-selected-title">{selected.type.replaceAll("_", " ")}</h2>
+						<p
+							className={selected.status === "failed" ? "errtext" : "pn-muted"}
+							style={{ margin: "4px 0 0" }}
 						>
-							Copy job ID
-						</Button>
+							{selected.error
+								? selected.error
+								: `Status ${selected.status} · attempt ${selected.attempts} of ${selected.max_attempts} · updated ${new Date(selected.updated_at).toLocaleString()}`}
+						</p>
 					</div>
-				</section>
-				<section className="pn-parcel">
-					<h2>Queue</h2>
-					<dl className="pn-dl" style={{ marginTop: 8 }}>
-						<div>
-							<dt>Queued</dt>
-							<dd className="pn-num">{queued.toLocaleString()}</dd>
-						</div>
-						<div>
-							<dt>Running</dt>
-							<dd className="pn-num">{running.toLocaleString()}</dd>
-						</div>
-						<div>
-							<dt>Failed</dt>
-							<dd className="pn-num">{failed.toLocaleString()}</dd>
-						</div>
-						<div>
-							<dt>Finished</dt>
-							<dd className="pn-num">{succeeded.toLocaleString()}</dd>
-						</div>
-					</dl>
-				</section>
-			</div>
+					<Button
+						size="sm"
+						variant={selected.status === "failed" ? "primary" : "default"}
+						onClick={() => {
+							navigator.clipboard?.writeText(selected.id).catch(() => {});
+						}}
+					>
+						Copy job ID
+					</Button>
+				</div>
+				<dl className="jobs-selected-facts">
+					<div>
+						<dt>Status</dt>
+						<dd>
+							<StatusTag status={selected.status} />
+						</dd>
+					</div>
+					<div>
+						<dt>Attempt</dt>
+						<dd>
+							{selected.attempts}/{selected.max_attempts}
+						</dd>
+					</div>
+					<div>
+						<dt>Created</dt>
+						<dd>
+							<Time value={selected.created_at} />
+						</dd>
+					</div>
+					<div>
+						<dt>Started</dt>
+						<dd>
+							<Time value={selected.started_at} />
+						</dd>
+					</div>
+					<div>
+						<dt>Finished</dt>
+						<dd>
+							<Time value={selected.completed_at} />
+						</dd>
+					</div>
+					<div>
+						<dt>Job ID</dt>
+						<dd>
+							<code>{shortSHA(selected.id, 12)}</code>
+						</dd>
+					</div>
+				</dl>
+			</section>
 		</div>
 	);
 }

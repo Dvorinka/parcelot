@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { ChevronRight } from "lucide-react";
 import { api, apiErrorMessage, type ResponseOf } from "../lib/api";
 import { ecosystemLabel } from "../components/telemetry";
 import { useDebouncedValue } from "../lib/hooks";
@@ -237,7 +238,6 @@ export function DependenciesPage() {
 	const total = query.data?.page.total ?? 0;
 	const summary = query.data?.summary;
 	const ecoItems = [...(summary?.ecosystems ?? [])].sort((a, b) => b.versions - a.versions);
-	const totalEco = ecoItems.reduce((sum, eco) => sum + eco.versions, 0) || 1;
 	const anyFilter =
 		q.trim() !== "" ||
 		ecosystem !== "" ||
@@ -301,35 +301,38 @@ export function DependenciesPage() {
 	return (
 		<>
 			<PageHeader
-				title={
+				title="Dependencies"
+				desc={
 					summary
-						? `${summary.total_packages.toLocaleString()} ${summary.total_packages === 1 ? "package" : "packages"} in use, ${summary.sprawled_packages.toLocaleString()} of them in more than one version.`
-						: "Dependencies"
+						? `${summary.total_packages.toLocaleString()} ${summary.total_packages === 1 ? "package" : "packages"} across ${projectList.length.toLocaleString()} repositories · ${summary.sprawled_packages.toLocaleString()} sprawled · ${summary.vulnerable_packages.toLocaleString()} with advisories`
+						: "Cross-repository package index with version spread, advisories, and consolidation guidance."
 				}
-				desc="Each block is an ecosystem; pick one to filter. Each segment is a version, sized by the repositories using it, with advisories in brackets."
 			/>
 
 			{ecoItems.length > 0 && (
-				<div className="pn-blocks" role="group" aria-label="Filter by ecosystem">
-					{ecoItems.map((eco, index) => {
+				<div className="deps-ecosystems" role="group" aria-label="Filter by ecosystem">
+					{ecoItems.map((eco) => {
 						const active = ecosystem === eco.ecosystem;
-						const tone = index === 0 ? 4 : index < 3 ? 3 : 1;
 						return (
 							<button
 								key={eco.ecosystem}
 								type="button"
-								className={`pn-block pn-t${tone}${active ? "" : ecosystem ? " pn-dim" : ""}`}
+								className={`pn-block deps-eco-chip${active ? " is-active" : ""}`}
 								aria-pressed={active}
 								data-ecosystem={eco.ecosystem}
-								style={{ flex: `${(eco.versions / totalEco) * 100 + 5} 1 0` }}
 								title={`${ecosystemLabel(eco.ecosystem)}: ${eco.versions.toLocaleString()} versions across ${eco.packages.toLocaleString()} packages${eco.vulnerable ? `, ${eco.vulnerable.toLocaleString()} vulnerable` : ""}`}
 								onClick={() => {
 									setOffset(0);
 									setEcosystem(active ? "" : eco.ecosystem);
 								}}
 							>
-								<b>{eco.versions / totalEco > 0.04 ? ecosystemLabel(eco.ecosystem) : ""}</b>
-								<span className="pn-num">{eco.versions.toLocaleString()}</span>
+								<b>{ecosystemLabel(eco.ecosystem)}</b>
+								<span className="deps-eco-meta">
+									<span className="pn-num">{eco.packages.toLocaleString()} pkgs</span>
+									{eco.vulnerable > 0 && (
+										<span className="deps-eco-vuln">{eco.vulnerable.toLocaleString()} vuln</span>
+									)}
+								</span>
 							</button>
 						);
 					})}
@@ -407,11 +410,11 @@ export function DependenciesPage() {
 							return (
 								<div
 									key={key}
-									className="pn-row pn-cols-d pn-hover"
+									className="pn-row deps-row pn-hover"
 									data-testid="dependency-package-row"
 									data-ecosystem={group.ecosystem}
 								>
-									<span style={{ minWidth: 0 }}>
+									<span className="deps-row-main">
 										<button
 											type="button"
 											className="pn-pkg-link wrap-break-word"
@@ -419,7 +422,13 @@ export function DependenciesPage() {
 										>
 											<b>{packageFullName(group)}</b>
 										</button>
-										<small>{ecosystemLabel(group.ecosystem)}</small>
+										<small>
+											{ecosystemLabel(group.ecosystem)} · {group.project_count.toLocaleString()}{" "}
+											{group.project_count === 1 ? "repo" : "repos"} ·{" "}
+											{group.occurrences.toLocaleString()} occurrence
+											{group.occurrences === 1 ? "" : "s"}
+											{group.sprawled ? ` · ${group.version_count.toLocaleString()} versions` : ""}
+										</small>
 									</span>
 									<span
 										className="pn-versions"
@@ -440,13 +449,26 @@ export function DependenciesPage() {
 											</u>
 										))}
 									</span>
-									<span
-										className="pn-right pn-muted"
-										style={{ fontSize: 13.5, whiteSpace: "nowrap" }}
-									>
-										{group.version_count.toLocaleString()}{" "}
-										{group.version_count === 1 ? "version" : "versions"}
+									<span className="deps-row-health">
+										{group.vuln_count > 0 ? (
+											<>
+												<Severity value={group.max_severity} />
+												<span className="deps-row-vuln-count">
+													{group.vuln_count.toLocaleString()}{" "}
+													{group.vuln_count === 1 ? "advisory" : "advisories"}
+												</span>
+												{group.kev_exploited && <Tag tone="err">KEV</Tag>}
+											</>
+										) : (
+											<Tag tone="ok">Clean</Tag>
+										)}
 									</span>
+									<ChevronRight
+										size={15}
+										strokeWidth={1.7}
+										aria-hidden="true"
+										className="deps-row-chev"
+									/>
 								</div>
 							);
 						})}

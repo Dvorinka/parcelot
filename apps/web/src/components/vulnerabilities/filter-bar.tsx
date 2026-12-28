@@ -1,3 +1,4 @@
+import { Select } from "../controls";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import { Button, Input } from "../ui";
@@ -93,7 +94,7 @@ function MenuSelect({
 	return (
 		<label className="filter-menu-field">
 			<span className="filter-menu-label">{label}</span>
-			<select
+			<Select
 				className="input"
 				aria-label={label}
 				title={title}
@@ -105,7 +106,7 @@ function MenuSelect({
 						{o.label}
 					</option>
 				))}
-			</select>
+			</Select>
 		</label>
 	);
 }

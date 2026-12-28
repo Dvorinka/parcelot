@@ -1,3 +1,4 @@
+import { Select } from "../controls";
 import { compactVersion, fileSize, shortSHA } from "../../lib/format";
 import { ecosystemLabel } from "../telemetry";
 import { Button, Card, EmptyState, Input, Pager, Segmented, StatusTag, Table } from "../ui";
@@ -92,7 +93,7 @@ export function ProjectPackagesTab({ view }: { view: ProjectDetailView }) {
 									onChange={(e) => setDepSearch(e.target.value)}
 								/>
 								{depEcosystems.length > 0 && (
-									<select
+									<Select
 										className="input"
 										aria-label="Filter dependencies by ecosystem"
 										value={depEcosystem}
@@ -104,9 +105,9 @@ export function ProjectPackagesTab({ view }: { view: ProjectDetailView }) {
 												{ecosystemLabel(eco)}
 											</option>
 										))}
-									</select>
+									</Select>
 								)}
-								<select
+								<Select
 									className="input"
 									aria-label="Filter dependencies by relationship"
 									value={depRelationship}
@@ -118,9 +119,9 @@ export function ProjectPackagesTab({ view }: { view: ProjectDetailView }) {
 									<option value="direct">Direct only</option>
 									<option value="transitive">Transitive only</option>
 									<option value="unknown">Unspecified</option>
-								</select>
+								</Select>
 								{entries.length > 1 && (
-									<select
+									<Select
 										className="input"
 										aria-label="Filter dependencies by manifest file"
 										value={depFileEntryId}
@@ -132,7 +133,7 @@ export function ProjectPackagesTab({ view }: { view: ProjectDetailView }) {
 												{entry.path}
 											</option>
 										))}
-									</select>
+									</Select>
 								)}
 								{depFiltersActive && (
 									<Button

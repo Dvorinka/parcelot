@@ -1,3 +1,4 @@
+import { Select } from "../controls";
 import { Wrench } from "lucide-react";
 import { apiErrorMessage } from "../../lib/api";
 import { shortSHA } from "../../lib/format";
@@ -43,7 +44,7 @@ export function UpdatesWorkers({ controller }: { controller: UpdatesController }
 								placeholder="renovate-isolated-01"
 								aria-label="Update worker name"
 							/>
-							<select
+							<Select
 								className="input"
 								aria-label="Worker phase capabilities"
 								value={workerScope}
@@ -51,7 +52,7 @@ export function UpdatesWorkers({ controller }: { controller: UpdatesController }
 							>
 								<option value="plan">plan only (no PR write)</option>
 								<option value="plan,apply">plan + approved apply</option>
-							</select>
+							</Select>
 							<Button
 								type="submit"
 								variant="primary"

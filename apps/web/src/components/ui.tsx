@@ -1,3 +1,4 @@
+import { Select } from "./controls";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import {
@@ -462,7 +463,7 @@ export function Pager({
 	return (
 		<span className="pager">
 			{showSizeSelector && pageSizeOptions && onPageSizeChange && (
-				<select
+				<Select
 					className="input pager-size"
 					aria-label="Rows per page"
 					value={page}
@@ -473,7 +474,7 @@ export function Pager({
 							{n} / page
 						</option>
 					))}
-				</select>
+				</Select>
 			)}
 			<Button
 				size="sm"

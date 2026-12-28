@@ -1,3 +1,4 @@
+import { Select } from "../controls";
 import { Layers, ShieldCheck } from "lucide-react";
 import { apiErrorMessage } from "../../lib/api";
 import { shortSHA } from "../../lib/format";
@@ -89,7 +90,7 @@ export function UpdatesPlanning({ controller }: { controller: UpdatesController 
 					}}
 				>
 					<div className="inline-controls">
-						<select
+						<Select
 							className="input w-72 max-w-full"
 							aria-label="Target project for update plan"
 							value={effectiveProjectID}
@@ -101,8 +102,8 @@ export function UpdatesPlanning({ controller }: { controller: UpdatesController 
 									{p.repo_full_name}
 								</option>
 							))}
-						</select>
-						<select
+						</Select>
+						<Select
 							className="input"
 							aria-label="Update grouping policy"
 							data-testid="update-plan-grouping"
@@ -114,7 +115,7 @@ export function UpdatesPlanning({ controller }: { controller: UpdatesController 
 									grouping: {option.label}
 								</option>
 							))}
-						</select>
+						</Select>
 						<label className="inline-flex items-center gap-2 text-[12.5px]">
 							<input
 								type="checkbox"
@@ -211,7 +212,7 @@ export function UpdatesPlanning({ controller }: { controller: UpdatesController 
 							onChange={(event) => setFixPackage(event.target.value)}
 							placeholder="package name (e.g. express)"
 						/>
-						<select
+						<Select
 							className="input"
 							aria-label="Security fix ecosystem"
 							data-testid="security-fix-ecosystem"
@@ -223,7 +224,7 @@ export function UpdatesPlanning({ controller }: { controller: UpdatesController 
 									{eco}
 								</option>
 							))}
-						</select>
+						</Select>
 						<input
 							className="input w-40"
 							type="text"
@@ -314,7 +315,7 @@ export function UpdatesPlanning({ controller }: { controller: UpdatesController 
 						{canAdmin && (
 							<div className="stack-sm">
 								<div className="schedule-actions">
-									<select
+									<Select
 										className="input"
 										aria-label="Recurring update interval"
 										value={shownInterval}
@@ -325,8 +326,8 @@ export function UpdatesPlanning({ controller }: { controller: UpdatesController 
 												{option.label}
 											</option>
 										))}
-									</select>
-									<select
+									</Select>
+									<Select
 										className="input"
 										aria-label="Recurring update grouping"
 										data-testid="update-schedule-grouping"
@@ -340,7 +341,7 @@ export function UpdatesPlanning({ controller }: { controller: UpdatesController 
 												grouping: {option.label}
 											</option>
 										))}
-									</select>
+									</Select>
 									<input
 										className="input w-32"
 										type="text"
@@ -437,7 +438,7 @@ export function UpdatesPlanning({ controller }: { controller: UpdatesController 
 								onChange={(event) => setPortfolioName(event.target.value)}
 								placeholder="portfolio-incremental-sweep"
 							/>
-							<select
+							<Select
 								className="input"
 								aria-label="Portfolio grouping policy"
 								value={portfolioGrouping}
@@ -448,7 +449,7 @@ export function UpdatesPlanning({ controller }: { controller: UpdatesController 
 										grouping: {option.label}
 									</option>
 								))}
-							</select>
+							</Select>
 							<input
 								className="input w-24"
 								type="number"

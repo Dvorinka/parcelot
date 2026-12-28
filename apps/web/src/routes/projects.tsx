@@ -1,3 +1,4 @@
+import { Select } from "../components/controls";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -278,7 +279,7 @@ export function ProjectsPage() {
 							}}
 						/>
 						{providers.length > 1 && (
-							<select
+							<Select
 								className="input"
 								aria-label="Filter repositories by provider"
 								value={provider}
@@ -294,9 +295,9 @@ export function ProjectsPage() {
 										{p}
 									</option>
 								))}
-							</select>
+							</Select>
 						)}
-						<select
+						<Select
 							className="input"
 							aria-label="Sort repositories"
 							value={sortBy}
@@ -310,7 +311,7 @@ export function ProjectsPage() {
 							<option value="findings">Sort: Most findings</option>
 							<option value="recent">Sort: Recently updated</option>
 							<option value="name">Sort: Name A-Z</option>
-						</select>
+						</Select>
 					</div>
 
 					{visible.length === 0 ? (

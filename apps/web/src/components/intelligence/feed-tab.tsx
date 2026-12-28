@@ -1,3 +1,4 @@
+import { Select } from "../controls";
 import { ExternalLink, Eye } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Severity } from "../findings";
@@ -148,7 +149,7 @@ export function FeedTab({
 									onSearchChange(e.target.value);
 								}}
 							/>
-							<select
+							<Select
 								className="input"
 								aria-label="Filter feed by source mirror"
 								value={sourceFilter}
@@ -167,7 +168,7 @@ export function FeedTab({
 										{src.name} ({src.item_count.toLocaleString()})
 									</option>
 								))}
-							</select>
+							</Select>
 							<button
 								type="button"
 								className="facet-chip"
@@ -179,7 +180,7 @@ export function FeedTab({
 									<span className="facet-count">{feedSummary.matched_items.toLocaleString()}</span>
 								)}
 							</button>
-							<select
+							<Select
 								className="input"
 								aria-label="Sort advisory feed"
 								value={feedSort}
@@ -193,7 +194,7 @@ export function FeedTab({
 								<option value="due_date">Sort: KEV due date</option>
 								<option value="epss">Sort: Highest EPSS</option>
 								<option value="id">Sort: Advisory ID</option>
-							</select>
+							</Select>
 							{feedFiltersActive && (
 								<Button size="sm" variant="ghost" onClick={onResetFilters}>
 									Reset

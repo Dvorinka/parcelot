@@ -167,9 +167,8 @@ test.describe("core flows", () => {
 	test("filter by ecosystem", async ({ page }) => {
 		await login(page);
 		await page.goto("/dependencies", { waitUntil: "networkidle" });
-		await expect(
-			page.getByText(/packages in use, .* of them in more than one version/),
-		).toBeVisible();
+		await expect(page.getByRole("heading", { level: 1, name: "Dependencies" })).toBeVisible();
+		await expect(page.getByText(/packages across .* repositories/)).toBeVisible();
 		const rows = page.getByTestId("dependency-package-row");
 		await expect(rows.first()).toBeVisible();
 		const multi = rows

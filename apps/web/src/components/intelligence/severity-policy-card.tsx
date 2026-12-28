@@ -1,3 +1,4 @@
+import { Select } from "../controls";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "../../lib/api";
@@ -168,7 +169,7 @@ export function SeverityPolicyCard({
 								</label>
 								<label className="w-44 max-w-full">
 									KEV min severity
-									<select
+									<Select
 										className="input"
 										value={draft.kev_min_severity}
 										onChange={(e) =>
@@ -180,11 +181,11 @@ export function SeverityPolicyCard({
 												{opt.label}
 											</option>
 										))}
-									</select>
+									</Select>
 								</label>
 								<label className="w-44 max-w-full">
 									EPSS high floor
-									<select
+									<Select
 										className="input"
 										value={draft.epss_high_min_severity}
 										onChange={(e) =>
@@ -199,11 +200,11 @@ export function SeverityPolicyCard({
 												{opt.label}
 											</option>
 										))}
-									</select>
+									</Select>
 								</label>
 								<label className="w-44 max-w-full">
 									EPSS elevated floor
-									<select
+									<Select
 										className="input"
 										value={draft.epss_elevated_min_severity}
 										onChange={(e) =>
@@ -218,7 +219,7 @@ export function SeverityPolicyCard({
 												{opt.label}
 											</option>
 										))}
-									</select>
+									</Select>
 								</label>
 							</div>
 							<div className="section-label">Scoring weights (0-100, advisory 0-50)</div>
