@@ -168,7 +168,7 @@ test.describe("core flows", () => {
 		await login(page);
 		await page.goto("/dependencies", { waitUntil: "networkidle" });
 		await expect(page.getByRole("heading", { level: 1, name: "Dependencies" })).toBeVisible();
-		await expect(page.getByText(/packages across .* repositories/)).toBeVisible();
+		await expect(page.locator(".ph-desc")).toContainText(/packages across .* repositories/);
 		const rows = page.getByTestId("dependency-package-row");
 		await expect(rows.first()).toBeVisible();
 		const multi = rows
@@ -238,8 +238,11 @@ test.describe("core flows", () => {
 		await expect(page.getByText("Copy now; it is shown once.")).toBeVisible();
 		const row = page.locator("tr", { hasText: name });
 		await expect(row).toBeVisible();
-		page.once("dialog", (dialog) => void dialog.accept());
 		await row.getByRole("button", { name: "Revoke" }).click();
+		const revokeDialog = page.getByRole("alertdialog");
+		await expect(revokeDialog).toBeVisible();
+		await revokeDialog.getByRole("button", { name: "Revoke token" }).click();
+		await expect(revokeDialog).toHaveCount(0);
 		await expect(row).toContainText("revoked");
 	});
 
