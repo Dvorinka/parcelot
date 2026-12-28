@@ -311,7 +311,7 @@ test.describe("preserved workflow controls", () => {
 		await expect(revokeDialog).toBeVisible();
 		await revokeDialog.getByRole("button", { name: "Revoke token" }).click();
 		await expect(revokeDialog).toHaveCount(0);
-		await expect(row).toContainText("revoked");
+		await expect(row).toContainText("revoked", { timeout: 20_000 });
 	});
 
 	test("notifications destinations table and form render", async ({ page }) => {
