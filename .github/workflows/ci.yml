@@ -132,7 +132,10 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Install Playwright Chromium
         working-directory: apps/web
-        run: pnpm exec playwright install --with-deps chromium
+        # Runners already carry the browser system libraries (system Chrome is
+        # used by other workflows); --with-deps needs sudo and fails inside the
+        # non-privileged KERN job container.
+        run: pnpm exec playwright install chromium
       - name: Build frontend and API
         run: |
           (cd apps/web && pnpm build)
