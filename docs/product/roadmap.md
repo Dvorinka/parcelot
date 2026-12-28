@@ -1,6 +1,6 @@
 # Parcelot roadmap
 
-Status: build `2.1.2`, schema `0001`..`0065`, 7 binaries, 53 MCP tools.
+Status: build `2.2.0`, schema `0001`..`0065`, 7 binaries, 53 MCP tools.
 Machine-readable execution history lives in
 [execution-state.json](../development/execution-state.json). Release notes live
 in [CHANGELOG.md](../../CHANGELOG.md).
