@@ -313,6 +313,7 @@ func (s *Server) registerAuthenticatedRoutes(router *gin.Engine) {
 	authed.GET("/jobs", s.listJobs)
 	authed.GET("/jobs/:id", s.getJob)
 	authed.GET("/intelligence/sources", s.listIntelligenceSources)
+	authed.GET("/taxonomy/cwe", s.lookupCWETaxonomy)
 	authed.GET("/intelligence/feeds", s.listIntelligenceNewsFeeds)
 	authed.GET("/intelligence/feeds/presets", s.listIntelligenceNewsFeedPresets)
 	authed.GET("/intelligence/osv-mirror", s.getOSVMirrorStatus)

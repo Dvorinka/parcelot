@@ -5,6 +5,7 @@ import { Severity } from "../findings";
 import { EPSSMeter } from "../telemetry";
 import { ButtonLink, CopyButton, KV, Notice, SlideDrawer, Tag, Time } from "../ui";
 import { distributionTone, hostLabel, safeHttpURL, type FeedItem } from "./model";
+import { CWETag } from "./cwe-tag";
 
 export function feedItemHeadline(item: FeedItem): string {
 	if (item.vulnerability_name) return item.vulnerability_name;
@@ -175,6 +176,17 @@ export function FeedItemInspectorDrawer({
 							{item.aliases.map((al) => (
 								<Tag key={al}>{al}</Tag>
 							))}
+						</div>
+					)}
+
+					{(item.cwes ?? []).length > 0 && (
+						<div className="stack-xs">
+							<div className="section-label">Weakness classification (CWE)</div>
+							<div className="row-actions">
+								{(item.cwes ?? []).map((cwe) => (
+									<CWETag key={cwe} cwe={cwe} />
+								))}
+							</div>
 						</div>
 					)}
 

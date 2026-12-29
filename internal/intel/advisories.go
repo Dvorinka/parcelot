@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/dvorinka/parcelot/internal/taxonomy"
 )
 
 const (
@@ -128,8 +130,10 @@ type osvAdvisory struct {
 		Score string `json:"score"`
 	} `json:"severity"`
 	DatabaseSpecific struct {
-		Severity      string `json:"severity"`
-		Informational string `json:"informational"`
+		Severity      string   `json:"severity"`
+		Informational string   `json:"informational"`
+		CWEIDs        []string `json:"cwe_ids"`
+		CWEs          []string `json:"cwes"`
 	} `json:"database_specific"`
 	Affected []struct {
 		Package struct {
@@ -137,8 +141,10 @@ type osvAdvisory struct {
 			Name      string `json:"name"`
 		} `json:"package"`
 		DatabaseSpecific struct {
-			Severity      string `json:"severity"`
-			Informational string `json:"informational"`
+			Severity      string   `json:"severity"`
+			Informational string   `json:"informational"`
+			CWEIDs        []string `json:"cwe_ids"`
+			CWEs          []string `json:"cwes"`
 		} `json:"database_specific"`
 		EcosystemSpecific struct {
 			Severity string `json:"severity"`
@@ -354,16 +360,24 @@ func (p *OSVArchiveParser) Next() (Item, bool, error) {
 		if refURL != "" {
 			notesParts = append(notesParts, "Reference: "+refURL)
 		}
+		rawCWEs := append([]string{}, adv.DatabaseSpecific.CWEIDs...)
+		rawCWEs = append(rawCWEs, adv.DatabaseSpecific.CWEs...)
+		for _, aff := range adv.Affected {
+			rawCWEs = append(rawCWEs, aff.DatabaseSpecific.CWEIDs...)
+			rawCWEs = append(rawCWEs, aff.DatabaseSpecific.CWEs...)
+		}
+		cwes := taxonomy.NormalizeCWEs(rawCWEs)
 		rawCompact, rawSHA, err := digestJSON(struct {
 			ID         string   `json:"id"`
 			Aliases    []string `json:"aliases,omitempty"`
+			CWEs       []string `json:"cwes,omitempty"`
 			Severity   string   `json:"severity,omitempty"`
 			Published  string   `json:"published,omitempty"`
 			Modified   string   `json:"modified,omitempty"`
 			Summary    string   `json:"summary,omitempty"`
 			References []string `json:"references,omitempty"`
 		}{
-			ID: adv.ID, Aliases: aliases, Severity: sev, Published: adv.Published, Modified: adv.Modified,
+			ID: adv.ID, Aliases: aliases, CWEs: cwes, Severity: sev, Published: adv.Published, Modified: adv.Modified,
 			Summary: vulnName, References: refs,
 		})
 		if err != nil {
@@ -376,6 +390,7 @@ func (p *OSVArchiveParser) Next() (Item, bool, error) {
 		return Item{
 			ExternalID:         adv.ID,
 			Aliases:            aliases,
+			CWEs:               cwes,
 			VendorProject:      vendor,
 			Product:            product,
 			VulnerabilityName:  vulnName,
@@ -413,16 +428,56 @@ func parseOSVArchive(data []byte, maxRows int, sourceLabel string, canonicalURL 
 	return items, parser.Revision(), nil
 }
 
+// ghsaCWEs accepts both GitHub API CWE objects ({cwe_id, name}) and plain
+// identifiers, because advisory exports differ between API and database forms.
+type ghsaCWEs []string
+
+func (g *ghsaCWEs) UnmarshalJSON(data []byte) error {
+	var raw []json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	out := make([]string, 0, len(raw))
+	for _, item := range raw {
+		var text string
+		if json.Unmarshal(item, &text) == nil {
+			out = append(out, text)
+			continue
+		}
+		var obj struct {
+			CWEID string `json:"cwe_id"`
+			ID    string `json:"id"`
+			Name  string `json:"name"`
+			Value string `json:"value"`
+		}
+		if json.Unmarshal(item, &obj) == nil {
+			switch {
+			case obj.CWEID != "":
+				out = append(out, obj.CWEID)
+			case obj.ID != "":
+				out = append(out, obj.ID)
+			case obj.Value != "":
+				out = append(out, obj.Value)
+			case obj.Name != "":
+				out = append(out, obj.Name)
+			}
+		}
+	}
+	*g = out
+	return nil
+}
+
 type ghsaAdvisory struct {
-	GHSAID      string `json:"ghsa_id"`
-	CVEID       string `json:"cve_id"`
-	Summary     string `json:"summary"`
-	Description string `json:"description"`
-	Severity    string `json:"severity"`
-	PublishedAt string `json:"published_at"`
-	UpdatedAt   string `json:"updated_at"`
-	WithdrawnAt string `json:"withdrawn_at"`
-	HTMLURL     string `json:"html_url"`
+	GHSAID      string   `json:"ghsa_id"`
+	CVEID       string   `json:"cve_id"`
+	Summary     string   `json:"summary"`
+	Description string   `json:"description"`
+	Severity    string   `json:"severity"`
+	CWEs        ghsaCWEs `json:"cwes"`
+	PublishedAt string   `json:"published_at"`
+	UpdatedAt   string   `json:"updated_at"`
+	WithdrawnAt string   `json:"withdrawn_at"`
+	HTMLURL     string   `json:"html_url"`
 	Identifiers []struct {
 		Type  string `json:"type"`
 		Value string `json:"value"`
@@ -497,15 +552,17 @@ func ParseGHSA(data []byte, maxRows int) ([]Item, string, error) {
 		if row.HTMLURL != "" {
 			notesParts = append(notesParts, "Reference: "+strings.TrimSpace(row.HTMLURL))
 		}
+		cwes := taxonomy.NormalizeCWEs([]string(row.CWEs))
 		rawCompact, rawSHA, err := digestJSON(struct {
 			GHSAID    string   `json:"ghsa_id"`
 			Aliases   []string `json:"aliases,omitempty"`
+			CWEs      []string `json:"cwes,omitempty"`
 			Severity  string   `json:"severity,omitempty"`
 			Summary   string   `json:"summary,omitempty"`
 			UpdatedAt string   `json:"updated_at,omitempty"`
 			HTMLURL   string   `json:"html_url,omitempty"`
 		}{
-			GHSAID: row.GHSAID, Aliases: aliases, Severity: row.Severity,
+			GHSAID: row.GHSAID, Aliases: aliases, CWEs: cwes, Severity: row.Severity,
 			Summary: vulnName, UpdatedAt: row.UpdatedAt, HTMLURL: row.HTMLURL,
 		})
 		if err != nil {
@@ -518,6 +575,7 @@ func ParseGHSA(data []byte, maxRows int) ([]Item, string, error) {
 		items = append(items, Item{
 			ExternalID:         row.GHSAID,
 			Aliases:            aliases,
+			CWEs:               cwes,
 			VendorProject:      vendor,
 			Product:            product,
 			VulnerabilityName:  vulnName,
@@ -572,6 +630,12 @@ type nvdDocument struct {
 				CVSSMetricV31 []nvdMetricEntry `json:"cvssMetricV31"`
 				CVSSMetricV30 []nvdMetricEntry `json:"cvssMetricV30"`
 			} `json:"metrics"`
+			Weaknesses []struct {
+				Description []struct {
+					Lang  string `json:"lang"`
+					Value string `json:"value"`
+				} `json:"description"`
+			} `json:"weaknesses"`
 			References []struct {
 				URL string `json:"url"`
 			} `json:"references"`
@@ -701,23 +765,32 @@ func (p *nvdParser) addPage(doc nvdDocument) error {
 		published := parseFlexibleTime(cve.Published)
 		modified := parseFlexibleTime(cve.LastModified)
 		p.maxModified = updateMaxTime(p.maxModified, modified)
+		rawCWEs := []string{}
+		for _, weakness := range cve.Weaknesses {
+			for _, d := range weakness.Description {
+				rawCWEs = append(rawCWEs, d.Value)
+			}
+		}
+		cwes := taxonomy.NormalizeCWEs(rawCWEs)
 
 		rawCompact, rawSHA, err := digestJSON(struct {
-			ID           string `json:"id"`
-			VulnStatus   string `json:"vulnStatus,omitempty"`
-			LastModified string `json:"lastModified,omitempty"`
-			CVSS         string `json:"cvss,omitempty"`
-			Description  string `json:"description,omitempty"`
-			Reference    string `json:"reference,omitempty"`
+			ID           string   `json:"id"`
+			VulnStatus   string   `json:"vulnStatus,omitempty"`
+			LastModified string   `json:"lastModified,omitempty"`
+			CVSS         string   `json:"cvss,omitempty"`
+			Description  string   `json:"description,omitempty"`
+			CWEs         []string `json:"cwes,omitempty"`
+			Reference    string   `json:"reference,omitempty"`
 		}{
 			ID: cve.ID, VulnStatus: cve.VulnStatus, LastModified: cve.LastModified,
-			CVSS: cvssSummary, Description: truncateText(desc, 500), Reference: primaryRef,
+			CVSS: cvssSummary, Description: truncateText(desc, 500), CWEs: cwes, Reference: primaryRef,
 		})
 		if err != nil {
 			return err
 		}
 		item := Item{
 			ExternalID:         cve.ID,
+			CWEs:               cwes,
 			VulnerabilityName:  truncateText(desc, 240),
 			Notes:              truncateText(strings.Join(notesParts, " "), 1500),
 			EvidenceURL:        evidenceURL,

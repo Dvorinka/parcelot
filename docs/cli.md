@@ -302,7 +302,7 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 
 | Command | Method and path | Flags | Summary |
 | --- | --- | --- | --- |
-| `parcelot project-report get` | GET `/projects/{id}/report` | --id* --download --format; `*` = required | Export a project compliance and evidence bundle in JSON (`parcelot.report.project.v1`) or spreadsheet-safe UTF-8 CSV. Unscanned projects exp... |
+| `parcelot project-report get` | GET `/projects/{id}/report` | --id* --download --format; `*` = required | Export a project compliance and evidence bundle in JSON (`parcelot.report.project.v1`), spreadsheet-safe UTF-8 CSV, or a claim-guarded Markd... |
 
 ### `project-sbom`
 
@@ -459,6 +459,12 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot system meta` | GET `/meta` | - |  |
 | `parcelot system observability` | GET `/observability/status` | - |  |
 | `parcelot system autonomy` | GET `/system/autonomy` | - | Secret-free live inventory of self-hosted, hybrid-cached, and external component boundaries for the authenticated organization. |
+
+### `taxonomy`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot taxonomy cwe` | GET `/taxonomy/cwe` | --limit --q | Search the embedded offline MITRE CWE reference pack by exact ID, ID prefix, name, or description. Includes source URL, license, retrieval d... |
 
 ### `team`
 

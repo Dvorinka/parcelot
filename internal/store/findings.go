@@ -127,6 +127,7 @@ type ScanFinding struct {
 	SourcePath         string                   `json:"source_path"`
 	Owner              string                   `json:"owner"`
 	Assessment         *FindingAssessment       `json:"assessment,omitempty"`
+	EvidenceQuality    EvidenceQuality          `json:"evidence_quality"`
 }
 
 // ScanEvidence is the per-run ingestion record. Counts equal the persisted rows.
@@ -176,6 +177,7 @@ func scanFinding(row pgx.Row) (ScanFinding, error) {
 	} else if err := json.Unmarshal(ranges, &f.AffectedRanges); err != nil {
 		return ScanFinding{}, fmt.Errorf("decode affected ranges: %w", err)
 	}
+	PopulateScanFindingEvidenceQuality(&f)
 	return f, nil
 }
 
@@ -779,14 +781,16 @@ type PortfolioFinding struct {
 	KEVExploited       bool      `json:"kev_exploited"`
 	MaxEPSS            *float64  `json:"max_epss"`
 	SourceKeys         []string  `json:"source_keys"`
+	CWEs               []string  `json:"cwes"`
 	AssessmentState    string    `json:"assessment_state"`
 	// AssessmentExpiresAt is set when the active assessment is time-boxed,
 	// e.g. a `@parcelot ignore` deferral.
-	AssessmentExpiresAt *time.Time `json:"assessment_expires_at,omitempty"`
-	OpenPRURL           string     `json:"open_pr_url"`
-	OpenPRNumber        int        `json:"open_pr_number"`
-	OpenIssueURL        string     `json:"open_issue_url"`
-	OpenIssueNumber     int        `json:"open_issue_number"`
+	AssessmentExpiresAt *time.Time      `json:"assessment_expires_at,omitempty"`
+	OpenPRURL           string          `json:"open_pr_url"`
+	OpenPRNumber        int             `json:"open_pr_number"`
+	OpenIssueURL        string          `json:"open_issue_url"`
+	OpenIssueNumber     int             `json:"open_issue_number"`
+	EvidenceQuality     EvidenceQuality `json:"evidence_quality"`
 }
 
 // PortfolioFindingsSummary aggregates severity and actionability counts across matched findings.
@@ -1101,6 +1105,16 @@ func (s *Store) buildPortfolioFindingsCTE(ctx context.Context, orgID uuid.UUID, 
 			WHERE m.org_id=$1
 			GROUP BY m.scan_finding_id
 		),
+		intel_cwes AS (
+			SELECT m.scan_finding_id, array_agg(DISTINCT cw ORDER BY cw) AS cwes
+			FROM intelligence_matches m
+			JOIN scan_findings sf ON sf.id = m.scan_finding_id AND sf.org_id = $1
+			JOIN latest l ON l.scan_run_id = sf.scan_run_id
+			JOIN intelligence_items i ON i.id = m.intelligence_item_id
+			CROSS JOIN LATERAL unnest(i.cwes) AS cw
+			WHERE m.org_id = $1 AND cw <> ''
+			GROUP BY m.scan_finding_id
+		),
 		active_assessments AS (
 			SELECT DISTINCT ON (a.project_id, a.vulnerability_id, a.package_purl, a.source_path)
 				a.project_id, a.vulnerability_id, a.package_purl, a.source_path, a.state, a.expires_at
@@ -1136,6 +1150,7 @@ func (s *Store) buildPortfolioFindingsCTE(ctx context.Context, orgID uuid.UUID, 
 				COALESCE(ia.kev_exploited, false) AS kev_exploited,
 				ia.max_epss,
 				COALESCE(ia.source_keys, '{}'::text[]) AS source_keys,
+				COALESCE(ic.cwes, '{}'::text[]) AS cwes,
 				COALESCE(fa.state, '') AS assessment_state,
 				fa.expires_at AS assessment_expires_at,
 				COALESCE(pr.external_url, '') AS open_pr_url,
@@ -1149,6 +1164,7 @@ func (s *Store) buildPortfolioFindingsCTE(ctx context.Context, orgID uuid.UUID, 
 			LEFT JOIN scan_packages sp ON sp.scan_run_id = f.scan_run_id AND sp.purl = f.package_purl AND sp.source_path = f.source_path
 			LEFT JOIN proj_envs pe ON pe.project_id = l.project_id
 			LEFT JOIN intel_agg ia ON ia.scan_finding_id = f.id
+			LEFT JOIN intel_cwes ic ON ic.scan_finding_id = f.id
 			LEFT JOIN active_assessments fa ON fa.project_id = l.project_id
 				AND fa.vulnerability_id = f.vulnerability_id
 				AND fa.package_purl = f.package_purl
@@ -1376,7 +1392,7 @@ func (s *Store) PortfolioFindings(ctx context.Context, orgID uuid.UUID, filter P
 			SELECT id, project_id, repo_full_name, scan_run_id, vulnerability_id, aliases, summary, severity, severity_source,
 				fixed_versions, range_evaluation, reachability, reachability_source, package_purl, package_name, package_version, ecosystem, source_path,
 				dependency_groups, exposure, environments, production,
-				finished_at, kev_exploited, max_epss, source_keys, assessment_state, assessment_expires_at, open_pr_url, open_pr_number, open_issue_url, open_issue_number
+				finished_at, kev_exploited, max_epss, source_keys, cwes, assessment_state, assessment_expires_at, open_pr_url, open_pr_number, open_issue_url, open_issue_number
 			FROM filtered
 			ORDER BY `+orderExpr+`
 			LIMIT $`+fmt.Sprint(limitPos)+` OFFSET $`+fmt.Sprint(offsetPos), queryArgs...)
@@ -1394,7 +1410,7 @@ func (s *Store) PortfolioFindings(ctx context.Context, orgID uuid.UUID, filter P
 				&row.FixedVersions, &row.RangeEvaluation, &row.Reachability, &row.ReachabilitySource, &row.PackagePURL,
 				&row.PackageName, &row.PackageVersion, &row.Ecosystem, &row.SourcePath,
 				&row.DependencyGroups, &row.Exposure, &row.Environments, &row.Production,
-				&row.FinishedAt, &row.KEVExploited, &row.MaxEPSS, &row.SourceKeys, &row.AssessmentState, &row.AssessmentExpiresAt,
+				&row.FinishedAt, &row.KEVExploited, &row.MaxEPSS, &row.SourceKeys, &row.CWEs, &row.AssessmentState, &row.AssessmentExpiresAt,
 				&row.OpenPRURL, &row.OpenPRNumber, &row.OpenIssueURL, &row.OpenIssueNumber,
 			); err != nil {
 				pageErr = err
@@ -1403,9 +1419,11 @@ func (s *Store) PortfolioFindings(ctx context.Context, orgID uuid.UUID, filter P
 			row.Aliases = nonNil(row.Aliases)
 			row.FixedVersions = nonNil(row.FixedVersions)
 			row.SourceKeys = nonNil(row.SourceKeys)
+			row.CWEs = nonNil(row.CWEs)
 			row.DependencyGroups = nonNil(row.DependencyGroups)
 			row.Environments = nonNil(row.Environments)
 			row.Fingerprint = FindingFingerprint(row.PackagePURL, row.VulnerabilityID, row.SourcePath)
+			row.EvidenceQuality = EvidenceQualityForPortfolioFinding(row)
 			list = append(list, row)
 		}
 		if err := rows.Err(); err != nil {

@@ -92,6 +92,10 @@ Redaction is defense in depth. The worker removes Trivy line-context objects and
 
 Read API: `GET /api/v1/scan-requests/:id/observations?limit&offset` returns the evidence record plus a deterministic observation page for the exact run. There is no cross-run aggregation, project-level secret state, suppression/triage, or scan-to-scan observation diff yet.
 
+## Derived evidence quality
+
+`evidence_quality` is derived deterministically on read from scanner evidence, independent `range_evaluation`, reachability, intelligence mirrors, VEX state, and exposure (no new stored evidence or manual override). Grade 1–4 measures proof strength, not risk; verification is `verified`, `corroborated`, `unverified`, or `contested`; rationale/counterevidence/gaps cite the facts behind the grade. See [evidence-quality.md](evidence-quality.md). Markdown project report export applies the claim guard and heading-injection neutralization described there.
+
 ## Read API (authenticated, org-scoped)
 
 - `GET /api/v1/scan-requests/:id/findings?limit&offset` — evidence record + findings page for that request. `404 evidence_not_found` if the request has no persisted evidence (not run, failed, cancelled, or still running).

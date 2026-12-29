@@ -1073,5 +1073,9 @@
   "verifyRemediationPlan": {
     "cli": "remediation-plan verify",
     "mcp": "parcelot_remediation_actions:verify_plan"
+  },
+  "lookupCWETaxonomy": {
+    "cli": "taxonomy cwe",
+    "mcp": "parcelot_search_intelligence:taxonomy"
   }
 }

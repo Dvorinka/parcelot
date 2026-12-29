@@ -136,7 +136,7 @@ export function MatchesTab({
 							<Input
 								type="search"
 								className="toolbar-search"
-								placeholder="Search CVE, package, or repository…"
+								placeholder="Search CVE, CWE, package, or repository…"
 								aria-label="Filter intelligence matches"
 								spellCheck={false}
 								value={searchInput}

@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Added
+- **Evidence quality** for findings, reports, exports, and the console: deterministic grade L1–L4 plus `verified`/`corroborated`/`unverified`/`contested` verification, rationale, counterevidence, and gaps derived from immutable scan, OSV range, reachability, mirror, and VEX facts. Added to `PortfolioFinding`, `ScanFinding`, `ReportFinding`, CSV columns, and the advisory inspector/findings tables.
+- **Claim-guarded Markdown project reports**: `GET /projects/:id/report?format=markdown` plus console **Report Markdown** export, with absolute-claim rejection, heading-injection neutralization, and inline escaping for untrusted project/advisory values.
+- **Embedded offline CWE taxonomy pack** (957 entries, MITRE CWE 1000 CSV export with source URL, license, retrieval date, and SHA-256 provenance). New `GET /api/v1/taxonomy/cwe` lookup, CLI `parcelot taxonomy cwe`, MCP `parcelot_search_intelligence:taxonomy`, clickable CWE tags in the console, and migration `0067_intelligence_item_cwes` persisting CWE IDs parsed from KEV/NVD/GHSA/OSV into intelligence items, match signals, and portfolio findings.
 - In-app **Intelligence -> News feeds** management (migration `0066_intelligence_news_feeds`): one-click curated security-news presets, publisher homepage or direct RSS/Atom/RDF URL discovery with preview metadata, create/update/pause/resume/delete, up to 24 custom feeds per organization, and hourly refresh that skips paused feeds while keeping their items searchable. Environment feeds from `PARCELOT_INTEL_NEWS_FEEDS` appear read-only alongside custom feeds.
 - News feed management parity across the API (`/intelligence/feeds` plus presets, discover, apply-presets, and update/delete), CLI (`parcelot intelligence feed-list|feed-presets|feed-discover|feed-add|feed-apply-presets|feed-update|feed-remove`), and opt-in MCP `parcelot_config_actions`.
 - Optional security-news feeds via `PARCELOT_INTEL_NEWS_FEEDS` (JSON map of up to 16 lowercase slugs to public HTTPS RSS/Atom URLs). Feeds are copied to the instance, refresh hourly, and match packages only through explicit CVE/GHSA IDs found in entry titles, categories, or summaries; linked articles are never fetched. News sources show provenance, freshness, and match impact alongside advisory mirrors.
@@ -14,6 +17,7 @@
 - NVD window syncs page up to 500,000 CVEs (matching the parser bound) and fail closed if `totalResults` is not reached; incomplete windows no longer replace a complete mirror.
 
 ### Fixed
+- GitHub advisory CWE fields decode both GitHub API objects (`{cwe_id, name}`) and plain identifier lists, so GHSA syncs persist weakness classification instead of failing on API-shaped data.
 - Concurrent dependency manifest imports no longer deadlock on `dependency_packages` upserts: staged packages merge in deterministic `purl` order.
 - Grouped post-scan PR reconciliation treats `manifest_not_directly_patchable` results (for example packages with no safe fixed version) as counted skips instead of noisy `post-scan automation reported errors` warnings.
 - NVD pagination validates `startIndex` and result counts, GitHub advisory pagination fails instead of silently accepting a rate-limit-truncated mirror, and evidence URLs reject embedded credentials.

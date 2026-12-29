@@ -8,8 +8,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+
 	"fmt"
 	"github.com/dvorinka/parcelot/internal/egress"
+	"github.com/dvorinka/parcelot/internal/taxonomy"
 	"io"
 	"net/http"
 	"net/netip"
@@ -139,6 +141,7 @@ func Definition(key string) (SourceDefinition, bool) {
 type Item struct {
 	ExternalID         string
 	Aliases            []string
+	CWEs               []string
 	EPSSScore          *float64
 	EPSSPercentile     *float64
 	KEVExploited       bool
@@ -227,7 +230,7 @@ func ParseKEV(data []byte) ([]Item, string, error) {
 		evidenceURL := "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
 		refs := SanitizeReferenceURLs(evidenceURL, extractHTTPURLs(row.Notes), 8)
 		items = append(items, Item{
-			ExternalID: row.CVEID, KEVExploited: true,
+			ExternalID: row.CVEID, CWEs: taxonomy.NormalizeCWEs(row.CWEs), KEVExploited: true,
 			VendorProject: row.VendorProject, Product: row.Product, VulnerabilityName: row.VulnerabilityName,
 			RequiredAction: row.RequiredAction, Notes: strings.TrimSpace(row.ShortDescription + " " + row.Notes + " " + ransomwareNote(row.RansomwareUse)),
 			EvidenceURL: evidenceURL, ReferenceURLs: refs,

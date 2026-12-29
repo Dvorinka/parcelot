@@ -2196,7 +2196,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Export a project compliance and evidence bundle in JSON (`parcelot.report.project.v1`) or spreadsheet-safe UTF-8 CSV. Unscanned projects explicitly report `dependency_scan: null` and `summary.scanned: false`. */
+        /** @description Export a project compliance and evidence bundle in JSON (`parcelot.report.project.v1`), spreadsheet-safe UTF-8 CSV, or a claim-guarded Markdown report. Unscanned projects explicitly report `dependency_scan: null` and `summary.scanned: false`. */
         get: operations["projectReport"];
         put?: never;
         post?: never;
@@ -2541,6 +2541,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["listIntelligenceSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/taxonomy/cwe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Search the embedded offline MITRE CWE reference pack by exact ID, ID prefix, name, or description. Includes source URL, license, retrieval date, and SHA-256 provenance; performs no network I/O. */
+        get: operations["lookupCWETaxonomy"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4884,6 +4901,8 @@ export interface components {
             raw_sha256: string;
             external_id: string;
             aliases: string[];
+            /** @description Canonical CWE identifiers parsed from KEV */
+            cwes: string[];
             severity: string;
             kev_exploited: boolean;
             epss_score: number | null;
@@ -4910,6 +4929,7 @@ export interface components {
             source_key: string;
             source_name: string;
             external_id: string;
+            cwes: string[];
             match_type: string;
             confidence: string;
             epss_score: number | null;
@@ -5037,6 +5057,7 @@ export interface components {
             /** @description CODEOWNERS owner for source_path */
             owner?: string;
             assessment?: components["schemas"]["FindingAssessment"];
+            evidence_quality: components["schemas"]["EvidenceQuality"];
         };
         ScanRangeEvent: {
             introduced?: string;
@@ -5210,6 +5231,7 @@ export interface components {
             owner?: string;
             assessment?: components["schemas"]["FindingAssessment"];
             intelligence?: components["schemas"]["FindingIntelligenceSummary"];
+            evidence_quality: components["schemas"]["EvidenceQuality"];
         };
         ReportSummary: {
             scanned: boolean;
@@ -7248,6 +7270,8 @@ export interface components {
             /** Format: double */
             max_epss?: number | null;
             source_keys?: string[];
+            /** @description Canonical CWE IDs aggregated from matched intelligence items. */
+            cwes: string[];
             assessment_state: string;
             /**
              * Format: date-time
@@ -7258,6 +7282,47 @@ export interface components {
             open_pr_number: number;
             open_issue_url: string;
             open_issue_number: number;
+            evidence_quality: components["schemas"]["EvidenceQuality"];
+        };
+        /** @description Deterministic proof-strength summary derived from immutable scan, range-evaluation, intelligence-mirror, reachability, and VEX facts. It measures evidence strength, not risk. */
+        EvidenceQuality: {
+            /** @description Number of independent supporting evidence layers: 1 scanner report only, up to 4 with range confirmation, mirror corroboration, and reachable code evidence. */
+            grade: number;
+            /**
+             * @description verified means independent OSV affected-range evaluation confirmed the installed version; contested means it says the version is outside the advisory range.
+             * @enum {string}
+             */
+            verification: "verified" | "corroborated" | "unverified" | "contested";
+            rationale: string;
+            counterevidence: string[];
+            gaps: string[];
+        };
+        CWETaxonomyEntry: {
+            /** @description Canonical identifier such as CWE-79. */
+            id: string;
+            name: string;
+            abstraction?: string;
+            status?: string;
+            description?: string;
+            url: string;
+        };
+        CWETaxonomySource: {
+            source: string;
+            title: string;
+            license: string;
+            license_url: string;
+            source_url: string;
+            retrieved_at: string;
+            sha256: string;
+            csv_sha256?: string;
+            entries: number;
+            data_file: string;
+        };
+        CWETaxonomyResponse: {
+            entries: components["schemas"]["CWETaxonomyEntry"][];
+            count: number;
+            total: number;
+            sources: components["schemas"]["CWETaxonomySource"][];
         };
         PortfolioFindingsSummary: {
             total: number;
@@ -14410,7 +14475,7 @@ export interface operations {
     projectReport: {
         parameters: {
             query?: {
-                format?: "json" | "csv";
+                format?: "json" | "csv" | "markdown";
                 download?: boolean;
             };
             header?: never;
@@ -14429,6 +14494,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProjectReport"];
                     "text/csv": string;
+                    "text/markdown": string;
                 };
             };
             /** @description Invalid project id */
@@ -15465,6 +15531,39 @@ export interface operations {
                     "application/json": {
                         sources: components["schemas"]["IntelligenceSource"][];
                     };
+                };
+            };
+        };
+    };
+    lookupCWETaxonomy: {
+        parameters: {
+            query?: {
+                /** @description CWE ID (for example CWE-79), ID prefix, name, or description text. */
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matching CWE reference entries and embedded pack provenance */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CWETaxonomyResponse"];
+                };
+            };
+            /** @description Invalid limit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
                 };
             };
         };

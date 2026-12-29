@@ -2136,10 +2136,10 @@ paths:
   /projects/{id}/report:
     get:
       operationId: projectReport
-      description: 'Export a project compliance and evidence bundle in JSON (`parcelot.report.project.v1`) or spreadsheet-safe UTF-8 CSV. Unscanned projects explicitly report `dependency_scan: null` and `summary.scanned: false`.'
+      description: 'Export a project compliance and evidence bundle in JSON (`parcelot.report.project.v1`), spreadsheet-safe UTF-8 CSV, or a claim-guarded Markdown report. Unscanned projects explicitly report `dependency_scan: null` and `summary.scanned: false`.'
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-        - { name: format, in: query, required: false, schema: { type: string, enum: [json, csv], default: json } }
+        - { name: format, in: query, required: false, schema: { type: string, enum: [json, csv, markdown], default: json } }
         - { name: download, in: query, required: false, schema: { type: boolean, default: false } }
       responses:
         '200':
@@ -2147,6 +2147,7 @@ paths:
           content:
             application/json: { schema: { $ref: '#/components/schemas/ProjectReport' } }
             text/csv: { schema: { type: string } }
+            text/markdown: { schema: { type: string } }
         '400': { description: Invalid project id, format, or query parameter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /reports/portfolio:
@@ -2477,6 +2478,20 @@ paths:
       operationId: listIntelligenceSources
       responses:
         '200': { description: Customer-local intelligence source mirrors, content: { application/json: { schema: { type: object, required: [sources], properties: { sources: { type: array, items: { $ref: '#/components/schemas/IntelligenceSource' } } } } } } }
+  /taxonomy/cwe:
+    get:
+      operationId: lookupCWETaxonomy
+      description: Search the embedded offline MITRE CWE reference pack by exact ID, ID prefix, name, or description. Includes source URL, license, retrieval date, and SHA-256 provenance; performs no network I/O.
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string }, description: 'CWE ID (for example CWE-79), ID prefix, name, or description text.' }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200':
+          description: Matching CWE reference entries and embedded pack provenance
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CWETaxonomyResponse' }
+        '400': { description: Invalid limit, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /intelligence/feeds:
     get:
       operationId: listIntelligenceNewsFeeds
@@ -4600,7 +4615,7 @@ components:
         sources: { type: array, items: { $ref: '#/components/schemas/IntelligenceSourceFacet' } }
     IntelligenceItemRecord:
       type: object
-      required: [id, org_id, source_id, source_key, source_name, source_upstream_url, source_license, source_attribution, redistribution_class, upstream_revision, raw_sha256, external_id, aliases, severity, kev_exploited, epss_score, epss_percentile, vendor_project, product, vulnerability_name, required_action, notes, evidence_url, reference_urls, date_added, due_date, upstream_modified_at, matched_findings, matched_projects, matched_project_ids, matched_project_names]
+      required: [id, org_id, source_id, source_key, source_name, source_upstream_url, source_license, source_attribution, redistribution_class, upstream_revision, raw_sha256, external_id, aliases, cwes, severity, kev_exploited, epss_score, epss_percentile, vendor_project, product, vulnerability_name, required_action, notes, evidence_url, reference_urls, date_added, due_date, upstream_modified_at, matched_findings, matched_projects, matched_project_ids, matched_project_names]
       properties:
         id: { type: string, format: uuid }
         org_id: { type: string, format: uuid }
@@ -4615,6 +4630,7 @@ components:
         raw_sha256: { type: string }
         external_id: { type: string }
         aliases: { type: array, items: { type: string } }
+        cwes: { type: array, items: { type: string }, description: Canonical CWE identifiers parsed from KEV, NVD, GHSA, or OSV evidence. }
         severity: { type: string }
         kev_exploited: { type: boolean }
         epss_score: { type: number, nullable: true }
@@ -4635,11 +4651,12 @@ components:
         matched_project_names: { type: array, items: { type: string } }
     IntelligenceSignal:
       type: object
-      required: [source_key, source_name, external_id, match_type, confidence, epss_score, epss_percentile, kev_exploited, vulnerability_name, vendor_project, product, required_action, evidence_url, reference_urls, date_added, due_date, upstream_revision]
+      required: [source_key, source_name, external_id, cwes, match_type, confidence, epss_score, epss_percentile, kev_exploited, vulnerability_name, vendor_project, product, required_action, evidence_url, reference_urls, date_added, due_date, upstream_revision]
       properties:
         source_key: { type: string }
         source_name: { type: string }
         external_id: { type: string }
+        cwes: { type: array, items: { type: string } }
         match_type: { type: string }
         confidence: { type: string }
         epss_score: { type: number, nullable: true }
@@ -4737,7 +4754,7 @@ components:
         priority_explanation: { type: array, items: { type: string } }
     ScanFinding:
       type: object
-      required: [vulnerability_id, aliases, summary, severity, severity_source, published, modified, fixed_versions, group_ids, called, reachability, reachability_source, affected_ranges, range_evaluation, package_purl, package_name, package_version, ecosystem, source_path]
+      required: [vulnerability_id, aliases, summary, severity, severity_source, published, modified, fixed_versions, group_ids, called, reachability, reachability_source, affected_ranges, range_evaluation, package_purl, package_name, package_version, ecosystem, source_path, evidence_quality]
       properties:
         vulnerability_id: { type: string }
         aliases: { type: array, items: { type: string } }
@@ -4762,6 +4779,7 @@ components:
         source_path: { type: string }
         owner: { type: string, description: CODEOWNERS owner for source_path, falling back to the repository namespace. }
         assessment: { $ref: '#/components/schemas/FindingAssessment' }
+        evidence_quality: { $ref: '#/components/schemas/EvidenceQuality' }
     ScanRangeEvent:
       type: object
       properties:
@@ -4932,7 +4950,7 @@ components:
         matched_sources: { type: array, items: { type: string } }
     ReportFinding:
       type: object
-      required: [vulnerability_id, aliases, summary, severity, published, modified, fixed_versions, range_evaluation, package_purl, package_name, package_version, ecosystem, source_path]
+      required: [vulnerability_id, aliases, summary, severity, published, modified, fixed_versions, range_evaluation, package_purl, package_name, package_version, ecosystem, source_path, evidence_quality]
       properties:
         vulnerability_id: { type: string }
         aliases: { type: array, items: { type: string } }
@@ -4950,6 +4968,7 @@ components:
         owner: { type: string, description: CODEOWNERS owner for source_path, falling back to the repository namespace. }
         assessment: { $ref: '#/components/schemas/FindingAssessment' }
         intelligence: { $ref: '#/components/schemas/FindingIntelligenceSummary' }
+        evidence_quality: { $ref: '#/components/schemas/EvidenceQuality' }
     ReportSummary:
       type: object
       required: [scanned, total_findings, assessed_findings, unassessed_findings, kev_exploited_findings, severity]
@@ -6725,7 +6744,7 @@ components:
         latest_observed_at: { type: string, format: date-time, nullable: true }
     PortfolioFinding:
       type: object
-      required: [id, project_id, project_name, scan_run_id, fingerprint, vulnerability_id, aliases, summary, severity, severity_source, effective_severity, fixed_versions, range_evaluation, reachability, reachability_source, package_purl, package_name, package_version, ecosystem, source_path, dependency_groups, exposure, environments, production, finished_at, kev_exploited, assessment_state, open_pr_url, open_pr_number, open_issue_url, open_issue_number]
+      required: [id, project_id, project_name, scan_run_id, fingerprint, vulnerability_id, aliases, summary, severity, severity_source, effective_severity, fixed_versions, range_evaluation, reachability, reachability_source, package_purl, package_name, package_version, ecosystem, source_path, dependency_groups, exposure, environments, production, finished_at, kev_exploited, assessment_state, open_pr_url, open_pr_number, open_issue_url, open_issue_number, evidence_quality, cwes]
       properties:
         id: { type: string, format: uuid }
         project_id: { type: string, format: uuid }
@@ -6756,12 +6775,59 @@ components:
         kev_exploited: { type: boolean }
         max_epss: { type: number, format: double, nullable: true }
         source_keys: { type: array, items: { type: string } }
+        cwes: { type: array, items: { type: string }, description: Canonical CWE IDs aggregated from matched intelligence items. }
         assessment_state: { type: string }
         assessment_expires_at: { type: string, format: date-time, description: 'Set when the active assessment is time-boxed, such as an @parcelot ignore deferral.' }
         open_pr_url: { type: string }
         open_pr_number: { type: integer }
         open_issue_url: { type: string }
         open_issue_number: { type: integer }
+        evidence_quality: { $ref: '#/components/schemas/EvidenceQuality' }
+    EvidenceQuality:
+      type: object
+      description: Deterministic proof-strength summary derived from immutable scan, range-evaluation, intelligence-mirror, reachability, and VEX facts. It measures evidence strength, not risk.
+      required: [grade, verification, rationale, counterevidence, gaps]
+      properties:
+        grade: { type: integer, minimum: 1, maximum: 4, description: 'Number of independent supporting evidence layers: 1 scanner report only, up to 4 with range confirmation, mirror corroboration, and reachable code evidence.' }
+        verification:
+          type: string
+          enum: [verified, corroborated, unverified, contested]
+          description: verified means independent OSV affected-range evaluation confirmed the installed version; contested means it says the version is outside the advisory range.
+        rationale: { type: string }
+        counterevidence: { type: array, items: { type: string } }
+        gaps: { type: array, items: { type: string } }
+    CWETaxonomyEntry:
+      type: object
+      required: [id, name, url]
+      properties:
+        id: { type: string, description: Canonical identifier such as CWE-79. }
+        name: { type: string }
+        abstraction: { type: string }
+        status: { type: string }
+        description: { type: string }
+        url: { type: string }
+    CWETaxonomySource:
+      type: object
+      required: [source, title, license, license_url, source_url, retrieved_at, sha256, entries, data_file]
+      properties:
+        source: { type: string }
+        title: { type: string }
+        license: { type: string }
+        license_url: { type: string }
+        source_url: { type: string }
+        retrieved_at: { type: string }
+        sha256: { type: string }
+        csv_sha256: { type: string }
+        entries: { type: integer }
+        data_file: { type: string }
+    CWETaxonomyResponse:
+      type: object
+      required: [entries, count, total, sources]
+      properties:
+        entries: { type: array, items: { $ref: '#/components/schemas/CWETaxonomyEntry' } }
+        count: { type: integer }
+        total: { type: integer }
+        sources: { type: array, items: { $ref: '#/components/schemas/CWETaxonomySource' } }
     PortfolioFindingsSummary:
       type: object
       required: [total, critical, high, medium, low, unknown, fixable, kev, unassessed, exposure_runtime, exposure_development, exposure_unknown, reachability_reachable, reachability_imported, reachability_unreachable, reachability_unknown, environment_production, environment_staging, environment_development, environment_unknown]

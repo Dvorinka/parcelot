@@ -54,7 +54,7 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | `parcelot_search_access` | read | audit_events, members, team, teams |
 | `parcelot_search_automation` | read | cluster_workloads, connections, deployments, github_app_status, items, oauth_providers, policies, registry_connections, registry_images, webhook_deliveries |
 | `parcelot_search_dependencies` | read | diff, graph, index, inventory, packages, snapshots |
-| `parcelot_search_intelligence` | read | items, matches, news_feeds, news_presets, osv_mirror, sources |
+| `parcelot_search_intelligence` | read | items, matches, news_feeds, news_presets, osv_mirror, sources, taxonomy |
 | `parcelot_search_jobs` | read | list |
 | `parcelot_search_notifications` | read | deliveries, destinations, rules |
 | `parcelot_search_projects` | read | list |
@@ -307,7 +307,7 @@ Read dependency index and packages, a project's latest inventory, snapshots, dep
 
 #### `parcelot_search_intelligence`
 
-Search customer-local intelligence sources, security-news feeds and presets, feed items, matches and OSV mirror status.
+Search customer-local intelligence sources, security-news feeds and presets, feed items, matches, OSV mirror status and the embedded offline CWE taxonomy reference.
 
 | Action | Method and path |
 | --- | --- |
@@ -317,6 +317,7 @@ Search customer-local intelligence sources, security-news feeds and presets, fee
 | `matches` | GET `/intelligence/matches` |
 | `osv_mirror` | GET `/intelligence/osv-mirror` |
 | `sources` | GET `/intelligence/sources` |
+| `taxonomy` | GET `/taxonomy/cwe` |
 
 #### `parcelot_search_jobs`
 
@@ -371,7 +372,7 @@ Read portfolio, compliance, posture-trend and executive reports over the organiz
 
 #### `parcelot_search_risk`
 
-Search ranked fixes, portfolio findings, grouped packages, advisories and one project's latest findings. Use this first to find what is broken and rank it by risk.
+Search ranked fixes, portfolio findings (with deterministic evidence-quality grades, verification states, counterevidence and gaps), grouped packages, advisories and one project's latest findings. Use this first to find what is broken and rank it by risk.
 
 | Action | Method and path |
 | --- | --- |

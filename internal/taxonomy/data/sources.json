@@ -1,0 +1,17 @@
+{
+  "generated_at": "2026-12-29",
+  "sources": [
+    {
+      "source": "cwe",
+      "title": "MITRE Common Weakness Enumeration",
+      "license": "MITRE CWE Terms of Use",
+      "license_url": "https://cwe.mitre.org/about/termsofuse.html",
+      "source_url": "https://cwe.mitre.org/data/csv/1000.csv",
+      "retrieved_at": "2026-12-29",
+      "sha256": "db5b68aec2cb8a574a417c3a4240b2e608432a2229e764c25c103cf8cc760c03",
+      "csv_sha256": "3af095f515255f394406047e4c4c6622787839bb08e9c34eee1505664f905673",
+      "entries": 957,
+      "data_file": "data/cwe.json"
+    }
+  ]
+}

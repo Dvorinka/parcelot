@@ -759,10 +759,10 @@ var operations = []Operation{
 		{Name: "title", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 		{Name: "update_request_id", In: "body", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
-	{OperationID: "projectReport", Method: "GET", Path: "/projects/{id}/report", Summary: "", Description: "Export a project compliance and evidence bundle in JSON (`parcelot.report.project.v1`) or spreadsheet-safe UTF-8 CSV. Unscanned projects explicitly report `dependency_scan: null` and `summary.scanned: false`.", CLI: "project-report get", MCP: "parcelot_get_report:project", Params: []Param{
+	{OperationID: "projectReport", Method: "GET", Path: "/projects/{id}/report", Summary: "", Description: "Export a project compliance and evidence bundle in JSON (`parcelot.report.project.v1`), spreadsheet-safe UTF-8 CSV, or a claim-guarded Markdown report. Unscanned projects explicitly report `dependency_scan: null` and `summary.scanned: false`.", CLI: "project-report get", MCP: "parcelot_get_report:project", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 		{Name: "download", In: "query", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: "false"},
-		{Name: "format", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"json", "csv"}, Default: "json"},
+		{Name: "format", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"json", "csv", "markdown"}, Default: "json"},
 	}},
 	{OperationID: "createRiskAcceptance", Method: "POST", Path: "/projects/{id}/risk-acceptances", Summary: "", Description: "Propose a governed multi-finding risk-acceptance, false-positive suppression, or bulk VEX triage request against persisted scan evidence.", CLI: "risk-acceptance create", MCP: "parcelot_remediation_actions:create_risk_acceptance", BodyType: "application/json", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
@@ -1141,6 +1141,10 @@ var operations = []Operation{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "getSystemAutonomy", Method: "GET", Path: "/system/autonomy", Summary: "", Description: "Secret-free live inventory of self-hosted, hybrid-cached, and external component boundaries for the authenticated organization.", CLI: "system autonomy", MCP: "parcelot_overview:get_autonomy"},
+	{OperationID: "lookupCWETaxonomy", Method: "GET", Path: "/taxonomy/cwe", Summary: "", Description: "Search the embedded offline MITRE CWE reference pack by exact ID, ID prefix, name, or description. Includes source URL, license, retrieval date, and SHA-256 provenance; performs no network I/O.", CLI: "taxonomy cwe", MCP: "parcelot_search_intelligence:taxonomy", Params: []Param{
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "50"},
+		{Name: "q", In: "query", Type: "string", Format: "", Required: false, Description: "CWE ID (for example CWE-79), ID prefix, name, or description text.", Enum: nil, Default: ""},
+	}},
 	{OperationID: "listTeams", Method: "GET", Path: "/teams", Summary: "", Description: "", CLI: "team list", MCP: "parcelot_search_access:teams"},
 	{OperationID: "createTeam", Method: "POST", Path: "/teams", Summary: "", Description: "", CLI: "team create", MCP: "parcelot_access_actions:create_team", BodyType: "application/json", BodyFields: []Param{
 		{Name: "description", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},

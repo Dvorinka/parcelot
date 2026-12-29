@@ -24,6 +24,7 @@ OSV.dev is mixed-source. Every record needs source and license metadata.
 - CISA KEV: CC0.
 - EPSS: free access with attribution requested; formal bulk redistribution rights unclear, review before packaging.
 - NVD: public data under NVD use terms; preserve attribution, avoid implied endorsement, distinguish modified normalized data.
+- MITRE CWE: MITRE CWE Terms of Use; free use for research, development, and commercial purposes on condition that copies reproduce MITRE's copyright designation and license. Parcelot embeds the CWE 1000 CSV export as `internal/taxonomy/data/` with `sources.json` provenance and `LICENSE-CWE.txt`; see [docs/architecture/taxonomy.md](../architecture/taxonomy.md).
 
 ## Required Parcelot model
 

@@ -40,6 +40,7 @@ import {
 } from "../components/intelligence/model";
 import { SeverityPolicyCard } from "../components/intelligence/severity-policy-card";
 import { FeedItemInspectorDrawer } from "../components/intelligence/feed-inspector";
+import { CWETag } from "../components/intelligence/cwe-tag";
 import { MatchesTab } from "../components/intelligence/matches-tab";
 import { FeedTab } from "../components/intelligence/feed-tab";
 import { MirrorsTab } from "../components/intelligence/mirrors-tab";
@@ -609,6 +610,13 @@ export function IntelligencePage() {
 											</div>
 											{signal.vulnerability_name && (
 												<div className="text-[13px] font-medium">{signal.vulnerability_name}</div>
+											)}
+											{(signal.cwes ?? []).length > 0 && (
+												<div className="row-actions mt-1">
+													{(signal.cwes ?? []).map((cwe) => (
+														<CWETag key={cwe} cwe={cwe} />
+													))}
+												</div>
 											)}
 											{signal.due_date && (
 												<div className="cell-sub wrap">
