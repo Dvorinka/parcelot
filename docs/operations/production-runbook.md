@@ -155,6 +155,7 @@ fail closed. Key production variables:
 | `PARCELOT_DATABASE_URL`, `PARCELOT_DB_MAX_CONNS` | required; pool default 16, clamped 4..64 | Size pool per replica: `replicas x PARCELOT_DB_MAX_CONNS` must stay under PostgreSQL `max_connections` (minus admin headroom). See [performance.md](performance.md). |
 | `PARCELOT_SECRET_KEY` | required, exactly 32 bytes | AES-256-GCM for provider/SSO/registry/notification secrets. Rotation requires re-encryption window (section 4). |
 | `PARCELOT_PUBLIC_URL`, `PARCELOT_ALLOWED_ORIGINS` | required in prod | Public base URL for webhooks/OIDC redirects; origins default to the public URL outside development. |
+| `PARCELOT_LANDING_URL` | optional | Separate landing host (for example `https://parcelot.example` with the app on `https://parcelot-app.example`). Requests to that host serve the landing page at `/`, keep `/docs` and assets, and redirect other GET paths to `PARCELOT_PUBLIC_URL`; API routes stay reachable on both hosts. |
 | `PARCELOT_BOOTSTRAP_*` | required in prod | First admin email/password/org; password >= 12 chars, non-default, in production. |
 | `PARCELOT_HTTP_ADDR`, `PARCELOT_WEB_DIR` | `:18080`; embedded SPA | |
 | `PARCELOT_OFFLINE_MODE` | `false` | Hard egress guard across API, CLI, workers, providers, mirrors, notifications, and telemetry; blocks public HTTP(S) destinations while preserving loopback/private control-plane paths. Exposed in `/meta` and `/system/autonomy`. |
