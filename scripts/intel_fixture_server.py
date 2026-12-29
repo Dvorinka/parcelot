@@ -144,6 +144,8 @@ NVD = json.dumps({
     "format": "NVD_CVE",
     "version": "2.0",
     "timestamp": "2026-12-05T18:00:00.000",
+    "startIndex": 0,
+    "totalResults": 1,
     "vulnerabilities": [{
         "cve": {
             "id": "CVE-2026-12345",
@@ -151,6 +153,7 @@ NVD = json.dumps({
             "published": "2026-12-01T00:00:00.000",
             "lastModified": "2026-12-05T14:00:00.000",
             "descriptions": [{"lang": "en", "value": "NVD fixture critical vulnerability."}],
+            "weaknesses": [{"description": [{"lang": "en", "value": "CWE-79"}]}],
             "metrics": {
                 "cvssMetricV31": [{"cvssData": {"baseScore": 9.8, "baseSeverity": "CRITICAL", "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"}}],
             },
