@@ -1,0 +1,34 @@
+{
+  "items": [
+    {
+      "rank": 1,
+      "project_id": "8e6de1c0-2c15-49bd-92df-34065f5ef141",
+      "project_name": "e2e/fix-week-fixture",
+      "ecosystem": "golang",
+      "package_name": "example.com/pkg",
+      "package_version": "v1.0.0",
+      "source_path": "go.mod",
+      "vulnerability_ids": ["CVE-2026-12345"],
+      "suggested_version": "1.0.1",
+      "max_severity": "CRITICAL",
+      "effective_severity": "CRITICAL",
+      "kev_exploited": true,
+      "max_epss": 0.91,
+      "reachability": "reachable",
+      "finding_count": 1,
+      "critical": 1,
+      "high": 0,
+      "medium": 0,
+      "low": 0,
+      "reason": "Exploited in the wild (CISA KEV), reachable from code, and fixable to 1.0.1 in go.mod (1 finding, CRITICAL severity). go.sum needs regeneration or verification (go get \u003cmodule\u003e@\u003cversion\u003e \u0026\u0026 go mod tidy). Repository snapshot is not available yet; review the findings now and queue the fix after repository sync.",
+      "rank_reason": "Ranked by fixable KEV findings in reachable code: CRITICAL severity, 1 finding, max EPSS 0.91 (1 critical, 0 high).",
+      "action": {
+        "kind": "review",
+        "label": "Review findings",
+        "href": "/vulnerabilities?q=CVE-2026-12345"
+      }
+    }
+  ],
+  "scope": "exploited-in-the-wild, reachable and fixable findings in the latest default-branch dependency scans",
+  "total": 1
+}

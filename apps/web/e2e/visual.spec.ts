@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 const EMAIL = process.env.E2E_EMAIL ?? "admin@parcelot.local";
@@ -21,6 +23,35 @@ async function prepare(page: Page, theme: "ink" | "paper") {
 	}, theme);
 }
 
+const BOARD_FIXTURES: Record<string, string> = {
+	"/api/v1/board/bootstrap": readFileSync(
+		join(process.cwd(), "e2e/fixtures/board-bootstrap.json"),
+		"utf8",
+	),
+	"/api/v1/board/fix-this-week": readFileSync(
+		join(process.cwd(), "e2e/fixtures/board-fix-this-week.json"),
+		"utf8",
+	),
+	"/api/v1/board/plan": readFileSync(join(process.cwd(), "e2e/fixtures/board-plan.json"), "utf8"),
+};
+
+/**
+ * The board baseline is a layout regression check, not a live-OSV snapshot.
+ * Serve deterministic board data so newly published upstream advisories do
+ * not change finding counts and make unrelated PRs fail visual tests.
+ */
+async function stabilizeBoard(page: Page) {
+	await page.route("**/api/v1/board/**", async (route) => {
+		const pathname = new URL(route.request().url()).pathname;
+		const body = BOARD_FIXTURES[pathname];
+		if (body === undefined) {
+			await route.continue();
+			return;
+		}
+		await route.fulfill({ status: 200, contentType: "application/json", body });
+	});
+}
+
 async function capture(page: Page, path: string, name: string) {
 	await page.goto(path, { waitUntil: "networkidle" });
 	await page.evaluate(() => document.fonts?.ready);
@@ -36,18 +67,21 @@ test.describe("visual regression baselines", () => {
 	test("board ink 1440", async ({ page }) => {
 		await page.setViewportSize({ width: 1440, height: 900 });
 		await prepare(page, "ink");
+		await stabilizeBoard(page);
 		await capture(page, "/", "board-ink-1440");
 	});
 
 	test("board paper 1440", async ({ page }) => {
 		await page.setViewportSize({ width: 1440, height: 900 });
 		await prepare(page, "paper");
+		await stabilizeBoard(page);
 		await capture(page, "/", "board-paper-1440");
 	});
 
 	test("board ink 390", async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await prepare(page, "ink");
+		await stabilizeBoard(page);
 		await capture(page, "/", "board-ink-390");
 	});
 
