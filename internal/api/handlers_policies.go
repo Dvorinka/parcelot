@@ -158,7 +158,7 @@ func (s *Server) evaluateAndPersistPolicy(ctx context.Context, orgID, projectID,
 // --- Native PR gating (Wave 6A) ---
 
 var (
-	errGateChecksPermission   = errors.New("GitHub denied the policy check. Grant Checks read and write in the GitHub App, approve the installation update, then reconcile in Integrations.")
+	errGateChecksPermission   = errors.New("GitHub denied the policy check: grant Checks read and write in the GitHub App, approve the installation update, then reconcile in Integrations")
 	errGateEvaluationNotFound = errors.New("policy_evaluation_not_found")
 	errGateNoCommit           = errors.New("policy evaluation has no usable commit_sha")
 )
