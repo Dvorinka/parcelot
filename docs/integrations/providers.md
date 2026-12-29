@@ -23,10 +23,26 @@ every webhook/redirect URL below derives from it.
    --app-id <id> --pem-file <key.pem>` or `POST /api/v1/github-app/register`.
    Private keys, webhook secrets, and optional OAuth client secrets are
    stored AES-256-GCM sealed.
-2. The manifest requests repository permissions Contents (write), Issues
-   (write), Pull requests (write), and Metadata (read), with webhook events
-   `push`, `repository`, `pull_request`, `issues`, and `issue_comment`. Reduce
-   write scopes in GitHub App settings if only repository sync is needed.
+2. The manifest requests write access to Checks, Contents, Issues, Pull
+   requests, and Commit statuses, plus read-only access to Actions,
+   Administration, Attestations, Deployments, Environments, Metadata,
+   Packages, Repository security advisories, Secret scanning alerts, Code
+   scanning alerts, Dependabot alerts, and organization Members and
+   Administration. It subscribes to `push`, `repository`, `pull_request`,
+   `pull_request_review`, `pull_request_review_comment`, `issues`,
+   `issue_comment`, `check_run`, `workflow_run`, `release`,
+   `deployment_status`, `repository_advisory`, `dependabot_alert`,
+   `code_scanning_alert`, `secret_scanning_alert`, and `registry_package`.
+   Checks lets Parcelot publish `parcelot/policy-gate` results on pull
+   requests; Commit statuses covers commit-status publishing, and the
+   read-only scopes prepare CI, deployment, package, and security-posture
+   integrations without granting workflow, secret, or repository-admin write
+   access. Reduce scopes in GitHub App settings if only repository sync is
+   needed. Existing installations must also set **Checks: Read and write**
+   (and accept any other requested permissions), approve the GitHub
+   installation update, then run **Recheck access** in Integrations (or
+   `POST /api/v1/github-app/reconcile`); otherwise gating returns
+   `github_checks_permission`.
 3. Webhook URL: `https://<your-parcelot>/api/v1/webhooks/github`. Deliveries
    must carry `X-Hub-Signature-256` (`sha256=` HMAC-SHA256); payloads over
    2 MiB are rejected, duplicates are deduplicated per app and delivery ID,

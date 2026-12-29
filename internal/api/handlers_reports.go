@@ -99,8 +99,8 @@ func (s *Server) projectReport(c *gin.Context) {
 		return
 	}
 	format := strings.ToLower(strings.TrimSpace(c.DefaultQuery("format", "json")))
-	if format != "json" && format != "csv" {
-		fail(c, http.StatusBadRequest, "invalid_format", "format must be json or csv")
+	if format != "json" && format != "csv" && format != "markdown" {
+		fail(c, http.StatusBadRequest, "invalid_format", "format must be json, csv, or markdown")
 		return
 	}
 	download, ok := parseBoolQuery(c, "download")
@@ -183,6 +183,18 @@ func (s *Server) projectReport(c *gin.Context) {
 	report := reports.BuildProjectReport(project, snapshotPtr, depEvPtr, depReqPtr, sbomEvPtr, sbomReqPtr, findings, assessments, intel, time.Now().UTC())
 	slug := safeFilenameSlug(project.Slug, project.ID)
 	c.Header("X-Parcelot-Report-Schema", reports.ProjectReportSchema)
+	if format == "markdown" {
+		body, err := reports.ProjectReportMarkdown(report)
+		if err != nil {
+			fail(c, http.StatusUnprocessableEntity, "report_claim_guard", err.Error())
+			return
+		}
+		c.Header("Content-Type", "text/markdown; charset=utf-8")
+		c.Header("Content-Disposition", "attachment; filename="+strconv.Quote("parcelot-report-"+slug+".md"))
+		c.Header("Cache-Control", "private, no-store")
+		c.Data(http.StatusOK, "text/markdown; charset=utf-8", body)
+		return
+	}
 	if format == "csv" {
 		c.Header("Content-Type", "text/csv; charset=utf-8")
 		c.Header("Content-Disposition", "attachment; filename="+strconv.Quote("parcelot-report-"+slug+".csv"))

@@ -2136,10 +2136,10 @@ paths:
   /projects/{id}/report:
     get:
       operationId: projectReport
-      description: 'Export a project compliance and evidence bundle in JSON (`parcelot.report.project.v1`) or spreadsheet-safe UTF-8 CSV. Unscanned projects explicitly report `dependency_scan: null` and `summary.scanned: false`.'
+      description: 'Export a project compliance and evidence bundle in JSON (`parcelot.report.project.v1`), spreadsheet-safe UTF-8 CSV, or a claim-guarded Markdown report. Unscanned projects explicitly report `dependency_scan: null` and `summary.scanned: false`.'
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-        - { name: format, in: query, required: false, schema: { type: string, enum: [json, csv], default: json } }
+        - { name: format, in: query, required: false, schema: { type: string, enum: [json, csv, markdown], default: json } }
         - { name: download, in: query, required: false, schema: { type: boolean, default: false } }
       responses:
         '200':
@@ -2147,6 +2147,7 @@ paths:
           content:
             application/json: { schema: { $ref: '#/components/schemas/ProjectReport' } }
             text/csv: { schema: { type: string } }
+            text/markdown: { schema: { type: string } }
         '400': { description: Invalid project id, format, or query parameter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /reports/portfolio:
@@ -2293,7 +2294,7 @@ paths:
   /projects/{id}/policy/publish-gate:
     post:
       operationId: publishProjectGate
-      description: Publish the latest policy evaluation verdict for a commit as a native GitHub Check Run (or a commit status on GitLab/Gitea/Forgejo), optionally commenting on a pull/merge request. Confidential-disclosure projects (public repositories by default) receive only the neutral verdict plus a link back to Parcelot; violation detail never leaves Parcelot. Read-only providers return 409 provider_write_unsupported. Set pr_gate_enabled to opt the project into automatic gating on CI ingest.
+      description: Publish the latest policy evaluation verdict for a commit as a native GitHub Check Run (or a commit status on GitLab/Gitea/Forgejo), optionally commenting on a pull/merge request. Confidential-disclosure projects (public repositories by default) receive only the neutral verdict plus a link back to Parcelot; violation detail never leaves Parcelot. Read-only providers return 409 provider_write_unsupported; GitHub App installations without Checks write return 409 github_checks_permission with remediation instructions. Set pr_gate_enabled to opt the project into automatic gating on CI ingest.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -2305,7 +2306,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { description: Forbidden, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '404': { description: Project or policy evaluation not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
-        '409': { description: Provider does not support writes, no usable commit, or no connected write-capable forge, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '409': { description: Provider does not support writes, GitHub App lacks Checks write access (github_checks_permission), no usable commit, or no connected write-capable forge, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /notifications/deliveries:
     get:
       operationId: listNotificationDeliveries
@@ -2477,6 +2478,148 @@ paths:
       operationId: listIntelligenceSources
       responses:
         '200': { description: Customer-local intelligence source mirrors, content: { application/json: { schema: { type: object, required: [sources], properties: { sources: { type: array, items: { $ref: '#/components/schemas/IntelligenceSource' } } } } } } }
+  /taxonomy/cwe:
+    get:
+      operationId: lookupCWETaxonomy
+      description: Search the embedded offline MITRE CWE reference pack by exact ID, ID prefix, name, or description. Includes source URL, license, retrieval date, and SHA-256 provenance; performs no network I/O.
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string }, description: 'CWE ID (for example CWE-79), ID prefix, name, or description text.' }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200':
+          description: Matching CWE reference entries and embedded pack provenance
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CWETaxonomyResponse' }
+        '400': { description: Invalid limit, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /intelligence/feeds:
+    get:
+      operationId: listIntelligenceNewsFeeds
+      description: List organization-managed and environment-configured security-news feeds with local mirror status, item counts, freshness, and match impact.
+      responses:
+        '200':
+          description: Security-news feeds and management limits
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [feeds, limits]
+                properties:
+                  feeds: { type: array, items: { $ref: '#/components/schemas/IntelligenceNewsFeedView' } }
+                  limits: { $ref: '#/components/schemas/IntelligenceNewsFeedLimits' }
+    post:
+      operationId: createIntelligenceNewsFeed
+      description: Add an organization-managed security-news feed from a curated preset or a verified public HTTPS RSS/Atom/RDF URL. Custom URLs are fetched and validated before saving; the feed source is created and the first sync is queued. Admin role and admin token scope required.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CreateIntelligenceNewsFeed' } } }
+      responses:
+        '201':
+          description: News feed created and sync queued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [feed, sync_queued]
+                properties:
+                  feed: { $ref: '#/components/schemas/IntelligenceNewsFeed' }
+                  sync_queued: { type: boolean }
+        '400': { description: Invalid feed URL, name, or slug, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: Feed already configured, limit reached, or managed by environment, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '422': { description: The URL is unreachable or is not a valid RSS/Atom/RDF feed, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /intelligence/feeds/presets:
+    get:
+      operationId: listIntelligenceNewsFeedPresets
+      description: List curated security-news presets and whether each is already configured for the organization.
+      responses:
+        '200':
+          description: Curated news feed presets with added state
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [presets]
+                properties:
+                  presets: { type: array, items: { $ref: '#/components/schemas/NewsPresetView' } }
+  /intelligence/feeds/discover:
+    post:
+      operationId: discoverIntelligenceNewsFeed
+      description: Fetch a direct RSS/Atom/RDF feed URL or an HTML page, autodiscover feed links (and common feed paths), and return bounded preview metadata without saving anything. Admin role and write scope required.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/DiscoverNewsFeedInput' } } }
+      responses:
+        '200': { description: Discovered feed candidates and preview metadata, content: { application/json: { schema: { $ref: '#/components/schemas/NewsDiscovery' } } } }
+        '400': { description: URL is invalid or not public HTTPS, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { description: URL could not be fetched or contained no RSS/Atom feed, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /intelligence/feeds/apply-presets:
+    post:
+      operationId: applyIntelligenceNewsFeedPresets
+      description: One-click setup that adds one or more curated security-news presets (all presets when keys is omitted or empty), ensures mirror sources, and queues initial syncs. Already configured feeds and presets over the custom-feed limit are reported as skipped. Admin role and admin token scope required.
+      requestBody:
+        required: false
+        content: { application/json: { schema: { $ref: '#/components/schemas/ApplyNewsPresetsInput' } } }
+      responses:
+        '200':
+          description: Preset application result
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [added, skipped, queued]
+                properties:
+                  added: { type: array, items: { $ref: '#/components/schemas/IntelligenceNewsFeed' } }
+                  skipped: { type: array, items: { $ref: '#/components/schemas/NewsPresetSkip' } }
+                  queued: { type: integer }
+        '400': { description: Invalid JSON or too many presets, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /intelligence/feeds/{id}:
+    patch:
+      operationId: updateIntelligenceNewsFeed
+      description: Update an organization-managed news feed's name, feed URL, site URL, or hourly auto-refresh enabled state. Changing the URL re-validates the remote feed and queues a sync; re-enabling also queues a sync. Environment-configured feeds are read-only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UpdateIntelligenceNewsFeed' } } }
+      responses:
+        '200':
+          description: News feed updated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [feed, sync_queued]
+                properties:
+                  feed: { $ref: '#/components/schemas/IntelligenceNewsFeed' }
+                  sync_queued: { type: boolean }
+        '400': { description: Invalid feed id, name, URL, or slug, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: News feed not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '409': { description: Feed URL already configured or feed is managed by environment, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '422': { description: The new URL is unreachable or is not a valid RSS/Atom/RDF feed, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+    delete:
+      operationId: deleteIntelligenceNewsFeed
+      description: Remove an organization-managed news feed and its local mirror items and matches. Environment-configured feeds cannot be removed here.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: News feed removed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted, key]
+                properties:
+                  deleted: { type: boolean }
+                  key: { type: string }
+        '400': { description: Invalid feed id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: News feed not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '409': { description: Feed is managed by environment, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /intelligence/osv-mirror:
     get:
       operationId: getOSVMirrorStatus
@@ -2596,8 +2739,9 @@ paths:
   /intelligence/sources/{key}/sync:
     post:
       operationId: syncIntelligenceSource
+      description: Queue a synchronization job for a built-in intelligence mirror, environment-configured news feed, or organization-managed news feed.
       parameters:
-        - { name: key, in: path, required: true, schema: { type: string, enum: [cisa-kev, first-epss, osv, ghsa, nvd, rustsec, govulndb, openssf-malicious, pypa, community-research] } }
+        - { name: key, in: path, required: true, schema: { type: string, pattern: '^(cisa-kev|first-epss|osv|ghsa|nvd|rustsec|govulndb|openssf-malicious|pypa|community-research|news-[a-z0-9][a-z0-9-]{0,39})$' } }
       responses:
         '202': { description: Intelligence synchronization job queued, content: { application/json: { schema: { type: object, required: [job], properties: { job: { $ref: '#/components/schemas/Job' } } } } } }
         '404': { description: Source not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
@@ -4310,6 +4454,121 @@ components:
         matched_projects: { type: integer }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    IntelligenceNewsFeed:
+      type: object
+      required: [id, org_id, key, name, feed_url, site_url, enabled, created_by, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        key: { type: string, pattern: '^news-[a-z0-9][a-z0-9-]{0,39}$' }
+        name: { type: string }
+        feed_url: { type: string, format: uri }
+        site_url: { type: string }
+        enabled: { type: boolean }
+        created_by: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    IntelligenceNewsFeedView:
+      type: object
+      required: [key, name, feed_url, site_url, enabled, origin, editable, status, item_count, matched_findings, matched_projects, last_error, last_started_at, last_finished_at, last_succeeded_at, stale, upstream_revision]
+      properties:
+        id: { type: string, format: uuid, nullable: true, description: Present only for organization-managed feeds }
+        key: { type: string }
+        name: { type: string }
+        feed_url: { type: string, format: uri }
+        site_url: { type: string }
+        enabled: { type: boolean }
+        origin: { type: string, enum: [custom, environment] }
+        editable: { type: boolean }
+        created_by: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time, nullable: true }
+        updated_at: { type: string, format: date-time, nullable: true }
+        status: { type: string, enum: [idle, queued, running, succeeded, failed] }
+        item_count: { type: integer }
+        matched_findings: { type: integer }
+        matched_projects: { type: integer }
+        last_error: { type: string }
+        last_started_at: { type: string, format: date-time, nullable: true }
+        last_finished_at: { type: string, format: date-time, nullable: true }
+        last_succeeded_at: { type: string, format: date-time, nullable: true }
+        stale: { type: boolean }
+        upstream_revision: { type: string }
+    IntelligenceNewsFeedLimits:
+      type: object
+      required: [max_custom_feeds, refresh_interval_hours]
+      properties:
+        max_custom_feeds: { type: integer }
+        refresh_interval_hours: { type: integer }
+    CreateIntelligenceNewsFeed:
+      type: object
+      properties:
+        preset_key: { type: string, description: Curated preset key such as news-bleepingcomputer }
+        feed_url: { type: string, format: uri, description: Direct HTTPS RSS/Atom/RDF URL when not using a preset }
+        name: { type: string, description: Optional display name; defaults to the feed title }
+        site_url: { type: string, description: Optional publisher homepage URL }
+        slug: { type: string, description: Optional 1-40 character lowercase slug (news- prefix optional) }
+    UpdateIntelligenceNewsFeed:
+      type: object
+      properties:
+        name: { type: string }
+        feed_url: { type: string, format: uri }
+        site_url: { type: string }
+        enabled: { type: boolean, description: Controls hourly automatic refresh; manual sync remains available }
+    ApplyNewsPresetsInput:
+      type: object
+      properties:
+        keys:
+          type: array
+          items: { type: string }
+          description: Preset keys to add; omitted or empty applies every preset
+    DiscoverNewsFeedInput:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string, format: uri, description: Direct feed URL or publisher homepage to inspect for feed links }
+    NewsItemPreview:
+      type: object
+      required: [title, link, published_at, identifiers]
+      properties:
+        title: { type: string }
+        link: { type: string }
+        published_at: { type: string, format: date-time, nullable: true }
+        identifiers: { type: array, items: { type: string } }
+    DiscoveredNewsFeed:
+      type: object
+      required: [feed_url, title, site_url, item_count, identifier_item_count, latest_published_at, samples]
+      properties:
+        feed_url: { type: string }
+        title: { type: string }
+        site_url: { type: string }
+        item_count: { type: integer }
+        identifier_item_count: { type: integer }
+        latest_published_at: { type: string, format: date-time, nullable: true }
+        samples: { type: array, items: { $ref: '#/components/schemas/NewsItemPreview' } }
+    NewsDiscovery:
+      type: object
+      required: [input_url, candidates]
+      properties:
+        input_url: { type: string }
+        candidates: { type: array, items: { $ref: '#/components/schemas/DiscoveredNewsFeed' } }
+    NewsPresetView:
+      type: object
+      required: [key, name, description, feed_url, site_url, category, added]
+      properties:
+        key: { type: string }
+        name: { type: string }
+        description: { type: string }
+        feed_url: { type: string }
+        site_url: { type: string }
+        category: { type: string, enum: [news, research, vendor, advisory] }
+        added: { type: boolean }
+        added_by: { type: string, enum: [custom, environment] }
+    NewsPresetSkip:
+      type: object
+      required: [key, reason]
+      properties:
+        key: { type: string }
+        reason: { type: string, enum: [unknown_preset, already_configured, limit_reached] }
     OSVMirrorStatus:
       type: object
       required: [enabled, source, interval_seconds, full_refresh_seconds, ecosystems, offline_mode, sync_allowed]
@@ -4356,7 +4615,7 @@ components:
         sources: { type: array, items: { $ref: '#/components/schemas/IntelligenceSourceFacet' } }
     IntelligenceItemRecord:
       type: object
-      required: [id, org_id, source_id, source_key, source_name, source_upstream_url, source_license, source_attribution, redistribution_class, upstream_revision, raw_sha256, external_id, aliases, severity, kev_exploited, epss_score, epss_percentile, vendor_project, product, vulnerability_name, required_action, notes, evidence_url, reference_urls, date_added, due_date, upstream_modified_at, matched_findings, matched_projects, matched_project_ids, matched_project_names]
+      required: [id, org_id, source_id, source_key, source_name, source_upstream_url, source_license, source_attribution, redistribution_class, upstream_revision, raw_sha256, external_id, aliases, cwes, severity, kev_exploited, epss_score, epss_percentile, vendor_project, product, vulnerability_name, required_action, notes, evidence_url, reference_urls, date_added, due_date, upstream_modified_at, matched_findings, matched_projects, matched_project_ids, matched_project_names]
       properties:
         id: { type: string, format: uuid }
         org_id: { type: string, format: uuid }
@@ -4371,6 +4630,7 @@ components:
         raw_sha256: { type: string }
         external_id: { type: string }
         aliases: { type: array, items: { type: string } }
+        cwes: { type: array, items: { type: string }, description: Canonical CWE identifiers parsed from KEV, NVD, GHSA, or OSV evidence. }
         severity: { type: string }
         kev_exploited: { type: boolean }
         epss_score: { type: number, nullable: true }
@@ -4391,11 +4651,12 @@ components:
         matched_project_names: { type: array, items: { type: string } }
     IntelligenceSignal:
       type: object
-      required: [source_key, source_name, external_id, match_type, confidence, epss_score, epss_percentile, kev_exploited, vulnerability_name, vendor_project, product, required_action, evidence_url, reference_urls, date_added, due_date, upstream_revision]
+      required: [source_key, source_name, external_id, cwes, match_type, confidence, epss_score, epss_percentile, kev_exploited, vulnerability_name, vendor_project, product, required_action, evidence_url, reference_urls, date_added, due_date, upstream_revision]
       properties:
         source_key: { type: string }
         source_name: { type: string }
         external_id: { type: string }
+        cwes: { type: array, items: { type: string } }
         match_type: { type: string }
         confidence: { type: string }
         epss_score: { type: number, nullable: true }
@@ -4493,7 +4754,7 @@ components:
         priority_explanation: { type: array, items: { type: string } }
     ScanFinding:
       type: object
-      required: [vulnerability_id, aliases, summary, severity, severity_source, published, modified, fixed_versions, group_ids, called, reachability, reachability_source, affected_ranges, range_evaluation, package_purl, package_name, package_version, ecosystem, source_path]
+      required: [vulnerability_id, aliases, summary, severity, severity_source, published, modified, fixed_versions, group_ids, called, reachability, reachability_source, affected_ranges, range_evaluation, package_purl, package_name, package_version, ecosystem, source_path, evidence_quality]
       properties:
         vulnerability_id: { type: string }
         aliases: { type: array, items: { type: string } }
@@ -4518,6 +4779,7 @@ components:
         source_path: { type: string }
         owner: { type: string, description: CODEOWNERS owner for source_path, falling back to the repository namespace. }
         assessment: { $ref: '#/components/schemas/FindingAssessment' }
+        evidence_quality: { $ref: '#/components/schemas/EvidenceQuality' }
     ScanRangeEvent:
       type: object
       properties:
@@ -4688,7 +4950,7 @@ components:
         matched_sources: { type: array, items: { type: string } }
     ReportFinding:
       type: object
-      required: [vulnerability_id, aliases, summary, severity, published, modified, fixed_versions, range_evaluation, package_purl, package_name, package_version, ecosystem, source_path]
+      required: [vulnerability_id, aliases, summary, severity, published, modified, fixed_versions, range_evaluation, package_purl, package_name, package_version, ecosystem, source_path, evidence_quality]
       properties:
         vulnerability_id: { type: string }
         aliases: { type: array, items: { type: string } }
@@ -4706,6 +4968,7 @@ components:
         owner: { type: string, description: CODEOWNERS owner for source_path, falling back to the repository namespace. }
         assessment: { $ref: '#/components/schemas/FindingAssessment' }
         intelligence: { $ref: '#/components/schemas/FindingIntelligenceSummary' }
+        evidence_quality: { $ref: '#/components/schemas/EvidenceQuality' }
     ReportSummary:
       type: object
       required: [scanned, total_findings, assessed_findings, unassessed_findings, kev_exploited_findings, severity]
@@ -6481,7 +6744,7 @@ components:
         latest_observed_at: { type: string, format: date-time, nullable: true }
     PortfolioFinding:
       type: object
-      required: [id, project_id, project_name, scan_run_id, fingerprint, vulnerability_id, aliases, summary, severity, severity_source, effective_severity, fixed_versions, range_evaluation, reachability, reachability_source, package_purl, package_name, package_version, ecosystem, source_path, dependency_groups, exposure, environments, production, finished_at, kev_exploited, assessment_state, open_pr_url, open_pr_number, open_issue_url, open_issue_number]
+      required: [id, project_id, project_name, scan_run_id, fingerprint, vulnerability_id, aliases, summary, severity, severity_source, effective_severity, fixed_versions, range_evaluation, reachability, reachability_source, package_purl, package_name, package_version, ecosystem, source_path, dependency_groups, exposure, environments, production, finished_at, kev_exploited, assessment_state, open_pr_url, open_pr_number, open_issue_url, open_issue_number, evidence_quality, cwes]
       properties:
         id: { type: string, format: uuid }
         project_id: { type: string, format: uuid }
@@ -6512,12 +6775,59 @@ components:
         kev_exploited: { type: boolean }
         max_epss: { type: number, format: double, nullable: true }
         source_keys: { type: array, items: { type: string } }
+        cwes: { type: array, items: { type: string }, description: Canonical CWE IDs aggregated from matched intelligence items. }
         assessment_state: { type: string }
         assessment_expires_at: { type: string, format: date-time, description: 'Set when the active assessment is time-boxed, such as an @parcelot ignore deferral.' }
         open_pr_url: { type: string }
         open_pr_number: { type: integer }
         open_issue_url: { type: string }
         open_issue_number: { type: integer }
+        evidence_quality: { $ref: '#/components/schemas/EvidenceQuality' }
+    EvidenceQuality:
+      type: object
+      description: Deterministic proof-strength summary derived from immutable scan, range-evaluation, intelligence-mirror, reachability, and VEX facts. It measures evidence strength, not risk.
+      required: [grade, verification, rationale, counterevidence, gaps]
+      properties:
+        grade: { type: integer, minimum: 1, maximum: 4, description: 'Number of independent supporting evidence layers: 1 scanner report only, up to 4 with range confirmation, mirror corroboration, and reachable code evidence.' }
+        verification:
+          type: string
+          enum: [verified, corroborated, unverified, contested]
+          description: verified means independent OSV affected-range evaluation confirmed the installed version; contested means it says the version is outside the advisory range.
+        rationale: { type: string }
+        counterevidence: { type: array, items: { type: string } }
+        gaps: { type: array, items: { type: string } }
+    CWETaxonomyEntry:
+      type: object
+      required: [id, name, url]
+      properties:
+        id: { type: string, description: Canonical identifier such as CWE-79. }
+        name: { type: string }
+        abstraction: { type: string }
+        status: { type: string }
+        description: { type: string }
+        url: { type: string }
+    CWETaxonomySource:
+      type: object
+      required: [source, title, license, license_url, source_url, retrieved_at, sha256, entries, data_file]
+      properties:
+        source: { type: string }
+        title: { type: string }
+        license: { type: string }
+        license_url: { type: string }
+        source_url: { type: string }
+        retrieved_at: { type: string }
+        sha256: { type: string }
+        csv_sha256: { type: string }
+        entries: { type: integer }
+        data_file: { type: string }
+    CWETaxonomyResponse:
+      type: object
+      required: [entries, count, total, sources]
+      properties:
+        entries: { type: array, items: { $ref: '#/components/schemas/CWETaxonomyEntry' } }
+        count: { type: integer }
+        total: { type: integer }
+        sources: { type: array, items: { $ref: '#/components/schemas/CWETaxonomySource' } }
     PortfolioFindingsSummary:
       type: object
       required: [total, critical, high, medium, low, unknown, fixable, kev, unassessed, exposure_runtime, exposure_development, exposure_unknown, reachability_reachable, reachability_imported, reachability_unreachable, reachability_unknown, environment_production, environment_staging, environment_development, environment_unknown]

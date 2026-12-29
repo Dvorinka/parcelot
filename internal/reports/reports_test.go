@@ -242,14 +242,35 @@ func TestProjectReportUnscannedAndScannedEnrichmentAndCSV(t *testing.T) {
 	if len(records) != 4 {
 		t.Fatalf("CSV rows = %d, want 4 (header + 3 findings)", len(records))
 	}
-	// Summary column is last (index 18); formula prefix neutralized on CVE-2026-0002 while @types/node stays intact.
-	if records[2][18] != "'=CMD('calc')" {
-		t.Fatalf("formula neutralization missing on summary: %q", records[2][18])
+	headerIndex := map[string]int{}
+	for i, name := range records[0] {
+		headerIndex[name] = i
 	}
-	if records[3][5] != "@types/node" {
-		t.Fatalf("scoped npm package_name corrupted: %q", records[3][5])
+	// Formula prefix is neutralized on free-text summary while @types/node stays intact.
+	if got := records[2][headerIndex["summary"]]; got != "'=CMD('calc')" {
+		t.Fatalf("formula neutralization missing on summary: %q", got)
 	}
-	if records[3][15] != "not_affected" || records[3][16] != "component_not_present" {
-		t.Fatalf("VEX columns missing on assessed row: %#v", records[3])
+	if got := records[3][headerIndex["package_name"]]; got != "@types/node" {
+		t.Fatalf("scoped npm package_name corrupted: %q", got)
+	}
+	if got := records[3][headerIndex["vex_state"]]; got != "not_affected" {
+		t.Fatalf("VEX state missing on assessed row: %q", got)
+	}
+	if got := records[3][headerIndex["vex_justification"]]; got != "component_not_present" {
+		t.Fatalf("VEX justification missing on assessed row: %q", got)
+	}
+	for _, name := range []string{"evidence_grade", "evidence_verification", "evidence_rationale", "counterevidence"} {
+		if _, ok := headerIndex[name]; !ok {
+			t.Fatalf("CSV header missing %s", name)
+		}
+	}
+	if got := records[3][headerIndex["evidence_verification"]]; got == "" {
+		t.Fatal("assessed row missing evidence verification")
+	}
+	if got := records[3][headerIndex["counterevidence"]]; !strings.Contains(got, "VEX assessment") {
+		t.Fatalf("assessed not_affected row missing VEX counterevidence: %q", got)
+	}
+	if report.Findings[0].EvidenceQuality.Grade < 1 || report.Findings[0].EvidenceQuality.Verification == "" || report.Findings[0].EvidenceQuality.Rationale == "" {
+		t.Fatalf("report finding missing derived evidence quality: %+v", report.Findings[0].EvidenceQuality)
 	}
 }

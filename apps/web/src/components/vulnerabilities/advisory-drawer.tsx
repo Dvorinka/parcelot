@@ -14,6 +14,8 @@ import {
 	type PortfolioFindingsResponse,
 } from "./package-drawer";
 import type { ResponseOf } from "../../lib/api";
+import { EvidenceQualityBadge, EvidenceQualityPanel } from "./evidence-quality";
+import { CWETag } from "../intelligence/cwe-tag";
 
 export type PortfolioAdvisoriesResponse = ResponseOf<"/findings/advisories", "get">;
 export type AdvisoryGroup = PortfolioAdvisoriesResponse["advisories"][number];
@@ -200,10 +202,17 @@ export function AdvisoryInspectorDrawer({
 											baseSeverity={f.severity}
 											source={f.severity_source}
 										/>
+										<EvidenceQualityBadge quality={f.evidence_quality} compact />
 									</div>
 									<div className="cell-sub">
 										{ecosystemLabel(f.ecosystem)} · <code className="path">{f.source_path}</code>
 									</div>
+									<details className="assess">
+										<summary>Evidence quality L{f.evidence_quality.grade}</summary>
+										<div className="p-2">
+											<EvidenceQualityPanel quality={f.evidence_quality} />
+										</div>
+									</details>
 									<div className="row-actions">
 										<span className="cell-sub mono">
 											Fixed:{" "}
@@ -401,6 +410,13 @@ export function FindingsTable({
 									{f.aliases.slice(0, 2).join(" · ")}
 								</div>
 							)}
+							{(f.cwes ?? []).length > 0 && (
+								<div className="row-actions mt-1">
+									{(f.cwes ?? []).slice(0, 3).map((cwe) => (
+										<CWETag key={cwe} cwe={cwe} />
+									))}
+								</div>
+							)}
 							{(f.source_keys?.length ?? 0) > 0 && (
 								<div className="row-actions mt-1">
 									{(f.source_keys ?? []).slice(0, 3).map((sk) => (
@@ -514,6 +530,11 @@ export function FindingsTable({
 							{!f.open_pr_url && !f.open_issue_url && <span className="muted">—</span>}
 						</div>
 					),
+				},
+				{
+					key: "evidence",
+					label: "Evidence",
+					render: (f) => <EvidenceQualityBadge quality={f.evidence_quality} compact />,
 				},
 				{
 					key: "vex",

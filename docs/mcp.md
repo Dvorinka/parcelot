@@ -40,7 +40,7 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | --- | --- | --- |
 | `parcelot_access_actions` | write (opt-in, confirm) | create_member, create_team, delete_team, delete_team_project, remove_team_member, set_org_policy, set_team_member, set_team_project, update_member_role |
 | `parcelot_automation_actions` | write (opt-in, confirm) | apply_all_policies, cluster_sync, connect_provider, create_registry_connection, delete_github_app, delete_registry_connection, disconnect, open_issue, open_pr, publish_commit_status, reconcile_all, reconcile_github_app, reconcile_project, register_github_app, replay_webhook, resolve_registry_image, scan_registry_image, set_policy, sync, sync_connection, update_github_app |
-| `parcelot_config_actions` | write (opt-in, confirm) | bootstrap_osv_mirror, create_siem_sink, delete_board_plan, delete_siem_sink, export_airgap, flush_siem_sink, import_airgap, reset_severity_policy, set_board_plan, set_severity_policy, set_update_schedule, sync_source |
+| `parcelot_config_actions` | write (opt-in, confirm) | add_news_feed, apply_news_presets, bootstrap_osv_mirror, create_siem_sink, delete_board_plan, delete_siem_sink, discover_news_feed, export_airgap, flush_siem_sink, import_airgap, remove_news_feed, reset_severity_policy, set_board_plan, set_severity_policy, set_update_schedule, sync_source, update_news_feed |
 | `parcelot_get_automation` | read | webhook_delivery |
 | `parcelot_get_job` | read | get |
 | `parcelot_get_policy` | read | org_policy, severity_policy |
@@ -54,7 +54,7 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | `parcelot_search_access` | read | audit_events, members, team, teams |
 | `parcelot_search_automation` | read | cluster_workloads, connections, deployments, github_app_status, items, oauth_providers, policies, registry_connections, registry_images, webhook_deliveries |
 | `parcelot_search_dependencies` | read | diff, graph, index, inventory, packages, snapshots |
-| `parcelot_search_intelligence` | read | items, matches, osv_mirror, sources |
+| `parcelot_search_intelligence` | read | items, matches, news_feeds, news_presets, osv_mirror, sources, taxonomy |
 | `parcelot_search_jobs` | read | list |
 | `parcelot_search_notifications` | read | deliveries, destinations, rules |
 | `parcelot_search_projects` | read | list |
@@ -114,7 +114,7 @@ Sync automation, apply automation policies, reconcile repositories and GitHub Ap
 
 #### `parcelot_config_actions`
 
-Set or delete the board plan, update schedules, severity policy, sync intelligence sources, bootstrap the OSV mirror, manage SIEM sinks and airgap bundle export/import. All writes return a preview first and require confirm=true.
+Set or delete the board plan, update schedules, severity policy, sync intelligence sources, discover and manage security-news feeds, bootstrap the OSV mirror, manage SIEM sinks and airgap bundle export/import. All writes return a preview first and require confirm=true.
 
 | Action | Method and path |
 | --- | --- |
@@ -122,6 +122,11 @@ Set or delete the board plan, update schedules, severity policy, sync intelligen
 | `import_airgap` | POST `/airgap/import` |
 | `set_board_plan` | PUT `/board/plan` |
 | `delete_board_plan` | DELETE `/board/plan` |
+| `add_news_feed` | POST `/intelligence/feeds` |
+| `apply_news_presets` | POST `/intelligence/feeds/apply-presets` |
+| `discover_news_feed` | POST `/intelligence/feeds/discover` |
+| `update_news_feed` | PATCH `/intelligence/feeds/{id}` |
+| `remove_news_feed` | DELETE `/intelligence/feeds/{id}` |
 | `bootstrap_osv_mirror` | POST `/intelligence/osv-mirror/bootstrap` |
 | `set_severity_policy` | PUT `/intelligence/policy` |
 | `reset_severity_policy` | DELETE `/intelligence/policy` |
@@ -302,14 +307,17 @@ Read dependency index and packages, a project's latest inventory, snapshots, dep
 
 #### `parcelot_search_intelligence`
 
-Search customer-local intelligence sources, feed items, matches and OSV mirror status.
+Search customer-local intelligence sources, security-news feeds and presets, feed items, matches, OSV mirror status and the embedded offline CWE taxonomy reference.
 
 | Action | Method and path |
 | --- | --- |
+| `news_feeds` | GET `/intelligence/feeds` |
+| `news_presets` | GET `/intelligence/feeds/presets` |
 | `items` | GET `/intelligence/items` |
 | `matches` | GET `/intelligence/matches` |
 | `osv_mirror` | GET `/intelligence/osv-mirror` |
 | `sources` | GET `/intelligence/sources` |
+| `taxonomy` | GET `/taxonomy/cwe` |
 
 #### `parcelot_search_jobs`
 
@@ -364,7 +372,7 @@ Read portfolio, compliance, posture-trend and executive reports over the organiz
 
 #### `parcelot_search_risk`
 
-Search ranked fixes, portfolio findings, grouped packages, advisories and one project's latest findings. Use this first to find what is broken and rank it by risk.
+Search ranked fixes, portfolio findings (with deterministic evidence-quality grades, verification states, counterevidence and gaps), grouped packages, advisories and one project's latest findings. Use this first to find what is broken and rank it by risk.
 
 | Action | Method and path |
 | --- | --- |

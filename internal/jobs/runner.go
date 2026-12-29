@@ -346,6 +346,15 @@ func (r *Runner) startJobHeartbeat(parent context.Context, jobID uuid.UUID) func
 	if interval > 30*time.Second {
 		interval = 30 * time.Second
 	}
+	// Allow a delayed heartbeat to outlast a brief connection-pool or lock
+	// wait while staying well inside the lease TTL.
+	heartbeatTimeout := r.ha.JobLeaseTTL / 4
+	if heartbeatTimeout < 5*time.Second {
+		heartbeatTimeout = 5 * time.Second
+	}
+	if heartbeatTimeout > 15*time.Second {
+		heartbeatTimeout = 15 * time.Second
+	}
 	hbCtx, cancel := context.WithCancel(parent)
 	done := make(chan struct{})
 	go func() {
@@ -357,7 +366,7 @@ func (r *Runner) startJobHeartbeat(parent context.Context, jobID uuid.UUID) func
 			case <-hbCtx.Done():
 				return
 			case <-ticker.C:
-				reqCtx, stop := context.WithTimeout(hbCtx, 5*time.Second)
+				reqCtx, stop := context.WithTimeout(hbCtx, heartbeatTimeout)
 				ok, err := r.store.HeartbeatJob(reqCtx, jobID, r.ha.InstanceID, r.ha.JobLeaseTTL)
 				stop()
 				if err != nil && !errors.Is(err, context.Canceled) {

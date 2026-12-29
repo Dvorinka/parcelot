@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { ShieldCheck } from "lucide-react";
 import { api, type ResponseOf } from "../lib/api";
 import { incompleteScanLabel, severityClass, shortSHA } from "../lib/format";
+import { EvidenceQualityBadge } from "./vulnerabilities/evidence-quality";
 import {
 	Card,
 	CopyButton,
@@ -339,6 +340,11 @@ export function FindingsTable({
 							)}
 						</>
 					),
+				},
+				{
+					key: "evidence",
+					label: "Evidence",
+					render: (f) => <EvidenceQualityBadge quality={f.evidence_quality} compact />,
 				},
 				{
 					key: "fixed",

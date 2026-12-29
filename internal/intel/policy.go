@@ -371,7 +371,7 @@ func EvaluateMatch(policy SeverityPolicy, input MatchEvaluationInput) MatchEvalu
 		}
 	} else if len(input.SourceKeys) > 0 {
 		likelihood = "advisory_corroborated"
-		explanation = append(explanation, fmt.Sprintf("Corroborated by synchronized local advisory mirrors (%s); no KEV exploitation or EPSS probability signal is present yet.", strings.Join(input.SourceKeys, ", ")))
+		explanation = append(explanation, fmt.Sprintf("Corroborated by synchronized local advisory and security-news mirrors (%s); no KEV exploitation or EPSS probability signal is present yet.", strings.Join(input.SourceKeys, ", ")))
 	} else {
 		likelihood = "unscored"
 		explanation = append(explanation, "No KEV or EPSS signal exists for this exact CVE in the synchronized local mirrors.")

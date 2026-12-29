@@ -21,8 +21,8 @@ import {
 import { useAuth } from "../lib/auth";
 import {
 	DEFAULT_PAGE,
-	FEED_DESCRIPTIONS,
 	FEED_ORDER,
+	feedDescription,
 	hostLabel,
 	safeHttpURL,
 	type FeedItem,
@@ -40,9 +40,11 @@ import {
 } from "../components/intelligence/model";
 import { SeverityPolicyCard } from "../components/intelligence/severity-policy-card";
 import { FeedItemInspectorDrawer } from "../components/intelligence/feed-inspector";
+import { CWETag } from "../components/intelligence/cwe-tag";
 import { MatchesTab } from "../components/intelligence/matches-tab";
 import { FeedTab } from "../components/intelligence/feed-tab";
 import { MirrorsTab } from "../components/intelligence/mirrors-tab";
+import { NewsFeedsTab } from "../components/intelligence/news-feeds-tab";
 
 export function IntelligencePage() {
 	const { user } = useAuth();
@@ -50,7 +52,9 @@ export function IntelligencePage() {
 	const [params, setParams] = useSearchParams();
 	const rawTab = params.get("tab");
 	const activeTab: IntelligenceTab =
-		rawTab === "feed" || rawTab === "mirrors" || rawTab === "policy" ? rawTab : "matches";
+		rawTab === "feed" || rawTab === "news" || rawTab === "mirrors" || rawTab === "policy"
+			? rawTab
+			: "matches";
 	const sourceFilter = params.get("source") ?? "";
 	const rawKind = params.get("kind");
 	const feedKind: FeedKind =
@@ -196,6 +200,7 @@ export function IntelligencePage() {
 		.filter((s) => s.key !== "osv" && s.status !== "queued" && s.status !== "running")
 		.map((s) => s.key);
 	const syncedSources = allSources.filter((s) => s.status === "succeeded").length;
+	const newsSourceCount = allSources.filter((s) => s.key.startsWith("news-")).length;
 	const indexedAdvisories = allSources.reduce((acc, s) => acc + s.item_count, 0);
 	const advisoryFeedEstimate = allSources
 		.filter((s) => s.key !== "first-epss")
@@ -230,7 +235,8 @@ export function IntelligencePage() {
 		searchInput.trim() !== "";
 
 	// T-15: when no feed is synced, the getting-started state IS the page — no empty tables below it.
-	if (syncedSources === 0) {
+	// The News feeds tab stays reachable so operators can set up one-click news watching first.
+	if (syncedSources === 0 && activeTab !== "news") {
 		const orderedSources = FEED_ORDER.map((key) => allSources.find((x) => x.key === key))
 			.filter((x): x is Source => Boolean(x))
 			.concat(allSources.filter((x) => !FEED_ORDER.includes(x.key)));
@@ -240,6 +246,11 @@ export function IntelligencePage() {
 				<PageHeader
 					title="Nobody knows yet which findings are being exploited."
 					desc="Parcelot needs an exploit feed for that. Feeds are copied to your server and matched there, so your package list never leaves it."
+					actions={
+						<Button size="sm" variant="primary" onClick={() => updateParams({ tab: "news" })}>
+							Set up news feeds
+						</Button>
+					}
 				/>
 				<div className="pn-grid pn-g4" data-testid="intelligence-getting-started">
 					{orderedSources.slice(0, 8).map((source) => {
@@ -255,7 +266,7 @@ export function IntelligencePage() {
 								<p className={highlight ? "" : "pn-muted"}>
 									{source.item_count > 0
 										? `${source.item_count.toLocaleString()} items · ${source.matched_findings.toLocaleString()} match your packages`
-										: (FEED_DESCRIPTIONS[source.key] ??
+										: (feedDescription(source.key) ??
 											"Not synced yet. Sync to match this feed against your packages.")}
 								</p>
 								<div className="pn-actions pn-push">
@@ -289,13 +300,21 @@ export function IntelligencePage() {
 		<>
 			<PageHeader
 				title={
-					kevCount > 0
-						? `${kevCount.toLocaleString()} matched finding${kevCount === 1 ? " is" : "s are"} known to be exploited in the wild.`
-						: matchTotal > 0
-							? `${matchTotal.toLocaleString()} findings match the intelligence feeds.`
-							: "Feeds are synced. Nothing matches your packages yet."
+					activeTab === "news"
+						? newsSourceCount > 0
+							? `${newsSourceCount} security news feed${newsSourceCount === 1 ? "" : "s"} configured.`
+							: "Set up security news watching."
+						: kevCount > 0
+							? `${kevCount.toLocaleString()} matched finding${kevCount === 1 ? " is" : "s are"} known to be exploited in the wild.`
+							: matchTotal > 0
+								? `${matchTotal.toLocaleString()} findings match the intelligence feeds.`
+								: "Feeds are synced. Nothing matches your packages yet."
 				}
-				desc={`${syncedSources} of ${allSources.length} feeds are synced with ${indexedAdvisories.toLocaleString()} items. Matches and provenance stay on your server.`}
+				desc={
+					activeTab === "news"
+						? "Add recommended publisher feeds or discover any RSS/Atom source. Headlines stay on your server and match packages only through explicit CVE/GHSA IDs."
+						: `${syncedSources} of ${allSources.length} feeds are synced with ${indexedAdvisories.toLocaleString()} items. Matches and provenance stay on your server.`
+				}
 				actions={
 					<div className="projects-toolbar">
 						<Segmented<IntelligenceTab>
@@ -311,6 +330,7 @@ export function IntelligencePage() {
 									label: "Advisory feed",
 									count: feedSummary?.total_advisories ?? advisoryFeedEstimate,
 								},
+								{ id: "news", label: "News feeds", count: newsSourceCount },
 								{ id: "mirrors", label: "Sources & mirrors", count: allSources.length },
 								{ id: "policy", label: "Scoring policy" },
 							]}
@@ -409,6 +429,13 @@ export function IntelligencePage() {
 						updateParams({ source: null, kind: null, matched: null, q: null });
 					}}
 					onInspect={setInspectedFeedItem}
+				/>
+			)}
+
+			{activeTab === "news" && (
+				<NewsFeedsTab
+					canManage={canManage}
+					onBrowseFeed={(key) => updateParams({ tab: "feed", source: key, kind: null })}
 				/>
 			)}
 
@@ -583,6 +610,13 @@ export function IntelligencePage() {
 											</div>
 											{signal.vulnerability_name && (
 												<div className="text-[13px] font-medium">{signal.vulnerability_name}</div>
+											)}
+											{(signal.cwes ?? []).length > 0 && (
+												<div className="row-actions mt-1">
+													{(signal.cwes ?? []).map((cwe) => (
+														<CWETag key={cwe} cwe={cwe} />
+													))}
+												</div>
 											)}
 											{signal.due_date && (
 												<div className="cell-sub wrap">

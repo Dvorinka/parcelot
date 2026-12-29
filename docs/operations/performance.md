@@ -56,9 +56,15 @@ KEV/EPSS/OSV/GHSA/NVD/RustSec/GoVulnDB/OpenSSF-malicious/PyPA archives are
 parsed record-by-record with per-entry/per-archive size bounds, fail
 closed on malformed counts/duplicates, and rebuild scoped matches
 atomically per source. NVD pages the full 119-day window (2,000/page,
-6s spacing unauthenticated, 1s with `PARCELOT_INTEL_NVD_API_KEY`); GHSA keeps
-the newest 1,000 reviewed advisories by design. For slow uplinks, prefer
-the local OSV mirror over repeatedly syncing the full `osv` mirror.
+6s spacing unauthenticated, 1s with `PARCELOT_INTEL_NVD_API_KEY`) up to
+500,000 CVEs per sync; a window that ends before `totalResults` is reached
+fails closed and keeps the previous mirror. GHSA keeps the newest 1,000
+reviewed advisories by design. Security-news feeds (up to 24 organization-
+managed feeds in the console plus up to 16 read-only `PARCELOT_INTEL_NEWS_FEEDS`
+entries) are bounded to 8 MiB and 2,000 entries per feed and refresh hourly.
+Feed discovery bounds each fetch to 12s within a 30s request and returns at
+most 8 validated candidates. For slow uplinks, prefer the local OSV mirror over
+repeatedly syncing the full `osv` mirror.
 
 ## HTTP: gzip, ETag revalidation + immutable asset caching
 

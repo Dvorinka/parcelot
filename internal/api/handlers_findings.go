@@ -54,6 +54,7 @@ func (s *Server) evidencePageExtra(c *gin.Context, evidence store.ScanEvidence, 
 		for i := range rows {
 			if assessment, ok := assessments[findingFingerprint(rows[i].PackagePURL, rows[i].VulnerabilityID, rows[i].SourcePath)]; ok {
 				rows[i].Assessment = &assessment
+				store.PopulateScanFindingEvidenceQuality(&rows[i])
 			}
 		}
 		body["findings"], total = rows, evidence.FindingCount

@@ -98,6 +98,7 @@ type ReportFinding struct {
 	SourcePath      string                            `json:"source_path"`
 	Assessment      *store.FindingAssessment          `json:"assessment,omitempty"`
 	Intelligence    *store.FindingIntelligenceSummary `json:"intelligence,omitempty"`
+	EvidenceQuality store.EvidenceQuality             `json:"evidence_quality"`
 }
 
 // ProjectReport is Parcelot's machine-readable project compliance and evidence bundle.
@@ -281,6 +282,33 @@ func BuildProjectReport(
 				}
 			}
 		}
+		assessmentState := ""
+		if rf.Assessment != nil {
+			assessmentState = rf.Assessment.State
+		}
+		var sourceKeys []string
+		var kev bool
+		var maxEPSS *float64
+		if rf.Intelligence != nil {
+			sourceKeys = rf.Intelligence.MatchedSources
+			kev = rf.Intelligence.KEVExploited
+			maxEPSS = rf.Intelligence.MaxEPSS
+		}
+		rf.EvidenceQuality = store.EvaluateEvidenceQuality(store.EvidenceQualityInput{
+			VulnerabilityID:    f.VulnerabilityID,
+			PackageName:        f.PackageName,
+			PackageVersion:     f.PackageVersion,
+			Ecosystem:          f.Ecosystem,
+			SourcePath:         f.SourcePath,
+			RangeEvaluation:    f.RangeEvaluation,
+			Reachability:       f.Reachability,
+			ReachabilitySource: f.ReachabilitySource,
+			SourceKeys:         sourceKeys,
+			KEVExploited:       kev,
+			MaxEPSS:            maxEPSS,
+			FixedVersions:      f.FixedVersions,
+			AssessmentState:    assessmentState,
+		})
 		switch NormalizeSeverityBucket(f.Severity) {
 		case "critical":
 			report.Summary.Severity.Critical++
@@ -388,6 +416,10 @@ func WriteProjectReportCSV(out io.Writer, report ProjectReport) error {
 		"source_path",
 		"fixed_versions",
 		"range_evaluation",
+		"evidence_grade",
+		"evidence_verification",
+		"evidence_rationale",
+		"counterevidence",
 		"kev_exploited",
 		"max_epss",
 		"matched_sources",
@@ -443,6 +475,10 @@ func WriteProjectReportCSV(out io.Writer, report ProjectReport) error {
 			f.SourcePath,
 			strings.Join(f.FixedVersions, ";"),
 			f.RangeEvaluation,
+			strconv.Itoa(f.EvidenceQuality.Grade),
+			f.EvidenceQuality.Verification,
+			NeutralizeCSVCell(f.EvidenceQuality.Rationale),
+			NeutralizeCSVCell(strings.Join(f.EvidenceQuality.Counterevidence, " | ")),
 			kevExploited,
 			maxEPSS,
 			matchedSources,

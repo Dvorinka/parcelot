@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/dvorinka/parcelot/internal/egress"
+	"github.com/dvorinka/parcelot/internal/intel"
 	"github.com/dvorinka/parcelot/internal/osvmirror"
 )
 
@@ -78,6 +79,7 @@ type Config struct {
 	IntelGoVulnDBURL            string
 	IntelOpenSSFMaliciousURL    string
 	IntelPyPAURL                string
+	IntelNewsFeeds              []intel.SourceDefinition
 	IntelResearchURL            string
 	IntelResearchToken          string
 	OSVBaseURL                  string
@@ -203,6 +205,11 @@ func applyConnectionSettings(cfg *Config) error {
 	cfg.ForgejoClientID = envTrimmed("PARCELOT_FORGEJO_CLIENT_ID", "")
 	cfg.ForgejoClientSecret = envTrimmed("PARCELOT_FORGEJO_CLIENT_SECRET", "")
 
+	news, newsErr := intel.NewsDefinitions(getenv("PARCELOT_INTEL_NEWS_FEEDS"))
+	if newsErr != nil {
+		return newsErr
+	}
+	cfg.IntelNewsFeeds = news
 	for _, item := range []struct {
 		key   string
 		value *string

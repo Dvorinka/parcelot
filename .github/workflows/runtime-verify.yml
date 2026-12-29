@@ -6,15 +6,6 @@ on:
   push:
     tags:
       - "v*"
-  pull_request:
-    paths:
-      - ".github/workflows/runtime-verify.yml"
-      - "scripts/verify"
-      - "scripts/verify_*.py"
-      - "internal/scanworker/**"
-      - "cmd/parcelot/**"
-      - "cmd/parcelot-sandbox/**"
-      - "cmd/parcelot-scan-worker/**"
   workflow_dispatch:
 
 permissions:
@@ -42,16 +33,25 @@ jobs:
           node-version: 24
           cache: pnpm
           cache-dependency-path: apps/web/pnpm-lock.yaml
+      # Runtime verification needs bubblewrap/nftables/podman and a systemd user
+      # session, which require a privileged runner. KERN PR jobs run with
+      # no-new-privileges and cannot install those prerequisites; this workflow
+      # therefore runs on nightly schedules, release tags, and manual dispatch.
       - name: Install runtime sandbox prerequisites
         shell: bash
         run: |
           set -euo pipefail
+          if ! command -v sudo >/dev/null 2>&1 || ! sudo -n true 2>/dev/null; then
+            echo "runtime-verify requires a privileged runner with passwordless sudo" >&2
+            exit 1
+          fi
+          user_name="$(id -un)"
+          user_id="$(id -u)"
           sudo apt-get update
           sudo apt-get install -y bubblewrap slirp4netns nftables podman uidmap dbus-user-session
           sudo sysctl -w kernel.unprivileged_userns_clone=1 || true
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
-          sudo loginctl enable-linger "$USER" || true
-          user_id="$(id -u)"
+          sudo loginctl enable-linger "$user_name" || true
           sudo systemctl start "user@${user_id}.service" || true
           export XDG_RUNTIME_DIR="/run/user/${user_id}"
           export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR}/bus"

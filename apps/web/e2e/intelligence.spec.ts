@@ -124,6 +124,23 @@ test.describe("intelligence getting-started state", () => {
 	});
 });
 
+test.describe("intelligence news feeds tab", () => {
+	for (const width of [1440, 390] as const) {
+		test(`news feed setup renders at ${width}px`, async ({ page }) => {
+			await login(page);
+			await page.setViewportSize({ width, height: width > 800 ? 900 : 844 });
+			const errors = await attachErrorWatch(page);
+			await page.goto("/intelligence?tab=news", { waitUntil: "networkidle" });
+			await expect(page.getByTestId("news-feeds-tab")).toBeVisible();
+			await expect(page.getByTestId("news-feed-discover-card")).toBeVisible();
+			await expect(page.getByTestId("news-feed-presets-card")).toBeVisible();
+			await expect(page.getByTestId("news-feeds-table-card")).toBeVisible();
+			await expect(page.getByRole("button", { name: /Find feeds/ })).toBeVisible();
+			await assertHealthy(page, `/intelligence?tab=news ${width}`, errors);
+		});
+	}
+});
+
 test.describe("intelligence tabs and inspection", () => {
 	test("tab navigation switches between views", async ({ page }) => {
 		await login(page);

@@ -76,6 +76,33 @@ func (s *Store) EnsureIntelligenceSource(ctx context.Context, src IntelligenceSo
 	return stored, err
 }
 
+// EnsureIntelligenceSourcesForAllOrgs inserts a row for every active source
+// definition that an organization does not yet have. Existing rows are left
+// untouched so periodic discovery writes only newly configured sources.
+func (s *Store) EnsureIntelligenceSourcesForAllOrgs(ctx context.Context, defs []IntelligenceSource) error {
+	if len(defs) == 0 {
+		return nil
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	for _, src := range defs {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO intelligence_sources (org_id, key, name, upstream_url, license, attribution, redistribution_class, transformer, normalization_version)
+			SELECT o.id, $1,$2,$3,$4,$5,$6,$7,$8
+			FROM orgs o
+			WHERE NOT EXISTS (SELECT 1 FROM intelligence_sources s WHERE s.org_id=o.id AND s.key=$1)
+			ON CONFLICT (org_id, key) DO NOTHING`,
+			src.Key, src.Name, src.UpstreamURL, src.License, src.Attribution,
+			src.RedistributionClass, src.Transformer, src.NormalizationVersion); err != nil {
+			return fmt.Errorf("ensure intelligence source %s for all orgs: %w", src.Key, err)
+		}
+	}
+	return tx.Commit(ctx)
+}
+
 func (s *Store) IntelligenceSources(ctx context.Context, orgID uuid.UUID) ([]IntelligenceSource, error) {
 	visWhere := "m.org_id=$1"
 	args := []any{orgID}
@@ -162,6 +189,7 @@ func (s *Store) MarkIntelligenceSourceFailed(ctx context.Context, id uuid.UUID, 
 type IntelligenceItemInput struct {
 	ExternalID         string
 	Aliases            []string
+	CWEs               []string
 	EPSSScore          *float64
 	EPSSPercentile     *float64
 	KEVExploited       bool
@@ -235,7 +263,11 @@ func (c *intelligenceItemCopySource) Next() bool {
 	if refs == nil {
 		refs = []string{}
 	}
-	c.val = []any{c.orgID, c.srcID, item.ExternalID, aliases, item.EPSSScore, item.EPSSPercentile,
+	cwes := item.CWEs
+	if cwes == nil {
+		cwes = []string{}
+	}
+	c.val = []any{c.orgID, c.srcID, item.ExternalID, aliases, cwes, item.EPSSScore, item.EPSSPercentile,
 		item.KEVExploited, item.VendorProject, item.Product, item.VulnerabilityName, item.RequiredAction, item.Notes,
 		item.EvidenceURL, refs, item.DateAdded, item.DueDate, string(item.Raw), item.RawSHA256, item.UpstreamModifiedAt}
 	return true
@@ -245,7 +277,7 @@ func (c *intelligenceItemCopySource) Values() ([]any, error) { return c.val, c.e
 func (c *intelligenceItemCopySource) Err() error             { return c.err }
 
 var intelligenceItemColumns = []string{
-	"org_id", "source_id", "external_id", "aliases", "epss_score", "epss_percentile", "kev_exploited",
+	"org_id", "source_id", "external_id", "aliases", "cwes", "epss_score", "epss_percentile", "kev_exploited",
 	"vendor_project", "product", "vulnerability_name", "required_action", "notes", "evidence_url", "reference_urls",
 	"date_added", "due_date", "raw", "raw_sha256", "upstream_modified_at",
 }
@@ -402,7 +434,7 @@ func (s *Store) IntelligenceSignalsForScanRun(ctx context.Context, orgID, scanRu
 			f.vulnerability_id, f.summary, f.severity, f.package_purl, f.package_name, f.package_version,
 			`+normalizedEcosystemSQLExpr("f.ecosystem")+` AS ecosystem, f.source_path,
 			jsonb_agg(jsonb_build_object(
-				'source_key', src.key, 'source_name', src.name, 'external_id', i.external_id,
+				'source_key', src.key, 'source_name', src.name, 'external_id', i.external_id, 'cwes', to_jsonb(i.cwes),
 				'match_type', m.match_type, 'confidence', m.confidence,
 				'epss_score', i.epss_score, 'epss_percentile', i.epss_percentile,
 				'kev_exploited', i.kev_exploited, 'vulnerability_name', i.vulnerability_name,
@@ -444,6 +476,7 @@ type IntelligenceSignal struct {
 	SourceKey        string     `json:"source_key"`
 	SourceName       string     `json:"source_name"`
 	ExternalID       string     `json:"external_id"`
+	CWEs             []string   `json:"cwes"`
 	MatchType        string     `json:"match_type"`
 	Confidence       string     `json:"confidence"`
 	EPSSScore        *float64   `json:"epss_score"`
@@ -567,8 +600,8 @@ func (s *Store) IntelligenceMatchesFiltered(ctx context.Context, orgID uuid.UUID
 		args = append(args, "%"+strings.ToLower(q)+"%")
 		pos := len(args)
 		searchCond = fmt.Sprintf(
-			`(lower(f.vulnerability_id) LIKE $%d OR EXISTS (SELECT 1 FROM unnest(f.aliases) al WHERE lower(al) LIKE $%d) OR lower(f.package_name) LIKE $%d OR lower(p.repo_full_name) LIKE $%d OR lower(f.summary) LIKE $%d)`,
-			pos, pos, pos, pos, pos)
+			`(lower(f.vulnerability_id) LIKE $%d OR EXISTS (SELECT 1 FROM unnest(f.aliases) al WHERE lower(al) LIKE $%d) OR EXISTS (SELECT 1 FROM unnest(i.cwes) cw WHERE lower(cw) LIKE $%d) OR lower(f.package_name) LIKE $%d OR lower(p.repo_full_name) LIKE $%d OR lower(f.summary) LIKE $%d)`,
+			pos, pos, pos, pos, pos, pos)
 	}
 
 	sourceCond := "1=1"
@@ -654,7 +687,7 @@ func (s *Store) IntelligenceMatchesFiltered(ctx context.Context, orgID uuid.UUID
 				p.ecosystem, p.source_path,
 				COALESCE((
 					SELECT jsonb_agg(jsonb_build_object(
-						'source_key', src.key, 'source_name', src.name, 'external_id', i.external_id,
+						'source_key', src.key, 'source_name', src.name, 'external_id', i.external_id, 'cwes', to_jsonb(i.cwes),
 						'match_type', m.match_type, 'confidence', m.confidence,
 						'epss_score', i.epss_score, 'epss_percentile', i.epss_percentile,
 						'kev_exploited', i.kev_exploited, 'vulnerability_name', i.vulnerability_name,
@@ -968,6 +1001,7 @@ type IntelligenceItemRecord struct {
 	RawSHA256           string      `json:"raw_sha256"`
 	ExternalID          string      `json:"external_id"`
 	Aliases             []string    `json:"aliases"`
+	CWEs                []string    `json:"cwes"`
 	Severity            string      `json:"severity"`
 	KEVExploited        bool        `json:"kev_exploited"`
 	EPSSScore           *float64    `json:"epss_score"`
@@ -1037,8 +1071,8 @@ func buildIntelligenceItemConds(orgID uuid.UUID, filter IntelligenceItemsFilter)
 		args = append(args, "%"+strings.ToLower(q)+"%")
 		pos := len(args)
 		conds = append(conds, fmt.Sprintf(
-			`(lower(i.external_id) LIKE $%d OR EXISTS (SELECT 1 FROM unnest(i.aliases) al WHERE lower(al) LIKE $%d) OR lower(i.vulnerability_name) LIKE $%d OR lower(i.vendor_project) LIKE $%d OR lower(i.product) LIKE $%d OR lower(i.notes) LIKE $%d)`,
-			pos, pos, pos, pos, pos, pos))
+			`(lower(i.external_id) LIKE $%d OR EXISTS (SELECT 1 FROM unnest(i.aliases) al WHERE lower(al) LIKE $%d) OR EXISTS (SELECT 1 FROM unnest(i.cwes) cw WHERE lower(cw) LIKE $%d) OR lower(i.vulnerability_name) LIKE $%d OR lower(i.vendor_project) LIKE $%d OR lower(i.product) LIKE $%d OR lower(i.notes) LIKE $%d)`,
+			pos, pos, pos, pos, pos, pos, pos))
 	}
 	return strings.Join(conds, " AND "), args
 }
@@ -1185,7 +1219,7 @@ func (s *Store) IntelligenceItemsFiltered(ctx context.Context, orgID uuid.UUID, 
 		querySQL = `WITH ` + impactCTE + `
 			SELECT i.id, i.org_id, i.source_id, src.key, src.name, src.upstream_url,
 				src.license, src.attribution, src.redistribution_class, src.upstream_revision,
-				i.raw_sha256, i.external_id, i.aliases, i.notes, i.raw, i.kev_exploited,
+				i.raw_sha256, i.external_id, i.aliases, i.cwes, i.notes, i.raw, i.kev_exploited,
 				i.epss_score, i.epss_percentile, i.vendor_project, i.product, i.vulnerability_name,
 				i.required_action, i.evidence_url, i.reference_urls, i.date_added, i.due_date, i.upstream_modified_at,
 				COALESCE(imp.matched_findings, 0)::int, COALESCE(imp.matched_projects, 0)::int,
@@ -1213,7 +1247,7 @@ func (s *Store) IntelligenceItemsFiltered(ctx context.Context, orgID uuid.UUID, 
 				SELECT i.id, i.org_id, i.source_id, src.key AS source_key, src.name AS source_name,
 					src.upstream_url AS source_upstream_url, src.license AS source_license,
 					src.attribution AS source_attribution, src.redistribution_class, src.upstream_revision,
-					i.raw_sha256, i.external_id, i.aliases, i.notes, i.raw, i.kev_exploited,
+					i.raw_sha256, i.external_id, i.aliases, i.cwes, i.notes, i.raw, i.kev_exploited,
 					i.epss_score, i.epss_percentile, i.vendor_project, i.product, i.vulnerability_name,
 					i.required_action, i.evidence_url, i.reference_urls, i.date_added, i.due_date, i.upstream_modified_at,
 					ROW_NUMBER() OVER () AS rn
@@ -1241,7 +1275,7 @@ func (s *Store) IntelligenceItemsFiltered(ctx context.Context, orgID uuid.UUID, 
 			)
 			SELECT pi.id, pi.org_id, pi.source_id, pi.source_key, pi.source_name, pi.source_upstream_url,
 				pi.source_license, pi.source_attribution, pi.redistribution_class, pi.upstream_revision,
-				pi.raw_sha256, pi.external_id, pi.aliases, pi.notes, pi.raw, pi.kev_exploited,
+				pi.raw_sha256, pi.external_id, pi.aliases, pi.cwes, pi.notes, pi.raw, pi.kev_exploited,
 				pi.epss_score, pi.epss_percentile, pi.vendor_project, pi.product, pi.vulnerability_name,
 				pi.required_action, pi.evidence_url, pi.reference_urls, pi.date_added, pi.due_date, pi.upstream_modified_at,
 				COALESCE(imp.matched_findings, 0)::int, COALESCE(imp.matched_projects, 0)::int,
@@ -1265,7 +1299,7 @@ func (s *Store) IntelligenceItemsFiltered(ctx context.Context, orgID uuid.UUID, 
 		if err := rows.Scan(
 			&rec.ID, &rec.OrgID, &rec.SourceID, &rec.SourceKey, &rec.SourceName, &rec.SourceUpstreamURL,
 			&rec.SourceLicense, &rec.SourceAttribution, &rec.RedistributionClass, &rec.UpstreamRevision,
-			&rec.RawSHA256, &rec.ExternalID, &rec.Aliases, &rec.Notes, &raw, &rec.KEVExploited,
+			&rec.RawSHA256, &rec.ExternalID, &rec.Aliases, &rec.CWEs, &rec.Notes, &raw, &rec.KEVExploited,
 			&rec.EPSSScore, &rec.EPSSPercentile, &rec.VendorProject, &rec.Product, &rec.VulnerabilityName,
 			&rec.RequiredAction, &rec.EvidenceURL, &rec.ReferenceURLs, &rec.DateAdded, &rec.DueDate, &rec.UpstreamModifiedAt,
 			&rec.MatchedFindings, &rec.MatchedProjects, &projectsRaw,
@@ -1273,6 +1307,7 @@ func (s *Store) IntelligenceItemsFiltered(ctx context.Context, orgID uuid.UUID, 
 			return nil, IntelligenceItemsSummary{}, 0, err
 		}
 		rec.Aliases = nonNil(rec.Aliases)
+		rec.CWEs = nonNil(rec.CWEs)
 		rec.ReferenceURLs = nonNil(rec.ReferenceURLs)
 		rec.Severity = extractIntelSeverity(rec.Notes, raw)
 		rec.MatchedProjectIDs, rec.MatchedProjectNames = decodeProjectRefs(projectsRaw)

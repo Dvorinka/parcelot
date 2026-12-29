@@ -2196,7 +2196,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Export a project compliance and evidence bundle in JSON (`parcelot.report.project.v1`) or spreadsheet-safe UTF-8 CSV. Unscanned projects explicitly report `dependency_scan: null` and `summary.scanned: false`. */
+        /** @description Export a project compliance and evidence bundle in JSON (`parcelot.report.project.v1`), spreadsheet-safe UTF-8 CSV, or a claim-guarded Markdown report. Unscanned projects explicitly report `dependency_scan: null` and `summary.scanned: false`. */
         get: operations["projectReport"];
         put?: never;
         post?: never;
@@ -2406,7 +2406,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Publish the latest policy evaluation verdict for a commit as a native GitHub Check Run (or a commit status on GitLab/Gitea/Forgejo), optionally commenting on a pull/merge request. Confidential-disclosure projects (public repositories by default) receive only the neutral verdict plus a link back to Parcelot; violation detail never leaves Parcelot. Read-only providers return 409 provider_write_unsupported. Set pr_gate_enabled to opt the project into automatic gating on CI ingest. */
+        /** @description Publish the latest policy evaluation verdict for a commit as a native GitHub Check Run (or a commit status on GitLab/Gitea/Forgejo), optionally commenting on a pull/merge request. Confidential-disclosure projects (public repositories by default) receive only the neutral verdict plus a link back to Parcelot; violation detail never leaves Parcelot. Read-only providers return 409 provider_write_unsupported; GitHub App installations without Checks write return 409 github_checks_permission with remediation instructions. Set pr_gate_enabled to opt the project into automatic gating on CI ingest. */
         post: operations["publishProjectGate"];
         delete?: never;
         options?: never;
@@ -2549,6 +2549,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/taxonomy/cwe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Search the embedded offline MITRE CWE reference pack by exact ID, ID prefix, name, or description. Includes source URL, license, retrieval date, and SHA-256 provenance; performs no network I/O. */
+        get: operations["lookupCWETaxonomy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/feeds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List organization-managed and environment-configured security-news feeds with local mirror status, item counts, freshness, and match impact. */
+        get: operations["listIntelligenceNewsFeeds"];
+        put?: never;
+        /** @description Add an organization-managed security-news feed from a curated preset or a verified public HTTPS RSS/Atom/RDF URL. Custom URLs are fetched and validated before saving; the feed source is created and the first sync is queued. Admin role and admin token scope required. */
+        post: operations["createIntelligenceNewsFeed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/feeds/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List curated security-news presets and whether each is already configured for the organization. */
+        get: operations["listIntelligenceNewsFeedPresets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/feeds/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Fetch a direct RSS/Atom/RDF feed URL or an HTML page, autodiscover feed links (and common feed paths), and return bounded preview metadata without saving anything. Admin role and write scope required. */
+        post: operations["discoverIntelligenceNewsFeed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/feeds/apply-presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description One-click setup that adds one or more curated security-news presets (all presets when keys is omitted or empty), ensures mirror sources, and queues initial syncs. Already configured feeds and presets over the custom-feed limit are reported as skipped. Admin role and admin token scope required. */
+        post: operations["applyIntelligenceNewsFeedPresets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/feeds/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Remove an organization-managed news feed and its local mirror items and matches. Environment-configured feeds cannot be removed here. */
+        delete: operations["deleteIntelligenceNewsFeed"];
+        options?: never;
+        head?: never;
+        /** @description Update an organization-managed news feed's name, feed URL, site URL, or hourly auto-refresh enabled state. Changing the URL re-validates the remote feed and queues a sync; re-enabling also queues a sync. Environment-configured feeds are read-only. */
+        patch: operations["updateIntelligenceNewsFeed"];
+        trace?: never;
+    };
     "/intelligence/osv-mirror": {
         parameters: {
             query?: never;
@@ -2626,6 +2730,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Queue a synchronization job for a built-in intelligence mirror, environment-configured news feed, or organization-managed news feed. */
         post: operations["syncIntelligenceSource"];
         delete?: never;
         options?: never;
@@ -4595,6 +4700,136 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
+        IntelligenceNewsFeed: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            org_id: string;
+            key: string;
+            name: string;
+            /** Format: uri */
+            feed_url: string;
+            site_url: string;
+            enabled: boolean;
+            /** Format: uuid */
+            created_by: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        IntelligenceNewsFeedView: {
+            /**
+             * Format: uuid
+             * @description Present only for organization-managed feeds
+             */
+            id?: string | null;
+            key: string;
+            name: string;
+            /** Format: uri */
+            feed_url: string;
+            site_url: string;
+            enabled: boolean;
+            /** @enum {string} */
+            origin: "custom" | "environment";
+            editable: boolean;
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at?: string | null;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** @enum {string} */
+            status: "idle" | "queued" | "running" | "succeeded" | "failed";
+            item_count: number;
+            matched_findings: number;
+            matched_projects: number;
+            last_error: string;
+            /** Format: date-time */
+            last_started_at: string | null;
+            /** Format: date-time */
+            last_finished_at: string | null;
+            /** Format: date-time */
+            last_succeeded_at: string | null;
+            stale: boolean;
+            upstream_revision: string;
+        };
+        IntelligenceNewsFeedLimits: {
+            max_custom_feeds: number;
+            refresh_interval_hours: number;
+        };
+        CreateIntelligenceNewsFeed: {
+            /** @description Curated preset key such as news-bleepingcomputer */
+            preset_key?: string;
+            /**
+             * Format: uri
+             * @description Direct HTTPS RSS/Atom/RDF URL when not using a preset
+             */
+            feed_url?: string;
+            /** @description Optional display name; defaults to the feed title */
+            name?: string;
+            /** @description Optional publisher homepage URL */
+            site_url?: string;
+            /** @description Optional 1-40 character lowercase slug (news- prefix optional) */
+            slug?: string;
+        };
+        UpdateIntelligenceNewsFeed: {
+            name?: string;
+            /** Format: uri */
+            feed_url?: string;
+            site_url?: string;
+            /** @description Controls hourly automatic refresh; manual sync remains available */
+            enabled?: boolean;
+        };
+        ApplyNewsPresetsInput: {
+            /** @description Preset keys to add; omitted or empty applies every preset */
+            keys?: string[];
+        };
+        DiscoverNewsFeedInput: {
+            /**
+             * Format: uri
+             * @description Direct feed URL or publisher homepage to inspect for feed links
+             */
+            url: string;
+        };
+        NewsItemPreview: {
+            title: string;
+            link: string;
+            /** Format: date-time */
+            published_at: string | null;
+            identifiers: string[];
+        };
+        DiscoveredNewsFeed: {
+            feed_url: string;
+            title: string;
+            site_url: string;
+            item_count: number;
+            identifier_item_count: number;
+            /** Format: date-time */
+            latest_published_at: string | null;
+            samples: components["schemas"]["NewsItemPreview"][];
+        };
+        NewsDiscovery: {
+            input_url: string;
+            candidates: components["schemas"]["DiscoveredNewsFeed"][];
+        };
+        NewsPresetView: {
+            key: string;
+            name: string;
+            description: string;
+            feed_url: string;
+            site_url: string;
+            /** @enum {string} */
+            category: "news" | "research" | "vendor" | "advisory";
+            added: boolean;
+            /** @enum {string} */
+            added_by?: "custom" | "environment";
+        };
+        NewsPresetSkip: {
+            key: string;
+            /** @enum {string} */
+            reason: "unknown_preset" | "already_configured" | "limit_reached";
+        };
         OSVMirrorStatus: {
             enabled: boolean;
             /** @description Scheme */
@@ -4666,6 +4901,8 @@ export interface components {
             raw_sha256: string;
             external_id: string;
             aliases: string[];
+            /** @description Canonical CWE identifiers parsed from KEV */
+            cwes: string[];
             severity: string;
             kev_exploited: boolean;
             epss_score: number | null;
@@ -4692,6 +4929,7 @@ export interface components {
             source_key: string;
             source_name: string;
             external_id: string;
+            cwes: string[];
             match_type: string;
             confidence: string;
             epss_score: number | null;
@@ -4819,6 +5057,7 @@ export interface components {
             /** @description CODEOWNERS owner for source_path */
             owner?: string;
             assessment?: components["schemas"]["FindingAssessment"];
+            evidence_quality: components["schemas"]["EvidenceQuality"];
         };
         ScanRangeEvent: {
             introduced?: string;
@@ -4992,6 +5231,7 @@ export interface components {
             owner?: string;
             assessment?: components["schemas"]["FindingAssessment"];
             intelligence?: components["schemas"]["FindingIntelligenceSummary"];
+            evidence_quality: components["schemas"]["EvidenceQuality"];
         };
         ReportSummary: {
             scanned: boolean;
@@ -7030,6 +7270,8 @@ export interface components {
             /** Format: double */
             max_epss?: number | null;
             source_keys?: string[];
+            /** @description Canonical CWE IDs aggregated from matched intelligence items. */
+            cwes: string[];
             assessment_state: string;
             /**
              * Format: date-time
@@ -7040,6 +7282,47 @@ export interface components {
             open_pr_number: number;
             open_issue_url: string;
             open_issue_number: number;
+            evidence_quality: components["schemas"]["EvidenceQuality"];
+        };
+        /** @description Deterministic proof-strength summary derived from immutable scan, range-evaluation, intelligence-mirror, reachability, and VEX facts. It measures evidence strength, not risk. */
+        EvidenceQuality: {
+            /** @description Number of independent supporting evidence layers: 1 scanner report only, up to 4 with range confirmation, mirror corroboration, and reachable code evidence. */
+            grade: number;
+            /**
+             * @description verified means independent OSV affected-range evaluation confirmed the installed version; contested means it says the version is outside the advisory range.
+             * @enum {string}
+             */
+            verification: "verified" | "corroborated" | "unverified" | "contested";
+            rationale: string;
+            counterevidence: string[];
+            gaps: string[];
+        };
+        CWETaxonomyEntry: {
+            /** @description Canonical identifier such as CWE-79. */
+            id: string;
+            name: string;
+            abstraction?: string;
+            status?: string;
+            description?: string;
+            url: string;
+        };
+        CWETaxonomySource: {
+            source: string;
+            title: string;
+            license: string;
+            license_url: string;
+            source_url: string;
+            retrieved_at: string;
+            sha256: string;
+            csv_sha256?: string;
+            entries: number;
+            data_file: string;
+        };
+        CWETaxonomyResponse: {
+            entries: components["schemas"]["CWETaxonomyEntry"][];
+            count: number;
+            total: number;
+            sources: components["schemas"]["CWETaxonomySource"][];
         };
         PortfolioFindingsSummary: {
             total: number;
@@ -14192,7 +14475,7 @@ export interface operations {
     projectReport: {
         parameters: {
             query?: {
-                format?: "json" | "csv";
+                format?: "json" | "csv" | "markdown";
                 download?: boolean;
             };
             header?: never;
@@ -14211,6 +14494,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProjectReport"];
                     "text/csv": string;
+                    "text/markdown": string;
                 };
             };
             /** @description Invalid project id */
@@ -15251,6 +15535,339 @@ export interface operations {
             };
         };
     };
+    lookupCWETaxonomy: {
+        parameters: {
+            query?: {
+                /** @description CWE ID (for example CWE-79), ID prefix, name, or description text. */
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matching CWE reference entries and embedded pack provenance */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CWETaxonomyResponse"];
+                };
+            };
+            /** @description Invalid limit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listIntelligenceNewsFeeds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Security-news feeds and management limits */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        feeds: components["schemas"]["IntelligenceNewsFeedView"][];
+                        limits: components["schemas"]["IntelligenceNewsFeedLimits"];
+                    };
+                };
+            };
+        };
+    };
+    createIntelligenceNewsFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateIntelligenceNewsFeed"];
+            };
+        };
+        responses: {
+            /** @description News feed created and sync queued */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        feed: components["schemas"]["IntelligenceNewsFeed"];
+                        sync_queued: boolean;
+                    };
+                };
+            };
+            /** @description Invalid feed URL */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Feed already configured */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description The URL is unreachable or is not a valid RSS/Atom/RDF feed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listIntelligenceNewsFeedPresets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Curated news feed presets with added state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        presets: components["schemas"]["NewsPresetView"][];
+                    };
+                };
+            };
+        };
+    };
+    discoverIntelligenceNewsFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscoverNewsFeedInput"];
+            };
+        };
+        responses: {
+            /** @description Discovered feed candidates and preview metadata */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsDiscovery"];
+                };
+            };
+            /** @description URL is invalid or not public HTTPS */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description URL could not be fetched or contained no RSS/Atom feed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    applyIntelligenceNewsFeedPresets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApplyNewsPresetsInput"];
+            };
+        };
+        responses: {
+            /** @description Preset application result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        added: components["schemas"]["IntelligenceNewsFeed"][];
+                        skipped: components["schemas"]["NewsPresetSkip"][];
+                        queued: number;
+                    };
+                };
+            };
+            /** @description Invalid JSON or too many presets */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    deleteIntelligenceNewsFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description News feed removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        deleted: boolean;
+                        key: string;
+                    };
+                };
+            };
+            /** @description Invalid feed id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description News feed not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Feed is managed by environment */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    updateIntelligenceNewsFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateIntelligenceNewsFeed"];
+            };
+        };
+        responses: {
+            /** @description News feed updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        feed: components["schemas"]["IntelligenceNewsFeed"];
+                        sync_queued: boolean;
+                    };
+                };
+            };
+            /** @description Invalid feed id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description News feed not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Feed URL already configured or feed is managed by environment */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description The new URL is unreachable or is not a valid RSS/Atom/RDF feed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     getOSVMirrorStatus: {
         parameters: {
             query?: never;
@@ -15460,7 +16077,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                key: "cisa-kev" | "first-epss" | "osv" | "ghsa" | "nvd" | "rustsec" | "govulndb" | "openssf-malicious" | "pypa" | "community-research";
+                key: string;
             };
             cookie?: never;
         };

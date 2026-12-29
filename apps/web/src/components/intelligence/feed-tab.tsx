@@ -140,7 +140,7 @@ export function FeedTab({
 							<Input
 								type="search"
 								className="toolbar-search"
-								placeholder="Search CVE, GHSA, vendor, product, or note…"
+								placeholder="Search CVE, GHSA, CWE, vendor, product, or note…"
 								aria-label="Search advisory feed"
 								spellCheck={false}
 								value={searchInput}

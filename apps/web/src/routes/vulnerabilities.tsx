@@ -35,6 +35,7 @@ import {
 	type FindingSort,
 } from "../components/vulnerabilities/package-drawer";
 import { FilterBar } from "../components/vulnerabilities/filter-bar";
+import { EvidenceQualityLegend } from "../components/vulnerabilities/evidence-quality";
 import { GroupedParcelList, TriageDeck } from "../components/vulnerabilities/parcel-list";
 import { RemediationPlansSection } from "../components/vulnerabilities/remediation-plans";
 import { RiskAcceptancesSection } from "../components/vulnerabilities/risk-acceptances";
@@ -765,7 +766,12 @@ export function VulnerabilitiesPage() {
 							hint="Clear filters or run a Quick OSV Scan from Projects to inspect latest dependencies."
 						/>
 					) : (
-						<FindingsTable findings={findings} onSaved={invalidateAll} />
+						<>
+							<div className="pad">
+								<EvidenceQualityLegend />
+							</div>
+							<FindingsTable findings={findings} onSaved={invalidateAll} />
+						</>
 					)}
 				</Card>
 			)}

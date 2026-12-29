@@ -16,7 +16,7 @@ var ToolSpecs = []ToolSpec{
 	{Name: "parcelot_overview", Title: "Parcelot overview and platform status",
 		Description: "Read the control-plane overview, board bootstrap and saved plan, public meta, autonomy, observability and HA fleet status."},
 	{Name: "parcelot_search_risk", Title: "Find what is broken",
-		Description: "Search ranked fixes, portfolio findings, grouped packages, advisories and one project's latest findings. Use this first to find what is broken and rank it by risk."},
+		Description: "Search ranked fixes, portfolio findings (with deterministic evidence-quality grades, verification states, counterevidence and gaps), grouped packages, advisories and one project's latest findings. Use this first to find what is broken and rank it by risk."},
 	{Name: "parcelot_search_dependencies", Title: "Search dependency inventory",
 		Description: "Read dependency index and packages, a project's latest inventory, snapshots, dependency diff and dependency graph."},
 	{Name: "parcelot_get_project", Title: "Get project context",
@@ -32,7 +32,7 @@ var ToolSpecs = []ToolSpec{
 	{Name: "parcelot_search_updates", Title: "Search update requests",
 		Description: "Search update requests and portfolio update campaigns and read upgrade confidence."},
 	{Name: "parcelot_search_intelligence", Title: "Search vulnerability intelligence",
-		Description: "Search customer-local intelligence sources, feed items, matches and OSV mirror status."},
+		Description: "Search customer-local intelligence sources, security-news feeds and presets, feed items, matches, OSV mirror status and the embedded offline CWE taxonomy reference."},
 	{Name: "parcelot_search_automation", Title: "Search automation and integrations",
 		Description: "Search GitHub automation items and policies, GitHub App status, provider and registry connections, registry images, deployments, cluster workloads, OAuth providers and webhook deliveries."},
 	{Name: "parcelot_get_automation", Title: "Get automation detail",
@@ -66,7 +66,7 @@ var ToolSpecs = []ToolSpec{
 	{Name: "parcelot_notification_actions", Title: "Manage notifications", Write: true, Destructive: true,
 		Description: "Create, update, delete and test notification destinations and rules; evaluate alerts and send the organization digest. Sends to real destinations, so every write returns a preview first and requires confirm=true."},
 	{Name: "parcelot_config_actions", Title: "Manage platform configuration", Write: true, Destructive: true,
-		Description: "Set or delete the board plan, update schedules, severity policy, sync intelligence sources, bootstrap the OSV mirror, manage SIEM sinks and airgap bundle export/import. All writes return a preview first and require confirm=true."},
+		Description: "Set or delete the board plan, update schedules, severity policy, sync intelligence sources, discover and manage security-news feeds, bootstrap the OSV mirror, manage SIEM sinks and airgap bundle export/import. All writes return a preview first and require confirm=true."},
 }
 
 // ResourceTemplate describes one MCP resource URI template for large documents.

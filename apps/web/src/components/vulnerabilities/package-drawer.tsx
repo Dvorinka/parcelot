@@ -1106,6 +1106,14 @@ export function EvidenceExportCard({
 						<Download size={13} strokeWidth={1.8} aria-hidden="true" />
 						Report CSV
 					</a>
+					<a
+						className="btn btn-sm"
+						href={`/api/v1/projects/${encodedProjectId}/report?format=markdown`}
+						download
+					>
+						<Download size={13} strokeWidth={1.8} aria-hidden="true" />
+						Report Markdown
+					</a>
 				</div>
 			</div>
 		</Card>

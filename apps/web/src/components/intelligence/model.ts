@@ -5,12 +5,36 @@ export type OSVMirror = ResponseOf<"/intelligence/osv-mirror", "get">;
 export type Matches = ResponseOf<"/intelligence/matches", "get">;
 export type ItemsResponse = ResponseOf<"/intelligence/items", "get">;
 export type PolicyResponse = ResponseOf<"/intelligence/policy", "get">;
+export type NewsFeedsResponse = ResponseOf<"/intelligence/feeds", "get">;
+export type NewsFeedView = NewsFeedsResponse["feeds"][number];
+export type NewsFeedLimits = NewsFeedsResponse["limits"];
+export type NewsPresetsResponse = ResponseOf<"/intelligence/feeds/presets", "get">;
+export type NewsPreset = NewsPresetsResponse["presets"][number];
+export type NewsDiscovery = ResponseOf<"/intelligence/feeds/discover", "post">;
+export type DiscoveredNewsFeed = NewsDiscovery["candidates"][number];
+export type NewsPresetSkip = ResponseOf<
+	"/intelligence/feeds/apply-presets",
+	"post"
+>["skipped"][number];
+export type CreateNewsFeedBody = {
+	preset_key?: string;
+	feed_url?: string;
+	name?: string;
+	site_url?: string;
+	slug?: string;
+};
+export type UpdateNewsFeedBody = {
+	name?: string;
+	feed_url?: string;
+	site_url?: string;
+	enabled?: boolean;
+};
 export type SeverityPolicy = PolicyResponse["policy"];
 export type SeverityFloor = SeverityPolicy["kev_min_severity"];
 export type Source = Sources["sources"][number];
 export type Match = Matches["matches"][number];
 export type FeedItem = ItemsResponse["items"][number];
-export type IntelligenceTab = "matches" | "feed" | "mirrors" | "policy";
+export type IntelligenceTab = "matches" | "feed" | "news" | "mirrors" | "policy";
 export type FeedKind = "advisories" | "all" | "kev" | "malware" | "scores";
 export type FeedSort = "recent" | "impact" | "due_date" | "epss" | "id";
 export type MatchSort = "priority" | "epss" | "severity" | "recent";
@@ -27,6 +51,14 @@ export const FEED_DESCRIPTIONS: Record<string, string> = {
 
 /** Display order for the getting-started feed cards, matching the prototype. */
 export const FEED_ORDER = ["cisa-kev", "first-epss", "osv", "openssf-malicious"];
+
+/** One-line description for any source, including operator-configured news feeds. */
+export function feedDescription(key: string): string | undefined {
+	if (key.startsWith("news-")) {
+		return "Security headlines mentioning CVE or GHSA IDs";
+	}
+	return FEED_DESCRIPTIONS[key];
+}
 
 export function likelihoodLabel(value: string): string {
 	switch (value) {

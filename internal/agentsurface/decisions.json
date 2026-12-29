@@ -4,6 +4,11 @@
     "mcp": "parcelot_automation_actions:apply_all_policies",
     "confirm_required": true
   },
+  "applyIntelligenceNewsFeedPresets": {
+    "cli": "intelligence feed-apply-presets",
+    "mcp": "parcelot_config_actions:apply_news_presets",
+    "confirm_required": true
+  },
   "approveAgentTask": {
     "cli": "excluded:human_approval_only",
     "mcp": "excluded:human_approval_only"
@@ -102,6 +107,11 @@
     "cli": "login",
     "mcp": "excluded:login_session"
   },
+  "createIntelligenceNewsFeed": {
+    "cli": "intelligence feed-add",
+    "mcp": "parcelot_config_actions:add_news_feed",
+    "confirm_required": true
+  },
   "createNotificationDestination": {
     "cli": "notification-destination create",
     "mcp": "parcelot_notification_actions:create_destination"
@@ -175,6 +185,11 @@
     "cli": "github-app delete",
     "mcp": "parcelot_automation_actions:delete_github_app"
   },
+  "deleteIntelligenceNewsFeed": {
+    "cli": "intelligence feed-remove",
+    "mcp": "parcelot_config_actions:remove_news_feed",
+    "confirm_required": true
+  },
   "deleteNotificationDestination": {
     "cli": "notification-destination delete",
     "mcp": "parcelot_notification_actions:delete_destination"
@@ -230,6 +245,10 @@
   "disconnectConnection": {
     "cli": "connection disconnect",
     "mcp": "parcelot_automation_actions:disconnect"
+  },
+  "discoverIntelligenceNewsFeed": {
+    "cli": "intelligence feed-discover",
+    "mcp": "parcelot_config_actions:discover_news_feed"
   },
   "downloadProjectVEX": {
     "cli": "project vex",
@@ -496,6 +515,14 @@
   "listIntelligenceMatches": {
     "cli": "intelligence match-list",
     "mcp": "parcelot_search_intelligence:matches"
+  },
+  "listIntelligenceNewsFeedPresets": {
+    "cli": "intelligence feed-presets",
+    "mcp": "parcelot_search_intelligence:news_presets"
+  },
+  "listIntelligenceNewsFeeds": {
+    "cli": "intelligence feed-list",
+    "mcp": "parcelot_search_intelligence:news_feeds"
   },
   "listIntelligenceSources": {
     "cli": "intelligence source-list",
@@ -990,6 +1017,11 @@
     "cli": "github-app update",
     "mcp": "parcelot_automation_actions:update_github_app"
   },
+  "updateIntelligenceNewsFeed": {
+    "cli": "intelligence feed-update",
+    "mcp": "parcelot_config_actions:update_news_feed",
+    "confirm_required": true
+  },
   "updateNotificationDestination": {
     "cli": "notification-destination update",
     "mcp": "parcelot_notification_actions:update_destination"
@@ -1041,5 +1073,9 @@
   "verifyRemediationPlan": {
     "cli": "remediation-plan verify",
     "mcp": "parcelot_remediation_actions:verify_plan"
+  },
+  "lookupCWETaxonomy": {
+    "cli": "taxonomy cwe",
+    "mcp": "parcelot_search_intelligence:taxonomy"
   }
 }

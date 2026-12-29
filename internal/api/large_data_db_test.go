@@ -527,8 +527,20 @@ func TestLargeDataEndpointsFilteringAndCSVExportDB(t *testing.T) {
 	if len(csvRows) != 2 || csvRows[1][0] != "GHSA-shared-9901" || csvRows[1][1] != "HIGH" || csvRows[1][2] != "CRITICAL" || csvRows[1][13] != "'=SUM(1,2) formula test" {
 		t.Fatalf("unexpected CSV rows (expected header + 1 neutralized KEV+PR row with effective_severity): %+v", csvRows)
 	}
-	if len(csvRows[0]) != 17 || csvRows[0][14] != "exposure" || csvRows[0][15] != "reachability" || csvRows[0][16] != "reachability_source" {
-		t.Fatalf("expected exposure, reachability, reachability_source appended as the last CSV columns, got header %v", csvRows[0])
+	if len(csvRows[0]) != 22 || csvRows[0][14] != "exposure" || csvRows[0][15] != "reachability" || csvRows[0][16] != "reachability_source" {
+		t.Fatalf("expected exposure, reachability, reachability_source before evidence columns, got header %v", csvRows[0])
+	}
+	headerIndex := map[string]int{}
+	for i, name := range csvRows[0] {
+		headerIndex[name] = i
+	}
+	for _, name := range []string{"evidence_grade", "evidence_verification", "evidence_rationale", "counterevidence", "cwes"} {
+		if _, ok := headerIndex[name]; !ok {
+			t.Fatalf("CSV header missing %s: %v", name, csvRows[0])
+		}
+	}
+	if csvRows[1][headerIndex["evidence_grade"]] == "" || csvRows[1][headerIndex["evidence_verification"]] == "" || csvRows[1][headerIndex["evidence_rationale"]] == "" {
+		t.Fatalf("CSV row missing evidence quality values: %v", csvRows[1])
 	}
 	switch csvRows[1][14] {
 	case store.ExposureRuntime, store.ExposureDevelopment, store.ExposureUnknown:
