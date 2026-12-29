@@ -341,8 +341,10 @@ export function IntegrationsPage() {
 					{(apps.data?.apps ?? []).length === 0 ? (
 						<>
 							<p className="note">
-								The GitHub App requests read and write access to checks, contents, pull requests and issues, plus read access to metadata. Checks lets Parcelot publish policy results on pull requests.
-                            </p>
+								The GitHub App requests read and write access to checks, contents, pull requests and
+								issues, plus read access to metadata. Checks lets Parcelot publish policy results on
+								pull requests.
+							</p>
 							<label className="flex items-center gap-2 text-[12px] text-(--text-2) cursor-pointer">
 								<input
 									type="checkbox"
@@ -621,12 +623,15 @@ export function IntegrationsPage() {
 							primary: true,
 							render: (c) => {
 								const permissions = c.capabilities?.permissions;
-                                const checkAccess = c.provider === "github" && c.status === "connected" && c.github_app_id
-                                    ? permissions && typeof permissions === "object" && !Array.isArray(permissions)
-                                        ? "checks" in permissions && permissions.checks === "write" ? "granted" : "missing"
-                                        : "unknown"
-                                    : null;
-                                const rawEvents = c.capabilities?.events;
+								const checkAccess =
+									c.provider === "github" && c.status === "connected" && c.github_app_id
+										? permissions && typeof permissions === "object" && !Array.isArray(permissions)
+											? "checks" in permissions && permissions.checks === "write"
+												? "granted"
+												: "missing"
+											: "unknown"
+										: null;
+								const rawEvents = c.capabilities?.events;
 								const missingEvents =
 									c.provider === "github" && c.status === "connected" && Array.isArray(rawEvents)
 										? ["pull_request", "issues", "issue_comment"].filter(
@@ -652,19 +657,47 @@ export function IntegrationsPage() {
 													}${c.has_webhook_secret ? " · webhook configured" : ""}`}
 										</div>
 										<div className="cell-sub">
-                                            Last repository sync {c.last_sync_at ? <Time value={c.last_sync_at} /> : "pending"}
-                                            {checkAccess === "granted" && " · Checks write access granted"}
-                                        </div>
-                                        {checkAccess && checkAccess !== "granted" && (
-                                            <div className="cell-sub wrap">
-                                                <strong>{checkAccess === "missing" ? "PR checks need write access." : "PR check access is unknown."}</strong>{" "}
-                                                {checkAccess === "missing" && <>Set Checks to read and write, then approve the installation update.{" "}
-                                                {permsURL && <a className="underline" href={permsURL} target="_blank" rel="noreferrer">App permissions</a>}{" "}</>}
-                                                {linkedApp && <Button size="sm" onClick={() => reconcileGitHub.mutate(linkedApp.id)} disabled={reconcileGitHub.isPending}>Recheck access</Button>}
-                                                {reconcileGitHub.isError && <span className="errtext">{reconcileGitHub.error.message}</span>}
-                                            </div>
-                                        )}
-                                        {missingEvents.length > 0 && (
+											Last repository sync{" "}
+											{c.last_sync_at ? <Time value={c.last_sync_at} /> : "pending"}
+											{checkAccess === "granted" && " · Checks write access granted"}
+										</div>
+										{checkAccess && checkAccess !== "granted" && (
+											<div className="cell-sub wrap">
+												<strong>
+													{checkAccess === "missing"
+														? "PR checks need write access."
+														: "PR check access is unknown."}
+												</strong>{" "}
+												{checkAccess === "missing" && (
+													<>
+														Set Checks to read and write, then approve the installation update.{" "}
+														{permsURL && (
+															<a
+																className="underline"
+																href={permsURL}
+																target="_blank"
+																rel="noreferrer"
+															>
+																App permissions
+															</a>
+														)}{" "}
+													</>
+												)}
+												{linkedApp && (
+													<Button
+														size="sm"
+														onClick={() => reconcileGitHub.mutate(linkedApp.id)}
+														disabled={reconcileGitHub.isPending}
+													>
+														Recheck access
+													</Button>
+												)}
+												{reconcileGitHub.isError && (
+													<span className="errtext">{reconcileGitHub.error.message}</span>
+												)}
+											</div>
+										)}
+										{missingEvents.length > 0 && (
 											<div className="cell-sub wrap">
 												Webhook events <code className="mono">{missingEvents.join(", ")}</code> are
 												not subscribed yet for instant <code className="mono">@parcelot</code> PR
