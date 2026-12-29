@@ -44,11 +44,11 @@ func TestAutomationHelpersLabelsSanitizationAndMarkdown(t *testing.T) {
 		},
 	}
 	proj := store.Project{ID: uuid.New(), RepoFullName: "acme/app"}
-	prBody := buildSecurityPRBody("https://parcelot.example", proj, "github.com/jackc/pgx/v5", "v5.7.6", "5.9.0", "apps/backend/go.mod", "updated", "pr:golang:pgx", findings)
+	prBody := buildSecurityPRBody("https://parcelot.example", proj, "github.com/jackc/pgx/v5", "golang", "v5.7.6", "5.9.0", "apps/backend/go.mod", "apps/backend/go.mod", "updated", "pr:golang:pgx", findings, true)
 	if !strings.Contains(prBody, "<!-- parcelot:pr-key:pr:golang:pgx -->") || !strings.Contains(prBody, "**CISA KEV**") || !strings.Contains(prBody, "GHSA-9jj7-4m8r-rfcm") {
 		t.Fatalf("unexpected PR body:\n%s", prBody)
 	}
-	issBody := buildSecurityIssueBody("https://parcelot.example", proj, "pkg:golang:pgx:apps/backend/go.mod", findings)
+	issBody := buildSecurityIssueBody("https://parcelot.example", proj, "pkg:golang:pgx:apps/backend/go.mod", findings, true)
 	if !strings.Contains(issBody, "<!-- parcelot:issue-key:pkg:golang:pgx:apps/backend/go.mod -->") || !strings.Contains(issBody, "`5.9.0`") || !strings.Contains(issBody, "**CISA KEV**") {
 		t.Fatalf("unexpected issue body:\n%s", issBody)
 	}
@@ -74,6 +74,7 @@ func TestAutomationHelpersLabelsSanitizationAndMarkdown(t *testing.T) {
 			Reason:      "module not found directly in go.mod",
 		}},
 		findings,
+		true,
 	)
 	if !strings.Contains(groupedBody, "<!-- parcelot:pr-key:pr:group:golang -->") ||
 		!strings.Contains(groupedBody, "Updated Packages") ||

@@ -88,7 +88,7 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | --- | --- | --- | --- |
 | `parcelot automation item-list` | GET `/automation/items` | --kind --limit --project_id --status | List tracked GitHub security pull requests and advisory tracking issues managed by Parcelot. |
 | `parcelot automation policy-list` | GET `/automation/policies` | - | List GitHub security automation policies and portfolio coverage across active GitHub repositories. |
-| `parcelot automation apply-all` | PUT `/automation/policies/apply-all` | --auto_issue_enabled --auto_pr_enabled --disclosure --grouping --kev_only --labels --max_open_prs --min_severity | Apply a uniform GitHub security automation policy across all active GitHub repositories in the organization. |
+| `parcelot automation apply-all` | PUT `/automation/policies/apply-all` | --auto_issue_enabled --auto_pr_enabled --disclosure --fix_suggestions_enabled --grouping --issue_min_severity --kev_only --labels --max_open_prs --min_severity --pr_min_severity | Apply a uniform GitHub security automation policy across all active GitHub repositories in the organization. |
 | `parcelot automation reconcile-all` | POST `/automation/reconcile-all` | - | Enqueue background GitHub security automation reconciliation jobs for all active GitHub repositories with Auto-PR or Auto-Issue enabled. |
 | `parcelot automation sync` | POST `/automation/sync` | --project_id | Synchronize open GitHub PR/Issue states and auto-close resolved Parcelot PRs and tracking issues after verification scans. |
 
@@ -263,7 +263,7 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | Command | Method and path | Flags | Summary |
 | --- | --- | --- | --- |
 | `parcelot project-automation-policy get` | GET `/projects/{id}/automation/policy` | --id*; `*` = required |  |
-| `parcelot project-automation-policy set` | PUT `/projects/{id}/automation/policy` | --id* --auto_issue_enabled --auto_pr_enabled --disclosure --grouping --kev_only --labels --max_open_prs --min_severity; `*` = required |  |
+| `parcelot project-automation-policy set` | PUT `/projects/{id}/automation/policy` | --id* --auto_issue_enabled --auto_pr_enabled --disclosure --fix_suggestions_enabled --grouping --issue_min_severity --kev_only --labels --max_open_prs --min_severity --pr_min_severity; `*` = required |  |
 
 ### `project-dependency`
 

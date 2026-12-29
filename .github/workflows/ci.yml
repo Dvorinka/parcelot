@@ -132,7 +132,10 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Install Playwright Chromium
         working-directory: apps/web
-        run: pnpm exec playwright install --with-deps chromium
+        # Runners already carry the browser system libraries (system Chrome is
+        # used by other workflows); --with-deps needs sudo and fails inside the
+        # non-privileged KERN job container.
+        run: pnpm exec playwright install chromium
       - name: Build frontend and API
         run: |
           (cd apps/web && pnpm build)
@@ -141,8 +144,13 @@ jobs:
       - name: Start API and seed real scans
         run: |
           mkdir -p .cache
-          nohup python3 scripts/intel_fixture_server.py --port-file .cache/intel-fixture-port >/dev/null 2>&1 &
-          for _ in $(seq 1 40); do [ -s .cache/intel-fixture-port ] && break; sleep 0.1; done
+          nohup python3 scripts/intel_fixture_server.py --port-file .cache/intel-fixture-port > .cache/intel-fixture.log 2>&1 &
+          for _ in $(seq 1 300); do [ -s .cache/intel-fixture-port ] && break; sleep 0.1; done
+          if [ ! -s .cache/intel-fixture-port ]; then
+            echo "intel fixture server did not write its port file" >&2
+            cat .cache/intel-fixture.log >&2 || true
+            exit 1
+          fi
           intel_port="$(cat .cache/intel-fixture-port)"
           export PARCELOT_INTEL_KEV_URL="http://127.0.0.1:${intel_port}/kev.json"
           export PARCELOT_INTEL_EPSS_URL="http://127.0.0.1:${intel_port}/epss.csv.gz"

@@ -258,7 +258,7 @@ func (s *Server) executeOpenSecurityPR(
 	commitMsg := fmt.Sprintf("chore(security): bump %s to %s in %s\n\nFixes: %s\nSeverity: %s\nAutomated by Parcelot",
 		pkgName, targetVersion, patchPath, strings.Join(vulnIDs, ", "), maxSev)
 	prTitle := fmt.Sprintf("chore(security): bump %s to %s (%s)", pkgName, targetVersion, maxSev)
-	prBody := buildSecurityPRBody(s.Cfg.PublicBaseURL, project, pkgName, curVersion, targetVersion, patchPath, note, dedupKey, matched)
+	prBody := buildSecurityPRBody(s.Cfg.PublicBaseURL, project, pkgName, ecosystem, curVersion, targetVersion, patchPath, sourcePath, note, dedupKey, matched, policy.FixSuggestions)
 	if confidential {
 		commitMsg = fmt.Sprintf("chore(deps): %s in %s\n\nAutomated by Parcelot", bumpPhrase(pkgName, curVersion, targetVersion), patchPath)
 		prTitle = confidentialPRTitle(pkgName, curVersion, targetVersion)

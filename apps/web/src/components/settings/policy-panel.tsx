@@ -1,3 +1,4 @@
+import { Select } from "../controls";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { APIError, api, type ResponseOf } from "../../lib/api";
@@ -160,7 +161,7 @@ export function PolicyPanel() {
 				</div>
 				<FormGrid>
 					<Field label="Fail on severity">
-						<select
+						<Select
 							className="input"
 							value={failOn}
 							onChange={(e) => setFailOn(e.target.value as Policy["fail_on_severity"])}
@@ -170,7 +171,7 @@ export function PolicyPanel() {
 							<option value="high">high and above</option>
 							<option value="medium">medium and above</option>
 							<option value="low">low and above</option>
-						</select>
+						</Select>
 					</Field>
 				</FormGrid>
 				<FormGrid>

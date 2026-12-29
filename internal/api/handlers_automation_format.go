@@ -174,7 +174,100 @@ func appendFindingsMarkdownTable(b *strings.Builder, findings []store.PortfolioF
 	}
 }
 
-func buildSecurityPRBody(publicURL string, project store.Project, pkg, currentVer, targetVer, patchPath, note, dedupKey string, findings []store.PortfolioFinding) string {
+func appendFixSuggestionBullet(b *strings.Builder, s remediation.FixSuggestion, prefix string) {
+	if prefix != "" {
+		b.WriteString(prefix)
+	}
+	summary := strings.TrimSpace(s.Summary)
+	if summary == "" {
+		summary = fmt.Sprintf("Upgrade `%s` to `%s` and run your package manager.", s.PackageName, s.TargetVersion)
+	}
+	b.WriteString(summary)
+	if lines := s.CommandLines(); len(lines) > 0 {
+		if !strings.HasSuffix(summary, ":") {
+			b.WriteString(" Run:")
+		}
+		b.WriteString(" `")
+		b.WriteString(strings.Join(lines, " && "))
+		b.WriteString("`")
+	}
+	b.WriteString("\n")
+}
+
+func appendPRFixSuggestion(b *strings.Builder, pkg, ecosystem, sourcePath, manifestPath, currentVer, targetVer string) {
+	b.WriteString("\n### Suggested Remediation\n\n")
+	if currentVer != "" {
+		fmt.Fprintf(b, "- **Applied in this PR:** `%s` in `%s` moves from `%s` to `%s`.\n", pkg, manifestPath, currentVer, targetVer)
+	} else {
+		fmt.Fprintf(b, "- **Applied in this PR:** `%s` in `%s` moves to `%s`.\n", pkg, manifestPath, targetVer)
+	}
+	sug := remediation.SuggestFix(ecosystem, sourcePath, pkg, currentVer, targetVer)
+	appendFixSuggestionBullet(b, sug, "- **After merging:** ")
+	if sug.TargetVersion != "" {
+		b.WriteString("- **Verify:** run the project's tests and CI, then confirm the next Parcelot scan clears the advisory.\n")
+	}
+}
+
+func appendGroupedPRFixSuggestions(b *strings.Builder, patched []GroupedPRPatchResult) {
+	b.WriteString("\n### Suggested Remediation\n\n")
+	const maxListed = 30
+	limit := len(patched)
+	if limit > maxListed {
+		limit = maxListed
+	}
+	for _, p := range patched[:limit] {
+		sug := remediation.SuggestFix(p.Ecosystem, p.SourcePath, p.PackageName, p.CurrentVersion, p.TargetVersion)
+		label := fmt.Sprintf("**`%s`** (`%s`, `%s`): ", p.PackageName, p.ManifestPath, p.SourcePath)
+		appendFixSuggestionBullet(b, sug, "- "+label)
+	}
+	if len(patched) > limit {
+		fmt.Fprintf(b, "- *%d more packages were patched; open each manifest diff for the exact version bumps.*\n", len(patched)-limit)
+	}
+	b.WriteString("- **Verify:** regenerate any stale lockfiles listed above, run the tests and CI, then confirm the next Parcelot scan clears the advisories.\n")
+}
+
+func appendIssueFixSuggestions(b *strings.Builder, findings []store.PortfolioFinding) {
+	type key struct {
+		eco string
+		pkg string
+		src string
+	}
+	type group struct {
+		sample       store.PortfolioFinding
+		fixedByIssue [][]string
+	}
+	groups := map[key]*group{}
+	var order []key
+	for _, f := range findings {
+		k := key{eco: f.Ecosystem, pkg: strings.ToLower(f.PackageName), src: f.SourcePath}
+		g, ok := groups[k]
+		if !ok {
+			g = &group{sample: f}
+			groups[k] = g
+			order = append(order, k)
+		}
+		g.fixedByIssue = append(g.fixedByIssue, f.FixedVersions)
+	}
+	b.WriteString("\n### Suggested Remediation\n\n")
+	const maxListed = 25
+	listed := 0
+	for _, k := range order {
+		if listed >= maxListed {
+			break
+		}
+		g := groups[k]
+		target := remediation.SelectSafeFixedVersionForGroup(g.sample.PackageVersion, g.fixedByIssue)
+		sug := remediation.SuggestFix(g.sample.Ecosystem, g.sample.SourcePath, g.sample.PackageName, g.sample.PackageVersion, target)
+		label := fmt.Sprintf("**`%s`** (`%s`, `%s`): ", g.sample.PackageName, g.sample.Ecosystem, g.sample.SourcePath)
+		appendFixSuggestionBullet(b, sug, "- "+label)
+		listed++
+	}
+	if len(order) > listed {
+		fmt.Fprintf(b, "- *%d more package groups are listed in the table above.*\n", len(order)-listed)
+	}
+}
+
+func buildSecurityPRBody(publicURL string, project store.Project, pkg, ecosystem, currentVer, targetVer, patchPath, sourcePath, note, dedupKey string, findings []store.PortfolioFinding, fixSuggestions bool) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "<!-- parcelot:pr-key:%s -->\n", dedupKey)
 	fmt.Fprintf(&b, "## Parcelot Security Update: `%s` -> `%s`\n\n", pkg, targetVer)
@@ -192,6 +285,9 @@ func buildSecurityPRBody(publicURL string, project store.Project, pkg, currentVe
 	}
 	b.WriteString("\n### Addressed Vulnerabilities\n\n")
 	appendFindingsMarkdownTable(&b, findings)
+	if fixSuggestions {
+		appendPRFixSuggestion(&b, pkg, ecosystem, sourcePath, patchPath, currentVer, targetVer)
+	}
 	appendPRCommandsFooter(&b)
 	b.WriteString("\n---\n*Opened by Parcelot security automation (`automerge` is permanently disabled by policy).*")
 	return b.String()
@@ -224,6 +320,7 @@ func buildGroupedSecurityPRBody(
 	patched []GroupedPRPatchResult,
 	skipped []GroupedPRSkipResult,
 	findings []store.PortfolioFinding,
+	fixSuggestions bool,
 ) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "<!-- parcelot:pr-key:%s -->\n", dedupKey)
@@ -251,12 +348,15 @@ func buildGroupedSecurityPRBody(
 			fmt.Fprintf(&b, "- `%s` (`%s`): %s\n", s.PackageName, s.SourcePath, s.Reason)
 		}
 	}
+	if fixSuggestions {
+		appendGroupedPRFixSuggestions(&b, patched)
+	}
 	appendPRCommandsFooter(&b)
 	b.WriteString("\n---\n*Opened by Parcelot security automation (`automerge` is permanently disabled by policy).*")
 	return b.String()
 }
 
-func buildSecurityIssueBody(publicURL string, project store.Project, dedupKey string, findings []store.PortfolioFinding) string {
+func buildSecurityIssueBody(publicURL string, project store.Project, dedupKey string, findings []store.PortfolioFinding, fixSuggestions bool) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "<!-- parcelot:issue-key:%s -->\n", dedupKey)
 	fmt.Fprintf(&b, "## Parcelot Security Advisories for `%s`\n\n", project.RepoFullName)
@@ -287,6 +387,9 @@ func buildSecurityIssueBody(publicURL string, project store.Project, dedupKey st
 	}
 	if len(findings) > limit {
 		fmt.Fprintf(&b, "\n*Showing top %d of %d matching findings.*\n", limit, len(findings))
+	}
+	if fixSuggestions {
+		appendIssueFixSuggestions(&b, findings)
 	}
 	b.WriteString("\n### Lifecycle\n- Parcelot keeps this issue updated idempotently and will **auto-close** it with verification evidence once a subsequent scan confirms these findings are resolved.\n")
 	return b.String()

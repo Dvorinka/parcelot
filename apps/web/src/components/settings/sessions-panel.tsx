@@ -1,3 +1,4 @@
+import { confirmDialog } from "../controls";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { APIError, api, type ResponseOf } from "../../lib/api";
 import { Button, Card, EmptyState, Notice, Table, Tag, Time } from "../ui";
@@ -32,8 +33,14 @@ export function SessionsPanel() {
 					size="sm"
 					variant="danger"
 					disabled={revokeOthers.isPending || rows.filter((s) => !s.current).length === 0}
-					onClick={() => {
-						if (window.confirm("Revoke every other session? Other browsers will be signed out.")) {
+					onClick={async () => {
+						if (
+							await confirmDialog({
+								title: "Revoke other sessions",
+								message: "Revoke every other session? Other browsers will be signed out.",
+								confirmLabel: "Revoke sessions",
+							})
+						) {
 							revokeOthers.mutate();
 						}
 					}}
@@ -110,8 +117,15 @@ export function SessionsPanel() {
 										size="sm"
 										variant="danger"
 										disabled={revokeOne.isPending}
-										onClick={() => {
-											if (window.confirm("Revoke this session?")) revokeOne.mutate(s.id);
+										onClick={async () => {
+											if (
+												await confirmDialog({
+													title: "Revoke session",
+													message: "Revoke this session?",
+													confirmLabel: "Revoke session",
+												})
+											)
+												revokeOne.mutate(s.id);
 										}}
 									>
 										Revoke

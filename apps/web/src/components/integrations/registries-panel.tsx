@@ -1,3 +1,4 @@
+import { Select, confirmDialog } from "../controls";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -317,8 +318,14 @@ export function RegistriesPanel() {
 														size="sm"
 														variant="danger"
 														disabled={remove.isPending}
-														onClick={() => {
-															if (window.confirm(`Delete registry "${r.name}"?`)) {
+														onClick={async () => {
+															if (
+																await confirmDialog({
+																	title: "Delete registry",
+																	message: `Delete registry "${r.name}"?`,
+																	confirmLabel: "Delete registry",
+																})
+															) {
 																remove.mutate(r.id);
 															}
 														}}
@@ -358,7 +365,7 @@ export function RegistriesPanel() {
 						</p>
 						<FormGrid>
 							<Field label="Project for new scans">
-								<select
+								<Select
 									className="input"
 									aria-label="Project for container scan"
 									value={scanProjectID}
@@ -374,10 +381,10 @@ export function RegistriesPanel() {
 											{p.repo_full_name}
 										</option>
 									))}
-								</select>
+								</Select>
 							</Field>
 							<Field label="Engine">
-								<select
+								<Select
 									className="input"
 									aria-label="Container scan engine"
 									value={scanEngine}
@@ -390,7 +397,7 @@ export function RegistriesPanel() {
 									<option value="grype">Grype (vulnerabilities)</option>
 									<option value="trivy">Trivy (vulnerabilities)</option>
 									<option value="syft">Syft (SBOM)</option>
-								</select>
+								</Select>
 							</Field>
 						</FormGrid>
 						{images.isLoading && <p className="note">Loading resolved images…</p>}

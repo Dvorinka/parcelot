@@ -1,3 +1,4 @@
+import { Select, confirmDialog } from "../components/controls";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
@@ -200,7 +201,7 @@ export function ScansPage() {
 								}}
 							/>
 							{projectList.length > 0 && (
-								<select
+								<Select
 									className="input"
 									aria-label="Filter scans by repository"
 									value={projectFilter}
@@ -215,9 +216,9 @@ export function ScansPage() {
 											{p.repo_full_name}
 										</option>
 									))}
-								</select>
+								</Select>
 							)}
-							<select
+							<Select
 								className="input"
 								aria-label="Filter scans by type"
 								value={scanType}
@@ -232,7 +233,7 @@ export function ScansPage() {
 								<option value="secret-detection">Secrets</option>
 								<option value="misconfiguration-detection">Misconfig</option>
 								<option value="container-vulnerabilities">Container images</option>
-							</select>
+							</Select>
 							{anyFilter && (
 								<Button
 									size="sm"
@@ -559,8 +560,16 @@ export function ScanDetailPage() {
 							<Button
 								variant="danger"
 								disabled={cancel.isPending || scan.status === "cancelling"}
-								onClick={() => {
-									if (window.confirm("Cancel this scan?")) cancel.mutate();
+								onClick={async () => {
+									if (
+										await confirmDialog({
+											title: "Cancel scan",
+											message: "Cancel this scan?",
+											confirmLabel: "Cancel scan",
+											cancelLabel: "Keep running",
+										})
+									)
+										cancel.mutate();
 								}}
 							>
 								{scan.status === "cancelling" ? "Cancelling…" : "Cancel scan"}

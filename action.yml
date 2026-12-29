@@ -77,6 +77,10 @@ inputs:
     description: "Parcelot release tag to download (for example v2.0.0). Defaults to the action ref when it is a v* tag, otherwise latest"
     required: false
     default: ""
+  go-version:
+    description: "Go toolchain version to install for Go standard-library scanning (empty uses the runner's default)"
+    required: false
+    default: ""
 
 outputs:
   exit-code:
@@ -141,6 +145,12 @@ runs:
         fi
         tar -xzf "${RUNNER_TEMP}/${asset}" -C "${RUNNER_TEMP}/parcelot-bin" "$member"
         chmod 0755 "${RUNNER_TEMP}/parcelot-bin/parcelot"
+
+    - name: Set up Go for standard-library scanning
+      if: ${{ inputs.go-version != '' }}
+      uses: actions/setup-go@v7
+      with:
+        go-version: ${{ inputs.go-version }}
 
     - name: Run Parcelot CI scan
       id: scan

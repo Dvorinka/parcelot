@@ -49,17 +49,21 @@ test.describe("T-30 vulnerability environment filter, chip, and sort", () => {
 				const envSelect = page.getByLabel("Environment");
 				await expect(envSelect).toBeVisible();
 
-				// The Environment select has the four expected options plus "All".
-				const options = await envSelect.locator("option").allTextContents();
+				// The Environment combobox has the four expected options plus "All".
+				await envSelect.click();
+				const options = await page.getByRole("option").allTextContents();
 				expect(options.some((o) => o.includes("All environments"))).toBe(true);
 				expect(options.some((o) => o.includes("Production"))).toBe(true);
 				expect(options.some((o) => o.includes("Staging"))).toBe(true);
 				expect(options.some((o) => o.includes("Development"))).toBe(true);
+				await page.keyboard.press("Escape");
+				await page.getByRole("button", { name: /Filters/ }).click();
 
-				// The Sort select includes "Production first" in every view mode.
+				// The Sort combobox includes "Production first" in every view mode.
 				const sortSelect = page.getByLabel("Sort");
 				await expect(sortSelect).toBeVisible();
-				const sortOptions = await sortSelect.locator("option").allTextContents();
+				await sortSelect.click();
+				const sortOptions = await page.getByRole("option").allTextContents();
 				expect(
 					sortOptions.some((o) => o.includes("Production first")),
 					`sort options missing "Production first": ${sortOptions.join(", ")}`,

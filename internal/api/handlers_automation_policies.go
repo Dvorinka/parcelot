@@ -78,6 +78,9 @@ type parsedAutomationPolicy struct {
 	AutoPREnabled    bool
 	AutoIssueEnabled bool
 	MinSeverity      string
+	PRMinSeverity    string
+	IssueMinSeverity string
+	FixSuggestions   bool
 	KEVOnly          bool
 	Grouping         string
 	MaxOpenPRs       int
@@ -85,30 +88,60 @@ type parsedAutomationPolicy struct {
 	Disclosure       string
 }
 
+// effectivePolicyMinSeverity is the most permissive channel threshold, kept in
+// the legacy min_severity field so older clients still see a meaningful value.
+func effectivePolicyMinSeverity(pr, issue string) string {
+	if automationSeverityRank(issue) < automationSeverityRank(pr) {
+		return issue
+	}
+	return pr
+}
+
 func parseAutomationPolicyInput(c *gin.Context) (parsedAutomationPolicy, bool) {
 	var req struct {
-		AutoPREnabled    bool     `json:"auto_pr_enabled"`
-		AutoIssueEnabled bool     `json:"auto_issue_enabled"`
-		MinSeverity      string   `json:"min_severity"`
-		KEVOnly          bool     `json:"kev_only"`
-		Grouping         string   `json:"grouping"`
-		MaxOpenPRs       int      `json:"max_open_prs"`
-		Labels           []string `json:"labels"`
-		Disclosure       string   `json:"disclosure"`
+		AutoPREnabled        bool     `json:"auto_pr_enabled"`
+		AutoIssueEnabled     bool     `json:"auto_issue_enabled"`
+		MinSeverity          string   `json:"min_severity"`
+		PRMinSeverity        string   `json:"pr_min_severity"`
+		IssueMinSeverity     string   `json:"issue_min_severity"`
+		FixSuggestionsEnable *bool    `json:"fix_suggestions_enabled"`
+		KEVOnly              bool     `json:"kev_only"`
+		Grouping             string   `json:"grouping"`
+		MaxOpenPRs           int      `json:"max_open_prs"`
+		Labels               []string `json:"labels"`
+		Disclosure           string   `json:"disclosure"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		fail(c, http.StatusBadRequest, "invalid_json", "request body must be valid JSON")
 		return parsedAutomationPolicy{}, false
 	}
-	minSev := strings.ToLower(strings.TrimSpace(req.MinSeverity))
-	if minSev == "" {
-		minSev = "high"
+	parseSeverity := func(raw, fallback, field string) (string, bool) {
+		sev := strings.ToLower(strings.TrimSpace(raw))
+		if sev == "" {
+			sev = fallback
+		}
+		switch sev {
+		case "critical", "high", "medium", "low":
+			return sev, true
+		}
+		fail(c, http.StatusBadRequest, "invalid_policy", field+" must be critical, high, medium, or low")
+		return "", false
 	}
-	switch minSev {
-	case "critical", "high", "medium", "low":
-	default:
-		fail(c, http.StatusBadRequest, "invalid_policy", "min_severity must be critical, high, medium, or low")
+	minSev, ok := parseSeverity(req.MinSeverity, "high", "min_severity")
+	if !ok {
 		return parsedAutomationPolicy{}, false
+	}
+	prMinSev, ok := parseSeverity(req.PRMinSeverity, minSev, "pr_min_severity")
+	if !ok {
+		return parsedAutomationPolicy{}, false
+	}
+	issueMinSev, ok := parseSeverity(req.IssueMinSeverity, minSev, "issue_min_severity")
+	if !ok {
+		return parsedAutomationPolicy{}, false
+	}
+	fixSuggestions := true
+	if req.FixSuggestionsEnable != nil {
+		fixSuggestions = *req.FixSuggestionsEnable
 	}
 	grouping := strings.ToLower(strings.TrimSpace(req.Grouping))
 	if grouping == "" {
@@ -149,7 +182,10 @@ func parseAutomationPolicyInput(c *gin.Context) (parsedAutomationPolicy, bool) {
 	return parsedAutomationPolicy{
 		AutoPREnabled:    req.AutoPREnabled,
 		AutoIssueEnabled: req.AutoIssueEnabled,
-		MinSeverity:      minSev,
+		MinSeverity:      effectivePolicyMinSeverity(prMinSev, issueMinSev),
+		PRMinSeverity:    prMinSev,
+		IssueMinSeverity: issueMinSev,
+		FixSuggestions:   fixSuggestions,
 		KEVOnly:          req.KEVOnly,
 		Grouping:         grouping,
 		MaxOpenPRs:       maxPRs,
@@ -236,6 +272,9 @@ func (s *Server) applyAllAutomationPolicies(c *gin.Context) {
 		AutoPREnabled:    parsed.AutoPREnabled,
 		AutoIssueEnabled: parsed.AutoIssueEnabled,
 		MinSeverity:      parsed.MinSeverity,
+		PRMinSeverity:    parsed.PRMinSeverity,
+		IssueMinSeverity: parsed.IssueMinSeverity,
+		FixSuggestions:   parsed.FixSuggestions,
 		KEVOnly:          parsed.KEVOnly,
 		Grouping:         parsed.Grouping,
 		MaxOpenPRs:       parsed.MaxOpenPRs,
@@ -254,6 +293,9 @@ func (s *Server) applyAllAutomationPolicies(c *gin.Context) {
 			AutoPREnabled:    parsed.AutoPREnabled,
 			AutoIssueEnabled: parsed.AutoIssueEnabled,
 			MinSeverity:      parsed.MinSeverity,
+			PRMinSeverity:    parsed.PRMinSeverity,
+			IssueMinSeverity: parsed.IssueMinSeverity,
+			FixSuggestions:   parsed.FixSuggestions,
 			KEVOnly:          parsed.KEVOnly,
 			Grouping:         parsed.Grouping,
 			MaxOpenPRs:       parsed.MaxOpenPRs,
@@ -349,6 +391,9 @@ func (s *Server) upsertProjectAutomationPolicy(c *gin.Context) {
 		AutoPREnabled:    parsed.AutoPREnabled,
 		AutoIssueEnabled: parsed.AutoIssueEnabled,
 		MinSeverity:      parsed.MinSeverity,
+		PRMinSeverity:    parsed.PRMinSeverity,
+		IssueMinSeverity: parsed.IssueMinSeverity,
+		FixSuggestions:   parsed.FixSuggestions,
 		KEVOnly:          parsed.KEVOnly,
 		Grouping:         parsed.Grouping,
 		MaxOpenPRs:       parsed.MaxOpenPRs,

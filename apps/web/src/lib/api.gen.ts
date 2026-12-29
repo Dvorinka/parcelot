@@ -7171,8 +7171,26 @@ export interface components {
         GitHubAutomationPolicyInput: {
             auto_pr_enabled?: boolean;
             auto_issue_enabled?: boolean;
-            /** @enum {string} */
+            /**
+             * @description Legacy baseline; pr_min_severity and issue_min_severity override it per channel
+             * @enum {string}
+             */
             min_severity?: "critical" | "high" | "medium" | "low";
+            /**
+             * @description Minimum effective severity for automatic fix PRs; defaults to min_severity
+             * @enum {string}
+             */
+            pr_min_severity?: "critical" | "high" | "medium" | "low";
+            /**
+             * @description Minimum effective severity for automatic tracking issues; defaults to min_severity
+             * @enum {string}
+             */
+            issue_min_severity?: "critical" | "high" | "medium" | "low";
+            /**
+             * @description Include deterministic upgrade commands and lockfile guidance in automatically opened PRs and issues
+             * @default true
+             */
+            fix_suggestions_enabled: boolean;
             kev_only?: boolean;
             /** @enum {string} */
             grouping?: "package" | "ecosystem" | "all";
@@ -7194,7 +7212,11 @@ export interface components {
             project_id: string;
             auto_pr_enabled: boolean;
             auto_issue_enabled: boolean;
+            /** @description Most permissive channel threshold */
             min_severity: string;
+            pr_min_severity: string;
+            issue_min_severity: string;
+            fix_suggestions_enabled: boolean;
             kev_only: boolean;
             grouping: string;
             max_open_prs: number;
@@ -13527,8 +13549,26 @@ export interface operations {
                 "application/json": {
                     auto_pr_enabled?: boolean;
                     auto_issue_enabled?: boolean;
-                    /** @enum {string} */
+                    /**
+                     * @description Legacy baseline; pr_min_severity and issue_min_severity override it per channel
+                     * @enum {string}
+                     */
                     min_severity?: "critical" | "high" | "medium" | "low";
+                    /**
+                     * @description Minimum effective severity for automatic fix PRs; defaults to min_severity
+                     * @enum {string}
+                     */
+                    pr_min_severity?: "critical" | "high" | "medium" | "low";
+                    /**
+                     * @description Minimum effective severity for automatic tracking issues; defaults to min_severity
+                     * @enum {string}
+                     */
+                    issue_min_severity?: "critical" | "high" | "medium" | "low";
+                    /**
+                     * @description Include deterministic upgrade commands and lockfile guidance in automatically opened PRs and issues
+                     * @default true
+                     */
+                    fix_suggestions_enabled?: boolean;
                     kev_only?: boolean;
                     /** @enum {string} */
                     grouping?: "package" | "ecosystem" | "all";

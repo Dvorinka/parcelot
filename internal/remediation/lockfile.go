@@ -72,13 +72,21 @@ func RegenCommands(ecosystem, sourcePath, packageName, targetVersion string) ([]
 	ver := strings.TrimSpace(targetVersion)
 	switch {
 	case base == "package-lock.json" || base == "npm-shrinkwrap.json" || eco == "npm":
-		return [][]string{{"npm", "install", "--package-lock-only", "--ignore-scripts"}}, lockfileSibling(sourcePath, firstNonEmpty(base, "package-lock.json")), true
+		lockName := "package-lock.json"
+		if base == "package-lock.json" || base == "npm-shrinkwrap.json" {
+			lockName = base
+		}
+		return [][]string{{"npm", "install", "--package-lock-only", "--ignore-scripts"}}, lockfileSibling(sourcePath, lockName), true
 	case base == "pnpm-lock.yaml" || eco == "pnpm":
 		return [][]string{{"pnpm", "install", "--lockfile-only", "--ignore-scripts"}}, lockfileSibling(sourcePath, "pnpm-lock.yaml"), true
 	case base == "yarn.lock" || eco == "yarn":
 		return [][]string{{"yarn", "install", "--mode=update-lockfile"}}, lockfileSibling(sourcePath, "yarn.lock"), true
 	case base == "bun.lock" || base == "bun.lockb" || eco == "bun":
-		return [][]string{{"bun", "install", "--lockfile-only"}}, lockfileSibling(sourcePath, firstNonEmpty(base, "bun.lock")), true
+		lockName := "bun.lock"
+		if base == "bun.lock" || base == "bun.lockb" {
+			lockName = base
+		}
+		return [][]string{{"bun", "install", "--lockfile-only"}}, lockfileSibling(sourcePath, lockName), true
 	case base == "go.mod" || base == "go.sum" || base == "go.work.sum" || eco == "golang" || eco == "go":
 		if pkg == "" || ver == "" {
 			return nil, "", false
@@ -112,15 +120,6 @@ func RegenCommands(ecosystem, sourcePath, packageName, targetVersion string) ([]
 		return [][]string{{"dotnet", "restore", "--force-evaluate"}}, lockfileSibling(sourcePath, "packages.lock.json"), true
 	}
 	return nil, "", false
-}
-
-func firstNonEmpty(values ...string) string {
-	for _, v := range values {
-		if strings.TrimSpace(v) != "" {
-			return v
-		}
-	}
-	return ""
 }
 
 func lockfileSibling(sourcePath, name string) string {

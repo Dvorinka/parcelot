@@ -1,3 +1,4 @@
+import { Select } from "./controls";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, type ResponseOf } from "../lib/api";
@@ -155,7 +156,7 @@ export function DependencyDiffPanel({ projectId }: { projectId: string }) {
 			sub="Immutable inventory snapshots"
 			actions={
 				<div className="inline-controls">
-					<select
+					<Select
 						className="input"
 						value={baseID}
 						onChange={(event) => setBaseID(event.target.value)}
@@ -166,8 +167,8 @@ export function DependencyDiffPanel({ projectId }: { projectId: string }) {
 								Base {snapshotLabel(snapshot)}
 							</option>
 						))}
-					</select>
-					<select
+					</Select>
+					<Select
 						className="input"
 						value={headID}
 						onChange={(event) => setHeadID(event.target.value)}
@@ -178,7 +179,7 @@ export function DependencyDiffPanel({ projectId }: { projectId: string }) {
 								Head {snapshotLabel(snapshot)}
 							</option>
 						))}
-					</select>
+					</Select>
 				</div>
 			}
 		>

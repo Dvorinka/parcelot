@@ -1,3 +1,4 @@
+import { Select } from "../controls";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { APIError, api, type ResponseOf } from "../../lib/api";
@@ -93,7 +94,7 @@ export function WebhookInspector() {
 			testId="webhook-inspector"
 			actions={
 				<span className="row-actions">
-					<select
+					<Select
 						className="input w-36 max-w-full"
 						aria-label="Filter deliveries by status"
 						value={statusFilter}
@@ -107,7 +108,7 @@ export function WebhookInspector() {
 						<option value="failed">failed</option>
 						<option value="ignored">ignored</option>
 						<option value="queued">queued</option>
-					</select>
+					</Select>
 					<Input
 						value={providerFilter}
 						onChange={(e) => setProviderFilter(e.target.value)}

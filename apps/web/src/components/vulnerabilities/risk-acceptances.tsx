@@ -1,3 +1,4 @@
+import { Select, DateField } from "../controls";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck } from "lucide-react";
@@ -271,7 +272,7 @@ export function RiskAcceptancesSection({
 							</label>
 							<label className="w-52 max-w-full">
 								Workflow
-								<select
+								<Select
 									className="input"
 									value={kind}
 									onChange={(e) => handleKindChange(e.target.value as RiskKind)}
@@ -279,11 +280,11 @@ export function RiskAcceptancesSection({
 									<option value="risk_acceptance">Risk acceptance</option>
 									<option value="false_positive">False positive</option>
 									<option value="bulk_triage">Bulk triage</option>
-								</select>
+								</Select>
 							</label>
 							<label className="w-52 max-w-full">
 								OpenVEX state
-								<select
+								<Select
 									className="input"
 									value={state}
 									onChange={(e) => handleStateChange(e.target.value as VexState)}
@@ -293,11 +294,11 @@ export function RiskAcceptancesSection({
 											{VEX_STATE_LABELS[opt]}
 										</option>
 									))}
-								</select>
+								</Select>
 							</label>
 							<label className="w-64 max-w-full">
 								Justification
-								<select
+								<Select
 									className="input"
 									value={justification}
 									disabled={state !== "not_affected"}
@@ -312,16 +313,16 @@ export function RiskAcceptancesSection({
 											{label}
 										</option>
 									))}
-								</select>
+								</Select>
 							</label>
 							<label className="w-44 max-w-full">
 								Expires
-								<input
+								<DateField
 									className="input"
-									type="date"
 									value={expiresDate}
 									required={kind === "risk_acceptance"}
-									onChange={(e) => setExpiresDate(e.target.value)}
+									onChange={setExpiresDate}
+									aria-label="Risk acceptance expiry"
 								/>
 							</label>
 						</div>

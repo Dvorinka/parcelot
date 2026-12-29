@@ -1,3 +1,4 @@
+import { Select, confirmDialog } from "../controls";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { APIError, api, type ResponseOf } from "../../lib/api";
@@ -274,7 +275,7 @@ export function AuditPanel() {
 							/>
 						</Field>
 						<Field label="Mode">
-							<select
+							<Select
 								className="input"
 								value={siemMode}
 								onChange={(e) => setSiemMode(e.target.value as SiemMode)}
@@ -282,7 +283,7 @@ export function AuditPanel() {
 								<option value="webhook">webhook</option>
 								<option value="syslog_tls">syslog_tls</option>
 								<option value="otlp_logs">otlp_logs</option>
-							</select>
+							</Select>
 						</Field>
 						<Field
 							label="Endpoint"
@@ -418,8 +419,14 @@ export function AuditPanel() {
 											size="sm"
 											variant="danger"
 											disabled={removeSiem.isPending}
-											onClick={() => {
-												if (window.confirm(`Delete SIEM sink "${s.name}"?`))
+											onClick={async () => {
+												if (
+													await confirmDialog({
+														title: "Delete SIEM sink",
+														message: `Delete SIEM sink "${s.name}"?`,
+														confirmLabel: "Delete sink",
+													})
+												)
 													removeSiem.mutate(s.id);
 											}}
 										>

@@ -1,3 +1,4 @@
+import { Select } from "../controls";
 import { GitPullRequest } from "lucide-react";
 import { Link } from "react-router-dom";
 import { shortSHA } from "../../lib/format";
@@ -24,7 +25,7 @@ export function UpdatesHistory({ controller }: { controller: UpdatesController }
 				title="Update requests"
 				sub="Plan proposals, digest-pinned approvals, and PR apply outcomes"
 				actions={
-					<select
+					<Select
 						className="input"
 						aria-label="Filter update requests by status"
 						value={statusFilter}
@@ -39,7 +40,7 @@ export function UpdatesHistory({ controller }: { controller: UpdatesController }
 						<option value="rejected">rejected</option>
 						<option value="failed">failed</option>
 						<option value="cancelled">cancelled</option>
-					</select>
+					</Select>
 				}
 			>
 				{requests.length === 0 ? (
