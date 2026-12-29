@@ -169,6 +169,8 @@ func (s *Store) ReplaceDependencyOccurrences(ctx context.Context, ingestion Mani
 		INSERT INTO dependency_packages (org_id, ecosystem, namespace, name, version, purl)
 		SELECT $1, ecosystem, namespace, name, version, purl
 		FROM parcelot_dep_packages_stage
+        -- Concurrent manifests can list shared packages in opposite orders.
+        ORDER BY purl COLLATE "C"
 		ON CONFLICT (org_id, purl) DO UPDATE SET updated_at=now()`, ingestion.OrgID); err != nil {
 		return fmt.Errorf("merge dependency packages: %w", err)
 	}

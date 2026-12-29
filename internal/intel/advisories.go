@@ -555,7 +555,7 @@ type nvdDocument struct {
 	Format          string `json:"format"`
 	Version         string `json:"version"`
 	Timestamp       string `json:"timestamp"`
-	StartIndex      int    `json:"startIndex"`
+	StartIndex      *int   `json:"startIndex"`
 	TotalResults    int    `json:"totalResults"`
 	Vulnerabilities []struct {
 		CVE struct {
@@ -742,12 +742,13 @@ func (p *nvdParser) addPage(doc nvdDocument) error {
 }
 
 func (p *nvdParser) finish(timestamp string) ([]Item, string, error) {
-	items := make([]Item, 0, p.active)
+	items := p.items[:0]
 	for _, item := range p.items {
 		if item.ExternalID != "" {
 			items = append(items, item)
 		}
 	}
+	clear(p.items[len(items):])
 	if len(items) == 0 {
 		return nil, "", fmt.Errorf("NVD feed contains no active CVEs")
 	}

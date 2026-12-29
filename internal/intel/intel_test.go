@@ -207,15 +207,8 @@ func TestFetchPaginatedGitHubAdvisories(t *testing.T) {
 	rateSrvURL = rateSrv.URL
 
 	rateMerged, _, err := FetchPaginatedGitHubAdvisories(ctx, rateSrv.URL+"/advisories?page=1", 1<<20, nil, 10)
-	if err != nil {
-		t.Fatalf("expected graceful stop on X-RateLimit-Remaining=0, got %v", err)
-	}
-	if hitPage2 {
-		t.Fatal("expected fetcher not to request page 2 after X-RateLimit-Remaining=0")
-	}
-	rateItems, _, err := ParseGHSA(rateMerged, 100)
-	if err != nil || len(rateItems) != 1 {
-		t.Fatalf("expected 1 partial item, got len=%d err=%v", len(rateItems), err)
+	if err == nil || !strings.Contains(err.Error(), "rate limit") || rateMerged != nil || hitPage2 {
+		t.Fatalf("rate-limited page must not replace the previous mirror: requested page 2=%v, data=%s err=%v", hitPage2, rateMerged, err)
 	}
 
 	// 3. Rejects cross-host rel="next" pagination links.

@@ -440,6 +440,12 @@ func FetchNVDWindow(ctx context.Context, rawURL string, pageMaxBytes int64, head
 		if err != nil {
 			return NVDWindow{}, err
 		}
+		if doc.StartIndex != nil && *doc.StartIndex != start {
+			return NVDWindow{}, fmt.Errorf("NVD page starts at %d, expected %d", *doc.StartIndex, start)
+		}
+		if doc.TotalResults < 0 || (doc.TotalResults > 0 && start+len(doc.Vulnerabilities) > doc.TotalResults) {
+			return NVDWindow{}, fmt.Errorf("inconsistent NVD result count")
+		}
 		if page == 0 {
 			timestamp = doc.Timestamp
 		}
@@ -453,7 +459,7 @@ func FetchNVDWindow(ctx context.Context, rawURL string, pageMaxBytes int64, head
 			break
 		}
 	}
-	out.Complete = start >= out.TotalResults
+	out.Complete = out.Fetched == out.TotalResults
 	out.Items, out.Revision, err = parser.finish(timestamp)
 	if err != nil {
 		return NVDWindow{}, err
@@ -514,7 +520,7 @@ func FetchPaginatedGitHubAdvisories(ctx context.Context, rawURL string, maxBytes
 
 		pageRes, readErr := readPaginatedResponse(resp, maxBytes-totalBytes)
 		if (pageRes.statusCode == http.StatusForbidden || pageRes.statusCode == http.StatusTooManyRequests) && page > 0 && pageRes.rateLimitRemaining == "0" {
-			break
+			return nil, "", fmt.Errorf("GitHub rate limit interrupted advisory pagination after %d pages", page)
 		}
 		if pageRes.statusCode != http.StatusOK {
 			return nil, "", fmt.Errorf("upstream returned %d", pageRes.statusCode)
@@ -536,12 +542,15 @@ func FetchPaginatedGitHubAdvisories(ctx context.Context, rawURL string, maxBytes
 		}
 		allItems = append(allItems, pageItems...)
 
-		if pageRes.rateLimitRemaining == "0" || len(pageItems) == 0 {
+		if len(pageItems) == 0 {
 			break
 		}
 		nextRaw, hasNext := parseLinkNext(pageRes.links)
 		if !hasNext {
 			break
+		}
+		if pageRes.rateLimitRemaining == "0" && page+1 < maxPages {
+			return nil, "", fmt.Errorf("GitHub rate limit interrupted advisory pagination after %d pages", page+1)
 		}
 		nextParsed, err := initial.Parse(strings.TrimSpace(nextRaw))
 		if err != nil || nextParsed.Hostname() == "" || nextParsed.User != nil {

@@ -203,6 +203,7 @@ func (s *Server) githubAppManifest(c *gin.Context) {
 			"active": true,
 		},
 		"default_permissions": gin.H{
+			"checks":        "write",
 			"contents":      "write",
 			"issues":        "write",
 			"metadata":      "read",

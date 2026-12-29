@@ -18,7 +18,7 @@ func SanitizeEvidenceURL(raw string) (string, bool) {
 		return "", false
 	}
 	parsed, err := url.Parse(trimmed)
-	if err != nil || parsed.Host == "" {
+	if err != nil || parsed.Hostname() == "" || parsed.User != nil {
 		return "", false
 	}
 	scheme := strings.ToLower(parsed.Scheme)

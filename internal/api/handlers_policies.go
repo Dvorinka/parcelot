@@ -158,6 +158,7 @@ func (s *Server) evaluateAndPersistPolicy(ctx context.Context, orgID, projectID,
 // --- Native PR gating (Wave 6A) ---
 
 var (
+	errGateChecksPermission   = errors.New("GitHub denied the policy check. Grant Checks read and write in the GitHub App, approve the installation update, then reconcile in Integrations.")
 	errGateEvaluationNotFound = errors.New("policy_evaluation_not_found")
 	errGateNoCommit           = errors.New("policy evaluation has no usable commit_sha")
 )
@@ -292,6 +293,10 @@ func (s *Server) publishGateForProject(ctx context.Context, orgID uuid.UUID, pro
 			Output: github.CheckRunOutput{Title: title, Summary: summary, Text: text},
 		})
 		if err != nil {
+			var denied *github.APIError
+			if errors.As(err, &denied) && denied.StatusCode == http.StatusForbidden && strings.Contains(denied.Body, "Resource not accessible by integration") {
+				return gatePublishResult{}, errGateChecksPermission
+			}
 			return gatePublishResult{}, err
 		}
 		result.CheckRunID = cr.ID
@@ -378,6 +383,8 @@ func (s *Server) publishProjectGate(c *gin.Context) {
 	result, err := s.publishGateForProject(ctx, user.OrgID, project, sha, req.PRNumber)
 	if err != nil {
 		switch {
+		case errors.Is(err, errGateChecksPermission):
+			fail(c, http.StatusConflict, "github_checks_permission", err.Error())
 		case errors.Is(err, errGateEvaluationNotFound):
 			fail(c, http.StatusNotFound, "policy_evaluation_not_found", "no policy evaluation found for this project and commit")
 		case errors.Is(err, errGateNoCommit):
