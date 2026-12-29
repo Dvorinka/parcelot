@@ -449,6 +449,32 @@ var operations = []Operation{
 	{OperationID: "deleteGitHubApp", Method: "DELETE", Path: "/github-app/{id}", Summary: "", Description: "", CLI: "github-app delete", MCP: "parcelot_automation_actions:delete_github_app", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "listIntelligenceNewsFeeds", Method: "GET", Path: "/intelligence/feeds", Summary: "", Description: "List organization-managed and environment-configured security-news feeds with local mirror status, item counts, freshness, and match impact.", CLI: "intelligence feed-list", MCP: "parcelot_search_intelligence:news_feeds"},
+	{OperationID: "createIntelligenceNewsFeed", Method: "POST", Path: "/intelligence/feeds", Summary: "", Description: "Add an organization-managed security-news feed from a curated preset or a verified public HTTPS RSS/Atom/RDF URL. Custom URLs are fetched and validated before saving; the feed source is created and the first sync is queued. Admin role and admin token scope required.", CLI: "intelligence feed-add", MCP: "parcelot_config_actions:add_news_feed", ConfirmRequired: true, BodyType: "application/json", BodyFields: []Param{
+		{Name: "feed_url", In: "body", Type: "string", Format: "uri", Required: false, Description: "Direct HTTPS RSS/Atom/RDF URL when not using a preset", Enum: nil, Default: ""},
+		{Name: "name", In: "body", Type: "string", Format: "", Required: false, Description: "Optional display name; defaults to the feed title", Enum: nil, Default: ""},
+		{Name: "preset_key", In: "body", Type: "string", Format: "", Required: false, Description: "Curated preset key such as news-bleepingcomputer", Enum: nil, Default: ""},
+		{Name: "site_url", In: "body", Type: "string", Format: "", Required: false, Description: "Optional publisher homepage URL", Enum: nil, Default: ""},
+		{Name: "slug", In: "body", Type: "string", Format: "", Required: false, Description: "Optional 1-40 character lowercase slug (news- prefix optional)", Enum: nil, Default: ""},
+	}},
+	{OperationID: "applyIntelligenceNewsFeedPresets", Method: "POST", Path: "/intelligence/feeds/apply-presets", Summary: "", Description: "One-click setup that adds one or more curated security-news presets (all presets when keys is omitted or empty), ensures mirror sources, and queues initial syncs. Already configured feeds and presets over the custom-feed limit are reported as skipped. Admin role and admin token scope required.", CLI: "intelligence feed-apply-presets", MCP: "parcelot_config_actions:apply_news_presets", ConfirmRequired: true, BodyType: "application/json", BodyFields: []Param{
+		{Name: "keys", In: "body", Type: "array", Format: "", Required: false, Description: "Preset keys to add; omitted or empty applies every preset", Enum: nil, Default: ""},
+	}},
+	{OperationID: "discoverIntelligenceNewsFeed", Method: "POST", Path: "/intelligence/feeds/discover", Summary: "", Description: "Fetch a direct RSS/Atom/RDF feed URL or an HTML page, autodiscover feed links (and common feed paths), and return bounded preview metadata without saving anything. Admin role and write scope required.", CLI: "intelligence feed-discover", MCP: "parcelot_config_actions:discover_news_feed", BodyType: "application/json", BodyFields: []Param{
+		{Name: "url", In: "body", Type: "string", Format: "uri", Required: true, Description: "Direct feed URL or publisher homepage to inspect for feed links", Enum: nil, Default: ""},
+	}},
+	{OperationID: "listIntelligenceNewsFeedPresets", Method: "GET", Path: "/intelligence/feeds/presets", Summary: "", Description: "List curated security-news presets and whether each is already configured for the organization.", CLI: "intelligence feed-presets", MCP: "parcelot_search_intelligence:news_presets"},
+	{OperationID: "updateIntelligenceNewsFeed", Method: "PATCH", Path: "/intelligence/feeds/{id}", Summary: "", Description: "Update an organization-managed news feed's name, feed URL, site URL, or hourly auto-refresh enabled state. Changing the URL re-validates the remote feed and queues a sync; re-enabling also queues a sync. Environment-configured feeds are read-only.", CLI: "intelligence feed-update", MCP: "parcelot_config_actions:update_news_feed", ConfirmRequired: true, BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}, BodyFields: []Param{
+		{Name: "enabled", In: "body", Type: "boolean", Format: "", Required: false, Description: "Controls hourly automatic refresh; manual sync remains available", Enum: nil, Default: ""},
+		{Name: "feed_url", In: "body", Type: "string", Format: "uri", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "name", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "site_url", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "deleteIntelligenceNewsFeed", Method: "DELETE", Path: "/intelligence/feeds/{id}", Summary: "", Description: "Remove an organization-managed news feed and its local mirror items and matches. Environment-configured feeds cannot be removed here.", CLI: "intelligence feed-remove", MCP: "parcelot_config_actions:remove_news_feed", ConfirmRequired: true, Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
 	{OperationID: "listIntelligenceItems", Method: "GET", Path: "/intelligence/items", Summary: "", Description: "Browse mirrored upstream advisories, malware notices, KEV entries, and EPSS intelligence records with full source provenance and live portfolio impact.", CLI: "intelligence item-list", MCP: "parcelot_search_intelligence:items", Params: []Param{
 		{Name: "kind", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"advisories", "all", "kev", "malware", "scores"}, Default: ""},
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "25"},
@@ -490,8 +516,8 @@ var operations = []Operation{
 	}},
 	{OperationID: "resetSeverityPolicy", Method: "DELETE", Path: "/intelligence/policy", Summary: "", Description: "Delete organization policy overrides and revert to default scoring thresholds and weights. Requires admin scope.", CLI: "intelligence policy-reset", MCP: "parcelot_config_actions:reset_severity_policy"},
 	{OperationID: "listIntelligenceSources", Method: "GET", Path: "/intelligence/sources", Summary: "", Description: "", CLI: "intelligence source-list", MCP: "parcelot_search_intelligence:sources"},
-	{OperationID: "syncIntelligenceSource", Method: "POST", Path: "/intelligence/sources/{key}/sync", Summary: "", Description: "", CLI: "intelligence sync-source", MCP: "parcelot_config_actions:sync_source", Params: []Param{
-		{Name: "key", In: "path", Type: "string", Format: "", Required: true, Description: "", Enum: []string{"cisa-kev", "first-epss", "osv", "ghsa", "nvd", "rustsec", "govulndb", "openssf-malicious", "pypa", "community-research"}, Default: ""},
+	{OperationID: "syncIntelligenceSource", Method: "POST", Path: "/intelligence/sources/{key}/sync", Summary: "", Description: "Queue a synchronization job for a built-in intelligence mirror, environment-configured news feed, or organization-managed news feed.", CLI: "intelligence sync-source", MCP: "parcelot_config_actions:sync_source", Params: []Param{
+		{Name: "key", In: "path", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "listJobs", Method: "GET", Path: "/jobs", Summary: "", Description: "", CLI: "job list", MCP: "parcelot_search_jobs:list", Params: []Param{
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "50"},
@@ -717,7 +743,7 @@ var operations = []Operation{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
-	{OperationID: "publishProjectGate", Method: "POST", Path: "/projects/{id}/policy/publish-gate", Summary: "", Description: "Publish the latest policy evaluation verdict for a commit as a native GitHub Check Run (or a commit status on GitLab/Gitea/Forgejo), optionally commenting on a pull/merge request. Confidential-disclosure projects (public repositories by default) receive only the neutral verdict plus a link back to Parcelot; violation detail never leaves Parcelot. Read-only providers return 409 provider_write_unsupported. Set pr_gate_enabled to opt the project into automatic gating on CI ingest.", CLI: "project-policy publish-gate", MCP: "parcelot_remediation_actions:publish_gate", ConfirmRequired: true, BodyType: "application/json", Params: []Param{
+	{OperationID: "publishProjectGate", Method: "POST", Path: "/projects/{id}/policy/publish-gate", Summary: "", Description: "Publish the latest policy evaluation verdict for a commit as a native GitHub Check Run (or a commit status on GitLab/Gitea/Forgejo), optionally commenting on a pull/merge request. Confidential-disclosure projects (public repositories by default) receive only the neutral verdict plus a link back to Parcelot; violation detail never leaves Parcelot. Read-only providers return 409 provider_write_unsupported; GitHub App installations without Checks write return 409 github_checks_permission with remediation instructions. Set pr_gate_enabled to opt the project into automatic gating on CI ingest.", CLI: "project-policy publish-gate", MCP: "parcelot_remediation_actions:publish_gate", ConfirmRequired: true, BodyType: "application/json", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}, BodyFields: []Param{
 		{Name: "commit_sha", In: "body", Type: "string", Format: "", Required: false, Description: "Commit to gate; defaults to the latest policy evaluation commit for the project.", Enum: nil, Default: ""},

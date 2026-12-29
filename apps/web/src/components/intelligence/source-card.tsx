@@ -123,6 +123,13 @@ export function SourceCard({
 						allocated.
 					</div>
 				)}
+				{source.key.startsWith("news-") && (
+					<div className="note">
+						Headlines match packages only through explicit CVE or GHSA IDs in the title, categories
+						or summary. Parcelot never fetches the linked article or treats article prose as a
+						severity claim.
+					</div>
+				)}
 				{source.last_error && <Notice tone="err">{source.last_error}</Notice>}
 			</div>
 		</Card>

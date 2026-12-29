@@ -378,7 +378,7 @@ func (s *Server) executeReconcileProjectAutomation(ctx context.Context, orgID, p
 					for _, k := range pkgOrder {
 						explicit = append(explicit, *pkgInputsMap[k])
 					}
-					_, updatedPR, _, skippedPkgs, _, _, _, prErr := s.executeOpenGroupedSecurityPR(
+					_, updatedPR, _, skippedPkgs, _, _, code, prErr := s.executeOpenGroupedSecurityPR(
 						ctx, orgID, actorID, project, groupSlug, explicit,
 					)
 					summary.Skipped += len(skippedPkgs)
@@ -386,7 +386,11 @@ func (s *Server) executeReconcileProjectAutomation(ctx context.Context, orgID, p
 						if s.Log != nil {
 							s.Log.Debug("auto grouped security PR skipped", zap.String("project_id", projectID.String()), zap.String("group", groupSlug), zap.Error(prErr))
 						}
-						summary.Errors = append(summary.Errors, fmt.Sprintf("%s: %v", groupSlug, prErr))
+						// No safe fixed version is an expected skip, not an
+						// automation failure; the skipped count already records it.
+						if code != "manifest_not_directly_patchable" {
+							summary.Errors = append(summary.Errors, fmt.Sprintf("%s: %v", groupSlug, prErr))
+						}
 						return
 					}
 					if updatedPR {

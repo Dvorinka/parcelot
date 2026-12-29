@@ -355,8 +355,36 @@ func TestGitHubAppManifestInstallCallbackSharedTenantsAndWebhooksDB(t *testing.T
 		t.Fatalf("unexpected private manifest: %+v", manPriv.Manifest)
 	}
 	permsMap, _ := manPriv.Manifest["default_permissions"].(map[string]any)
-	if permsMap["checks"] != "write" || permsMap["contents"] != "write" || permsMap["issues"] != "write" || permsMap["pull_requests"] != "write" || permsMap["metadata"] != "read" {
-		t.Fatalf("unexpected default_permissions: %+v", permsMap)
+	wantWrite := []string{"checks", "contents", "issues", "pull_requests", "statuses"}
+	for _, key := range wantWrite {
+		if permsMap[key] != "write" {
+			t.Fatalf("default_permissions[%q] = %v, want write; map=%+v", key, permsMap[key], permsMap)
+		}
+	}
+	wantRead := []string{
+		"actions", "administration", "attestations", "deployments", "environments", "members",
+		"metadata", "organization_administration", "packages", "repository_advisories",
+		"secret_scanning_alerts", "security_events", "vulnerability_alerts",
+	}
+	for _, key := range wantRead {
+		if permsMap[key] != "read" {
+			t.Fatalf("default_permissions[%q] = %v, want read; map=%+v", key, permsMap[key], permsMap)
+		}
+	}
+	if permsMap["workflows"] != nil || permsMap["secrets"] != nil {
+		t.Fatalf("manifest must not request workflow or secret write permissions: %+v", permsMap)
+	}
+	events, _ := manPriv.Manifest["default_events"].([]any)
+	eventSet := map[string]bool{}
+	for _, ev := range events {
+		if name, ok := ev.(string); ok {
+			eventSet[name] = true
+		}
+	}
+	for _, ev := range []string{"push", "repository", "pull_request", "pull_request_review", "issues", "issue_comment", "check_run", "workflow_run", "release", "deployment_status", "repository_advisory", "dependabot_alert", "code_scanning_alert", "secret_scanning_alert", "registry_package"} {
+		if !eventSet[ev] {
+			t.Fatalf("default_events missing %q: %v", ev, eventSet)
+		}
 	}
 	if !strings.Contains(manPriv.URL, "?state=") {
 		t.Fatalf("manifest URL missing signed state: %q", manPriv.URL)

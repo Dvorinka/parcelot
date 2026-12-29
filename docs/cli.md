@@ -157,6 +157,13 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 
 | Command | Method and path | Flags | Summary |
 | --- | --- | --- | --- |
+| `parcelot intelligence feed-list` | GET `/intelligence/feeds` | - | List organization-managed and environment-configured security-news feeds with local mirror status, item counts, freshness, and match impact. |
+| `parcelot intelligence feed-add` | POST `/intelligence/feeds` | --feed_url --name --preset_key --site_url --slug | Add an organization-managed security-news feed from a curated preset or a verified public HTTPS RSS/Atom/RDF URL. Custom URLs are fetched an... |
+| `parcelot intelligence feed-apply-presets` | POST `/intelligence/feeds/apply-presets` | --keys | One-click setup that adds one or more curated security-news presets (all presets when keys is omitted or empty), ensures mirror sources, and... |
+| `parcelot intelligence feed-discover` | POST `/intelligence/feeds/discover` | --url*; `*` = required | Fetch a direct RSS/Atom/RDF feed URL or an HTML page, autodiscover feed links (and common feed paths), and return bounded preview metadata w... |
+| `parcelot intelligence feed-presets` | GET `/intelligence/feeds/presets` | - | List curated security-news presets and whether each is already configured for the organization. |
+| `parcelot intelligence feed-update` | PATCH `/intelligence/feeds/{id}` | --id* --enabled --feed_url --name --site_url; `*` = required | Update an organization-managed news feed's name, feed URL, site URL, or hourly auto-refresh enabled state. Changing the URL re-validates the... |
+| `parcelot intelligence feed-remove` | DELETE `/intelligence/feeds/{id}` | --id*; `*` = required | Remove an organization-managed news feed and its local mirror items and matches. Environment-configured feeds cannot be removed here. |
 | `parcelot intelligence item-list` | GET `/intelligence/items` | --kind --limit --matched_only --offset --q --sort --source | Browse mirrored upstream advisories, malware notices, KEV entries, and EPSS intelligence records with full source provenance and live portfo... |
 | `parcelot intelligence match-list` | GET `/intelligence/matches` | --ecosystem --limit --offset --project_id --q --signal --sort --source |  |
 | `parcelot intelligence osv-mirror` | GET `/intelligence/osv-mirror` | - | Settings and per-ecosystem sync state of the opt-in local OSV mirror (PARCELOT_OSV_MIRROR_ECOSYSTEMS), including runtime-mirrored ecosystems... |
@@ -165,7 +172,7 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot intelligence policy-set` | PUT `/intelligence/policy` | --advisory_corroboration_bonus --base_weight_critical --base_weight_high --base_weight_low --base_weight_medium --base_weight_unknown --epss_elevated_min_severity --epss_elevated_threshold --epss_high_min_severity --epss_high_threshold --epss_max_bonus --kev_bonus --kev_min_severity | Update organization-specific EPSS thresholds, severity escalation floors, and additive scoring weights. Requires admin scope. |
 | `parcelot intelligence policy-reset` | DELETE `/intelligence/policy` | - | Delete organization policy overrides and revert to default scoring thresholds and weights. Requires admin scope. |
 | `parcelot intelligence source-list` | GET `/intelligence/sources` | - |  |
-| `parcelot intelligence sync-source` | POST `/intelligence/sources/{key}/sync` | --key*; `*` = required |  |
+| `parcelot intelligence sync-source` | POST `/intelligence/sources/{key}/sync` | --key*; `*` = required | Queue a synchronization job for a built-in intelligence mirror, environment-configured news feed, or organization-managed news feed. |
 
 ### `job`
 

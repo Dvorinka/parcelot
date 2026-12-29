@@ -76,6 +76,33 @@ func (s *Store) EnsureIntelligenceSource(ctx context.Context, src IntelligenceSo
 	return stored, err
 }
 
+// EnsureIntelligenceSourcesForAllOrgs inserts a row for every active source
+// definition that an organization does not yet have. Existing rows are left
+// untouched so periodic discovery writes only newly configured sources.
+func (s *Store) EnsureIntelligenceSourcesForAllOrgs(ctx context.Context, defs []IntelligenceSource) error {
+	if len(defs) == 0 {
+		return nil
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	for _, src := range defs {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO intelligence_sources (org_id, key, name, upstream_url, license, attribution, redistribution_class, transformer, normalization_version)
+			SELECT o.id, $1,$2,$3,$4,$5,$6,$7,$8
+			FROM orgs o
+			WHERE NOT EXISTS (SELECT 1 FROM intelligence_sources s WHERE s.org_id=o.id AND s.key=$1)
+			ON CONFLICT (org_id, key) DO NOTHING`,
+			src.Key, src.Name, src.UpstreamURL, src.License, src.Attribution,
+			src.RedistributionClass, src.Transformer, src.NormalizationVersion); err != nil {
+			return fmt.Errorf("ensure intelligence source %s for all orgs: %w", src.Key, err)
+		}
+	}
+	return tx.Commit(ctx)
+}
+
 func (s *Store) IntelligenceSources(ctx context.Context, orgID uuid.UUID) ([]IntelligenceSource, error) {
 	visWhere := "m.org_id=$1"
 	args := []any{orgID}

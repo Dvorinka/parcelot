@@ -25,6 +25,10 @@ import (
 // presented as stale rather than current.
 const intelFreshnessWindow = 24 * time.Hour
 
+// intelNewsFreshnessWindow matches the hourly security-news refresh cadence:
+// headlines older than two hours are presented as stale rather than current.
+const intelNewsFreshnessWindow = 2 * time.Hour
+
 func (s *Server) activeIntelligenceDefinitions() []intel.SourceDefinition {
 	overrides := map[string]string{
 		intel.KEVKey:              s.Cfg.IntelKEVURL,
@@ -46,7 +50,12 @@ func (s *Server) activeIntelligenceDefinitions() []intel.SourceDefinition {
 	if customResearch := strings.TrimSpace(s.Cfg.IntelResearchURL); customResearch != "" {
 		defs = append(defs, intel.ResearchDefinition(customResearch))
 	}
+	defs = append(defs, s.Cfg.IntelNewsFeeds...)
 	return defs
+}
+
+func isNewsIntelligenceKey(key string) bool {
+	return strings.HasPrefix(key, intel.NewsPrefix)
 }
 
 func (s *Server) intelligenceDefinition(key string) (intel.SourceDefinition, bool) {
@@ -56,6 +65,19 @@ func (s *Server) intelligenceDefinition(key string) (intel.SourceDefinition, boo
 		}
 	}
 	return intel.SourceDefinition{}, false
+}
+
+// validIntelligenceSourceKey accepts built-in/config definitions plus
+// organization-managed news feeds stored in intelligence_sources.
+func (s *Server) validIntelligenceSourceKey(ctx context.Context, orgID uuid.UUID, key string) bool {
+	if _, ok := s.intelligenceDefinition(key); ok {
+		return true
+	}
+	if !isNewsIntelligenceKey(key) {
+		return false
+	}
+	src, err := s.Store.IntelligenceSourceByKey(ctx, orgID, key)
+	return err == nil && src.Transformer == "parcelot-intel-news"
 }
 
 func (s *Server) ensureIntelligenceSources(ctx context.Context, orgID uuid.UUID) error {
@@ -72,12 +94,31 @@ func (s *Server) ensureIntelligenceSources(ctx context.Context, orgID uuid.UUID)
 	return nil
 }
 
+// intelligenceSourcesOutOfDate reports whether the org is missing an active
+// source definition or its stored provenance metadata drifted from config.
+// Reads stay write-free once every configured source row matches.
+func (s *Server) intelligenceSourcesOutOfDate(rows []store.IntelligenceSource) bool {
+	byKey := make(map[string]store.IntelligenceSource, len(rows))
+	for _, row := range rows {
+		byKey[row.Key] = row
+	}
+	for _, def := range s.activeIntelligenceDefinitions() {
+		row, ok := byKey[def.Key]
+		if !ok || row.Name != def.Name || row.UpstreamURL != def.UpstreamURL || row.License != def.License ||
+			row.Attribution != def.Attribution || row.RedistributionClass != def.RedistributionClass ||
+			row.Transformer != def.Transformer || row.NormalizationVersion != def.NormalizationVersion {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Server) listIntelligenceSources(c *gin.Context) {
 	user, _ := currentUser(c)
-	// Seeding is a write; do it only for a fresh org with no sources yet,
-	// never on every read.
+	// Seeding is a write; do it only when a configured source is missing or
+	// its provenance changed, never on every read.
 	rows, err := s.Store.IntelligenceSources(c.Request.Context(), user.OrgID)
-	if err == nil && len(rows) == 0 {
+	if err == nil && s.intelligenceSourcesOutOfDate(rows) {
 		if err := s.ensureIntelligenceSources(c.Request.Context(), user.OrgID); err != nil {
 			s.internalError(c, err)
 			return
@@ -93,7 +134,6 @@ func (s *Server) listIntelligenceSources(c *gin.Context) {
 		s.internalError(c, err)
 		return
 	}
-	staleAfter := intelFreshnessWindow
 	for i := range rows {
 		if at, ok := successes[rows[i].Key]; ok {
 			t := at.UTC()
@@ -101,6 +141,10 @@ func (s *Server) listIntelligenceSources(c *gin.Context) {
 		} else if rows[i].Status == "succeeded" && rows[i].LastFinishedAt != nil {
 			t := rows[i].LastFinishedAt.UTC()
 			rows[i].LastSucceededAt = &t
+		}
+		staleAfter := intelFreshnessWindow
+		if isNewsIntelligenceKey(rows[i].Key) {
+			staleAfter = intelNewsFreshnessWindow
 		}
 		rows[i].Stale = rows[i].LastSucceededAt == nil || time.Since(*rows[i].LastSucceededAt) > staleAfter
 	}
@@ -110,7 +154,7 @@ func (s *Server) listIntelligenceSources(c *gin.Context) {
 func (s *Server) syncIntelligenceSource(c *gin.Context) {
 	user, _ := currentUser(c)
 	key := c.Param("key")
-	if _, ok := s.intelligenceDefinition(key); !ok {
+	if !s.validIntelligenceSourceKey(c.Request.Context(), user.OrgID, key) {
 		fail(c, http.StatusNotFound, "not_found", "intelligence source not found")
 		return
 	}
@@ -234,7 +278,7 @@ func (s *Server) listIntelligenceMatches(c *gin.Context) {
 	}
 	sourceKey := strings.TrimSpace(c.Query("source"))
 	if sourceKey != "" {
-		if _, ok := s.intelligenceDefinition(sourceKey); !ok {
+		if !s.validIntelligenceSourceKey(c.Request.Context(), user.OrgID, sourceKey) {
 			fail(c, http.StatusBadRequest, "invalid_source", "source must be a valid intelligence mirror key")
 			return
 		}
@@ -296,7 +340,7 @@ func (s *Server) listIntelligenceItems(c *gin.Context) {
 	}
 	sourceKey := strings.TrimSpace(c.Query("source"))
 	if sourceKey != "" {
-		if _, ok := s.intelligenceDefinition(sourceKey); !ok {
+		if !s.validIntelligenceSourceKey(c.Request.Context(), user.OrgID, sourceKey) {
 			fail(c, http.StatusBadRequest, "invalid_source", "source must be a valid intelligence mirror key")
 			return
 		}
@@ -479,6 +523,15 @@ func (s *Server) performIntelligenceSync(ctx context.Context, orgID uuid.UUID, k
 		if s.Cfg.IntelResearchToken != "" {
 			headers["Authorization"] = "Bearer " + s.Cfg.IntelResearchToken
 		}
+	default:
+		if isNewsIntelligenceKey(key) {
+			// Publisher feeds are small; cap them tightly so one feed cannot
+			// monopolize control-plane memory or sync time.
+			maxBytes = 8 << 20
+			headers = map[string]string{
+				"Accept": "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.1",
+			}
+		}
 	}
 	if etag := s.intelETag(key); etag != "" {
 		if headers == nil {
@@ -502,11 +555,12 @@ func (s *Server) performIntelligenceSync(ctx context.Context, orgID uuid.UUID, k
 		if err != nil {
 			return failSync(err)
 		}
-		revision := window.Revision
-		if !window.Complete {
-			revision = fmt.Sprintf("%s (partial: %d of %d CVEs in window)", revision, window.Fetched, window.TotalResults)
+		if err := validateNVDWindowCoverage(window); err != nil {
+			// Never replace a complete previous mirror with a partial window:
+			// missing CVEs would look like fixed advisories.
+			return failSync(err)
 		}
-		return finishParsed(window.Items, revision, window.RawSHA256)
+		return finishParsed(window.Items, window.Revision, window.RawSHA256)
 
 	case key == intel.GHSAKey || (key == intel.OpenSSFMaliciousKey && strings.Contains(strings.ToLower(source.UpstreamURL), "api.github.com")):
 		data, _, err := intel.FetchPaginatedGitHubAdvisories(ctx, fetchURL, maxBytes, headers, 10)
@@ -615,7 +669,11 @@ func (s *Server) performIntelligenceSync(ctx context.Context, orgID uuid.UUID, k
 		case intel.CommunityResearchKey:
 			items, revision, err = intel.ParseResearchFeed(data, 500000)
 		default:
-			err = fmt.Errorf("unknown intelligence source %q", key)
+			if isNewsIntelligenceKey(key) {
+				items, revision, err = intel.ParseNews(data)
+			} else {
+				err = fmt.Errorf("unknown intelligence source %q", key)
+			}
 		}
 		if err != nil {
 			return failSync(err)
@@ -624,22 +682,69 @@ func (s *Server) performIntelligenceSync(ctx context.Context, orgID uuid.UUID, k
 	}
 }
 
-// ProcessDueIntelligenceSync enqueues bounded daily background refreshes for
+// intelSourceSeedInterval bounds how often the scheduler discovers newly
+// configured sources for existing organizations.
+const intelSourceSeedInterval = 5 * time.Minute
+
+// seedMissingIntelligenceSources creates rows for configured sources that an
+// organization does not have yet (for example a newly added news feed). It is
+// idempotent and throttled so steady-state ticks perform no writes.
+func (s *Server) seedMissingIntelligenceSources(ctx context.Context) error {
+	now := time.Now().UnixNano()
+	last := s.lastIntelligenceSeed.Load()
+	if last != 0 && time.Duration(now-last) < intelSourceSeedInterval {
+		return nil
+	}
+	if !s.lastIntelligenceSeed.CompareAndSwap(last, now) {
+		return nil
+	}
+	defs := s.activeIntelligenceDefinitions()
+	items := make([]store.IntelligenceSource, 0, len(defs))
+	for _, def := range defs {
+		items = append(items, store.IntelligenceSource{
+			Key: def.Key, Name: def.Name, UpstreamURL: def.UpstreamURL, License: def.License,
+			Attribution: def.Attribution, RedistributionClass: def.RedistributionClass,
+			Transformer: def.Transformer, NormalizationVersion: def.NormalizationVersion,
+		})
+	}
+	if err := s.Store.EnsureIntelligenceSourcesForAllOrgs(ctx, items); err != nil {
+		// Allow the next scheduler tick to retry after a transient failure.
+		s.lastIntelligenceSeed.Store(last)
+		return err
+	}
+	return nil
+}
+
+// ProcessDueIntelligenceSync enqueues bounded background refreshes for
 // lightweight threat and advisory mirrors (excluding the multi-GB full OSV dump)
-// that have never synced or are older than 24 hours.
+// that have never synced or are older than 24 hours. Operator-configured
+// security-news feeds refresh hourly so their headlines stay timely.
 func (s *Server) ProcessDueIntelligenceSync(ctx context.Context) error {
-	dueKeys := []string{
+	if err := s.seedMissingIntelligenceSources(ctx); err != nil {
+		return err
+	}
+	now := time.Now().UTC()
+	dailyKeys := []string{
 		intel.KEVKey, intel.EPSSKey, intel.RustSecKey,
 		intel.GoVulnDBKey, intel.GHSAKey, intel.OpenSSFMaliciousKey,
 		intel.PyPAKey, intel.NVDKey,
 	}
 	if strings.TrimSpace(s.Cfg.IntelResearchURL) != "" {
-		dueKeys = append(dueKeys, intel.CommunityResearchKey)
+		dailyKeys = append(dailyKeys, intel.CommunityResearchKey)
 	}
-	due, err := s.Store.DueIntelligenceSources(ctx, dueKeys, time.Now().UTC().Add(-24*time.Hour), 10)
+	newsKeys := make([]string, 0, len(s.Cfg.IntelNewsFeeds))
+	for _, def := range s.Cfg.IntelNewsFeeds {
+		newsKeys = append(newsKeys, def.Key)
+	}
+	due, err := s.Store.DueIntelligenceSources(ctx, dailyKeys, now.Add(-24*time.Hour), 10)
 	if err != nil {
 		return err
 	}
+	newsDue, err := s.Store.DueNewsIntelligenceSources(ctx, newsKeys, now.Add(-time.Hour), 10)
+	if err != nil {
+		return err
+	}
+	due = append(due, newsDue...)
 	for _, src := range due {
 		if err := s.Store.MarkIntelligenceSourceQueued(ctx, src.OrgID, src.Key); err != nil {
 			return err
@@ -652,8 +757,17 @@ func (s *Server) ProcessDueIntelligenceSync(ctx context.Context) error {
 	return nil
 }
 
-// nvdMaxPages bounds one NVD window sync to 80,000 CVEs (2,000 per page).
-const nvdMaxPages = 40
+// nvdMaxPages bounds one NVD window sync to 500,000 CVEs (2,000 per page),
+// matching the parser row bound. Larger windows fail closed instead of
+// replacing the mirror with partial coverage.
+const nvdMaxPages = 250
+
+func validateNVDWindowCoverage(window intel.NVDWindow) error {
+	if !window.Complete {
+		return fmt.Errorf("NVD window is incomplete: received %d of %d CVEs; refusing to replace the previous mirror with partial coverage", window.Fetched, window.TotalResults)
+	}
+	return nil
+}
 
 func nvdRollingWindowURL(rawURL string, now time.Time) string {
 	u, err := url.Parse(strings.TrimSpace(rawURL))

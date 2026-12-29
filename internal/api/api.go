@@ -38,6 +38,7 @@ type Server struct {
 	sentry                 *telemetry.SentryClient
 	tracer                 atomic.Pointer[telemetry.Tracer]
 	lastAutomationSync     atomic.Int64
+	lastIntelligenceSeed   atomic.Int64
 	lastMaintenanceCleanup atomic.Int64
 	nextSIEMFlushUnixNano  atomic.Int64
 	limiter                *loginLimiter
@@ -312,6 +313,8 @@ func (s *Server) registerAuthenticatedRoutes(router *gin.Engine) {
 	authed.GET("/jobs", s.listJobs)
 	authed.GET("/jobs/:id", s.getJob)
 	authed.GET("/intelligence/sources", s.listIntelligenceSources)
+	authed.GET("/intelligence/feeds", s.listIntelligenceNewsFeeds)
+	authed.GET("/intelligence/feeds/presets", s.listIntelligenceNewsFeedPresets)
 	authed.GET("/intelligence/osv-mirror", s.getOSVMirrorStatus)
 	authed.GET("/intelligence/items", s.listIntelligenceItems)
 	authed.GET("/intelligence/policy", s.getSeverityPolicy)
@@ -423,6 +426,11 @@ func (s *Server) registerAuthenticatedRoutes(router *gin.Engine) {
 	admin.PUT("/teams/:id/projects/:project_id", s.requireScope("admin"), s.upsertTeamProjectGrant)
 	admin.DELETE("/teams/:id/projects/:project_id", s.requireScope("admin"), s.deleteTeamProjectGrant)
 	admin.POST("/intelligence/sources/:key/sync", s.requireScope("write"), s.syncIntelligenceSource)
+	admin.POST("/intelligence/feeds/discover", s.requireScope("write"), s.discoverIntelligenceNewsFeed)
+	admin.POST("/intelligence/feeds", s.requireScope("admin"), s.createIntelligenceNewsFeed)
+	admin.POST("/intelligence/feeds/apply-presets", s.requireScope("admin"), s.applyIntelligenceNewsFeedPresets)
+	admin.PATCH("/intelligence/feeds/:id", s.requireScope("admin"), s.updateIntelligenceNewsFeed)
+	admin.DELETE("/intelligence/feeds/:id", s.requireScope("admin"), s.deleteIntelligenceNewsFeed)
 	admin.POST("/intelligence/osv-mirror/bootstrap", s.requireScope("write"), s.bootstrapOSVMirror)
 	admin.POST("/airgap/export", s.requireScope("write"), s.exportAirgapBundle)
 	admin.POST("/airgap/import", s.requireScope("write"), s.importAirgapBundle)

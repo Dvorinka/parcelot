@@ -32,7 +32,7 @@ var ToolSpecs = []ToolSpec{
 	{Name: "parcelot_search_updates", Title: "Search update requests",
 		Description: "Search update requests and portfolio update campaigns and read upgrade confidence."},
 	{Name: "parcelot_search_intelligence", Title: "Search vulnerability intelligence",
-		Description: "Search customer-local intelligence sources, feed items, matches and OSV mirror status."},
+		Description: "Search customer-local intelligence sources, security-news feeds and presets, feed items, matches and OSV mirror status."},
 	{Name: "parcelot_search_automation", Title: "Search automation and integrations",
 		Description: "Search GitHub automation items and policies, GitHub App status, provider and registry connections, registry images, deployments, cluster workloads, OAuth providers and webhook deliveries."},
 	{Name: "parcelot_get_automation", Title: "Get automation detail",
@@ -66,7 +66,7 @@ var ToolSpecs = []ToolSpec{
 	{Name: "parcelot_notification_actions", Title: "Manage notifications", Write: true, Destructive: true,
 		Description: "Create, update, delete and test notification destinations and rules; evaluate alerts and send the organization digest. Sends to real destinations, so every write returns a preview first and requires confirm=true."},
 	{Name: "parcelot_config_actions", Title: "Manage platform configuration", Write: true, Destructive: true,
-		Description: "Set or delete the board plan, update schedules, severity policy, sync intelligence sources, bootstrap the OSV mirror, manage SIEM sinks and airgap bundle export/import. All writes return a preview first and require confirm=true."},
+		Description: "Set or delete the board plan, update schedules, severity policy, sync intelligence sources, discover and manage security-news feeds, bootstrap the OSV mirror, manage SIEM sinks and airgap bundle export/import. All writes return a preview first and require confirm=true."},
 }
 
 // ResourceTemplate describes one MCP resource URI template for large documents.

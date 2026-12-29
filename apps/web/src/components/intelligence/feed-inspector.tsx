@@ -200,7 +200,11 @@ export function FeedItemInspectorDrawer({
 								<ButtonLink
 									size="sm"
 									variant="primary"
-									to={`/vulnerabilities?q=${encodeURIComponent(item.external_id)}`}
+									to={`/vulnerabilities?q=${encodeURIComponent(
+										item.external_id.startsWith("NEWS-") && item.aliases.length > 0
+											? (item.aliases[0] ?? item.external_id)
+											: item.external_id,
+									)}`}
 								>
 									Triage in Vulnerabilities
 								</ButtonLink>

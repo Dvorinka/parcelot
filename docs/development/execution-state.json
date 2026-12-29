@@ -3,7 +3,7 @@
   "updated_at": "2026-12-29",
   "product": "Parcelot",
   "build_version": "2.2.0",
-  "migrations": "0001..0065",
+  "migrations": "0001..0066",
   "statuses": [
     "pending",
     "in_progress",
@@ -565,12 +565,20 @@
       "evidence": "Evidence: ./scripts/verify static passed; go test ./... and go test -v ./... passed; full race dbtest store+api passed on fresh parcelot_v21_test; sandbox probes all passed; full Playwright 135 tests passed with Chromium baselines after final state fix; lockfile parity script output matches doc; live verify_agents/intelligence/HA/cluster-sync proofs passed; before/after perf numbers and residual limits in docs/operations/performance.md and final PR/report."
     },
     {
-      "id": "T-43",
+      "id": "T-44",
       "title": "Reliable intelligence refreshes, security news recognition, concurrent inventory and GitHub check readiness",
-      "phase": 19,
-      "status": "in_progress",
+      "phase": 20,
+      "status": "completed",
       "needs": [],
-      "evidence": "Investigating truncated NVD windows, dependency import deadlocks and GitHub check permission failures."
+      "evidence": "Production CT 911 logs (2026-12-29) showed NVD succeeded at 72,815 active items with 'partial: 80000 of 125656 CVEs in window', five dependency_packages deadlocks, GitHub checks permission 403, and claim/heartbeat deadline timeouts. Fixed NVD paging to 250 pages (500k bound) with startIndex/count validation and fail-closed incomplete windows that preserve the prior mirror; GHSA pagination errors instead of truncating on rate limits; dependency staging merges in deterministic purl order; heartbeat timeout scales 5-15s and scan-worker client allows 60s; manifest requests checks:write, gate returns github_checks_permission, Integrations shows Checks status/last sync with Recheck access; PARCELOT_INTEL_NEWS_FEEDS is wired into source registration, sync, hourly due scheduling and UI with CVE/GHSA alias recognition tests. Evidence: go test ./...; go vet ./...; just backend-dbtest (race store+api passed, incl. TestSecurityNewsAliasesMatchScanFindingsDB and TestIntelligenceNewsFeedSyncDB); pnpm typecheck/lint/build; ./scripts/verify static passed. Also reclassified expected grouped-PR manifest_not_directly_patchable skips as counted skips so post-scan logs no longer warn on packages without a safe fixed version."
+    },
+    {
+      "id": "T-45",
+      "title": "In-app security-news feed management, discovery, presets and future-ready GitHub App scopes",
+      "phase": 20,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added migration 0066_intelligence_news_feeds and full in-app news feed management: authenticated API/CLI/MCP endpoints for list/presets/discover/apply-presets/create/update/delete, curated one-click presets, bounded publisher/feed discovery with preview, 24 custom-feed limit, hourly scheduler honoring disabled feeds, read-only environment feeds, News feeds tab with getting-started entry. Expanded GitHub App manifest and default event set (checks/statuses write plus read-only CI/deployment/package/security-posture scopes and future-ready events). Updated the live parcelot-tdvorak GitHub App, accepted installation 189985389 permission update, reconciled production connection (200) so capabilities now include checks/statuses write and expanded events. Verified: go test ./...; go vet ./...; just backend-dbtest (race store+api); ./scripts/verify static; pnpm typecheck/lint/build; Playwright intelligence suite new News feeds tests passed at 1440/390 (11/12 passed; remaining KEV-match test failed because local dev seed had zero KEV matches, unrelated). Live local UI: one-click added 10 presets, synced BleepingComputer (15 items), discovered/added/renamed/paused/deleted SecurityWeek; 1440/390 light/dark no horizontal overflow."
     }
   ]
 }

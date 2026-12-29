@@ -29,7 +29,10 @@ type Client struct {
 }
 
 func NewClient(server, token string) *Client {
-	return &Client{base: server, token: token, http: egress.WrapClient(&http.Client{Timeout: 20 * time.Second})}
+	// Claim, completion, and streamed artifact transfers share this client.
+	// A minute tolerates a busy control-plane database without letting a
+	// stalled connection hang forever.
+	return &Client{base: server, token: token, http: egress.WrapClient(&http.Client{Timeout: time.Minute})}
 }
 
 type StatusError struct {

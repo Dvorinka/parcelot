@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- In-app **Intelligence -> News feeds** management (migration `0066_intelligence_news_feeds`): one-click curated security-news presets, publisher homepage or direct RSS/Atom/RDF URL discovery with preview metadata, create/update/pause/resume/delete, up to 24 custom feeds per organization, and hourly refresh that skips paused feeds while keeping their items searchable. Environment feeds from `PARCELOT_INTEL_NEWS_FEEDS` appear read-only alongside custom feeds.
+- News feed management parity across the API (`/intelligence/feeds` plus presets, discover, apply-presets, and update/delete), CLI (`parcelot intelligence feed-list|feed-presets|feed-discover|feed-add|feed-apply-presets|feed-update|feed-remove`), and opt-in MCP `parcelot_config_actions`.
+- Optional security-news feeds via `PARCELOT_INTEL_NEWS_FEEDS` (JSON map of up to 16 lowercase slugs to public HTTPS RSS/Atom URLs). Feeds are copied to the instance, refresh hourly, and match packages only through explicit CVE/GHSA IDs found in entry titles, categories, or summaries; linked articles are never fetched. News sources show provenance, freshness, and match impact alongside advisory mirrors.
+- `github_checks_permission` API conflict and Integrations guidance when a GitHub App installation lacks Checks write access; the manifest now requests `checks: write` for new apps. **Recheck access** reconciles stored installation permissions after the owner approves the GitHub update.
+- Expanded GitHub App manifest and permission guidance: write access to `checks`, `contents`, `issues`, `pull_requests`, and `statuses`; read-only access to `actions`, `administration`, `attestations`, `deployments`, `environments`, `metadata`, `packages`, `repository_advisories`, `secret_scanning_alerts`, `security_events`, `vulnerability_alerts`, organization `members`/`organization_administration`; and future-ready webhook events (`check_run`, `workflow_run`, `release`, `pull_request_review`, `pull_request_review_comment`, `deployment_status`, `repository_advisory`, `dependabot_alert`, `code_scanning_alert`, `secret_scanning_alert`, `registry_package`).
+
+### Changed
+- Job lease heartbeats use a lease-scaled request timeout (5–15s) and the scan-worker API client allows 60s for claim, completion, and streamed transfers so brief control-plane database contention does not abort valid work.
+- NVD window syncs page up to 500,000 CVEs (matching the parser bound) and fail closed if `totalResults` is not reached; incomplete windows no longer replace a complete mirror.
+
+### Fixed
+- Concurrent dependency manifest imports no longer deadlock on `dependency_packages` upserts: staged packages merge in deterministic `purl` order.
+- Grouped post-scan PR reconciliation treats `manifest_not_directly_patchable` results (for example packages with no safe fixed version) as counted skips instead of noisy `post-scan automation reported errors` warnings.
+- NVD pagination validates `startIndex` and result counts, GitHub advisory pagination fails instead of silently accepting a rate-limit-truncated mirror, and evidence URLs reject embedded credentials.
+- The duplicate `T-43` ledger entry from the intelligence follow-up was renamed to `T-44`.
+
 ## v2.2.0 (2026-12-28)
 
 ### Added

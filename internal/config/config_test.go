@@ -40,6 +40,7 @@ func clearTestConfigEnv(t *testing.T) {
 		"PARCELOT_OSV_MIRROR_INTERVAL",
 		"PARCELOT_OSV_MIRROR_FULL_REFRESH",
 		"PARCELOT_AUTO_SYNC_INTELLIGENCE",
+		"PARCELOT_INTEL_NEWS_FEEDS",
 	} {
 		t.Setenv(key, "")
 	}
@@ -254,6 +255,30 @@ func TestLoadDBMaxConnsClamped(t *testing.T) {
 			t.Fatalf("PARCELOT_DB_MAX_CONNS=%s -> %d, want %d (clamped 4..64)", value, cfg.DBMaxConns, want)
 		}
 	}
+}
+
+func TestLoadIntelligenceNewsFeeds(t *testing.T) {
+	t.Run("valid feeds", func(t *testing.T) {
+		clearTestConfigEnv(t)
+		t.Setenv("PARCELOT_ENV", "development")
+		t.Setenv("PARCELOT_INTEL_NEWS_FEEDS", `{"example":"https://news.example/security/feed.xml"}`)
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("Load: %v", err)
+		}
+		if len(cfg.IntelNewsFeeds) != 1 || cfg.IntelNewsFeeds[0].Key != "news-example" || cfg.IntelNewsFeeds[0].UpstreamURL != "https://news.example/security/feed.xml" {
+			t.Fatalf("IntelNewsFeeds = %+v", cfg.IntelNewsFeeds)
+		}
+	})
+
+	t.Run("invalid feeds fail startup", func(t *testing.T) {
+		clearTestConfigEnv(t)
+		t.Setenv("PARCELOT_ENV", "development")
+		t.Setenv("PARCELOT_INTEL_NEWS_FEEDS", `{"example":"http://news.example/feed?token=secret"}`)
+		if _, err := Load(); err == nil {
+			t.Fatal("Load accepted an insecure news feed URL")
+		}
+	})
 }
 
 func TestParcelotEnvVars(t *testing.T) {

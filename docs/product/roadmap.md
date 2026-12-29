@@ -1,6 +1,6 @@
 # Parcelot roadmap
 
-Status: build `2.2.0`, schema `0001`..`0065`, 7 binaries, 53 MCP tools.
+Status: build `2.2.0`, schema `0001`..`0066`, 7 binaries, 53 MCP tools.
 Machine-readable execution history lives in
 [execution-state.json](../development/execution-state.json). Release notes live
 in [CHANGELOG.md](../../CHANGELOG.md).
@@ -370,6 +370,37 @@ that state.
 ### R-03 Name clearance
 No formal trademark clearance has been completed for "Parcelot". Run a web,
 domain, registry, and trademark search before commercial use.
+
+## Phase 20 - Production reliability follow-up (v2.2.x)
+
+Follow-up from production logs on the self-hosted instance: dependency imports
+deadlocked on unordered package merges, NVD syncs reported success with a
+truncated 119-day window, GitHub App installations lacked Checks write access
+for policy gates, and transient database contention delayed lease heartbeats
+and scan-worker claims.
+
+- [x] **T-44 Reliable intelligence refreshes, security news recognition,
+  concurrent inventory and GitHub check readiness.** Page the complete NVD
+  window (fail closed when `totalResults` is not reached, preserving the
+  previous mirror), reject truncated GitHub advisory pagination on rate limits,
+  merge dependency packages in deterministic PURL order to eliminate
+  concurrent-import deadlocks, tolerate brief database contention in job
+  heartbeats and scan-worker claims, request `checks: write` in the GitHub App
+  manifest with actionable permission diagnostics in Integrations, and add
+  operator-configured RSS/Atom/RDF security-news feeds (`PARCELOT_INTEL_NEWS_FEEDS`)
+  that refresh hourly and match packages only through explicit CVE/GHSA IDs.
+- [x] **T-45 In-app security-news feed management, discovery, presets, and
+  future-ready GitHub App scopes.** Add migration `0066_intelligence_news_feeds`
+  and authenticated management APIs/CLI/MCP for organization-managed news feeds:
+  curated one-click presets, publisher homepage/RSS/Atom discovery with bounded
+  preview metadata, create/update/pause/resume/delete, 24-feed limit, hourly
+  scheduler honoring disabled feeds, and environment feeds shown read-only. Add
+  the Intelligence -> News feeds tab with one-click recommended setup, custom
+  source preview, and feed management. Expand the GitHub App manifest and live
+  installation contract with `checks`/`statuses` write, the write scopes already
+  used by automation, read-only CI/deployment/package/security-posture scopes,
+  and the matching webhook event set; document installation approval and
+  reconciliation.
 
 ## Next workstream: Settings from app, CLI, MCP and ENV (v2.2)
 
