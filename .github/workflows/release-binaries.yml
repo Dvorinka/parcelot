@@ -95,7 +95,12 @@ jobs:
           cp scripts/install.sh dist/install.sh
           cd dist
           sha256sum parcelot_*.tar.gz install.sh | sort -k2 > SHA256SUMS
-          cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
+          if [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+            cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
+          else
+            echo "OIDC token issuer not configured; skipping keyless signature."
+            rm -f SHA256SUMS.sigstore.json
+          fi
           cat SHA256SUMS
       - name: Publish GitHub release assets
         shell: bash
@@ -108,5 +113,7 @@ jobs:
           gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
             gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
               --title "Parcelot ${version}" --generate-notes
+          assets=(dist/parcelot_*.tar.gz dist/install.sh dist/SHA256SUMS)
+          if [ -f dist/SHA256SUMS.sigstore.json ]; then assets+=(dist/SHA256SUMS.sigstore.json); fi
           gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber \
-            dist/parcelot_*.tar.gz dist/install.sh dist/SHA256SUMS dist/SHA256SUMS.sigstore.json
+            "${assets[@]}"
