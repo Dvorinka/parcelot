@@ -17,7 +17,7 @@
   <a href="#quickstart">Quickstart</a> ·
   <a href="#deployment">Deployment</a> ·
   <a href="#documentation">Documentation</a> ·
-  <a href="https://parcelot.tdvorak.dev/welcome">Live site</a>
+  <a href="https://parcelot.tdvorak.dev/">Live site</a>
 </p>
 
 # Parcelot

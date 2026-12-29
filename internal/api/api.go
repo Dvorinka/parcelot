@@ -3,7 +3,10 @@ package api
 
 import (
 	"context"
+	"net"
 	"net/http"
+	"net/url"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -482,9 +485,54 @@ func (s *Server) registerStaticRoutes(router *gin.Engine) {
 	router.StaticFile("/welcome.js", webDir+"/welcome.js")
 	router.Static("/screens", webDir+"/screens")
 	router.Static("/showcase", webDir+"/showcase")
+	landingHost := hostnameOf(s.Cfg.LandingURL)
+	appBase := strings.TrimRight(s.Cfg.PublicBaseURL, "/")
 	router.NoRoute(func(c *gin.Context) {
+		if landingHost != "" && requestHostname(c.Request.Host) == landingHost {
+			if c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead {
+				fail(c, http.StatusNotFound, "not_found", "There is no such route.")
+				return
+			}
+			switch {
+			case c.Request.URL.Path == "/" || c.Request.URL.Path == "/welcome":
+				c.File(webDir + "/welcome.html")
+				return
+			case c.Request.URL.Path == "/docs" || strings.HasPrefix(c.Request.URL.Path, "/docs/"):
+				c.File(webDir + "/index.html")
+				return
+			default:
+				if appBase != "" {
+					c.Redirect(http.StatusPermanentRedirect, appBase+c.Request.URL.RequestURI())
+					return
+				}
+				fail(c, http.StatusNotFound, "not_found", "There is no such route.")
+				return
+			}
+		}
 		c.File(webDir + "/index.html")
 	})
+}
+
+func hostnameOf(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(u.Hostname())
+}
+
+func requestHostname(host string) string {
+	h := strings.TrimSpace(host)
+	if h == "" {
+		return ""
+	}
+	if parsed, _, err := net.SplitHostPort(h); err == nil {
+		return strings.ToLower(parsed)
+	}
+	return strings.ToLower(strings.TrimSuffix(h, "."))
 }
 
 func (s *Server) internalError(c *gin.Context, err error) {

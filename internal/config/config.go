@@ -38,6 +38,7 @@ type Config struct {
 	BootstrapPass               string
 	BootstrapOrg                string
 	PublicBaseURL               string
+	LandingURL                  string
 	AllowedOrigins              []string
 	GitHubAPIURL                string
 	GitLabBaseURL               string
@@ -159,6 +160,7 @@ func newDefaults() *Config {
 		BootstrapPass:        envString("PARCELOT_BOOTSTRAP_PASSWORD", devDefaultBootstrapPassword),
 		BootstrapOrg:         envString("PARCELOT_BOOTSTRAP_ORG", "parcelot"),
 		PublicBaseURL:        strings.TrimRight(envString("PARCELOT_PUBLIC_URL", "http://localhost:18080"), "/"),
+		LandingURL:           strings.TrimRight(envString("PARCELOT_LANDING_URL", ""), "/"),
 		AllowedOrigins:       splitCSV(envString("PARCELOT_ALLOWED_ORIGINS", "http://localhost:5173,http://localhost:18080")),
 		SessionTTL:           envDuration("PARCELOT_SESSION_TTL", 14*24*time.Hour),
 		JobPollInterval:      envDuration("PARCELOT_JOB_POLL_INTERVAL", 2*time.Second),
@@ -302,6 +304,12 @@ func validateSecretsAndOrigins(cfg *Config) error {
 	}
 	if cfg.Env != "development" && (cfg.BootstrapPass == devDefaultBootstrapPassword || len(cfg.BootstrapPass) < 12) {
 		return fmt.Errorf("PARCELOT_BOOTSTRAP_PASSWORD must be at least 12 characters and not the development default outside development")
+	}
+	if cfg.LandingURL != "" {
+		u, err := url.Parse(cfg.LandingURL)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+			return fmt.Errorf("PARCELOT_LANDING_URL %q must be an http(s) URL without userinfo, query, or fragment", cfg.LandingURL)
+		}
 	}
 	if _, explicit := lookupEnv("PARCELOT_ALLOWED_ORIGINS"); !explicit && cfg.Env != "development" {
 		cfg.AllowedOrigins = derivedOrigin(cfg.PublicBaseURL)
