@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v2.3.0 (2026-12-29)
 
 ### Added
 - **Evidence quality** for findings, reports, exports, and the console: deterministic grade L1–L4 plus `verified`/`corroborated`/`unverified`/`contested` verification, rationale, counterevidence, and gaps derived from immutable scan, OSV range, reachability, mirror, and VEX facts. Added to `PortfolioFinding`, `ScanFinding`, `ReportFinding`, CSV columns, and the advisory inspector/findings tables.
@@ -13,6 +13,7 @@
 - Expanded GitHub App manifest and permission guidance: write access to `checks`, `contents`, `issues`, `pull_requests`, and `statuses`; read-only access to `actions`, `administration`, `attestations`, `deployments`, `environments`, `metadata`, `packages`, `repository_advisories`, `secret_scanning_alerts`, `security_events`, `vulnerability_alerts`, organization `members`/`organization_administration`; and future-ready webhook events (`check_run`, `workflow_run`, `release`, `pull_request_review`, `pull_request_review_comment`, `deployment_status`, `repository_advisory`, `dependabot_alert`, `code_scanning_alert`, `secret_scanning_alert`, `registry_package`).
 
 ### Changed
+- Board visual regression tests use deterministic API fixtures so upstream advisory updates do not shift review baselines; runtime verification runs on privileged nightly/tag/manual CI, and the test NVD fixture matches real `startIndex`/`totalResults` coverage semantics.
 - Job lease heartbeats use a lease-scaled request timeout (5–15s) and the scan-worker API client allows 60s for claim, completion, and streamed transfers so brief control-plane database contention does not abort valid work.
 - NVD window syncs page up to 500,000 CVEs (matching the parser bound) and fail closed if `totalResults` is not reached; incomplete windows no longer replace a complete mirror.
 
@@ -440,7 +441,7 @@ execution runs in the isolated external workers or opt-in lanes noted below.
   console; version stamped `1.0.0` across `internal/buildinfo`, the API image,
   OpenAPI (`info.version`), and `apps/web/package.json`.
 
-## Unreleased
+## v2.3.0 (2026-12-29)
 
 ### Added
 

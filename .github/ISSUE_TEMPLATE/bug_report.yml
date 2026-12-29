@@ -8,7 +8,7 @@ body:
     attributes:
       label: Parcelot version or commit SHA
       description: Output of `parcelot version` or `GET /api/v1/meta`.
-      placeholder: v2.2.0 (55187cb)
+      placeholder: v2.3.0 (0324c22)
     validations:
       required: true
   - type: dropdown

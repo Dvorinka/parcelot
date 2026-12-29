@@ -16,14 +16,14 @@ Deployment shapes: production Compose overlay
 (`deployments/docker-compose.yml` + `deployments/docker-compose.prod.yml`):
 the production overlay pulls the published GHCR release images
 (`ghcr.io/dvorinka/parcelot-api`, `-scan-worker`, `-update-worker`,
-`-agent-worker`, tag `2.2.0` by default or `${PARCELOT_VERSION}` override) and
+`-agent-worker`, tag `2.3.0` by default or `${PARCELOT_VERSION}` override) and
 removes local builds; workers are behind the per-worker profiles
 `scan-worker`/`update-worker`/`agent-worker` - there is no single `workers`
 profile. Systemd fleet
 (`deployments/systemd/parcelot-{api,scan-worker,update-worker,agent-worker}.service`
 with `/etc/parcelot/*.env` environment files, `User=parcelot`, `ProtectSystem=strict`,
 `ReadWritePaths=/var/lib/parcelot/work`), or the production Helm chart
-(`deployments/helm/parcelot/`, chart `2.2.0`, app `2.2.0`: API deployment + service
+(`deployments/helm/parcelot/`, chart `2.3.0`, app `2.3.0`: API deployment + service
 + ingress/HPA/PDB/NetworkPolicy, configmap/secret, and scan/update/agent
 worker deployments), which defaults to the same GHCR images:
 
