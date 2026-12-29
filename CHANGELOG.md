@@ -1,5 +1,20 @@
 # Changelog
 
+## v2.2.0 (2026-12-28)
+
+### Added
+- Per-project GitHub automation policies now support independent `pr_min_severity` and `issue_min_severity` thresholds plus `fix_suggestions_enabled` (migration `0065`). Auto-opened fix PRs and tracking issues include deterministic upgrade versions, lockfile regeneration commands, and verification notes.
+- Custom Parcelot console controls for selects, dates, switches, file inputs, confirmation dialogs, and checkboxes; no native browser select, date, confirm, or visible file control remains in the web app.
+- Optional `go-version` setup in the composite action for Go standard-library scanning.
+
+### Changed
+- `/dependencies` uses compact ecosystem chips, visible quick facets, and denser package rows with health and version spread; `/jobs` uses compact summary tiles, a tighter timeline, and a selected-job facts strip.
+- Automation policy UI and API expose separate PR/issue rules, disclosure, KEV-only, grouping, labels, and fix-suggestion controls; generated API types, CLI docs, and MCP surface docs refreshed.
+- GitHub CI scan workflow migrated from Hexu naming/action to Parcelot with the pinned Parcelot action and artifact paths.
+
+### Fixed
+- Lockfile regeneration hints now pick the correct npm, pnpm, yarn, or bun lockfile sibling when the dependency source is a manifest path.
+
 ## v2.1.2 (2026-12-27)
 
 ### Changed
