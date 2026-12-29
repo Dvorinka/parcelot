@@ -163,8 +163,12 @@ jobs:
           export PARCELOT_INTEL_PYPA_URL="http://127.0.0.1:${intel_port}/pypa.zip"
           export PARCELOT_OSV_URL="http://127.0.0.1:${intel_port}"
           nohup ./bin/parcelot-api > api.log 2>&1 &
-          for _ in $(seq 1 30); do curl -sf http://127.0.0.1:18080/readyz >/dev/null && break; sleep 1; done
-          curl -sf http://127.0.0.1:18080/readyz >/dev/null
+          for _ in $(seq 1 90); do curl -sf http://127.0.0.1:18080/readyz >/dev/null && break; sleep 1; done
+          if ! curl -sf http://127.0.0.1:18080/readyz >/dev/null; then
+            echo "parcelot-api did not become ready within 90s; last log lines:" >&2
+            tail -100 api.log >&2 || true
+            exit 1
+          fi
           GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build PARCELOT_EMAIL=$E2E_EMAIL PARCELOT_PASSWORD=$E2E_PASSWORD scripts/dev-seed
           GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build scripts/e2e-seed
       - name: Browser tests
