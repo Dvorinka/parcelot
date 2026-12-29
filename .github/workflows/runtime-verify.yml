@@ -17,7 +17,8 @@ concurrency:
 
 jobs:
   runtime-verify:
-    runs-on: ubuntu-latest
+    # KERN sets PARCELOT_RUNTIME_RUNNER=kern-systemd; GitHub Actions falls back to ubuntu-latest.
+    runs-on: ${{ vars.PARCELOT_RUNTIME_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
@@ -43,6 +44,10 @@ jobs:
           set -euo pipefail
           if ! command -v sudo >/dev/null 2>&1 || ! sudo -n true 2>/dev/null; then
             echo "runtime-verify requires a privileged runner with passwordless sudo" >&2
+            exit 1
+          fi
+          if ! command -v systemd-run >/dev/null 2>&1 || [ ! -d /run/systemd/system ]; then
+            echo "runtime-verify requires a systemd host runner (KERN: runs-on kern-systemd; GitHub Actions: ubuntu-latest)" >&2
             exit 1
           fi
           user_name="$(id -un)"
