@@ -17,6 +17,7 @@ concurrency:
 
 jobs:
   runtime-verify:
+    # KERN sets PARCELOT_RUNTIME_RUNNER=kern-systemd; GitHub Actions falls back to ubuntu-latest.
     runs-on: ${{ vars.PARCELOT_RUNTIME_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 60
     steps:
