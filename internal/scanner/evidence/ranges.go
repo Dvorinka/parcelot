@@ -2,6 +2,7 @@ package evidence
 
 import (
 	"errors"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -11,11 +12,43 @@ import (
 
 // AffectedEntry is one OSV `affected` entry already matched to the scanned
 // package: its OSV ecosystem, enumerated versions and ranges, preserved
-// verbatim.
+// verbatim. LastKnownAffectedVersionRange mirrors GitHub's advisory fallback
+// bound when the OSV range omitted a closing fixed/last_affected event.
 type AffectedEntry struct {
-	Ecosystem string
-	Versions  []string
-	Ranges    []AffectedRange
+	Ecosystem                     string
+	Versions                      []string
+	Ranges                        []AffectedRange
+	LastKnownAffectedVersionRange string
+}
+
+var lastKnownUpperBoundRe = regexp.MustCompile(`(<=?)\s*([^,\s]+)`)
+
+// lastKnownUpperBoundEvent converts GitHub's advisory version expression
+// (for example "< 1.3.0" or ">= 0, <= 1.2.0") into the closing OSV range event
+// the converted range omitted. Only upper bounds are meaningful here; lower
+// bounds are already represented by introduced events.
+func lastKnownUpperBoundEvent(expr string) (RangeEvent, bool) {
+	matches := lastKnownUpperBoundRe.FindAllStringSubmatch(expr, -1)
+	for _, m := range matches {
+		version := strings.TrimSpace(m[2])
+		if version == "" {
+			continue
+		}
+		if m[1] == "<=" {
+			return RangeEvent{LastAffected: version}, true
+		}
+		return RangeEvent{Fixed: version}, true
+	}
+	return RangeEvent{}, false
+}
+
+func rangeHasUpperBound(events []RangeEvent) bool {
+	for _, event := range events {
+		if event.Fixed != "" || event.LastAffected != "" || event.Limit != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // EvaluateAffected preserves the range evidence of entries and independently
@@ -46,13 +79,19 @@ func EvaluateAffected(entries []AffectedEntry, version string) ([]AffectedRange,
 				continue
 			}
 			sawRange = true
+			evalEvents := r.Events
+			if !rangeHasUpperBound(r.Events) {
+				if upper, ok := lastKnownUpperBoundEvent(item.LastKnownAffectedVersionRange); ok {
+					evalEvents = append(append([]RangeEvent{}, r.Events...), upper)
+				}
+			}
 			var affected, invalid bool
 			switch r.Type {
 			case "SEMVER":
-				affected, invalid = evaluateSemverRange(version, r.Events)
+				affected, invalid = evaluateSemverRange(version, evalEvents)
 			case "ECOSYSTEM":
 				var supported bool
-				affected, invalid, supported = evaluateEcosystemRange(item.Ecosystem, version, r.Events)
+				affected, invalid, supported = evaluateEcosystemRange(item.Ecosystem, version, evalEvents)
 				if !supported {
 					sawUnsupported = true
 					continue

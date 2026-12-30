@@ -94,9 +94,10 @@ type osvVulnRecord struct {
 			} `json:"events"`
 		} `json:"ranges"`
 		DatabaseSpecific struct {
-			Severity      string   `json:"severity"`
-			Informational string   `json:"informational"`
-			Categories    []string `json:"categories"`
+			Severity                      string   `json:"severity"`
+			Informational                 string   `json:"informational"`
+			Categories                    []string `json:"categories"`
+			LastKnownAffectedVersionRange string   `json:"last_known_affected_version_range"`
 		} `json:"database_specific"`
 		EcosystemSpecific struct {
 			Severity string `json:"severity"`
@@ -403,7 +404,11 @@ func evaluateOSVAffected(v osvVulnRecord, pkg Package) ([]evidence.AffectedRange
 		if aff.Package.Ecosystem != "" && pkg.Ecosystem != "" && !osvEcosystemMatches(aff.Package.Ecosystem, pkg.Ecosystem) {
 			continue
 		}
-		entry := evidence.AffectedEntry{Ecosystem: aff.Package.Ecosystem, Versions: aff.Versions}
+		entry := evidence.AffectedEntry{
+			Ecosystem:                     aff.Package.Ecosystem,
+			Versions:                      aff.Versions,
+			LastKnownAffectedVersionRange: aff.DatabaseSpecific.LastKnownAffectedVersionRange,
+		}
 		for _, r := range aff.Ranges {
 			preserved := evidence.AffectedRange{Type: r.Type, Events: []evidence.RangeEvent{}}
 			for _, e := range r.Events {
