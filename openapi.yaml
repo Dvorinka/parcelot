@@ -1716,7 +1716,7 @@ paths:
   /findings:
     get:
       operationId: listPortfolioFindings
-      description: Portfolio-wide latest-scan dependency findings enriched with KEV/EPSS intelligence, active VEX triage, and open GitHub security PR/issue links.
+      description: Portfolio-wide active latest-scan dependency findings enriched with KEV/EPSS intelligence, active VEX triage, and open GitHub security PR/issue links. Findings suppressed by an independent not-affected range verdict or a live not_affected/fixed assessment are excluded from findings and summary counts unless include_suppressed=true; raw evidence remains on the project and scan findings endpoints.
       parameters:
         - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: severity, in: query, required: false, schema: { type: string } }
@@ -1724,6 +1724,9 @@ paths:
         - { name: fixable, in: query, required: false, schema: { type: boolean } }
         - { name: kev, in: query, required: false, schema: { type: boolean } }
         - { name: unassessed, in: query, required: false, schema: { type: boolean } }
+        - { name: include_suppressed, in: query, required: false, schema: { type: boolean }, description: 'Include findings with an independent not_affected_* range verdict or a live not_affected/fixed assessment.' }
+        - { name: range_evaluation, in: query, required: false, schema: { type: string }, description: 'Comma-separated exact range_evaluation verdicts to include (for example not_affected_semver_range, confirmed_semver_range).' }
+        - { name: assessment_state, in: query, required: false, schema: { type: string }, description: 'Comma-separated assessment states to include (unassessed, under_investigation, affected, fixed, not_affected).' }
         - { name: has_pr, in: query, required: false, schema: { type: boolean } }
         - { name: source, in: query, required: false, schema: { type: string } }
         - { name: package_name, in: query, required: false, schema: { type: string } }
@@ -1754,7 +1757,7 @@ paths:
   /findings/packages:
     get:
       operationId: listPortfolioPackages
-      description: Server-side grouped vulnerable packages across active portfolio repositories with facet summaries and safe upgrade recommendations.
+      description: Server-side grouped active vulnerable packages across active portfolio repositories with facet summaries and safe upgrade recommendations.
       parameters:
         - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: severity, in: query, required: false, schema: { type: string } }
@@ -1762,6 +1765,9 @@ paths:
         - { name: fixable, in: query, required: false, schema: { type: boolean } }
         - { name: kev, in: query, required: false, schema: { type: boolean } }
         - { name: unassessed, in: query, required: false, schema: { type: boolean } }
+        - { name: include_suppressed, in: query, required: false, schema: { type: boolean } }
+        - { name: range_evaluation, in: query, required: false, schema: { type: string } }
+        - { name: assessment_state, in: query, required: false, schema: { type: string } }
         - { name: has_pr, in: query, required: false, schema: { type: boolean } }
         - { name: source, in: query, required: false, schema: { type: string } }
         - { name: package_name, in: query, required: false, schema: { type: string } }
@@ -1789,7 +1795,7 @@ paths:
   /findings/advisories:
     get:
       operationId: listPortfolioAdvisories
-      description: Server-side grouped advisories across active portfolio repositories showing blast radius, affected packages, and open PR/issue counts.
+      description: Server-side grouped active advisories across active portfolio repositories showing blast radius, affected packages, and open PR/issue counts.
       parameters:
         - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: severity, in: query, required: false, schema: { type: string } }
@@ -1797,6 +1803,9 @@ paths:
         - { name: fixable, in: query, required: false, schema: { type: boolean } }
         - { name: kev, in: query, required: false, schema: { type: boolean } }
         - { name: unassessed, in: query, required: false, schema: { type: boolean } }
+        - { name: include_suppressed, in: query, required: false, schema: { type: boolean } }
+        - { name: range_evaluation, in: query, required: false, schema: { type: string } }
+        - { name: assessment_state, in: query, required: false, schema: { type: string } }
         - { name: has_pr, in: query, required: false, schema: { type: boolean } }
         - { name: source, in: query, required: false, schema: { type: string } }
         - { name: package_name, in: query, required: false, schema: { type: string } }
@@ -4993,7 +5002,7 @@ components:
         findings: { type: array, items: { $ref: '#/components/schemas/ReportFinding' } }
     PortfolioSummary:
       type: object
-      required: [active_projects, scanned_projects, unscanned_projects, sbom_covered_projects, total_findings, critical_findings, high_findings, medium_findings, low_findings, unknown_findings, kev_exploited_findings, assessed_findings, active_assessments, incomplete_projects]
+      required: [active_projects, scanned_projects, unscanned_projects, sbom_covered_projects, total_findings, critical_findings, high_findings, medium_findings, low_findings, unknown_findings, kev_exploited_findings, assessed_findings, not_affected_findings, active_assessments, incomplete_projects]
       properties:
         active_projects: { type: integer }
         scanned_projects: { type: integer }
@@ -5007,11 +5016,12 @@ components:
         unknown_findings: { type: integer }
         kev_exploited_findings: { type: integer }
         assessed_findings: { type: integer }
+        not_affected_findings: { type: integer, description: Latest-scan findings excluded from active counts by an independent not_affected_* range verdict or a live not_affected/fixed assessment. }
         active_assessments: { type: integer }
         incomplete_projects: { type: integer }
     PortfolioProjectRow:
       type: object
-      required: [project_id, repo_full_name, default_branch, scanned, latest_scan_request_id, latest_scan_finished_at, latest_commit_sha, has_sbom, package_count, finding_count, critical, high, medium, low, unknown, fixable, pr_ready, kev_exploited, assessed, truncated, incomplete_file_count]
+      required: [project_id, repo_full_name, default_branch, scanned, latest_scan_request_id, latest_scan_finished_at, latest_commit_sha, has_sbom, package_count, finding_count, critical, high, medium, low, unknown, fixable, pr_ready, kev_exploited, assessed, not_affected, truncated, incomplete_file_count]
       properties:
         project_id: { type: string, format: uuid }
         repo_full_name: { type: string }
@@ -5032,6 +5042,7 @@ components:
         pr_ready: { type: integer, description: Fixable findings a pull request can carry without regenerating a lockfile }
         kev_exploited: { type: integer }
         assessed: { type: integer }
+        not_affected: { type: integer }
         truncated: { type: boolean }
         incomplete_file_count: { type: integer, description: Files the latest dependency scan could not read or parse. }
     PortfolioEcosystemRow:
@@ -6744,7 +6755,7 @@ components:
         latest_observed_at: { type: string, format: date-time, nullable: true }
     PortfolioFinding:
       type: object
-      required: [id, project_id, project_name, scan_run_id, fingerprint, vulnerability_id, aliases, summary, severity, severity_source, effective_severity, fixed_versions, range_evaluation, reachability, reachability_source, package_purl, package_name, package_version, ecosystem, source_path, dependency_groups, exposure, environments, production, finished_at, kev_exploited, assessment_state, open_pr_url, open_pr_number, open_issue_url, open_issue_number, evidence_quality, cwes]
+      required: [id, project_id, project_name, scan_run_id, fingerprint, vulnerability_id, aliases, summary, severity, severity_source, effective_severity, fixed_versions, range_evaluation, reachability, reachability_source, package_purl, package_name, package_version, ecosystem, source_path, dependency_groups, exposure, environments, production, finished_at, kev_exploited, assessment_state, active, open_pr_url, open_pr_number, open_issue_url, open_issue_number, evidence_quality, cwes]
       properties:
         id: { type: string, format: uuid }
         project_id: { type: string, format: uuid }
@@ -6777,6 +6788,7 @@ components:
         source_keys: { type: array, items: { type: string } }
         cwes: { type: array, items: { type: string }, description: Canonical CWE IDs aggregated from matched intelligence items. }
         assessment_state: { type: string }
+        active: { type: boolean, description: False when an independent not_affected_* range verdict or a live not_affected/fixed assessment suppresses the finding from active counts. }
         assessment_expires_at: { type: string, format: date-time, description: 'Set when the active assessment is time-boxed, such as an @parcelot ignore deferral.' }
         open_pr_url: { type: string }
         open_pr_number: { type: integer }
@@ -6830,7 +6842,7 @@ components:
         sources: { type: array, items: { $ref: '#/components/schemas/CWETaxonomySource' } }
     PortfolioFindingsSummary:
       type: object
-      required: [total, critical, high, medium, low, unknown, fixable, kev, unassessed, exposure_runtime, exposure_development, exposure_unknown, reachability_reachable, reachability_imported, reachability_unreachable, reachability_unknown, environment_production, environment_staging, environment_development, environment_unknown]
+      required: [total, critical, high, medium, low, unknown, fixable, kev, unassessed, not_affected, exposure_runtime, exposure_development, exposure_unknown, reachability_reachable, reachability_imported, reachability_unreachable, reachability_unknown, environment_production, environment_staging, environment_development, environment_unknown]
       properties:
         total: { type: integer }
         critical: { type: integer }
@@ -6841,6 +6853,7 @@ components:
         fixable: { type: integer }
         kev: { type: integer }
         unassessed: { type: integer }
+        not_affected: { type: integer, description: Findings in the filtered scope excluded by an independent not_affected_* range verdict or a live not_affected/fixed assessment. }
         exposure_runtime: { type: integer }
         exposure_development: { type: integer }
         exposure_unknown: { type: integer }

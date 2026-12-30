@@ -782,6 +782,7 @@ type PortfolioFinding struct {
 	MaxEPSS            *float64  `json:"max_epss"`
 	SourceKeys         []string  `json:"source_keys"`
 	CWEs               []string  `json:"cwes"`
+	Active             bool      `json:"active"`
 	AssessmentState    string    `json:"assessment_state"`
 	// AssessmentExpiresAt is set when the active assessment is time-boxed,
 	// e.g. a `@parcelot ignore` deferral.
@@ -795,15 +796,16 @@ type PortfolioFinding struct {
 
 // PortfolioFindingsSummary aggregates severity and actionability counts across matched findings.
 type PortfolioFindingsSummary struct {
-	Total      int `json:"total"`
-	Critical   int `json:"critical"`
-	High       int `json:"high"`
-	Medium     int `json:"medium"`
-	Low        int `json:"low"`
-	Unknown    int `json:"unknown"`
-	Fixable    int `json:"fixable"`
-	KEV        int `json:"kev"`
-	Unassessed int `json:"unassessed"`
+	Total       int `json:"total"`
+	Critical    int `json:"critical"`
+	High        int `json:"high"`
+	Medium      int `json:"medium"`
+	Low         int `json:"low"`
+	Unknown     int `json:"unknown"`
+	Fixable     int `json:"fixable"`
+	KEV         int `json:"kev"`
+	Unassessed  int `json:"unassessed"`
+	NotAffected int `json:"not_affected"`
 	// Exposure counts split matched findings by how the vulnerable package is
 	// used: shipped at runtime, only in development/test/build, or unknown.
 	ExposureRuntime     int `json:"exposure_runtime"`
@@ -824,23 +826,26 @@ type PortfolioFindingsSummary struct {
 
 // PortfolioFindingsFilter configures server-side filtering and pagination across org findings.
 type PortfolioFindingsFilter struct {
-	ProjectID      *uuid.UUID
-	Severities     []string
-	Ecosystem      string
-	FixableOnly    bool
-	KEVOnly        bool
-	UnassessedOnly bool
-	HasPR          *bool
-	Source         string
-	PackageName    string
-	SourcePath     string
-	Exposure       string
-	Reachability   string
-	Environment    string
-	Sort           string
-	Query          string
-	Limit          int
-	Offset         int
+	ProjectID         *uuid.UUID
+	Severities        []string
+	Ecosystem         string
+	FixableOnly       bool
+	KEVOnly           bool
+	UnassessedOnly    bool
+	HasPR             *bool
+	IncludeSuppressed bool
+	RangeEvaluations  []string
+	AssessmentStates  []string
+	Source            string
+	PackageName       string
+	SourcePath        string
+	Exposure          string
+	Reachability      string
+	Environment       string
+	Sort              string
+	Query             string
+	Limit             int
+	Offset            int
 }
 
 // PortfolioEcosystemStat summarizes latest-scan findings and vulnerable packages for one ecosystem.
@@ -995,6 +1000,27 @@ const exposureSQLExpr = `CASE
 // Informational notices stay visible, but cannot define a security upgrade.
 const fixAvailableSQL = `severity_source <> '` + evidence.SeverityInformational + `' AND cardinality(fixed_versions) > 0`
 
+// suppressedFindingSQL marks a finding that is not an active open finding:
+// its independent OSV range verdict refutes the installed version or an active
+// assessment marks it not_affected/fixed. Raw scan evidence still preserves
+// the finding; portfolio views exclude it unless include_suppressed is set.
+const suppressedFindingSQL = `(f.range_evaluation IN ('` + evidence.RangeNotAffectedSemver + `', '` + evidence.RangeNotAffectedEcosystem + `') OR COALESCE(fa.state, '') IN ('not_affected', 'fixed'))`
+
+// FindingSuppressed reports whether a recorded finding is suppressed from the
+// active portfolio by an independent not-affected range verdict or a live
+// not_affected/fixed assessment.
+func FindingSuppressed(rangeEvaluation, assessmentState string) bool {
+	if evidence.NotAffectedRangeEvaluation(strings.TrimSpace(rangeEvaluation)) {
+		return true
+	}
+	switch strings.TrimSpace(assessmentState) {
+	case "not_affected", "fixed":
+		return true
+	default:
+		return false
+	}
+}
+
 func (s *Store) buildPortfolioFindingsCTE(ctx context.Context, orgID uuid.UUID, filter PortfolioFindingsFilter, includeEco, includeSev bool) portfolioCTEQuery {
 	where := "f.org_id=$1"
 	args := []any{orgID}
@@ -1013,6 +1039,14 @@ func (s *Store) buildPortfolioFindingsCTE(ctx context.Context, orgID uuid.UUID, 
 	}
 	if filter.UnassessedOnly {
 		contextConds = append(contextConds, "base.assessment_state = ''")
+	}
+	if len(filter.RangeEvaluations) > 0 {
+		args = append(args, filter.RangeEvaluations)
+		contextConds = append(contextConds, fmt.Sprintf("base.range_evaluation = ANY($%d)", len(args)))
+	}
+	if len(filter.AssessmentStates) > 0 {
+		args = append(args, filter.AssessmentStates)
+		contextConds = append(contextConds, fmt.Sprintf("base.assessment_state = ANY($%d)", len(args)))
 	}
 	if filter.HasPR != nil {
 		if *filter.HasPR {
@@ -1085,6 +1119,10 @@ func (s *Store) buildPortfolioFindingsCTE(ctx context.Context, orgID uuid.UUID, 
 		}
 	}
 
+	visibleSQL := "NOT suppressed"
+	if filter.IncludeSuppressed {
+		visibleSQL = "true"
+	}
 	cte := `
 		WITH latest AS (
 			SELECT DISTINCT ON (e.project_id) e.project_id, e.scan_run_id, e.finished_at
@@ -1151,6 +1189,7 @@ func (s *Store) buildPortfolioFindingsCTE(ctx context.Context, orgID uuid.UUID, 
 				ia.max_epss,
 				COALESCE(ia.source_keys, '{}'::text[]) AS source_keys,
 				COALESCE(ic.cwes, '{}'::text[]) AS cwes,
+				` + suppressedFindingSQL + ` AS suppressed,
 				COALESCE(fa.state, '') AS assessment_state,
 				fa.expires_at AS assessment_expires_at,
 				COALESCE(pr.external_url, '') AS open_pr_url,
@@ -1183,14 +1222,20 @@ func (s *Store) buildPortfolioFindingsCTE(ctx context.Context, orgID uuid.UUID, 
 			) iss ON true
 			WHERE ` + where + `
 		),
-		scoped AS (
+		all_scoped AS (
 			SELECT * FROM base WHERE ` + strings.Join(contextConds, " AND ") + `
+		),
+		scoped AS (
+			SELECT * FROM all_scoped WHERE ` + visibleSQL + `
 		),
 		eco_scoped AS (
 			SELECT * FROM scoped WHERE ` + strings.Join(ecoConds, " AND ") + `
 		),
 		filtered AS (
 			SELECT * FROM eco_scoped WHERE ` + strings.Join(sevConds, " AND ") + `
+		),
+		suppressed_matched AS (
+			SELECT * FROM all_scoped WHERE suppressed AND ` + strings.Join(append(append([]string{}, ecoConds...), sevConds...), " AND ") + `
 		)`
 
 	return portfolioCTEQuery{cte: cte, args: args}
@@ -1374,13 +1419,15 @@ func (s *Store) PortfolioFindings(ctx context.Context, orgID uuid.UUID, filter P
 				COUNT(*) FILTER (WHERE 'production' = ANY(environments))::int,
 				COUNT(*) FILTER (WHERE 'staging' = ANY(environments) AND NOT 'production' = ANY(environments))::int,
 				COUNT(*) FILTER (WHERE 'development' = ANY(environments) AND NOT 'production' = ANY(environments) AND NOT 'staging' = ANY(environments))::int,
-				COUNT(*) FILTER (WHERE NOT 'production' = ANY(environments) AND NOT 'staging' = ANY(environments) AND NOT 'development' = ANY(environments))::int
+				COUNT(*) FILTER (WHERE NOT 'production' = ANY(environments) AND NOT 'staging' = ANY(environments) AND NOT 'development' = ANY(environments))::int,
+				(SELECT count(*)::int FROM suppressed_matched)
 			FROM filtered`, built.args...).Scan(
 			&summary.Total, &summary.Critical, &summary.High, &summary.Medium,
 			&summary.Low, &summary.Unknown, &summary.Fixable, &summary.KEV, &summary.Unassessed,
 			&summary.ExposureRuntime, &summary.ExposureDevelopment, &summary.ExposureUnknown,
 			&summary.ReachabilityReachable, &summary.ReachabilityImported, &summary.ReachabilityUnreachable, &summary.ReachabilityUnknown,
-			&summary.EnvironmentProduction, &summary.EnvironmentStaging, &summary.EnvironmentDevelopment, &summary.EnvironmentUnknown)
+			&summary.EnvironmentProduction, &summary.EnvironmentStaging, &summary.EnvironmentDevelopment, &summary.EnvironmentUnknown,
+			&summary.NotAffected)
 	}()
 
 	go func() {
@@ -1422,6 +1469,7 @@ func (s *Store) PortfolioFindings(ctx context.Context, orgID uuid.UUID, filter P
 			row.CWEs = nonNil(row.CWEs)
 			row.DependencyGroups = nonNil(row.DependencyGroups)
 			row.Environments = nonNil(row.Environments)
+			row.Active = !FindingSuppressed(row.RangeEvaluation, row.AssessmentState)
 			row.Fingerprint = FindingFingerprint(row.PackagePURL, row.VulnerabilityID, row.SourcePath)
 			row.EvidenceQuality = EvidenceQualityForPortfolioFinding(row)
 			list = append(list, row)

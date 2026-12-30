@@ -75,7 +75,7 @@ func TestPortfolioFindingsQuickScanAndGitHubAutomationDB(t *testing.T) {
 				"database_specific": map[string]string{"severity": "CRITICAL"},
 				"affected": []map[string]any{{
 					"package": map[string]string{"name": "github.com/jackc/pgx/v5", "ecosystem": "Go"},
-					"ranges":  []map[string]any{{"type": "SEMVER", "events": []map[string]string{{"fixed": "5.9.0"}}}},
+					"ranges":  []map[string]any{{"type": "SEMVER", "events": []map[string]string{{"introduced": "0"}, {"fixed": "5.9.0"}}}},
 				}},
 			})
 		default:
@@ -513,7 +513,7 @@ func TestGroupedPRSupersedeReconcileQuickAllAndMavenDB(t *testing.T) {
 				"database_specific": map[string]string{"severity": "CRITICAL"},
 				"affected": []map[string]any{{
 					"package": map[string]string{"name": "github.com/jackc/pgx/v5", "ecosystem": "Go"},
-					"ranges":  []map[string]any{{"type": "SEMVER", "events": []map[string]string{{"fixed": "5.9.0"}}}},
+					"ranges":  []map[string]any{{"type": "SEMVER", "events": []map[string]string{{"introduced": "0"}, {"fixed": "5.9.0"}}}},
 				}},
 			})
 		case "/v1/vulns/GO-2026-0001":
@@ -523,7 +523,7 @@ func TestGroupedPRSupersedeReconcileQuickAllAndMavenDB(t *testing.T) {
 				"database_specific": map[string]string{"severity": "HIGH"},
 				"affected": []map[string]any{{
 					"package": map[string]string{"name": "golang.org/x/crypto", "ecosystem": "Go"},
-					"ranges":  []map[string]any{{"type": "SEMVER", "events": []map[string]string{{"fixed": "0.52.0"}}}},
+					"ranges":  []map[string]any{{"type": "SEMVER", "events": []map[string]string{{"introduced": "0"}, {"fixed": "0.52.0"}}}},
 				}},
 			})
 		case "/v1/vulns/GO-2026-0002":
@@ -533,7 +533,7 @@ func TestGroupedPRSupersedeReconcileQuickAllAndMavenDB(t *testing.T) {
 				"database_specific": map[string]string{"severity": "HIGH"},
 				"affected": []map[string]any{{
 					"package": map[string]string{"name": "github.com/acme/transitive-only", "ecosystem": "Go"},
-					"ranges":  []map[string]any{{"type": "SEMVER", "events": []map[string]string{{"fixed": "1.2.3"}}}},
+					"ranges":  []map[string]any{{"type": "SEMVER", "events": []map[string]string{{"introduced": "0"}, {"fixed": "1.2.3"}}}},
 				}},
 			})
 		default:
@@ -842,7 +842,7 @@ func TestDependabotParityWebhooksCommandsAutoCloseAndPortfolioPolicyDB(t *testin
 				"database_specific": map[string]string{"severity": "CRITICAL"},
 				"affected": []map[string]any{{
 					"package": map[string]string{"name": "github.com/jackc/pgx/v5", "ecosystem": "Go"},
-					"ranges":  []map[string]any{{"type": "SEMVER", "events": []map[string]string{{"fixed": "5.9.0"}}}},
+					"ranges":  []map[string]any{{"type": "SEMVER", "events": []map[string]string{{"introduced": "0"}, {"fixed": "5.9.0"}}}},
 				}},
 			})
 		default:

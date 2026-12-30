@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased (2026-12-30)
+
+### Changed
+- Portfolio findings, packages, advisories, portfolio reports, alerts/digests, CI ingest active/gate counts, Fix this week, Board packages, and GitHub automation now share one active-finding definition: independent `not_affected_semver_range`/`not_affected_ecosystem_range` verdicts and live `not_affected`/`fixed` assessments are excluded from active counts and default portfolio listings. Findings summaries report excluded rows separately as `not_affected`; `PortfolioFinding.active` is exposed; raw project/scan findings evidence and project report evidence bundles still preserve every row with its range verdict and VEX assessment.
+- `GET /api/v1/findings` (and packages/advisories) accepts `include_suppressed=true`, `range_evaluation`, and `assessment_state` filters, and CSV exports include `range_evaluation` and `active`. CLI `parcelot findings` exposes `--include-suppressed`, `--range-evaluation`, and `--assessment-state` with top-level triage command help for `project-assessment` and `risk-acceptance`.
+- `parcelot-scan-worker` supports `--version`, and the scan-worker Dockerfile now stamps the release version/commit build metadata like the API image.
+
+### Fixed
+- Quick scans and project findings no longer count OSV API matches whose independent range evaluation says the version is not affected as active medium findings; both the OSV API path (which preserves the asserted match as not-affected evidence) and the local OSV mirror path (which emits only confirmed matches) report zero active findings for the same advisory/version.
+- Systemd scan-worker hosts can track the same release/commit as a Compose-updated API via `scripts/install-scan-worker --api-url ...` (checksum- and version/commit-verified install of worker + sandbox), with rollout checks documented in the production runbook and workers guide.
+
 ## v2.3.0 (2026-12-29)
 
 ### Added

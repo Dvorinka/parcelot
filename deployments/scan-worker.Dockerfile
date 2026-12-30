@@ -16,8 +16,32 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/parcelot-scan-worker ./cmd/parcelot-scan-worker && \
-    CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/parcelot-sandbox ./cmd/parcelot-sandbox
+ARG PARCELOT_VERSION=2.3.0
+ARG PARCELOT_COMMIT=
+ARG PARCELOT_BUILD_TIME=
+RUN set -eu; \
+    VERSION="${PARCELOT_VERSION:-2.3.0}"; \
+    COMMIT="${PARCELOT_COMMIT:-}"; \
+    if [ -z "${COMMIT}" ] && [ -f .git/HEAD ]; then \
+      HEAD_VAL="$(tr -d ' \r\n' < .git/HEAD)"; \
+      case "${HEAD_VAL}" in \
+        ref:*) \
+          REF="${HEAD_VAL#ref:}"; \
+          if [ -f ".git/${REF}" ]; then \
+            COMMIT="$(tr -d ' \r\n' < ".git/${REF}")"; \
+          elif [ -f .git/packed-refs ]; then \
+            COMMIT="$(awk -v r="${REF}" '$2 == r { print $1; exit }' .git/packed-refs)"; \
+          fi ;; \
+        *) COMMIT="${HEAD_VAL}" ;; \
+      esac; \
+    fi; \
+    BUILD_TIME="${PARCELOT_BUILD_TIME:-}"; \
+    if [ -z "${BUILD_TIME}" ]; then \
+      BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; \
+    fi; \
+    LDFLAGS="-s -w -X github.com/dvorinka/parcelot/internal/buildinfo.Version=${VERSION} -X github.com/dvorinka/parcelot/internal/buildinfo.Commit=${COMMIT} -X github.com/dvorinka/parcelot/internal/buildinfo.BuildTime=${BUILD_TIME}"; \
+    CGO_ENABLED=0 go build -trimpath -ldflags="${LDFLAGS}" -o /out/parcelot-scan-worker ./cmd/parcelot-scan-worker && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="${LDFLAGS}" -o /out/parcelot-sandbox ./cmd/parcelot-sandbox
 
 FROM alpine:3.23
 RUN apk add --no-cache ca-certificates tzdata bubblewrap && \
