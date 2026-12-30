@@ -16,14 +16,14 @@ Deployment shapes: production Compose overlay
 (`deployments/docker-compose.yml` + `deployments/docker-compose.prod.yml`):
 the production overlay pulls the published GHCR release images
 (`ghcr.io/dvorinka/parcelot-api`, `-scan-worker`, `-update-worker`,
-`-agent-worker`, tag `2.3.0` by default or `${PARCELOT_VERSION}` override) and
+`-agent-worker`, tag `2.3.1` by default or `${PARCELOT_VERSION}` override) and
 removes local builds; workers are behind the per-worker profiles
 `scan-worker`/`update-worker`/`agent-worker` - there is no single `workers`
 profile. Systemd fleet
 (`deployments/systemd/parcelot-{api,scan-worker,update-worker,agent-worker}.service`
 with `/etc/parcelot/*.env` environment files, `User=parcelot`, `ProtectSystem=strict`,
 `ReadWritePaths=/var/lib/parcelot/work`), or the production Helm chart
-(`deployments/helm/parcelot/`, chart `2.3.0`, app `2.3.0`: API deployment + service
+(`deployments/helm/parcelot/`, chart `2.3.1`, app `2.3.1`: API deployment + service
 + ingress/HPA/PDB/NetworkPolicy, configmap/secret, and scan/update/agent
 worker deployments), which defaults to the same GHCR images:
 
@@ -44,6 +44,36 @@ disconnected installs, move data with Ed25519-signed air-gap bundles
 [ci-cd.md](../integrations/ci-cd.md)) and mirror the OSV export/vendor pinned
 engines inside the bundle source. Binary prerequisites per worker host are in
 [workers.md](workers.md); env-var reference is section 6 below.
+
+### Systemd scan-worker release tracking (production Compose autoupdate)
+
+The production Compose overlay updates the API container on its release tag,
+and the `scan-worker` profile container tracks the same
+`PARCELOT_VERSION` when enabled. A host binary managed by
+`deployments/systemd/parcelot-scan-worker.service` is **not** updated by
+Compose, so include this step in every release rollout (or run the scan worker
+through the Compose `scan-worker` profile instead and keep the unit disabled):
+
+```sh
+# 1. Drain the registered worker (POST /api/v1/scan-workers/{id}/drain or /jobs UI).
+# 2. On the worker host, verify and install the same API release/commit:
+sudo scripts/install-scan-worker --api-url https://parcelot.example.invalid
+# 3. Restart and check local build metadata against the control plane:
+sudo systemctl restart parcelot-scan-worker
+parcelot-scan-worker --version
+curl -fsSL https://parcelot.example.invalid/api/v1/meta
+# 4. Confirm systemctl is-active parcelot-scan-worker and the worker is online,
+#    then re-enable it (POST /api/v1/scan-workers/{id}/enable or /jobs UI).
+```
+
+`scripts/install-scan-worker` verifies the release `SHA256SUMS` and the
+stamped binary version/commit before atomically replacing
+`/usr/local/bin/parcelot-scan-worker` and `/usr/local/bin/parcelot-sandbox`;
+`--version 2.3.1 --commit <sha>` pins explicitly, `--dry-run` verifies without
+installing, and `--restart` restarts the unit after a verified install. All
+host-specific values stay in operator commands/environment, never in this
+repository. Rollout is incomplete while the API and any systemd worker report
+different `version`/`commit` values or the worker remains on the old build.
 
 ## 2. Linux `bubblewrap` sandbox prerequisites
 

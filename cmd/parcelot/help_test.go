@@ -144,6 +144,46 @@ func TestCLISpecialHelpDoesNotExecuteCommands(t *testing.T) {
 	})
 }
 
+func TestCLITopLevelHelpListsTriageCommandsAndFindingsFlags(t *testing.T) {
+	isolateCLIHelpTest(t)
+	out, err := captureStdout(t, func() error { return run([]string{"--help"}) })
+	if err != nil {
+		t.Fatalf("top-level help error = %v", err)
+	}
+	for _, want := range []string{"project-assessment", "risk-acceptance", "finding list", "project-finding list", "parcelot findings"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("top-level help missing %q: %s", want, out)
+		}
+	}
+	for _, noun := range []string{"project-assessment", "risk-acceptance"} {
+		out, err := captureStdout(t, func() error { return run([]string{noun, "--help"}) })
+		if err != nil {
+			t.Fatalf("%s --help error = %v", noun, err)
+		}
+		if !strings.Contains(out, "Usage: parcelot "+noun) || !strings.Contains(out, "list") {
+			t.Fatalf("%s --help output = %q", noun, out)
+		}
+	}
+	findingsHelp, err := captureStdout(t, func() error { return run([]string{"findings", "--help"}) })
+	if err != nil {
+		t.Fatalf("findings --help error = %v", err)
+	}
+	for _, want := range []string{"--include-suppressed", "--range-evaluation", "--assessment-state", "range_evaluation", "assessment_state"} {
+		if !strings.Contains(findingsHelp, want) {
+			t.Fatalf("findings --help missing %q: %s", want, findingsHelp)
+		}
+	}
+	findingListHelp, err := captureStdout(t, func() error { return run([]string{"finding", "list", "--help"}) })
+	if err != nil {
+		t.Fatalf("finding list --help error = %v", err)
+	}
+	for _, want := range []string{"--include-suppressed", "--range-evaluation", "--assessment-state"} {
+		if !strings.Contains(findingListHelp, want) {
+			t.Fatalf("finding list --help missing %q: %s", want, findingListHelp)
+		}
+	}
+}
+
 func TestCLILegacyAliasesHelpShortCircuitWithoutNetworkOrConfig(t *testing.T) {
 	legacy := []string{
 		"status", "projects", "scans", "fix-week", "autonomy", "health", "jobs",

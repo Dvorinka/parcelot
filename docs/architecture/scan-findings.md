@@ -115,6 +115,18 @@ The scanner adapter still decides which OSV entries it reports. This lane indepe
 
 The same evaluator (`evidence.EvaluateAffected`) runs on every path: worker OSV-Scanner adapters, control-plane quick scans, and the `parcelot ci` client. When alias records disagree, the strongest verdict and its ranges are kept. CI uploads keep a client verdict only if it is one Parcelot defines; anything else is stored as `unaudited_no_range_evidence`.
 
+### Not-affected evidence and active findings
+
+Independent range verdicts and VEX assessments never delete or rewrite scan evidence. They only classify whether a finding is an **active open finding** in portfolio views:
+
+- A finding is suppressed when its `range_evaluation` is `not_affected_semver_range` or `not_affected_ecosystem_range`, or a live (unexpired) assessment has state `not_affected` or `fixed`.
+- `assessment_state` values `affected` and `under_investigation`, expired assessments, reachability `unreachable`, and development-only exposure remain active findings; they are context, not suppression.
+- `GET /api/v1/findings`, `/findings/packages`, `/findings/advisories`, `/findings` CSV export, the Board package rollup, Fix this week, portfolio reports, CI ingest active/gate counts, alerts, digests, and GitHub automation exclude suppressed findings by default. The findings summary reports excluded suppressed rows separately as `not_affected`, and `PortfolioFinding.active` is false for an included suppressed row (or for a row with a live `not_affected`/`fixed` assessment when suppressed rows are included).
+- Passing `include_suppressed=true` (CLI `parcelot findings --include-suppressed`) includes suppressed rows in the paginated response and summary for audit. `range_evaluation` and `assessment_state` filters (for example `not_affected_semver_range` or `unassessed`) narrow those queries explicitly.
+- Raw evidence endpoints (`GET /scan-requests/:id/findings` and `GET /projects/:id/findings`) always return every persisted finding with its `range_evaluation` and attached assessment. The project report JSON/CSV/Markdown evidence bundle likewise preserves all persisted findings and their VEX/range evidence; its summary counts evidence rows, not only active rows.
+
+The two OSV paths agree on active classification. A control-plane quick scan using the OSV API preserves an OSV-asserted match even when Parcelot's independent range evaluation refutes it, so the finding stays queryable as `not_affected_*` evidence (for example `GHSA-fjhj-hvgg-j937` against a retired Go base module version above its `last_known_affected_version_range`). The local OSV mirror (`internal/ciscan.FindingsFromOSVRecords`) indexes records only by package name and cannot know which records OSV's version query would assert; it emits only confirmed matches (`confirmed_*`) and never turns every historical name match into a `not_affected_*` finding. Both paths therefore report zero active findings for an independent not-affected verdict while preserving evidence where OSV asserted a match.
+
 ## Execution labels
 
 Scans that did not run in an isolated worker say so in their isolation record instead of claiming the worker contract:
@@ -131,4 +143,8 @@ Suppression/triage state for observations, severity normalization and provenance
 ## Verification
 
 - `internal/api/scan_evidence_test.go`: valid, empty, null-array, schema, scan-type, unknown-field, trailing-data, truncated JSON, duplicate, orphan, missing-identity, NUL-byte, and summary-mismatch cases.
+- `internal/ciscan/osv_mirror_test.go`: local mirror emits declared-version and confirmed-range hits only, drops withdrawn records, and skips not-affected range records (`GHSA-fjhj-hvgg-j937` fixture) instead of creating historical advisory noise.
+- `internal/ciscan/ciscan_test.go`: `QueryOSVBatch` preserves independent `confirmed_*`, `not_affected_*`, and `unaudited_*` verdicts and range evidence for OSV API matches.
+- `internal/store/findings_suppression_db_test.go`: portfolio findings, packages, and portfolio report exclude not-affected-range and live not_affected/fixed assessments from active counts while preserving rows with `include_suppressed=true`; assessment transitions (not_affected/fixed vs affected/under_investigation), range/assessment filters, and raw evidence retention are covered.
+- `internal/api/quick_scan_not_affected_db_test.go`: end-to-end quick scan with a not-affected range verdict and a live assessment verifies project findings summary active=0/medium=0 with `not_affected` separated, `include_suppressed` evidence with `range_evaluation`/`assessment_state`, and unchanged raw `/projects/:id/findings` evidence.
 - `scripts/verify_scan_artifacts.py` (via `./scripts/verify --runtime`): control-plane fixture rejects four malformed/inconsistent normalized artifacts with 422 and leaves the run `running` with no evidence; the accepted fixture persists its exact warning. The real-manifest matrix (Go/npm/Python/Cargo, both isolation backends) then compares every persisted package and finding set to the normalized artifact bytes, asserts the evidence digest equals the artifact digest, and asserts the project endpoint resolves to the latest succeeded scan.

@@ -12,6 +12,7 @@ import (
 
 	"github.com/dvorinka/parcelot/internal/intel"
 	"github.com/dvorinka/parcelot/internal/reports"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 	"github.com/dvorinka/parcelot/internal/store"
 )
 
@@ -33,6 +34,9 @@ func sanitizeGitBranchSegment(raw string) string {
 // issues for: resolved by assessment, or deferred by a time-boxed `affected`
 // decision such as `@parcelot ignore` (expired assessments never reach here).
 func automationSuppressed(f store.PortfolioFinding) bool {
+	if evidence.NotAffectedRangeEvaluation(f.RangeEvaluation) {
+		return true
+	}
 	switch f.AssessmentState {
 	case "not_affected", "fixed":
 		return true
@@ -93,6 +97,42 @@ func (s *Server) parsePortfolioFindingsFilter(c *gin.Context, projectID *uuid.UU
 	if !ok {
 		return store.PortfolioFindingsFilter{}, false
 	}
+	includeSuppressed, ok := parseBoolQuery(c, "include_suppressed")
+	if !ok {
+		return store.PortfolioFindingsFilter{}, false
+	}
+	var rangeEvaluations []string
+	for _, raw := range c.QueryArray("range_evaluation") {
+		for _, part := range strings.Split(raw, ",") {
+			value := strings.TrimSpace(part)
+			if value == "" {
+				continue
+			}
+			if !evidence.ValidRangeEvaluation(value) {
+				fail(c, http.StatusBadRequest, "invalid_range_evaluation", "unsupported range_evaluation filter value")
+				return store.PortfolioFindingsFilter{}, false
+			}
+			rangeEvaluations = append(rangeEvaluations, value)
+		}
+	}
+	var assessmentStatesFilter []string
+	for _, raw := range c.QueryArray("assessment_state") {
+		for _, part := range strings.Split(raw, ",") {
+			value := strings.ToLower(strings.TrimSpace(part))
+			if value == "" {
+				continue
+			}
+			if value == "unassessed" {
+				assessmentStatesFilter = append(assessmentStatesFilter, "")
+				continue
+			}
+			if !assessmentStates[value] {
+				fail(c, http.StatusBadRequest, "invalid_assessment_state", "assessment_state must be unassessed, under_investigation, affected, fixed, or not_affected")
+				return store.PortfolioFindingsFilter{}, false
+			}
+			assessmentStatesFilter = append(assessmentStatesFilter, value)
+		}
+	}
 	hasPR, ok := parseOptionalBoolQuery(c, "has_pr")
 	if !ok {
 		return store.PortfolioFindingsFilter{}, false
@@ -126,23 +166,26 @@ func (s *Server) parsePortfolioFindingsFilter(c *gin.Context, projectID *uuid.UU
 		}
 	}
 	return store.PortfolioFindingsFilter{
-		ProjectID:      projectID,
-		Severities:     severities,
-		Ecosystem:      strings.TrimSpace(c.Query("ecosystem")),
-		FixableOnly:    fixable,
-		KEVOnly:        kev,
-		UnassessedOnly: unassessed,
-		HasPR:          hasPR,
-		Source:         sourceKey,
-		PackageName:    strings.TrimSpace(c.Query("package_name")),
-		SourcePath:     strings.TrimSpace(c.Query("source_path")),
-		Exposure:       exposure,
-		Reachability:   reachability,
-		Environment:    environment,
-		Sort:           strings.TrimSpace(c.Query("sort")),
-		Query:          strings.TrimSpace(c.Query("q")),
-		Limit:          limit,
-		Offset:         offset,
+		ProjectID:         projectID,
+		Severities:        severities,
+		Ecosystem:         strings.TrimSpace(c.Query("ecosystem")),
+		FixableOnly:       fixable,
+		KEVOnly:           kev,
+		UnassessedOnly:    unassessed,
+		IncludeSuppressed: includeSuppressed,
+		RangeEvaluations:  rangeEvaluations,
+		AssessmentStates:  assessmentStatesFilter,
+		HasPR:             hasPR,
+		Source:            sourceKey,
+		PackageName:       strings.TrimSpace(c.Query("package_name")),
+		SourcePath:        strings.TrimSpace(c.Query("source_path")),
+		Exposure:          exposure,
+		Reachability:      reachability,
+		Environment:       environment,
+		Sort:              strings.TrimSpace(c.Query("sort")),
+		Query:             strings.TrimSpace(c.Query("q")),
+		Limit:             limit,
+		Offset:            offset,
 	}, true
 }
 
@@ -195,7 +238,7 @@ func (s *Server) listPortfolioFindings(c *gin.Context) {
 		streamCSV(c, "parcelot-findings.csv", []string{
 			"vulnerability_id", "severity", "effective_severity", "kev_exploited", "max_epss", "project",
 			"package_name", "package_version", "ecosystem", "source_path",
-			"fixed_versions", "assessment_state", "open_pr_url", "summary", "exposure", "reachability", "reachability_source",
+			"fixed_versions", "range_evaluation", "assessment_state", "active", "open_pr_url", "summary", "exposure", "reachability", "reachability_source",
 			"evidence_grade", "evidence_verification", "evidence_rationale", "counterevidence",
 			"cwes",
 		}, func(w csvRowWriter) error {
@@ -226,7 +269,9 @@ func (s *Server) listPortfolioFindings(c *gin.Context) {
 					f.Ecosystem,
 					reports.NeutralizeCSVCell(f.SourcePath),
 					strings.Join(f.FixedVersions, ";"),
+					f.RangeEvaluation,
 					f.AssessmentState,
+					fmt.Sprintf("%t", f.Active),
 					f.OpenPRURL,
 					reports.NeutralizeCSVCell(f.Summary),
 					f.Exposure,

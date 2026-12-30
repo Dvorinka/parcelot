@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/dvorinka/parcelot/internal/remediation"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 )
 
 // BoardPackageGroup is the trimmed package record the Board renders. It avoids
@@ -72,6 +73,15 @@ func (s *Store) PortfolioBoardPackages(ctx context.Context, orgID uuid.UUID, fil
 	if filter.ProjectID != nil {
 		args = append(args, *filter.ProjectID)
 		where += fmt.Sprintf(" AND l.project_id=$%d", len(args))
+	}
+	if !filter.IncludeSuppressed {
+		where += ` AND f.range_evaluation NOT IN ('` + evidence.RangeNotAffectedSemver + `','` + evidence.RangeNotAffectedEcosystem + `')
+			AND NOT EXISTS (
+				SELECT 1 FROM finding_assessments a
+				WHERE a.org_id=f.org_id AND a.project_id=l.project_id
+					AND a.vulnerability_id=f.vulnerability_id AND a.package_purl=f.package_purl AND a.source_path=f.source_path
+					AND a.state IN ('not_affected','fixed') AND (a.expires_at IS NULL OR a.expires_at > now())
+			)`
 	}
 	args = append(args, limit, offset)
 	limitPos := len(args) - 1
