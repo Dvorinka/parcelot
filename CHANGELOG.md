@@ -10,6 +10,7 @@
 ### Fixed
 - Quick scans and project findings no longer count OSV API matches whose independent range evaluation says the version is not affected as active medium findings; both the OSV API path (which preserves the asserted match as not-affected evidence) and the local OSV mirror path (which emits only confirmed matches) report zero active findings for the same advisory/version.
 - Systemd scan-worker hosts can track the same release/commit as a Compose-updated API via `scripts/install-scan-worker --api-url ...` (checksum- and version/commit-verified install of worker + sandbox), with rollout checks documented in the production runbook and workers guide.
+- Runtime verification now expects a fixed/not-affected assessment to be excluded from active portfolio report counts (`not_affected_findings` / `not_affected`) while remaining present in project report evidence.
 
 ## v2.3.0 (2026-12-29)
 
