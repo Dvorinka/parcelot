@@ -228,6 +228,20 @@ func TestNormalizeIndependentlyEvaluatesAffectedRanges(t *testing.T) {
 	}
 }
 
+func TestEvaluateAffectedHonorsLastKnownAffectedVersionRange(t *testing.T) {
+	affected := []rawAffected{{
+		Package: rawAffectedPackage{Name: "go.opentelemetry.io/otel/exporters/otlp/otlptrace", Ecosystem: "Go"},
+		Ranges:  []rawAffectedRange{{Type: "SEMVER", Events: []rawRangeEvent{{Introduced: "1.0.0-RC1"}}}},
+	}}
+	affected[0].DatabaseSpecific.LastKnownAffectedVersionRange = "< 1.3.0"
+	if _, verdict := evaluateAffected(affected, affected[0].Package.Name, "v1.48.0", "Go"); verdict != "not_affected_semver_range" {
+		t.Fatalf("v1.48.0 verdict = %s, want not_affected_semver_range", verdict)
+	}
+	if _, verdict := evaluateAffected(affected, affected[0].Package.Name, "v1.2.0", "Go"); verdict != "confirmed_semver_range" {
+		t.Fatalf("v1.2.0 verdict = %s, want confirmed_semver_range", verdict)
+	}
+}
+
 func TestEvaluateAffectedPrefersDeclaredVersionsAndEvaluatesEcosystemRanges(t *testing.T) {
 	affected := []rawAffected{{
 		Package:  rawAffectedPackage{Name: "pkg", Ecosystem: "npm"},

@@ -68,9 +68,12 @@ type rawAffectedRange struct {
 }
 
 type rawAffected struct {
-	Package  rawAffectedPackage `json:"package"`
-	Versions []string           `json:"versions"`
-	Ranges   []rawAffectedRange `json:"ranges"`
+	Package          rawAffectedPackage `json:"package"`
+	Versions         []string           `json:"versions"`
+	Ranges           []rawAffectedRange `json:"ranges"`
+	DatabaseSpecific struct {
+		LastKnownAffectedVersionRange string `json:"last_known_affected_version_range"`
+	} `json:"database_specific"`
 }
 
 type rawOutput struct {
@@ -258,7 +261,11 @@ func evaluateAffected(affected []rawAffected, name, version, ecosystem string) (
 		if item.Package.Name != name || !strings.EqualFold(item.Package.Ecosystem, ecosystem) {
 			continue
 		}
-		entry := evidence.AffectedEntry{Ecosystem: item.Package.Ecosystem, Versions: item.Versions}
+		entry := evidence.AffectedEntry{
+			Ecosystem:                     item.Package.Ecosystem,
+			Versions:                      item.Versions,
+			LastKnownAffectedVersionRange: item.DatabaseSpecific.LastKnownAffectedVersionRange,
+		}
 		for _, r := range item.Ranges {
 			preserved := evidence.AffectedRange{Type: r.Type, Events: []evidence.RangeEvent{}}
 			for _, event := range r.Events {

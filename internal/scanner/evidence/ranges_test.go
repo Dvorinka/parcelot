@@ -38,6 +38,45 @@ func TestEvaluateAffectedDeclaredVersionWithoutRanges(t *testing.T) {
 	}
 }
 
+func TestEvaluateAffectedUsesLastKnownAffectedVersionRangeWhenRangeHasNoClosingEvent(t *testing.T) {
+	// Mirrors GHSA-fjhj-hvgg-j937: the retired base Go module range has only an
+	// introduced event; GitHub's database_specific bound says < 1.3.0.
+	entry := AffectedEntry{
+		Ecosystem:                     "Go",
+		Ranges:                        []AffectedRange{{Type: "SEMVER", Events: []RangeEvent{{Introduced: "1.0.0-RC1"}}}},
+		LastKnownAffectedVersionRange: "< 1.3.0",
+	}
+	ranges, got := EvaluateAffected([]AffectedEntry{entry}, "v1.48.0")
+	if got != RangeNotAffectedSemver {
+		t.Fatalf("v1.48.0 base module verdict = %s, want %s", got, RangeNotAffectedSemver)
+	}
+	if len(ranges) != 1 || len(ranges[0].Events) != 1 || ranges[0].Events[0].Fixed != "" {
+		t.Fatalf("last-known bound must not rewrite stored range evidence: %+v", ranges)
+	}
+	if _, got := EvaluateAffected([]AffectedEntry{entry}, "v1.2.0"); got != RangeConfirmedSemver {
+		t.Fatalf("v1.2.0 verdict = %s, want %s", got, RangeConfirmedSemver)
+	}
+	if _, got := EvaluateAffected([]AffectedEntry{entry}, "v1.3.0"); got != RangeNotAffectedSemver {
+		t.Fatalf("v1.3.0 boundary verdict = %s, want %s", got, RangeNotAffectedSemver)
+	}
+
+	entry.LastKnownAffectedVersionRange = ">= 0, <= 1.2.0"
+	if _, got := EvaluateAffected([]AffectedEntry{entry}, "1.2.0"); got != RangeConfirmedSemver {
+		t.Fatalf("<= boundary inclusive verdict = %s, want %s", got, RangeConfirmedSemver)
+	}
+	if _, got := EvaluateAffected([]AffectedEntry{entry}, "1.2.1"); got != RangeNotAffectedSemver {
+		t.Fatalf("<= boundary past verdict = %s, want %s", got, RangeNotAffectedSemver)
+	}
+
+	// An explicit fixed event must win over the advisory fallback.
+	explicit := entry
+	explicit.LastKnownAffectedVersionRange = "< 2.0.0"
+	explicit.Ranges = []AffectedRange{{Type: "SEMVER", Events: []RangeEvent{{Introduced: "1.0.0"}, {Fixed: "1.5.0"}}}}
+	if _, got := EvaluateAffected([]AffectedEntry{explicit}, "1.6.0"); got != RangeNotAffectedSemver {
+		t.Fatalf("explicit fixed event was overridden: %s", got)
+	}
+}
+
 func TestEvaluateAffectedUsesEcosystemVersionOrdering(t *testing.T) {
 	ecosystemRange := func(eco string, events ...RangeEvent) []AffectedEntry {
 		return []AffectedEntry{{Ecosystem: eco, Ranges: []AffectedRange{{Type: "ECOSYSTEM", Events: events}}}}
