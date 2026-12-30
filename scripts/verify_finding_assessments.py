@@ -214,10 +214,12 @@ matching = [row for row in port_doc.get("projects", []) if row["project_id"] == 
 if (
     len(matching) != 1
     or not matching[0]["scanned"]
-    or matching[0]["finding_count"] != 1
-    or matching[0]["high"] != 1
-    or matching[0]["assessed"] != 1
+    or matching[0]["finding_count"] != 0
+    or matching[0]["high"] != 0
+    or matching[0]["assessed"] != 0
+    or matching[0]["not_affected"] != 1
     or not matching[0]["has_sbom"]
+    or port_doc["summary"].get("not_affected_findings") != 1
 ):
     raise AssertionError("portfolio report missing or wrong fixture project row: " + json.dumps(port_doc))
 
