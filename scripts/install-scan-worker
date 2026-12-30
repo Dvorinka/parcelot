@@ -24,7 +24,7 @@ Installs parcelot-scan-worker and parcelot-sandbox from a Parcelot release.
 Verifies SHA256SUMS and the binary's stamped version/commit.
 
 Options:
-  --version TAG      Release version/tag (for example 2.3.0 or v2.3.0)
+  --version TAG      Release version/tag (for example 2.3.1 or v2.3.1)
   --commit SHA       Expected git commit (or prefix) stamped into the worker
   --api-url URL      Read version/commit from <URL>/api/v1/meta and require the worker to match
   --install-dir DIR  Destination directory (default: /usr/local/bin)

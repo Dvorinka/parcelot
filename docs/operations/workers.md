@@ -87,7 +87,7 @@ curl -fsSL https://parcelot.example.invalid/api/v1/meta
 
 `--api-url` reads the API's version and commit from `/api/v1/meta` and refuses
 to install a mismatched binary. You can also pin explicitly with
-`--version 2.3.0 --commit <sha>`. `--dry-run` downloads and verifies without
+`--version 2.3.1 --commit <sha>`. `--dry-run` downloads and verifies without
 installing; `--restart` restarts the unit after a verified install. The script
 and its environment variables (`PARCELOT_VERSION`, `PARCELOT_COMMIT`,
 `PARCELOT_API_URL`, `PARCELOT_INSTALL_DIR`, `PARCELOT_SCAN_WORKER_SERVICE`)

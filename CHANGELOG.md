@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (2026-12-30)
+## v2.3.1 (2026-12-30)
 
 ### Changed
 - Portfolio findings, packages, advisories, portfolio reports, alerts/digests, CI ingest active/gate counts, Fix this week, Board packages, and GitHub automation now share one active-finding definition: independent `not_affected_semver_range`/`not_affected_ecosystem_range` verdicts and live `not_affected`/`fixed` assessments are excluded from active counts and default portfolio listings. Findings summaries report excluded rows separately as `not_affected`; `PortfolioFinding.active` is exposed; raw project/scan findings evidence and project report evidence bundles still preserve every row with its range verdict and VEX assessment.
