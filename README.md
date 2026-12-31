@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/Dvorinka/parcelot/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Dvorinka/parcelot/ci.yml?branch=main&style=flat-square&label=CI&color=26292f&labelColor=1c1e22" alt="CI status"></a>
   <a href="https://github.com/Dvorinka/parcelot/releases/latest"><img src="https://img.shields.io/github/v/release/Dvorinka/parcelot?style=flat-square&label=release&color=ff5a50&labelColor=1c1e22" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-26292f?style=flat-square&labelColor=1c1e22" alt="MIT license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-FSL--1.1--ALv2-26292f?style=flat-square&labelColor=1c1e22" alt="FSL-1.1-ALv2 license"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/go-1.27%2B-26292f?style=flat-square&labelColor=1c1e22" alt="Go 1.27+"></a>
   <a href="https://github.com/Dvorinka/parcelot/pkgs/container/parcelot-api"><img src="https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-26292f?style=flat-square&labelColor=1c1e22" alt="Multi-arch GHCR images"></a>
 </p>
@@ -22,7 +22,7 @@
 
 # Parcelot
 
-Parcelot is an open-source, self-hosted dependency-intelligence and software
+Parcelot is a source-available, self-hosted dependency-intelligence and software
 supply-chain security control plane. It inventories repository dependency files
 across multiple forges, executes pinned scanners in isolated workers,
 preserves byte-verified evidence, matches it against customer-local
@@ -272,7 +272,7 @@ guides: [production runbook](docs/operations/production-runbook.md),
 
 ## License
 
-MIT - see [LICENSE](LICENSE). Third-party scanner and vulnerability-data
+FSL-1.1-ALv2 - source-available, free for internal use and self-hosting; competing commercial use requires a commercial license. See [LICENSE](LICENSE) and [LICENSING.md](LICENSING.md); each release converts to Apache-2.0 after two years. Third-party scanner and vulnerability-data
 licenses remain with their respective projects and are documented in
 [docs/research/licensing.md](docs/research/licensing.md).
 

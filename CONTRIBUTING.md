@@ -1,6 +1,6 @@
 # Contributing to Parcelot
 
-Parcelot is open-source, self-hosted, and evidence-driven. Contributions must
+Parcelot is source-available (FSL-1.1-ALv2), self-hosted, and evidence-driven. Contributions must
 preserve one core rule: never present unimplemented behavior, synthetic findings,
 or skipped checks as real evidence.
 
@@ -90,4 +90,6 @@ run `./scripts/check-version` to keep `internal/buildinfo`, `apps/web/package.js
 ## License
 
 By contributing to Parcelot, you agree that your contributions will be licensed
-under the [MIT License](LICENSE).
+under FSL-1.1-ALv2 (see [LICENSE](LICENSE) and [LICENSING.md](LICENSING.md)) and
+that you grant TDvorak a perpetual, worldwide, royalty-free, irrevocable license
+to relicense your contribution under the commercial license.
