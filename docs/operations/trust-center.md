@@ -47,6 +47,7 @@ See [architecture overview](../architecture/overview.md) and
   notification webhooks/email/Slack/Teams-style endpoints, SIEM streaming
   (webhook/syslog TLS/OTLP logs), optional Sentry/OTel endpoints when enabled,
   and explicitly configured external mirrors. No hidden analytics/telemetry.
+- **External findings ingest:** SARIF 2.1.0, generic finding JSON, CSAF 2.0 and OpenVEX 0.2.0 imports are strictly validated and bounded (16 MiB), preserve raw+normalized artifacts, pin engine provenance and dedupe keys, and never execute external engines in the control plane.
 - **Modules:** signed `parcelot.module.v1` archives are verified with Ed25519 keys in `PARCELOT_MODULE_TRUSTED_KEYS`, pinned by manifest and archive SHA-256, and executed only in `parcelot-scan-worker` under capability-derived sandbox network/write limits. Reference module: `modules/example`.
 - **Retention:** operator-owned storage; cleanup endpoints exist for terminal
   queue/webhook/automation records. Back up PostgreSQL and artifact storage
