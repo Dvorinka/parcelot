@@ -30,7 +30,11 @@ func collectSyscallTelemetry() SyscallTelemetry {
 	// (the detonation sandbox); outside the sandbox they could alter process
 	// state instead of failing closed.
 	if telemetry.SeccompMode == "2" {
-		_, _, errno := syscall.RawSyscall(syscall.SYS_PTRACE, 0, 0, 0)
+		// PTRACE_PEEKUSER with an invalid pid (-1) is read-only and fails with
+		// ESRCH when ptrace is allowed, while a seccomp filter returns EPERM.
+		// Never probe with PTRACE_TRACEME: that self-traces the process under a
+		// container seccomp profile that permits ptrace and stops on SIGCHLD.
+		_, _, errno := syscall.RawSyscall(syscall.SYS_PTRACE, 3 /* PTRACE_PEEKUSER */, ^uintptr(0), 0)
 		telemetry.PTraceBlocked = errno == syscall.EPERM
 		_, _, errno = syscall.RawSyscall(syscall.SYS_MOUNT, 0, 0, 0)
 		telemetry.MountBlocked = errno == syscall.EPERM
