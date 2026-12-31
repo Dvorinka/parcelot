@@ -680,8 +680,9 @@
       "id": "P22-02",
       "title": "Static archive and install-script analyzer",
       "phase": 22,
-      "status": "pending",
-      "needs": []
+      "status": "completed",
+      "needs": [],
+      "evidence": "internal/archiveinspect pure static analyzer for zip/tar.gz package archives: bounded 64MiB/5000 entries/1MiB text, unsafe path/duplicate/regular-file validation, ecosystem detection (npm/pypi/cargo/golang/gem/composer/nuget/pub), six documented rules PARCELOT-ARCHIVE-001..006 (network, shell chaining, credential paths, obfuscation, lifecycle hooks, embedded binary/magic), redacted findings only. Tests: malicious npm fixture emits all 6 rules without leaking script URL/secrets; benign tar.gz fixture zero findings; cross-ecosystem PyPI/Cargo/Composer/NuGet/RubyGems/Pub/Go fixtures; invalid/traversal archive rejection and rule catalog checks. Docs docs/architecture/static-archive-analysis.md includes rule catalog and false-positive review."
     },
     {
       "id": "P22-03",
