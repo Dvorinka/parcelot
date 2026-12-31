@@ -22,3 +22,5 @@ Access date: 2026-12-03. Sources are official repositories, documentation and pr
 ## Product conclusion
 
 Parcelot's defensible position is a self-hosted, cross-provider, continuously re-evaluated dependency intelligence control plane. It should integrate proven engines, preserve immutable raw evidence, govern VEX/triage, and orchestrate remediation. Competing only as “another scanner UI” would lose to Dependency-Track and vendor platforms.
+
+Updated 2026-12-31: the full competitor review (Gen Digital, Socket, Snyk, Aikido, Patchstack, CERT Polska Artemis) and phased v3.x plan live in [competitive-superiority-plan.md](../product/competitive-superiority-plan.md).

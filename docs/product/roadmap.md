@@ -451,3 +451,26 @@ managed ENV file. Only bootstrap values stay ENV-only.
   drift, syncs back, unsets, and verifies secrets never appear in API/CLI/MCP
   responses or logs. Done when the settings contract acceptance gates pass in
   CI and systemd/Compose/Helm docs show the managed ENV path.
+
+## Competitive superiority programme (v3.x, planned)
+
+Full analysis and phased plan:
+[competitive-superiority-plan.md](competitive-superiority-plan.md). Covers Gen
+Digital, Socket, Snyk, Aikido, Patchstack, and CERT Polska Artemis plus adjacent
+leaders, the gap map against build `2.3.0`, ten measurable superiority wedges,
+and planned phases 21-31 (`P21-01`..`P31-12`) including the security, malware,
+and threat scanning suite (Phase 24: SAST/secrets/IaC/container/DAST engine
+ingestion, ClamAV/YARA artifact scanning, indicator matching, opt-in attack
+surface modules), live project defense (Phase 29: verified assets, email/DNS
+posture and drift, live app checks, authorized DAST, optional passive
+`parcelot-sensor` for ARP/DHCP/DNS anomalies, IDS/WAF log ingest), hardening/
+response coverage (Phase 30: repository/CI posture, policy-as-code + admission
+gate, CBOM/PQC, model/MCP gateway, case management, MFA/step-up, CVSS v4/SSVC,
+resilience drills), and the post-quantum programme (Phase 31: crypto agility,
+hybrid signing, CBOM engine, HNDL risk ranking, live crypto posture, PQC
+migration planner, standards tracker, compliance profiles, HSM custody). The
+plan also includes long-horizon v4/v5
+candidates, conceptual data-model and event contracts, deployment topologies,
+threat model, effort/milestone/risk/ADR backlogs, coverage audits, SLO
+targets, testing/research programme, and adoption/governance plans. Status:
+planned, not started.

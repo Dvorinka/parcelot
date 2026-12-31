@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Dependency parser coverage for Swift (`Package.resolved` v1/v2), Elixir (`mix.lock` Hex entries), Conan (`conan.lock` v1/v2), Julia (`Manifest.toml`), R (`renv.lock` repository packages), Haskell (`cabal.project.freeze`/`cabal.config` and `stack.yaml.lock`), Helm (`Chart.lock`), CocoaPods (`Podfile.lock`), and Carthage (`Cartfile.resolved`), with inventory/ciscan classification and parser tests. Non-repository or unpinned entries are skipped with explicit warnings.
+
 ## v2.3.0 (2026-12-29)
 
 ### Added
@@ -34,7 +39,7 @@
 ### Changed
 - `/dependencies` uses compact ecosystem chips, visible quick facets, and denser package rows with health and version spread; `/jobs` uses compact summary tiles, a tighter timeline, and a selected-job facts strip.
 - Automation policy UI and API expose separate PR/issue rules, disclosure, KEV-only, grouping, labels, and fix-suggestion controls; generated API types, CLI docs, and MCP surface docs refreshed.
-- GitHub CI scan workflow migrated from Hexu naming/action to Parcelot with the pinned Parcelot action and artifact paths.
+- GitHub CI scan workflow migrated from the retired earlier brand naming/action to Parcelot with the pinned Parcelot action and artifact paths.
 
 ### Fixed
 - Lockfile regeneration hints now pick the correct npm, pnpm, yarn, or bun lockfile sibling when the dependency source is a manifest path.

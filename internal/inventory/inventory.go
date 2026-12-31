@@ -98,6 +98,18 @@ var exactClassifications = map[string]Classification{
 	"pubspec.yaml": {Ecosystem: "pub", Manifest: true},
 	"pubspec.lock": {Ecosystem: "pub", Lockfile: true},
 
+	"package.resolved":     {Ecosystem: "swift", Lockfile: true},
+	"mix.lock":             {Ecosystem: "hex", Lockfile: true},
+	"conan.lock":           {Ecosystem: "conan", Lockfile: true},
+	"manifest.toml":        {Ecosystem: "julia", Lockfile: true},
+	"renv.lock":            {Ecosystem: "cran", Lockfile: true},
+	"cabal.project.freeze": {Ecosystem: "hackage", Lockfile: true},
+	"cabal.config":         {Ecosystem: "hackage", Lockfile: true},
+	"stack.yaml.lock":      {Ecosystem: "hackage", Lockfile: true},
+	"chart.lock":           {Ecosystem: "helm", Lockfile: true},
+	"podfile.lock":         {Ecosystem: "cocoapods", Lockfile: true},
+	"cartfile.resolved":    {Ecosystem: "carthage", Lockfile: true},
+
 	"pom.xml":            {Ecosystem: "maven", Manifest: true},
 	"build.gradle":       {Ecosystem: "maven", Manifest: true},
 	"build.gradle.kts":   {Ecosystem: "maven", Manifest: true},

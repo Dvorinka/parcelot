@@ -121,6 +121,26 @@ func Parse(filePath string, content []byte) (Result, error) {
 		result, err = parsePubspecLock(content)
 	case name == "pubspec.yaml":
 		result, err = parsePubspecYAML(content)
+	case name == "package.resolved":
+		result, err = parseSwiftPackageResolved(content)
+	case name == "mix.lock":
+		result, err = parseMixLock(content)
+	case name == "conan.lock":
+		result, err = parseConanLock(content)
+	case name == "manifest.toml":
+		result, err = parseJuliaManifest(content)
+	case name == "renv.lock":
+		result, err = parseRenvLock(content)
+	case name == "cabal.project.freeze" || name == "cabal.config":
+		result, err = parseCabalFreeze(content)
+	case name == "stack.yaml.lock":
+		result, err = parseStackLock(content)
+	case name == "chart.lock":
+		result, err = parseHelmChartLock(content)
+	case name == "podfile.lock":
+		result, err = parsePodfileLock(content)
+	case name == "cartfile.resolved":
+		result, err = parseCartfileResolved(content)
 	case name == ".terraform.lock.hcl":
 		result, err = parseTerraformLock(content)
 	case IsGitHubActionsFile(filePath):
@@ -175,7 +195,7 @@ func normalizeDependencies(input []ParsedDependency) ([]ParsedDependency, error)
 		if err := validateDependencyCore(i, dep); err != nil {
 			return nil, err
 		}
-		purl, err := MakePURL(dep.Ecosystem, dep.Namespace, dep.Name, dep.Version)
+		purl, err := makeDependencyPURL(dep)
 		if err != nil {
 			return nil, fmt.Errorf("dependency %d %s: %w", i, dep.Name, err)
 		}
@@ -199,7 +219,9 @@ func validateDependencyCore(index int, dep ParsedDependency) error {
 	switch dep.Ecosystem {
 	case packageurl.TypeNPM, packageurl.TypeGolang, packageurl.TypePyPi, packageurl.TypeCargo, packageurl.TypeGem, packageurl.TypeComposer, packageurl.TypeMaven,
 		packageurl.TypeNuget, packageurl.TypePub, packageurl.TypeDocker, packageurl.TypeOCI,
-		EcosystemGitHubActions, EcosystemTerraform:
+		packageurl.TypeSwift, packageurl.TypeHex, packageurl.TypeConan, packageurl.TypeJulia,
+		packageurl.TypeCran, packageurl.TypeHackage, packageurl.TypeHelm, packageurl.TypeCocoapods,
+		packageurl.TypeCarthage, EcosystemGitHubActions, EcosystemTerraform:
 	default:
 		return fmt.Errorf("dependency %d has unsupported ecosystem %q", index, dep.Ecosystem)
 	}
@@ -229,6 +251,28 @@ func validateDependencyCore(index int, dep ParsedDependency) error {
 // library performs both type-specific normalization and canonical encoding.
 func MakePURL(ecosystem, namespace, name, version string) (string, error) {
 	purl := packageurl.NewPackageURL(ecosystem, namespace, name, version, nil, "")
+	if err := purl.Normalize(); err != nil {
+		return "", err
+	}
+	encoded := purl.ToString()
+	if _, err := packageurl.FromString(encoded); err != nil {
+		return "", fmt.Errorf("validate canonical package url: %w", err)
+	}
+	return encoded, nil
+}
+
+// makeDependencyPURL adds type-required qualifiers that ParsedDependency
+// carries in Evidence (Julia packages require a uuid qualifier).
+func makeDependencyPURL(dep ParsedDependency) (string, error) {
+	var qualifiers packageurl.Qualifiers
+	if dep.Ecosystem == packageurl.TypeJulia {
+		uuid := strings.TrimSpace(dep.Evidence["uuid"])
+		if uuid == "" {
+			return "", fmt.Errorf("julia package requires a uuid qualifier")
+		}
+		qualifiers = packageurl.QualifiersFromMap(map[string]string{"uuid": uuid})
+	}
+	purl := packageurl.NewPackageURL(dep.Ecosystem, dep.Namespace, dep.Name, dep.Version, qualifiers, "")
 	if err := purl.Normalize(); err != nil {
 		return "", err
 	}
