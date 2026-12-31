@@ -65,7 +65,8 @@ See [architecture overview](../architecture/overview.md) and
   state-changing cookie requests, security headers, CSP, gzip/ETag handling.
 - Source/artifact integrity: size/SHA-256-verified immutable artifacts,
   incomplete-scan gating (corrupt/unreadable lockfiles never pass as clean),
-  evidence quality grades and provenance on findings.
+  evidence quality grades and provenance on findings, plus typed
+  finding kind/reachability tier/source provenance metadata (migration 0070).
 - Agent safety: 27 task-shaped MCP tools (20 read-only), preview-first writes
   with `confirm=true`, human approval endpoints excluded from MCP, agent worker
   propose-first with zero credentials, tests proving cross-tenant isolation

@@ -13,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
+	"github.com/dvorinka/parcelot/internal/risk"
 	"github.com/dvorinka/parcelot/internal/scancontract"
 	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 	"github.com/dvorinka/parcelot/internal/scanner/osvscanner"
@@ -162,6 +163,19 @@ func parsePackageNormalizedEvidence(data []byte, sha string, scanType scancontra
 		if !evidence.ValidSeveritySource(f.SeveritySource) {
 			return nil, invalidEvidence("severity_source %q is unsupported", f.SeveritySource)
 		}
+		if !risk.ValidFindingKind(f.FindingKind) {
+			return nil, invalidEvidence("finding_kind %q is unsupported", f.FindingKind)
+		}
+		if !risk.ValidReachabilityTier(f.ReachabilityTier) {
+			return nil, invalidEvidence("reachability_tier %q is unsupported", f.ReachabilityTier)
+		}
+		if len(f.SourceProvenance) > 32 {
+			return nil, invalidEvidence("source_provenance has too many fields")
+		}
+		provenance, err := json.Marshal(f.SourceProvenance)
+		if err != nil || len(provenance) > 8192 {
+			return nil, invalidEvidence("source_provenance is invalid or exceeds 8192 bytes")
+		}
 		if len(f.AffectedRanges) > 128 {
 			return nil, invalidEvidence("affected_ranges has too many entries")
 		}
@@ -192,6 +206,7 @@ func parsePackageNormalizedEvidence(data []byte, sha string, scanType scancontra
 			VulnerabilityID: f.ID, Aliases: f.Aliases, Summary: f.Summary, Severity: f.Severity, SeveritySource: f.SeveritySource, Published: f.Published, Modified: f.Modified,
 			FixedVersions: f.FixedVersions, GroupIDs: f.GroupIDs, Called: f.Called, Reachability: f.Reachability, ReachabilitySource: f.ReachabilitySource, AffectedRanges: f.AffectedRanges, RangeEvaluation: f.RangeEvaluation,
 			PackagePURL: f.PackagePURL, PackageName: f.PackageName, PackageVersion: f.PackageVersion, Ecosystem: f.Ecosystem, SourcePath: f.SourcePath,
+			FindingKind: risk.NormalizeFindingKind(f.FindingKind), ReachabilityTier: risk.NormalizeReachabilityTier(f.ReachabilityTier), SourceProvenance: f.SourceProvenance,
 		})
 	}
 	return out, nil

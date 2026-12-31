@@ -1136,5 +1136,17 @@
   "getAIAnalysis": {
     "cli": "ai analysis",
     "mcp": "parcelot_get_project:ai_analysis"
+  },
+  "listRiskSignals": {
+    "cli": "risk-signal list",
+    "mcp": "parcelot_search_risk:risk_signals"
+  },
+  "createRiskSignal": {
+    "cli": "risk-signal create",
+    "mcp": "excluded:internal_ingestion"
+  },
+  "getRiskSignalLegend": {
+    "cli": "risk-signal legend",
+    "mcp": "parcelot_search_risk:risk_signal_legend"
   }
 }

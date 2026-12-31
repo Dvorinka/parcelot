@@ -419,6 +419,14 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot risk-acceptance cancel` | POST `/risk-acceptances/{id}/cancel` | --id* --decision_note; `*` = required | Cancel a pending risk-acceptance or suppression request by the original requester or an organization admin. |
 | `parcelot risk-acceptance revoke` | POST `/risk-acceptances/{id}/revoke` | --id* --revocation_note; `*` = required | Revoke an approved risk-acceptance request and expire active assessments still bound to it. |
 
+### `risk-signal`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot risk-signal list` | GET `/risk-signals` | --limit --offset --signal_id --subject_key --subject_type | List org-scoped typed risk signals with their evidence links, newest observed first. Every signal explains its confidence, license and prove... |
+| `parcelot risk-signal create` | POST `/risk-signals` | --confidence --detail --evidence* --expires_at --explanation --license* --observed_at --severity --signal_id* --signal_version --subject_key* --subject_type* --title; `*` = required | Upsert one org-scoped typed risk signal and its evidence links. Admin role and write scope required. Signals require at least one evidence l... |
+| `parcelot risk-signal legend` | GET `/risk-signals/legend` | - | Static vocabulary for risk-signal subjects, confidence, evidence types, finding kinds and reachability tiers. |
+
 ### `sbom`
 
 | Command | Method and path | Flags | Summary |

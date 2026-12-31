@@ -3,7 +3,7 @@
   "updated_at": "2026-12-31",
   "product": "Parcelot",
   "build_version": "2.3.1",
-  "migrations": "0001..0069",
+  "migrations": "0001..0070",
   "statuses": [
     "pending",
     "in_progress",
@@ -595,6 +595,78 @@
       "title": "Meter provider calls and queue grounded project drafts (P32-04 through P32-12)",
       "needs": [],
       "evidence": "Migration 0069_ai_analysis adds use_case_limits, provider failure tracking, usage provenance/warnings and ai_artifacts; internal/ai/draft.go validates cited drafts and redacts sensitive output; callAI reserves before dispatch and settles reported usage through store/ai_budget.go with concurrent admission test (12 requests, 100-token budget, exactly four 25-token reservations); seven templates queue manual metadata-only drafts from active findings with 24h scoped cache and three-failure provider disablement; API/CLI/MCP queue/read/explain surfaces plus shared preview key redaction; Settings and project draft UI with copy and filtered citation links verified at 1440/390 ink/paper. Verified: go test ./..., go vet, static ./scripts/verify, full dbtest -race store+api, Playwright ai-settings (draft creation, cache reuse calls=1, usage), axe route, visual spec (baselines unchanged; 2 environment-only diffs with partial seed)."
+    },
+    {
+      "id": "P21-01",
+      "title": "Evidence and risk-signal schema",
+      "phase": 21,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Migration 0070_risk_signals adds typed org-scoped risk_signals + risk_signal_evidence links (required license, confidence, bounded detail/expiry, unique key upsert) and scan_findings finding_kind/reachability_tier/source_provenance with legacy defaults. internal/risk normalizes/validates signals and finding metadata; store upsert/list/get enforce tenant isolation; API GET/POST /risk-signals + GET /risk-signals/legend with admin+write audit; CLI risk-signal list|legend|create; MCP read actions risk_signals/risk_signal_legend (admin upsert excluded from MCP as internal_ingestion); OpenAPI/client/docs regenerated; EvidenceQuality reports finding_kind/reachability_tier while legacy dependency rationale and gap wording stay unchanged; UI finding-metadata legend added to the evidence-quality panel. Verified: ./scripts/verify static passed (gofmt/gen/client/version/shellcheck/actionlint/golangci-lint/backend-test/build/web-test); just backend-dbtest passed with -race (store 11.682s, api 70.742s) including TestRiskSignalsRoundTripUpsertAndIsolationDB, TestLegacyScanFindingMetadataDefaultsDB and TestRiskSignalAPIRoundTripDB; Playwright drawer check against isolated scratch API seeded via scripts/e2e-seed at 1440/390 ink/paper: legend shows finding_kind dependency_vulnerability and reachability tier dependency, 0 horizontal overflow, 0 page errors."
+    },
+    {
+      "id": "P21-02",
+      "title": "Signed module protocol and sandbox execution",
+      "phase": 21,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "P21-03",
+      "title": "Generic SARIF/CSAF/CycloneDX/SPDX ingestion",
+      "phase": 21,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "P21-05B",
+      "title": "Pinned real-repo corpus entries for ecosystem wave 1",
+      "phase": 21,
+      "status": "pending",
+      "needs": [],
+      "evidence": "P21-05 parsers landed in PR #101; remaining work is pinned real-repo corpus entries and incremental parity coverage."
+    },
+    {
+      "id": "P21-08",
+      "title": "Low-resource profile and performance budgets",
+      "phase": 21,
+      "status": "pending",
+      "needs": [],
+      "evidence": "PARCELOT_LOW_RESOURCE flag landed in PR #101; remaining work is measured RSS/CPU on 2-core/2GB and closing/publishing the remaining 200-project board latency gap."
+    },
+    {
+      "id": "P21-04",
+      "title": "Benchmark and comparison harness",
+      "phase": 21,
+      "status": "completed",
+      "needs": [],
+      "evidence": "scripts/bench-compare and checked-in baseline docs/operations/benchmark-baseline.json landed in PR #101; board latency measurement remains documented as requiring a live instance/token."
+    },
+    {
+      "id": "P21-05",
+      "title": "Ecosystem expansion wave 1",
+      "phase": 21,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Parsers for Swift Package Manager, Elixir mix.lock, Conan, Julia, R, Haskell and Helm landed with classification and tests in PR #101; pinned real-repo corpus entries tracked as P21-05B."
+    },
+    {
+      "id": "P21-06",
+      "title": "Trust center and Parcelot self-provenance",
+      "phase": 21,
+      "status": "completed",
+      "needs": [],
+      "evidence": "docs/operations/trust-center.md and provenance/gap honesty landed in PR #101; release SBOM/Sigstore provenance workflow already ships in CI (scripts/verify checks version/schema parity)."
+    },
+    {
+      "id": "P21-07",
+      "title": "Public API SDKs and agent discovery",
+      "phase": 21,
+      "status": "completed",
+      "needs": [],
+      "evidence": "GET /.well-known/agents.json + served generated llms.txt landed in PR #101 with tests."
     }
   ]
 }

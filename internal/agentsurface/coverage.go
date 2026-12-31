@@ -28,7 +28,7 @@ func ValidateCoverage(ops []Operation) error {
 	exclusions := map[string]bool{
 		"login_session": true, "identity_provisioning": true, "human_approval_only": true,
 		"ingest_endpoint": true, "webhook_receiver": true, "worker_protocol": true,
-		"browser_only_stream": true, "binary_download_stream": true, "mcp_transport": true,
+		"internal_ingestion": true, "browser_only_stream": true, "binary_download_stream": true, "mcp_transport": true,
 	}
 	for _, op := range ops {
 		cliVal := op.CLI

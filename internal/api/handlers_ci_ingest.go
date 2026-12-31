@@ -20,6 +20,7 @@ import (
 
 	"github.com/dvorinka/parcelot/internal/artifacts"
 	"github.com/dvorinka/parcelot/internal/intel"
+	"github.com/dvorinka/parcelot/internal/risk"
 	"github.com/dvorinka/parcelot/internal/scancontract"
 	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 	"github.com/dvorinka/parcelot/internal/store"
@@ -473,6 +474,22 @@ func (s *Server) ingestCIScan(c *gin.Context) {
 			req.Findings[i].Reachability = reach
 			req.Findings[i].ReachabilitySource = src
 		}
+		// Finding kind/tier are client-attested; unknown values fail closed to
+		// the legacy dependency defaults rather than inventing evidence.
+		if !risk.ValidFindingKind(req.Findings[i].FindingKind) {
+			req.Findings[i].FindingKind = ""
+		}
+		if !risk.ValidReachabilityTier(req.Findings[i].ReachabilityTier) {
+			req.Findings[i].ReachabilityTier = ""
+		}
+		if len(req.Findings[i].SourceProvenance) > 32 {
+			req.Findings[i].SourceProvenance = nil
+		}
+		if err := store.NormalizeScanFindingMetadata(&req.Findings[i]); err != nil {
+			req.Findings[i].SourceProvenance = nil
+			req.Findings[i].FindingKind = risk.FindingKindDependencyVulnerability
+			req.Findings[i].ReachabilityTier = risk.ReachabilityTierDependency
+		}
 		if req.Findings[i].Aliases == nil {
 			req.Findings[i].Aliases = []string{}
 		}
@@ -528,6 +545,9 @@ func (s *Server) ingestCIScan(c *gin.Context) {
 				PackageVersion:     f.PackageVersion,
 				Ecosystem:          f.Ecosystem,
 				SourcePath:         f.SourcePath,
+				FindingKind:        f.FindingKind,
+				ReachabilityTier:   f.ReachabilityTier,
+				SourceProvenance:   f.SourceProvenance,
 			})
 		}
 		normOut := evidence.NormalizedOutput{

@@ -25,6 +25,8 @@ var (
 	ErrExists = errors.New("already exists")
 	// ErrConflict marks a state transition conflict.
 	ErrConflict = errors.New("state conflict")
+	// ErrInvalid marks malformed input rejected before persistence.
+	ErrInvalid = errors.New("invalid input")
 	// ErrForbidden marks an authorization rejection.
 	ErrForbidden = errors.New("forbidden")
 	// ErrAmbiguous marks a name-only lookup that matched multiple projects.
