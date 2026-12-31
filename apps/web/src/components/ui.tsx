@@ -524,7 +524,7 @@ export function Segmented<T extends string>({
 
 export function Loading({ children: _children }: { children?: ReactNode }) {
 	return (
-		<div className="bones-page" aria-busy="true" aria-label="Loading content">
+		<div className="bones-page" role="status" aria-busy="true" aria-label="Loading content">
 			<div className="bones-bar" />
 			<div className="bones-stats">
 				<div className="bones-stat" />
