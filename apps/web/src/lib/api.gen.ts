@@ -3187,6 +3187,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/intelligence/delta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List typed intelligence change events (advisory, KEV/EPSS, feed and match changes) and recent delta runs with debounce and affected-project counts. */
+        get: operations["listIntelligenceDelta"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/intelligence/matches": {
         parameters: {
             query?: never;
@@ -18810,6 +18827,55 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    listIntelligenceDelta: {
+        parameters: {
+            query?: {
+                source?: string;
+                event_type?: string;
+                project_id?: string;
+                external_id?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Intelligence delta events and recent runs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        events: {
+                            [key: string]: unknown;
+                        }[];
+                        runs: {
+                            [key: string]: unknown;
+                        }[];
+                        page: {
+                            limit: number;
+                            offset: number;
+                            total: number;
+                        };
+                    };
+                };
+            };
+            /** @description Invalid filter or pagination */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     listIntelligenceMatches: {

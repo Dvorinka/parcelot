@@ -3,7 +3,7 @@
   "updated_at": "2026-12-31",
   "product": "Parcelot",
   "build_version": "2.3.1",
-  "migrations": "0001..0075",
+  "migrations": "0001..0076",
   "statuses": [
     "pending",
     "in_progress",
@@ -744,8 +744,9 @@
       "id": "P23-02",
       "title": "Delta event engine",
       "phase": 23,
-      "status": "pending",
-      "needs": []
+      "status": "completed",
+      "needs": [],
+      "evidence": "Migration 0076 adds intelligence_delta_events (typed advisory.added/changed/removed, kev.changed, epss.changed, feed.synced/unchanged/failed, match.added/removed/changed) and intelligence_delta_runs (result applied/debounced/failed, changed_items, affected_projects, events_emitted, duration_ms, detail). Store stages new mirror rows in a temp table and reconciles by diffing existing items: unchanged rows keep ids/matches, changed rows update in place, added rows insert, removed rows delete and cascade; delta result lists added/changed/removed/kev/epss ids and affected project ids computed from old/new identifiers and aliases overlapping scan findings. Incremental rebuild restricts source match delete/insert to affected projects (unrelated project match rows keep ids/created_at); unchanged syncs debounce with feed.unchanged + debounced run and no match/item churn. API GET /api/v1/intelligence/delta lists events/runs with source/event_type/project_id/external_id filters, pagination and invalid-type 400; OpenAPI/client/catalog/CLI (intelligence delta-list)/MCP (parcelot_search_intelligence:delta_events) regenerated; Prometheus metrics parcelot_intelligence_delta_events_total, _runs_total, _affected_projects_total, _run_duration_seconds. Docs vulnerability-intelligence + schema references updated to 0076. Evidence: go test ./... passed; full go test -race -tags=dbtest -p 1 ./internal/store ./internal/api -count=1 passed (store 15.781s, api 68.607s) including TestIntelligenceDeltaIncrementalOnlyAffectedProjectsDB (delta classification, unchanged no-op, only affected project, unrelated B match untouched, removal) and TestIntelligenceDeltaSyncEventsDebounceMetricsAndSLO_DB (fixture KEV sync events/runs/metrics, unchanged debounced run, changed CVE-2026-1111 affects only project A within 5s SLO, project B no events and unchanged match id/created_at, event filters + 400); ./scripts/verify static passed."
     },
     {
       "id": "P23-03",

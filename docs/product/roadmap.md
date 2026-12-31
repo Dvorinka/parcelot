@@ -1,6 +1,6 @@
 # Parcelot roadmap
 
-Status: build `2.3.1`, schema `0001`..`0075`, 7 binaries, 53 MCP tools.
+Status: build `2.3.1`, schema `0001`..`0076`, 7 binaries, 53 MCP tools.
 Machine-readable execution history lives in
 [execution-state.json](../development/execution-state.json). Release notes live
 in [CHANGELOG.md](../../CHANGELOG.md).
@@ -493,6 +493,7 @@ Status: in progress (v3.0 Phase 21 foundation):
 - `P22-02` static archive/install-script analyzer (done on branch `agent/p22-02-archive-analyzer`; bounded pure archive inspection, documented `PARCELOT-ARCHIVE-001`..`006`, benign/malicious cross-ecosystem fixtures and false-positive review).
 - `P22-01` package risk signal registry and package risk page (done on branch `agent/p22-01-risk-registry`; 10 deterministic signals, registry API/CLI/MCP, fixture package page exposes evidence/docs/completeness).
 - `P21-08` low-resource profile measurement (done on branch `agent/p21-08-low-resource-budget`; DB pool default 8, `scripts/bench-low-resource`, checked-in 2-core/2 GiB baseline; 200-project Board residual remains published at 460.11 ms p50).
+- `P23-02` delta event engine (done; migration `0076`, typed advisory/KEV/EPSS/feed/match delta events, staged diff reconciliation, affected-project-only match rebuilds, unchanged-sync debounce, delta runs/events API/CLI/MCP and Prometheus metrics; fixture advisory update re-evaluates only affected project within SLO).
 - `P23-01` source expansion and license registry (done; CISA Vulnrichment parser/source, six additional OSV ecosystem exports, optional licensed CSAF 2.0 provider feeds, endoflife.date/Scorecard registry metadata, source license validation rejecting unlicensed mirroring, synchronized provenance and autonomy freshness stale state; manual sync + fixtures).
 - `P21-03` generic SARIF/CSAF/generic-finding/OpenVEX ingestion (done on branch `agent/p21-03-generic-ingestion`; migration `0073`, raw/normalized artifacts, dedupe keys, engine provenance, scan-linked findings, VEX assessment import).
 - `P21-02` signed module protocol and sandbox execution (done on branch `agent/p21-02-module-protocol`; migrations `0071`/`0072`, signed archive install/list/remove, module scan queue, worker-only sandbox execution with capability-derived policy, reference module and fail-closed probes).
