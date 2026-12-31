@@ -60,7 +60,7 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | `parcelot_search_projects` | read | list |
 | `parcelot_search_remediation` | read | agent_task, agent_tasks, credential_grants, plan, plans, risk_acceptance, risk_acceptances |
 | `parcelot_search_reports` | read | compliance, executive, portfolio, trends |
-| `parcelot_search_risk` | read | advisories, findings, fix_this_week, package_risk, packages, project_findings, risk_signal_legend, risk_signals |
+| `parcelot_search_risk` | read | advisories, findings, fix_this_week, package_risk, packages, project_findings, risk_signal_legend, risk_signals, risky_packages, shield_events, shield_exception, shield_exceptions, shield_policy |
 | `parcelot_search_scans` | read | agent_workers, detonation, detonations, findings, list, modules, observations, packages, sboms, scan_workers, update_workers |
 | `parcelot_search_siem` | read | list |
 | `parcelot_search_updates` | read | campaigns, confidence, request, requests |
@@ -114,7 +114,7 @@ Sync automation, apply automation policies, reconcile repositories and GitHub Ap
 
 #### `parcelot_config_actions`
 
-Set or delete the board plan, update schedules, severity policy, sync intelligence sources, discover and manage security-news feeds, bootstrap the OSV mirror, manage SIEM sinks and airgap bundle export/import. All writes return a preview first and require confirm=true.
+Set or delete the board plan, update schedules, severity policy, sync intelligence, manage news feeds, bootstrap the OSV mirror, manage SIEM sinks and airgap bundle export/import. Writes preview first and require confirm=true.
 
 | Action | Method and path |
 | --- | --- |
@@ -241,7 +241,7 @@ Read the control-plane overview, board bootstrap and saved plan, public meta, au
 
 #### `parcelot_remediation_actions`
 
-Queue or cancel propose-only agent tasks, create and manage remediation plans and risk acceptances, queue update/security-fix plans, capture posture snapshots, update finding assessments, refresh supply-chain signals, publish policy gates and import project SBOMs. Human approval stays in the web UI. All writes return a preview first and require confirm=true.
+Queue or cancel propose-only agent tasks, remediation plans, risk acceptances and update/security-fix plans; capture snapshots; update assessments; refresh supply-chain signals; publish policy gates; import SBOMs. Human approval stays in the web UI. Writes preview first and require confirm=true.
 
 | Action | Method and path |
 | --- | --- |
@@ -363,7 +363,7 @@ List Parcelot projects visible to the caller's organization and repository ACLs.
 
 #### `parcelot_search_remediation`
 
-Search remediation plans, risk acceptances, remediation agent tasks and credential grants, plus details for one plan, request or task.
+Search remediation plans, risk acceptances, agent tasks and credential grants with details.
 
 | Action | Method and path |
 | --- | --- |
@@ -388,7 +388,7 @@ Read portfolio, compliance, posture-trend and executive reports over the organiz
 
 #### `parcelot_search_risk`
 
-Search ranked fixes, portfolio findings (with deterministic evidence-quality grades, verification states, counterevidence and gaps), grouped packages, advisories and one project's latest findings. Use this first to find what is broken and rank it by risk.
+Search fixes, findings, packages, advisories, package risk, risky packages, shield policy, events and exceptions.
 
 | Action | Method and path |
 | --- | --- |
@@ -397,9 +397,14 @@ Search ranked fixes, portfolio findings (with deterministic evidence-quality gra
 | `advisories` | GET `/findings/advisories` |
 | `packages` | GET `/findings/packages` |
 | `package_risk` | GET `/packages/risk` |
+| `risky_packages` | GET `/packages/risky` |
 | `project_findings` | GET `/projects/{id}/findings` |
 | `risk_signals` | GET `/risk-signals` |
 | `risk_signal_legend` | GET `/risk-signals/legend` |
+| `shield_events` | GET `/shield/events` |
+| `shield_exceptions` | GET `/shield/exceptions` |
+| `shield_exception` | GET `/shield/exceptions/{id}` |
+| `shield_policy` | GET `/shield/policy` |
 
 #### `parcelot_search_scans`
 

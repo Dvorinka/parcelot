@@ -309,9 +309,16 @@ func runShieldEvents(args []string) error {
 	limit := fs.Int("limit", 50, "max events")
 	q := fs.String("q", "", "search query")
 	subject := fs.String("subject", "", "exact package subject")
+	decision := fs.String("decision", "", "filter by decision (allow|warn|block)")
 	jsonOut := fs.Bool("json", false, "print raw json")
 	if err := fs.Parse(args); err != nil {
 		return &exitError{code: exitUsage, msg: err.Error()}
+	}
+	decisionValue := strings.ToLower(strings.TrimSpace(*decision))
+	switch decisionValue {
+	case "", "allow", "warn", "block":
+	default:
+		return &exitError{code: exitUsage, msg: "decision must be allow, warn or block"}
 	}
 	c := resolveClient("", "", "")
 	query := url.Values{}
@@ -322,11 +329,15 @@ func runShieldEvents(args []string) error {
 	if strings.TrimSpace(*subject) != "" {
 		query.Set("subject", *subject)
 	}
+	if decisionValue != "" {
+		query.Set("decision", decisionValue)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	var out struct {
-		Events []map[string]any `json:"events"`
-		Page   map[string]any   `json:"page"`
+		Events  []map[string]any `json:"events"`
+		Summary map[string]any   `json:"summary"`
+		Page    map[string]any   `json:"page"`
 	}
 	if _, _, err := c.doJSON(ctx, "GET", "/api/v1/shield/events?"+query.Encode(), nil, true, &out); err != nil {
 		return wrapCLIClientError(err)
@@ -336,9 +347,27 @@ func runShieldEvents(args []string) error {
 		fmt.Println(string(raw))
 		return nil
 	}
-	fmt.Printf("Shield decision events (%d)\n", len(out.Events))
+	total := out.Summary["total"]
+	fmt.Printf("Shield decisions: %v total, %v blocked, %v warned, %v allowed (showing %d)\n",
+		total, out.Summary["block"], out.Summary["warn"], out.Summary["allow"], len(out.Events))
 	for _, event := range out.Events {
-		fmt.Printf("%v  %v  %v  %v\n", event["created_at"], event["subject"], event["action"], event["actor_email"])
+		meta, _ := event["metadata"].(map[string]any)
+		metaString := func(key string) string {
+			if meta == nil {
+				return ""
+			}
+			if value, ok := meta[key]; ok && value != nil {
+				return fmt.Sprint(value)
+			}
+			return ""
+		}
+		fmt.Printf("%v  %-5s  %v  %s@%s  manager=%s source=%s\n",
+			event["created_at"], metaString("decision"), event["subject"],
+			metaString("package_name"), metaString("package_version"),
+			metaString("manager"), metaString("source"))
+		if reason := metaString("reason"); reason != "" {
+			fmt.Printf("    %s\n", reason)
+		}
 	}
 	return nil
 }

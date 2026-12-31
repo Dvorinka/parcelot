@@ -707,8 +707,14 @@ var operations = []Operation{
 		{Name: "warn_unpinned_actions", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "getOverview", Method: "GET", Path: "/overview", Summary: "", Description: "", CLI: "overview get", MCP: "parcelot_overview:get_overview"},
-	{OperationID: "getPackageRisk", Method: "GET", Path: "/packages/risk", Summary: "", Description: "Explainable package risk page for one PURL with org-scoped stored signals enriched with registry docs, registry definitions and missing signal ids.", CLI: "package risk", MCP: "parcelot_search_risk:package_risk", Params: []Param{
+	{OperationID: "getPackageRisk", Method: "GET", Path: "/packages/risk", Summary: "", Description: "Explainable package risk page for one PURL with org-scoped stored signals enriched with registry docs, registry definitions, missing signal ids, recorded inventory versions and repositories.", CLI: "package risk", MCP: "parcelot_search_risk:package_risk", Params: []Param{
 		{Name: "subject_key", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "listRiskyPackages", Method: "GET", Path: "/packages/risky", Summary: "", Description: "List active package risk-signal groups for the risky-packages board lens, ordered by worst severity then signal count. Expired signals are excluded; package code never runs in parcelot-api.", CLI: "package risky", MCP: "parcelot_search_risk:risky_packages", Params: []Param{
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "50"},
+		{Name: "offset", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "0"},
+		{Name: "q", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "signal_id", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "listProjects", Method: "GET", Path: "/projects", Summary: "", Description: "", CLI: "project list", MCP: "parcelot_search_projects:list"},
 	{OperationID: "queueAgentTask", Method: "POST", Path: "/projects/{id}/agent-tasks", Summary: "", Description: "Queue a credential-free propose-phase remediation agent task (`parcelot.agent.v1` phase=propose). Requires agent:write API scope or interactive session and project maintain ACL.", CLI: "agent-task queue", MCP: "parcelot_remediation_actions:queue_agent_task", BodyType: "application/json", Params: []Param{
@@ -1304,14 +1310,15 @@ var operations = []Operation{
 		{Name: "record", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: "true"},
 		{Name: "version", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
-	{OperationID: "listShieldEvents", Method: "GET", Path: "/shield/events", Summary: "", Description: "List shield.decision audit events for the organization (install-gate CLI decisions). Supports audit query/subject filters and pagination.", CLI: "excluded:shield_cli_protocol", MCP: "excluded:shield_cli_protocol", Params: []Param{
+	{OperationID: "listShieldEvents", Method: "GET", Path: "/shield/events", Summary: "", Description: "List shield.decision audit events for the organization (install-gate CLI decisions). Supports audit query/subject/decision filters, pagination and org-wide decision summary counts.", CLI: "excluded:shield_cli_protocol", MCP: "parcelot_search_risk:shield_events", Params: []Param{
+		{Name: "decision", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"allow", "warn", "block"}, Default: ""},
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "100"},
 		{Name: "offset", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "0"},
 		{Name: "q", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "subject", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "recordShieldEvent", Method: "POST", Path: "/shield/events", Summary: "", Description: "Record one local parcelot shield install-gate decision as a shield.decision audit event. Used by the CLI; package code never runs in parcelot-api.", CLI: "excluded:shield_cli_protocol", MCP: "excluded:shield_cli_protocol", BodyType: "application/json"},
-	{OperationID: "listShieldExceptions", Method: "GET", Path: "/shield/exceptions", Summary: "", Description: "List shield policy exceptions with computed expired status, optional status and project filters.", CLI: "shield-exception list", MCP: "excluded:shield_policy_admin", Params: []Param{
+	{OperationID: "listShieldExceptions", Method: "GET", Path: "/shield/exceptions", Summary: "", Description: "List shield policy exceptions with computed expired status, optional status and project filters.", CLI: "shield-exception list", MCP: "parcelot_search_risk:shield_exceptions", Params: []Param{
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "100"},
 		{Name: "project_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "status", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"pending", "active", "rejected", "revoked", "expired"}, Default: ""},
@@ -1327,7 +1334,7 @@ var operations = []Operation{
 		{Name: "signal_id", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "version", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
-	{OperationID: "getShieldException", Method: "GET", Path: "/shield/exceptions/{id}", Summary: "", Description: "Get one shield exception by id.", CLI: "shield-exception get", MCP: "excluded:shield_policy_admin", Params: []Param{
+	{OperationID: "getShieldException", Method: "GET", Path: "/shield/exceptions/{id}", Summary: "", Description: "Get one shield exception by id.", CLI: "shield-exception get", MCP: "parcelot_search_risk:shield_exception", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "approveShieldException", Method: "POST", Path: "/shield/exceptions/{id}/approve", Summary: "", Description: "Approve a pending shield exception. Dual control rejects the requester approving their own exception; approval activates it until expires_at. Admin role and write scope required.", CLI: "shield-exception approve", MCP: "excluded:shield_policy_admin", BodyType: "application/json", Params: []Param{

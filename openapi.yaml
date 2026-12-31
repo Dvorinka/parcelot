@@ -1920,10 +1920,11 @@ paths:
   /shield/events:
     get:
       operationId: listShieldEvents
-      description: List shield.decision audit events for the organization (install-gate CLI decisions). Supports audit query/subject filters and pagination.
+      description: List shield.decision audit events for the organization (install-gate CLI decisions). Supports audit query/subject/decision filters, pagination and org-wide decision summary counts.
       parameters:
         - { name: q, in: query, required: false, schema: { type: string } }
         - { name: subject, in: query, required: false, schema: { type: string } }
+        - { name: decision, in: query, required: false, schema: { type: string, enum: [allow, warn, block] } }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 100 } }
         - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
       responses:
@@ -1931,8 +1932,8 @@ paths:
           description: Shield decision audit events
           content:
             application/json:
-              schema: { type: object, required: [events, page], properties: { events: { type: array, items: { type: object, additionalProperties: true } }, page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } } } }
-        '400': { description: Invalid pagination, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+              schema: { type: object, required: [events, summary, page], properties: { events: { type: array, items: { type: object, additionalProperties: true } }, summary: { type: object, required: [total, allow, warn, block], properties: { total: { type: integer }, allow: { type: integer }, warn: { type: integer }, block: { type: integer } } }, page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } } } }
+        '400': { description: Invalid pagination or decision filter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
     post:
       operationId: recordShieldEvent
@@ -2145,24 +2146,50 @@ paths:
   /packages/risk:
     get:
       operationId: getPackageRisk
-      description: Explainable package risk page for one PURL with org-scoped stored signals enriched with registry docs, registry definitions and missing signal ids.
+      description: Explainable package risk page for one PURL with org-scoped stored signals enriched with registry docs, registry definitions, missing signal ids, recorded inventory versions and repositories.
       parameters:
         - { name: subject_key, in: query, required: false, schema: { type: string } }
       responses:
         '200':
-          description: Package risk signals and registry coverage
+          description: Package risk signals, inventory versions, repositories and registry coverage
           content:
             application/json:
               schema:
                 type: object
-                required: [subject_key, signals, registry, missing, page]
+                required: [subject_key, signals, versions, repositories, registry, missing, page]
                 properties:
                   subject_key: { type: string }
+                  package: { allOf: [{ $ref: '#/components/schemas/PackageRiskIdentity' }], nullable: true }
                   signals: { type: array, items: { $ref: '#/components/schemas/RiskSignal' } }
+                  versions: { type: array, items: { $ref: '#/components/schemas/PackageRiskVersion' } }
+                  repositories: { type: array, items: { $ref: '#/components/schemas/PackageRiskRepository' } }
                   registry: { type: array, items: { $ref: '#/components/schemas/PackageRiskSignalDefinition' } }
                   missing: { type: array, items: { type: string } }
                   page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } }
         '400': { description: Invalid subject key, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /packages/risky:
+    get:
+      operationId: listRiskyPackages
+      description: List active package risk-signal groups for the risky-packages board lens, ordered by worst severity then signal count. Expired signals are excluded; package code never runs in parcelot-api.
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string } }
+        - { name: signal_id, in: query, required: false, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200':
+          description: Risky package groups and severity summary
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [packages, summary, page]
+                properties:
+                  packages: { type: array, items: { $ref: '#/components/schemas/RiskyPackage' } }
+                  summary: { $ref: '#/components/schemas/RiskyPackageSummary' }
+                  page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } }
+        '400': { description: Invalid filter or page parameter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /automation/items:
     get:
@@ -7825,6 +7852,72 @@ components:
         license: { type: string }
         docs_url: { type: string }
         category: { type: string }
+    PackageRiskRepository:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    PackageRiskIdentity:
+      type: object
+      required: [ecosystem, namespace, name, version, purl]
+      properties:
+        ecosystem: { type: string }
+        namespace: { type: string }
+        name: { type: string }
+        version: { type: string }
+        purl: { type: string }
+    PackageRiskVersion:
+      type: object
+      required: [purl, version, ecosystem, namespace, name, project_count, occurrences, vuln_count, max_severity, kev_exploited, repositories, last_updated_at]
+      properties:
+        purl: { type: string }
+        version: { type: string }
+        ecosystem: { type: string }
+        namespace: { type: string }
+        name: { type: string }
+        project_count: { type: integer }
+        occurrences: { type: integer }
+        vuln_count: { type: integer }
+        max_severity: { type: string }
+        kev_exploited: { type: boolean }
+        repositories: { type: array, items: { $ref: '#/components/schemas/PackageRiskRepository' } }
+        last_updated_at: { type: string, format: date-time }
+    RiskyPackageSignal:
+      type: object
+      required: [signal_id, signal_version, severity, confidence, title, observed_at, evidence_count]
+      properties:
+        signal_id: { type: string }
+        signal_version: { type: string }
+        severity: { type: string }
+        confidence: { type: string }
+        title: { type: string }
+        observed_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time, nullable: true }
+        evidence_count: { type: integer }
+    RiskyPackage:
+      type: object
+      required: [subject_key, ecosystem, namespace, name, version, max_severity, signal_count, evidence_count, signals]
+      properties:
+        subject_key: { type: string }
+        ecosystem: { type: string }
+        namespace: { type: string }
+        name: { type: string }
+        version: { type: string }
+        max_severity: { type: string }
+        signal_count: { type: integer }
+        evidence_count: { type: integer }
+        signals: { type: array, items: { $ref: '#/components/schemas/RiskyPackageSignal' } }
+    RiskyPackageSummary:
+      type: object
+      required: [total, critical, high, medium, low, unknown]
+      properties:
+        total: { type: integer }
+        critical: { type: integer }
+        high: { type: integer }
+        medium: { type: integer }
+        low: { type: integer }
+        unknown: { type: integer }
     RiskSignalEvidence:
       type: object
       required: [id, evidence_type, evidence_ref, description, sha256, created_at]

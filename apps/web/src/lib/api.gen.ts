@@ -1976,7 +1976,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List shield.decision audit events for the organization (install-gate CLI decisions). Supports audit query/subject filters and pagination. */
+        /** @description List shield.decision audit events for the organization (install-gate CLI decisions). Supports audit query/subject/decision filters, pagination and org-wide decision summary counts. */
         get: operations["listShieldEvents"];
         put?: never;
         /** @description Record one local parcelot shield install-gate decision as a shield.decision audit event. Used by the CLI; package code never runs in parcelot-api. */
@@ -2167,8 +2167,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Explainable package risk page for one PURL with org-scoped stored signals enriched with registry docs, registry definitions and missing signal ids. */
+        /** @description Explainable package risk page for one PURL with org-scoped stored signals enriched with registry docs, registry definitions, missing signal ids, recorded inventory versions and repositories. */
         get: operations["getPackageRisk"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/packages/risky": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List active package risk-signal groups for the risky-packages board lens, ordered by worst severity then signal count. Expired signals are excluded; package code never runs in parcelot-api. */
+        get: operations["listRiskyPackages"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8174,6 +8191,64 @@ export interface components {
             license: string;
             docs_url: string;
             category: string;
+        };
+        PackageRiskRepository: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        PackageRiskIdentity: {
+            ecosystem: string;
+            namespace: string;
+            name: string;
+            version: string;
+            purl: string;
+        };
+        PackageRiskVersion: {
+            purl: string;
+            version: string;
+            ecosystem: string;
+            namespace: string;
+            name: string;
+            project_count: number;
+            occurrences: number;
+            vuln_count: number;
+            max_severity: string;
+            kev_exploited: boolean;
+            repositories: components["schemas"]["PackageRiskRepository"][];
+            /** Format: date-time */
+            last_updated_at: string;
+        };
+        RiskyPackageSignal: {
+            signal_id: string;
+            signal_version: string;
+            severity: string;
+            confidence: string;
+            title: string;
+            /** Format: date-time */
+            observed_at: string;
+            /** Format: date-time */
+            expires_at?: string | null;
+            evidence_count: number;
+        };
+        RiskyPackage: {
+            subject_key: string;
+            ecosystem: string;
+            namespace: string;
+            name: string;
+            version: string;
+            max_severity: string;
+            signal_count: number;
+            evidence_count: number;
+            signals: components["schemas"]["RiskyPackageSignal"][];
+        };
+        RiskyPackageSummary: {
+            total: number;
+            critical: number;
+            high: number;
+            medium: number;
+            low: number;
+            unknown: number;
         };
         RiskSignalEvidence: {
             /** Format: uuid */
@@ -14852,6 +14927,7 @@ export interface operations {
             query?: {
                 q?: string;
                 subject?: string;
+                decision?: "allow" | "warn" | "block";
                 limit?: number;
                 offset?: number;
             };
@@ -14871,6 +14947,12 @@ export interface operations {
                         events: {
                             [key: string]: unknown;
                         }[];
+                        summary: {
+                            total: number;
+                            allow: number;
+                            warn: number;
+                            block: number;
+                        };
                         page: {
                             limit: number;
                             offset: number;
@@ -14879,7 +14961,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Invalid pagination */
+            /** @description Invalid pagination or decision filter */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -15537,7 +15619,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Package risk signals and registry coverage */
+            /** @description Package risk signals, inventory versions, repositories and registry coverage */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -15545,7 +15627,10 @@ export interface operations {
                 content: {
                     "application/json": {
                         subject_key: string;
+                        package?: components["schemas"]["PackageRiskIdentity"] | null;
                         signals: components["schemas"]["RiskSignal"][];
+                        versions: components["schemas"]["PackageRiskVersion"][];
+                        repositories: components["schemas"]["PackageRiskRepository"][];
                         registry: components["schemas"]["PackageRiskSignalDefinition"][];
                         missing: string[];
                         page: {
@@ -15557,6 +15642,49 @@ export interface operations {
                 };
             };
             /** @description Invalid subject key */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listRiskyPackages: {
+        parameters: {
+            query?: {
+                q?: string;
+                signal_id?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Risky package groups and severity summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        packages: components["schemas"]["RiskyPackage"][];
+                        summary: components["schemas"]["RiskyPackageSummary"];
+                        page: {
+                            limit: number;
+                            offset: number;
+                            total: number;
+                        };
+                    };
+                };
+            };
+            /** @description Invalid filter or page parameter */
             400: {
                 headers: {
                     [name: string]: unknown;

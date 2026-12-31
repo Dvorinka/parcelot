@@ -7,7 +7,8 @@ import { compactVersion, incompleteScanLabel } from "../lib/format";
 import { squarify, type Box } from "../lib/treemap";
 import { Knight } from "./brand";
 import { ConfidenceFacts } from "./confidence-facts";
-import { Button, Notice } from "./ui";
+import { Severity } from "./findings";
+import { Button, EmptyState, Notice } from "./ui";
 
 type PackagesResponse = ResponseOf<"/findings/packages", "get">;
 export type PackageGroup = PackagesResponse["packages"][number];
@@ -19,7 +20,9 @@ type SecurityFixResponse = ResponseOf<"/projects/{id}/updates/security-fix", "po
 type BoardPlanResponse = ResponseOf<"/board/plan", "get">;
 type BoardPlanItem = BoardPlanResponse["items"][number];
 
-type Lens = "severity" | "effort" | "scope" | "shared";
+type Lens = "severity" | "effort" | "scope" | "shared" | "risky";
+type RiskyPackagesResponse = ResponseOf<"/packages/risky", "get">;
+type RiskyPackage = RiskyPackagesResponse["packages"][number];
 type Effort = "patch" | "minor" | "major" | "none";
 type Result = { key: string; ok: boolean; text: string; url?: string; to?: string };
 
@@ -28,6 +31,7 @@ const LENSES: { id: Lens; label: string }[] = [
 	{ id: "effort", label: "Upgrade size" },
 	{ id: "scope", label: "Where it runs" },
 	{ id: "shared", label: "Shared risk" },
+	{ id: "risky", label: "Risky packages" },
 ];
 const LEVELS = ["Unknown", "Low", "Medium", "High", "Critical"] as const;
 const LENS_HELP: Record<Lens, string> = {
@@ -36,6 +40,7 @@ const LENS_HELP: Record<Lens, string> = {
 	scope: "Strong blocks ship to production. Fainter ones are for development, or not known.",
 	shared:
 		"Strong blocks appear across multiple repositories. Fixing them removes blast radius fleet-wide.",
+	risky: "Packages with active recorded risk signals, shaded by their worst signal severity.",
 };
 const EFFORT_TONE: Record<Effort, number> = { patch: 4, minor: 3, major: 2, none: 1 };
 const EFFORT_LABEL: Record<Effort, string> = {
@@ -93,6 +98,7 @@ function pkgIdentity(g: BoardPackage): string {
 }
 
 function tone(g: BoardPackage, lens: Lens, repoCountByPkg: Map<string, number>): number {
+	if (lens === "risky") return 1;
 	if (lens === "severity") return level(g) || 1;
 	if (lens === "effort") return EFFORT_TONE[effort(g)];
 	if (lens === "shared") {
@@ -177,10 +183,9 @@ async function submitFix(g: BoardPackage): Promise<Result> {
 }
 
 function useWidth() {
-	const ref = useRef<HTMLDivElement>(null);
+	const [el, setEl] = useState<HTMLDivElement | null>(null);
 	const [width, setWidth] = useState(0);
 	useEffect(() => {
-		const el = ref.current;
 		if (!el) return;
 		let settle = 0;
 		const observer = new ResizeObserver(() => {
@@ -195,8 +200,8 @@ function useWidth() {
 			window.clearTimeout(settle);
 			observer.disconnect();
 		};
-	}, []);
-	return [ref, width] as const;
+	}, [el]);
+	return [setEl, width] as const;
 }
 
 type Placed = Box & { g: BoardPackage };
@@ -490,6 +495,14 @@ export function Board({
 		}
 		setProgress(null);
 	};
+
+	if (lens === "risky") {
+		return (
+			<section className="bd" aria-label="Board">
+				<RiskyPackagesView lens={lens} onLens={setLens} />
+			</section>
+		);
+	}
 
 	return (
 		<section className="bd" aria-label="Board">
@@ -844,6 +857,230 @@ export function Board({
 				)}
 			</div>
 		</section>
+	);
+}
+
+function riskTone(severity: string): number {
+	switch (severity.toLowerCase()) {
+		case "critical":
+			return 4;
+		case "high":
+			return 3;
+		case "medium":
+			return 2;
+		default:
+			return 1;
+	}
+}
+
+function riskWeight(pkg: RiskyPackage): number {
+	const severity =
+		{ critical: 5, high: 4, medium: 3, low: 2, unknown: 1 }[pkg.max_severity.toLowerCase()] ?? 1;
+	return Math.max(1, pkg.signal_count) * severity;
+}
+
+function RiskyPackagesView({ lens, onLens }: { lens: Lens; onLens: (lens: Lens) => void }) {
+	const [mapRef, width] = useWidth();
+	const [spotlight, setSpotlight] = useState("");
+	const [selected, setSelected] = useState("");
+	const risky = useQuery({
+		queryKey: ["packages-risky"],
+		queryFn: () => api.get<RiskyPackagesResponse>("/packages/risky?limit=200"),
+	});
+	const all = risky.data?.packages ?? [];
+	const summary = risky.data?.summary;
+	const q = spotlight.trim().toLowerCase();
+	const packages = useMemo(() => {
+		if (!q) return all;
+		return all.filter((pkg) =>
+			`${pkg.subject_key} ${pkg.namespace} ${pkg.name} ${pkg.version} ${pkg.signals.map((s) => `${s.signal_id} ${s.title}`).join(" ")}`
+				.toLowerCase()
+				.includes(q),
+		);
+	}, [all, q]);
+	const height = width < 560 ? 480 : 500;
+	const cells = useMemo(
+		() =>
+			squarify(
+				packages
+					.map((pkg) => ({ pkg, weight: riskWeight(pkg) }))
+					.sort((a, b) => b.weight - a.weight),
+				{ x: -5, y: -5, w: width + 10, h: height + 10 },
+			),
+		[packages, width, height],
+	);
+	const current = packages.find((pkg) => pkg.subject_key === selected) ?? packages[0];
+	const headerTitle = summary
+		? summary.total === 0
+			? "No packages carry active risk signals."
+			: `${summary.total.toLocaleString()} ${summary.total === 1 ? "package carries" : "packages carry"} active risk signals: ${summary.critical} critical, ${summary.high} high, ${summary.medium} medium.`
+		: "Risky packages from recorded risk signals.";
+	return (
+		<>
+			<header className="bd-head">
+				<h1>{headerTitle}</h1>
+				<p>
+					{LENS_HELP.risky} Active signals only; expired signals are excluded. Each block opens its
+					package risk page with versions, repositories and evidence.
+				</p>
+			</header>
+			<div className="bd-grid">
+				<div>
+					<div className="bd-bar">
+						<div className="bd-crumb">
+							<b>Risky packages</b>
+							<span>Click a block to inspect its signals</span>
+						</div>
+						<div className="bd-spotlight-wrap">
+							<input
+								type="search"
+								className="bd-spotlight"
+								value={spotlight}
+								onChange={(event) => setSpotlight(event.target.value)}
+								placeholder="Spotlight risky package"
+								aria-label="Spotlight risky packages"
+								spellCheck={false}
+							/>
+							{spotlight.trim() && (
+								<span className="bd-spotlight-count pn-num" aria-live="polite">
+									{packages.length} of {all.length} matching
+								</span>
+							)}
+						</div>
+						<div className="bd-lens" role="group" aria-label="Shade the board by">
+							{LENSES.map((item) => (
+								<button
+									key={item.id}
+									type="button"
+									aria-pressed={lens === item.id}
+									onClick={() => onLens(item.id)}
+								>
+									{item.label}
+								</button>
+							))}
+						</div>
+					</div>
+					{risky.isLoading ? (
+						<div className="bd-map" style={{ height }}>
+							<span className="note">Loading risky packages…</span>
+						</div>
+					) : risky.isError ? (
+						<Notice tone="err">
+							{apiErrorMessage(risky.error, "Could not load risky packages.")}{" "}
+							<Button size="sm" onClick={() => void risky.refetch()}>
+								Retry
+							</Button>
+						</Notice>
+					) : packages.length === 0 ? (
+						<EmptyState
+							title={
+								all.length === 0
+									? "No risky packages yet."
+									: "No risky packages match this spotlight."
+							}
+							hint={
+								all.length === 0
+									? "Recorded package risk signals from advisory matches, malicious feeds, archive analysis and shield evaluations appear here."
+									: "Clear the spotlight to see every package with active risk signals."
+							}
+						/>
+					) : (
+						<div
+							ref={mapRef}
+							className="bd-map"
+							style={{ height }}
+							role="group"
+							aria-label="Map of risky packages. Use Tab to move between blocks."
+						>
+							{width > 0 &&
+								cells.map((cell) => {
+									const pkg = cell.pkg;
+									const cw = Math.max(2, cell.w - 4);
+									const ch = Math.max(2, cell.h - 4);
+									const tiny = cw < 46 || ch < 27;
+									const active = current?.subject_key === pkg.subject_key;
+									return (
+										<button
+											key={pkg.subject_key}
+											type="button"
+											className="bd-cell"
+											data-key={pkg.subject_key}
+											data-tone={riskTone(pkg.max_severity)}
+											data-tiny={tiny || undefined}
+											aria-pressed={active}
+											title={`${pkg.name || pkg.subject_key}: ${pkg.signal_count} ${pkg.signal_count === 1 ? "signal" : "signals"}, worst ${pkg.max_severity}`}
+											style={{ left: cell.x + 2, top: cell.y + 2, width: cw, height: ch }}
+											onClick={() => setSelected(pkg.subject_key)}
+										>
+											{!tiny && <b>{pkg.name || pkg.subject_key}</b>}
+											{!tiny && ch > 47 && (
+												<span>
+													{pkg.signal_count} {pkg.signal_count === 1 ? "signal" : "signals"}
+												</span>
+											)}
+										</button>
+									);
+								})}
+						</div>
+					)}
+					<div className="bd-key">
+						{[
+							[4, "Critical", summary?.critical ?? 0],
+							[3, "High", summary?.high ?? 0],
+							[2, "Medium", summary?.medium ?? 0],
+							[1, "Low or unknown", (summary?.low ?? 0) + (summary?.unknown ?? 0)],
+						].map(([shade, label, count]) => (
+							<span key={String(label)}>
+								<i data-tone={shade} />
+								{label} <span>{count}</span>
+							</span>
+						))}
+					</div>
+				</div>
+				{current && (
+					<aside className="bd-side" aria-live="polite">
+						<div>
+							<h2>{current.name || current.subject_key}</h2>
+							<span className="bd-repo mono">
+								{current.ecosystem}
+								{current.version ? `@${current.version}` : ""}
+							</span>
+						</div>
+						<div className="bd-count">
+							<strong>{current.signal_count}</strong>
+							<span>
+								{current.signal_count === 1 ? "active signal" : "active signals"} ·{" "}
+								{current.evidence_count} evidence {current.evidence_count === 1 ? "link" : "links"}
+							</span>
+						</div>
+						<ul>
+							{current.signals.map((signal) => (
+								<li key={`${signal.signal_id}:${signal.signal_version}`}>
+									<Severity value={signal.severity} /> <b>{signal.title || signal.signal_id}</b>{" "}
+									<span className="muted">
+										confidence {signal.confidence} · {signal.evidence_count} evidence
+									</span>
+								</li>
+							))}
+						</ul>
+						<div className="bd-side-actions">
+							<Link
+								className="btn"
+								to={`/packages/risk?subject_key=${encodeURIComponent(current.subject_key)}`}
+							>
+								Open risk page
+							</Link>
+							<Link
+								className="btn"
+								to={`/shield?subject=${encodeURIComponent(current.subject_key)}`}
+							>
+								Shield decisions
+							</Link>
+						</div>
+					</aside>
+				)}
+			</div>
+		</>
 	);
 }
 
