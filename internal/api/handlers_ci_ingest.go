@@ -662,6 +662,7 @@ func (s *Server) ingestCIScan(c *gin.Context) {
 
 	counts := map[string]int{"critical": 0, "high": 0, "medium": 0, "low": 0, "unknown": 0}
 	suppressedByVEX := 0
+	suppressedByRange := 0
 	activeFindings := 0
 	blockingCount := 0
 
@@ -678,6 +679,10 @@ func (s *Server) ingestCIScan(c *gin.Context) {
 		fp := findingFingerprint(f.PackagePURL, f.VulnerabilityID, f.SourcePath)
 		if a, ok := assessments[fp]; ok && (a.State == "not_affected" || a.State == "fixed") {
 			suppressedByVEX++
+			continue
+		}
+		if evidence.NotAffectedRangeEvaluation(f.RangeEvaluation) {
+			suppressedByRange++
 			continue
 		}
 		eff := intel.NormalizeSeverity(f.Severity)
@@ -710,14 +715,15 @@ func (s *Server) ingestCIScan(c *gin.Context) {
 		"project_created": projectCreated,
 		"scans":           scans,
 		"summary": gin.H{
-			"packages_count":    len(req.Packages),
-			"vulns_count":       len(req.Findings),
-			"secrets_count":     len(req.Secrets),
-			"misconfigs_count":  len(req.Misconfigs),
-			"suppressed_by_vex": suppressedByVEX,
-			"active_findings":   activeFindings,
-			"incomplete_files":  incompleteFiles,
-			"severity":          counts,
+			"packages_count":      len(req.Packages),
+			"vulns_count":         len(req.Findings),
+			"secrets_count":       len(req.Secrets),
+			"misconfigs_count":    len(req.Misconfigs),
+			"suppressed_by_vex":   suppressedByVEX,
+			"suppressed_by_range": suppressedByRange,
+			"active_findings":     activeFindings,
+			"incomplete_files":    incompleteFiles,
+			"severity":            counts,
 		},
 		"gate": gin.H{
 			"fail_on":            failThreshold,

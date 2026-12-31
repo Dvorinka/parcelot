@@ -13,6 +13,18 @@
 - Settings -> **AI providers** tab (admin): optional-by-default notice, provider table and create/edit form (preset picker, protocol, base URL, model, API version, write-only API key, enabled), test connection, clear stored key, delete with confirmation; organization AI policy form (enable, all-projects scope, use-case checkboxes, daily/monthly token and USD cost budgets, hard-stop, alert threshold); per-project override editor; and usage/cost summary with unknown-cost/error counts. Added Playwright `e2e/ai-settings.spec.ts` (6 tests covering 1440/390 ink/paper health, create/test/clear/delete, policy save/restore) and axe accessibility route coverage for `/settings?tab=ai`; screenshots checked at 1440/390 ink/paper with zero horizontal overflow. Refreshed the autonomy visual-regression baselines for the new settings nav item (`autonomy-ink-1440`, `autonomy-paper-390`) after local E2E-seed reproduction.
 - Runtime AI enrichment calls, hard-stop enforcement in enrichment jobs, pricing table/versioned cost lookup, caching/evals/kill switch, and the remaining use-case pipelines are still planned; a fresh install makes zero AI calls and requires no provider.
 
+## v2.3.1 (2026-12-30)
+
+### Changed
+- Portfolio findings, packages, advisories, portfolio reports, alerts/digests, CI ingest active/gate counts, Fix this week, Board packages, and GitHub automation now share one active-finding definition: independent `not_affected_semver_range`/`not_affected_ecosystem_range` verdicts and live `not_affected`/`fixed` assessments are excluded from active counts and default portfolio listings. Findings summaries report excluded rows separately as `not_affected`; `PortfolioFinding.active` is exposed; raw project/scan findings evidence and project report evidence bundles still preserve every row with its range verdict and VEX assessment.
+- `GET /api/v1/findings` (and packages/advisories) accepts `include_suppressed=true`, `range_evaluation`, and `assessment_state` filters, and CSV exports include `range_evaluation` and `active`. CLI `parcelot findings` exposes `--include-suppressed`, `--range-evaluation`, and `--assessment-state` with top-level triage command help for `project-assessment` and `risk-acceptance`.
+- `parcelot-scan-worker` supports `--version`, and the scan-worker Dockerfile now stamps the release version/commit build metadata like the API image.
+
+### Fixed
+- Quick scans and project findings no longer count OSV API matches whose independent range evaluation says the version is not affected as active medium findings; both the OSV API path (which preserves the asserted match as not-affected evidence) and the local OSV mirror path (which emits only confirmed matches) report zero active findings for the same advisory/version.
+- Systemd scan-worker hosts can track the same release/commit as a Compose-updated API via `scripts/install-scan-worker --api-url ...` (checksum- and version/commit-verified install of worker + sandbox), with rollout checks documented in the production runbook and workers guide.
+- Runtime verification now expects a fixed/not-affected assessment to be excluded from active portfolio report counts (`not_affected_findings` / `not_affected`) while remaining present in project report evidence.
+
 ## v2.3.0 (2026-12-29)
 
 ### Added

@@ -22,6 +22,9 @@ dockerfile_version="$(sed -n 's/^ARG PARCELOT_VERSION=\([^[:space:]]*\)$/\1/p' d
 [ -n "$dockerfile_version" ] || fail "could not read PARCELOT_VERSION from deployments/api.Dockerfile"
 [ "$dockerfile_version" = "$buildinfo_version" ] ||
   fail "deployments/api.Dockerfile PARCELOT_VERSION '$dockerfile_version' != '$buildinfo_version'"
+scan_worker_dockerfile_version="$(sed -n 's/^ARG PARCELOT_VERSION=\([^[:space:]]*\)$/\1/p' deployments/scan-worker.Dockerfile | head -n1)"
+[ "$scan_worker_dockerfile_version" = "$buildinfo_version" ] ||
+  fail "deployments/scan-worker.Dockerfile PARCELOT_VERSION '$scan_worker_dockerfile_version' != '$buildinfo_version'"
 
 helm_version="$(sed -n 's/^appVersion:[[:space:]]*"\{0,1\}\([^"]*\)"\{0,1\}[[:space:]]*$/\1/p' deployments/helm/parcelot/Chart.yaml | head -n1)"
 [ "$helm_version" = "$buildinfo_version" ] ||

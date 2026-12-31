@@ -9,6 +9,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 )
 
 type NotificationDestination struct {
@@ -497,7 +499,8 @@ func (s *Store) AlertFindings(ctx context.Context, orgID uuid.UUID) ([]AlertFind
 		JOIN scan_findings f ON f.scan_run_id=l.scan_run_id AND f.org_id=$1
 		JOIN projects p ON p.id=l.project_id
 		LEFT JOIN intel_agg ia ON ia.scan_finding_id=f.id
-		WHERE NOT EXISTS (
+		WHERE f.range_evaluation NOT IN ('`+evidence.RangeNotAffectedSemver+`','`+evidence.RangeNotAffectedEcosystem+`')
+		AND NOT EXISTS (
 			SELECT 1 FROM finding_assessments a
 			WHERE a.org_id=$1 AND a.project_id=l.project_id
 				AND a.vulnerability_id=f.vulnerability_id

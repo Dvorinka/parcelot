@@ -26,6 +26,9 @@ func runFindingsCLI(args []string) error {
 	fixable := fs.Bool("fixable", false, "only findings with fixed versions")
 	kev := fs.Bool("kev", false, "only CISA KEV exploited findings")
 	unassessed := fs.Bool("unassessed", false, "only unassessed findings")
+	includeSuppressed := fs.Bool("include-suppressed", false, "include not-affected-range and assessed not_affected/fixed findings")
+	rangeEvaluation := fs.String("range-evaluation", "", "comma-separated range verdict filter (confirmed_semver_range,not_affected_semver_range,...)")
+	assessmentState := fs.String("assessment-state", "", "comma-separated assessment state filter (unassessed,under_investigation,affected,fixed,not_affected)")
 	limit := fs.Int("limit", 100, "maximum findings to return")
 	offset := fs.Int("offset", 0, "pagination offset")
 	if err := fs.Parse(args); err != nil {
@@ -52,6 +55,15 @@ func runFindingsCLI(args []string) error {
 	}
 	if *unassessed {
 		q.Set("unassessed", "true")
+	}
+	if *includeSuppressed {
+		q.Set("include_suppressed", "true")
+	}
+	if s := strings.TrimSpace(*rangeEvaluation); s != "" {
+		q.Set("range_evaluation", s)
+	}
+	if s := strings.TrimSpace(*assessmentState); s != "" {
+		q.Set("assessment_state", s)
 	}
 	if *limit > 0 {
 		q.Set("limit", strconv.Itoa(*limit))

@@ -9,8 +9,10 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
+	"github.com/dvorinka/parcelot/internal/buildinfo"
 	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/dvorinka/parcelot/internal/scanworker"
 )
@@ -23,6 +25,18 @@ func main() {
 }
 
 func run() error {
+	for _, arg := range os.Args[1:] {
+		switch arg {
+		case "--version", "-version", "version":
+			fmt.Print(versionInfoString())
+			return nil
+		case "--help", "-h", "help":
+			fmt.Println("Usage: parcelot-scan-worker [--version]\n\nRun an isolated Parcelot scan worker configured by PARCELOT_SCAN_WORKER_* environment variables.")
+			return nil
+		default:
+			return fmt.Errorf("unknown argument %q; supported: --version, --help", arg)
+		}
+	}
 	if err := egress.InstallFromEnv(); err != nil {
 		return err
 	}
@@ -33,5 +47,18 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	logger := log.New(os.Stderr, "parcelot-scan-worker: ", log.LstdFlags|log.LUTC)
+	logger.Printf("starting %s", buildinfo.Current().Display())
 	return scanworker.NewRunner(cfg, logger).Serve(ctx)
+}
+
+func versionInfoString() string {
+	info := buildinfo.Current()
+	var b strings.Builder
+	fmt.Fprintf(&b, "parcelot-scan-worker %s\n", info.Display())
+	fmt.Fprintf(&b, "version=%s\n", info.Version)
+	fmt.Fprintf(&b, "commit=%s\n", info.Commit)
+	if info.BuildTime != "" {
+		fmt.Fprintf(&b, "built_at=%s\n", info.BuildTime)
+	}
+	return b.String()
 }

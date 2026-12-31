@@ -1856,7 +1856,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Portfolio-wide latest-scan dependency findings enriched with KEV/EPSS intelligence, active VEX triage, and open GitHub security PR/issue links. */
+        /** @description Portfolio-wide active latest-scan dependency findings enriched with KEV/EPSS intelligence, active VEX triage, and open GitHub security PR/issue links. Findings suppressed by an independent not-affected range verdict or a live not_affected/fixed assessment are excluded from findings and summary counts unless include_suppressed=true; raw evidence remains on the project and scan findings endpoints. */
         get: operations["listPortfolioFindings"];
         put?: never;
         post?: never;
@@ -1873,7 +1873,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Server-side grouped vulnerable packages across active portfolio repositories with facet summaries and safe upgrade recommendations. */
+        /** @description Server-side grouped active vulnerable packages across active portfolio repositories with facet summaries and safe upgrade recommendations. */
         get: operations["listPortfolioPackages"];
         put?: never;
         post?: never;
@@ -1890,7 +1890,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Server-side grouped advisories across active portfolio repositories showing blast radius, affected packages, and open PR/issue counts. */
+        /** @description Server-side grouped active advisories across active portfolio repositories showing blast radius, affected packages, and open PR/issue counts. */
         get: operations["listPortfolioAdvisories"];
         put?: never;
         post?: never;
@@ -5481,6 +5481,8 @@ export interface components {
             unknown_findings: number;
             kev_exploited_findings: number;
             assessed_findings: number;
+            /** @description Latest-scan findings excluded from active counts by an independent not_affected_* range verdict or a live not_affected/fixed assessment. */
+            not_affected_findings: number;
             active_assessments: number;
             incomplete_projects: number;
         };
@@ -5508,6 +5510,7 @@ export interface components {
             pr_ready: number;
             kev_exploited: number;
             assessed: number;
+            not_affected: number;
             truncated: boolean;
             /** @description Files the latest dependency scan could not read or parse. */
             incomplete_file_count: number;
@@ -7488,6 +7491,8 @@ export interface components {
             /** @description Canonical CWE IDs aggregated from matched intelligence items. */
             cwes: string[];
             assessment_state: string;
+            /** @description False when an independent not_affected_* range verdict or a live not_affected/fixed assessment suppresses the finding from active counts. */
+            active: boolean;
             /**
              * Format: date-time
              * @description Set when the active assessment is time-boxed, such as an @parcelot ignore deferral.
@@ -7549,6 +7554,8 @@ export interface components {
             fixable: number;
             kev: number;
             unassessed: number;
+            /** @description Findings in the filtered scope excluded by an independent not_affected_* range verdict or a live not_affected/fixed assessment. */
+            not_affected: number;
             exposure_runtime: number;
             exposure_development: number;
             exposure_unknown: number;
@@ -13708,6 +13715,12 @@ export interface operations {
                 fixable?: boolean;
                 kev?: boolean;
                 unassessed?: boolean;
+                /** @description Include findings with an independent not_affected_* range verdict or a live not_affected/fixed assessment. */
+                include_suppressed?: boolean;
+                /** @description Comma-separated exact range_evaluation verdicts to include (for example not_affected_semver_range, confirmed_semver_range). */
+                range_evaluation?: string;
+                /** @description Comma-separated assessment states to include (unassessed, under_investigation, affected, fixed, not_affected). */
+                assessment_state?: string;
                 has_pr?: boolean;
                 source?: string;
                 package_name?: string;
@@ -13765,6 +13778,9 @@ export interface operations {
                 fixable?: boolean;
                 kev?: boolean;
                 unassessed?: boolean;
+                include_suppressed?: boolean;
+                range_evaluation?: string;
+                assessment_state?: string;
                 has_pr?: boolean;
                 source?: string;
                 package_name?: string;
@@ -13820,6 +13836,9 @@ export interface operations {
                 fixable?: boolean;
                 kev?: boolean;
                 unassessed?: boolean;
+                include_suppressed?: boolean;
+                range_evaluation?: string;
+                assessment_state?: string;
                 has_pr?: boolean;
                 source?: string;
                 package_name?: string;

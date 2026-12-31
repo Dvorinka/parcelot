@@ -225,7 +225,7 @@ func specialUsage(command string) string {
 	case "fleet":
 		return "Usage: parcelot fleet\n\nShow HA fleet status. Legacy alias.\n"
 	case "findings":
-		return "Usage: parcelot findings [--project ID] [--severity LIST] [--ecosystem ECO] [--q TEXT] [--fixable] [--kev] [--unassessed] [--limit N] [--offset N]\n\nSearch portfolio findings. Legacy alias for `parcelot finding list`.\n"
+		return "Usage: parcelot findings [--project ID] [--severity LIST] [--ecosystem ECO] [--q TEXT] [--fixable] [--kev] [--unassessed] [--include-suppressed] [--range-evaluation VERDICT,...] [--assessment-state STATE,...] [--limit N] [--offset N]\n\nSearch active portfolio findings. Output includes range_evaluation, assessment_state, and active. Not-affected-range verdicts and live not_affected/fixed assessments are excluded by default; pass --include-suppressed to include them. Legacy alias for `parcelot finding list`.\n"
 	case "quick-scan":
 		return "Usage: parcelot quick-scan <project-id> | --all\n\nQueue quick OSV scans for one project or the portfolio. Legacy alias.\n"
 	case "automation":
@@ -304,6 +304,15 @@ Control plane:
   parcelot airgap <keygen|export|verify|import|remote-export|remote-import>
   parcelot job get <id> --watch                 Stream job status until terminal
   parcelot scan get <id> --watch                Stream scan status until terminal
+
+Triage & assessments:
+  parcelot finding list [--project ID] [--range-evaluation VERDICT,...] [--assessment-state STATE,...] [--include-suppressed]
+  parcelot findings [flags]                     Legacy alias for parcelot finding list
+  parcelot project-finding list <project-id>    Latest scan findings with range_evaluation and assessment
+  parcelot project-assessment list|set <project-id>  Read or write OpenVEX finding assessments
+  parcelot risk-acceptance list|get|create|cancel|revoke  Governed risk-acceptance / suppression workflow
+  parcelot project vex <project-id>             Export OpenVEX findings document
+Run parcelot <noun> --help to list every verb for a noun.
 `)
 }
 

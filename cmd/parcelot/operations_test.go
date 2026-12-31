@@ -67,6 +67,55 @@ func TestCLIReadOperationJSONAndStableFields(t *testing.T) {
 	}
 }
 
+func TestCLIFindingsTriageFlagsQueryAndIncludeRangeAssessmentFields(t *testing.T) {
+	var mu sync.Mutex
+	var gotQuery string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		gotQuery = r.URL.RawQuery
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"findings":[{"vulnerability_id":"GHSA-test","range_evaluation":"not_affected_semver_range","assessment_state":"","active":false}],"summary":{"total":0,"not_affected":1},"page":{"limit":100,"offset":0,"total":0}}`))
+	}))
+	defer server.Close()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("PARCELOT_URL", server.URL)
+	t.Setenv("PARCELOT_TOKEN", "read-token")
+	t.Setenv("PARCELOT_PROFILE", "")
+	id := "550e8400-e29b-41d4-a716-446655440000"
+	out, err := captureStdout(t, func() error {
+		return run([]string{
+			"findings", "--project", id, "--include-suppressed",
+			"--range-evaluation", "not_affected_semver_range", "--assessment-state", "unassessed",
+			"--unassessed", "--limit", "10",
+		})
+	})
+	if err != nil {
+		t.Fatalf("findings flags failed: %v", err)
+	}
+	mu.Lock()
+	query := gotQuery
+	mu.Unlock()
+	for _, want := range []string{
+		"project_id=" + id,
+		"include_suppressed=true",
+		"range_evaluation=not_affected_semver_range",
+		"assessment_state=unassessed",
+		"unassessed=true",
+		"limit=10",
+	} {
+		if !strings.Contains(query, want) {
+			t.Fatalf("query %q missing %q", query, want)
+		}
+	}
+	for _, want := range []string{"range_evaluation", "assessment_state", "active"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("findings output missing %q: %s", want, out)
+		}
+	}
+}
+
 func TestCLIDestructiveRequiresYesAndSupportsDryRun(t *testing.T) {
 	var mu sync.Mutex
 	hits := 0

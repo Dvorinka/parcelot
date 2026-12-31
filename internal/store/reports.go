@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/dvorinka/parcelot/internal/remediation"
+	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 )
 
 // FindingIdentityKey returns the canonical unambiguous identity key for a
@@ -53,6 +54,7 @@ type PortfolioSummary struct {
 	UnknownFindings      int `json:"unknown_findings"`
 	KEVExploitedFindings int `json:"kev_exploited_findings"`
 	AssessedFindings     int `json:"assessed_findings"`
+	NotAffectedFindings  int `json:"not_affected_findings"`
 	ActiveAssessments    int `json:"active_assessments"`
 	IncompleteProjects   int `json:"incomplete_projects"`
 }
@@ -78,6 +80,7 @@ type PortfolioProjectRow struct {
 	PRReady              int        `json:"pr_ready"`
 	KEVExploited         int        `json:"kev_exploited"`
 	Assessed             int        `json:"assessed"`
+	NotAffected          int        `json:"not_affected"`
 	Truncated            bool       `json:"truncated"`
 	IncompleteFileCount  int        `json:"incomplete_file_count"`
 }
@@ -199,24 +202,26 @@ func (s *Store) PortfolioReport(ctx context.Context, orgID uuid.UUID) (Portfolio
 				JOIN intelligence_items i ON i.id = m.intelligence_item_id AND i.kev_exploited = true
 				WHERE m.org_id = $1
 			), active_assessments AS (
-				SELECT DISTINCT fa.project_id, fa.vulnerability_id, fa.package_purl, fa.source_path
+				SELECT DISTINCT fa.project_id, fa.vulnerability_id, fa.package_purl, fa.source_path, fa.state
 				FROM finding_assessments fa
 				JOIN latest_vuln lv ON lv.project_id = fa.project_id
 				WHERE fa.org_id = $1 AND (fa.expires_at IS NULL OR fa.expires_at > now())
 			), finding_stats AS (
 				SELECT
 					lv.project_id,
-					count(*) FILTER (WHERE upper(f.severity) = 'CRITICAL')::int AS critical,
-					count(*) FILTER (WHERE upper(f.severity) = 'HIGH')::int AS high,
-					count(*) FILTER (WHERE upper(f.severity) IN ('MEDIUM', 'MODERATE'))::int AS medium,
-					count(*) FILTER (WHERE upper(f.severity) = 'LOW')::int AS low,
-					count(*) FILTER (WHERE upper(f.severity) NOT IN ('CRITICAL', 'HIGH', 'MEDIUM', 'MODERATE', 'LOW'))::int AS unknown,
-					count(*) FILTER (WHERE `+fixAvailableSQL+`)::int AS fixable,
-					count(*) FILTER (WHERE `+fixAvailableSQL+`
+					count(*) FILTER (WHERE NOT (f.range_evaluation IN ('`+evidence.RangeNotAffectedSemver+`', '`+evidence.RangeNotAffectedEcosystem+`') OR COALESCE(aa.state, '') IN ('not_affected', 'fixed')))::int AS total_active,
+					count(*) FILTER (WHERE upper(f.severity) = 'CRITICAL' AND NOT (f.range_evaluation IN ('`+evidence.RangeNotAffectedSemver+`', '`+evidence.RangeNotAffectedEcosystem+`') OR COALESCE(aa.state, '') IN ('not_affected', 'fixed')))::int AS critical,
+					count(*) FILTER (WHERE upper(f.severity) = 'HIGH' AND NOT (f.range_evaluation IN ('`+evidence.RangeNotAffectedSemver+`', '`+evidence.RangeNotAffectedEcosystem+`') OR COALESCE(aa.state, '') IN ('not_affected', 'fixed')))::int AS high,
+					count(*) FILTER (WHERE upper(f.severity) IN ('MEDIUM', 'MODERATE') AND NOT (f.range_evaluation IN ('`+evidence.RangeNotAffectedSemver+`', '`+evidence.RangeNotAffectedEcosystem+`') OR COALESCE(aa.state, '') IN ('not_affected', 'fixed')))::int AS medium,
+					count(*) FILTER (WHERE upper(f.severity) = 'LOW' AND NOT (f.range_evaluation IN ('`+evidence.RangeNotAffectedSemver+`', '`+evidence.RangeNotAffectedEcosystem+`') OR COALESCE(aa.state, '') IN ('not_affected', 'fixed')))::int AS low,
+					count(*) FILTER (WHERE upper(f.severity) NOT IN ('CRITICAL', 'HIGH', 'MEDIUM', 'MODERATE', 'LOW') AND NOT (f.range_evaluation IN ('`+evidence.RangeNotAffectedSemver+`', '`+evidence.RangeNotAffectedEcosystem+`') OR COALESCE(aa.state, '') IN ('not_affected', 'fixed')))::int AS unknown,
+					count(*) FILTER (WHERE NOT (f.range_evaluation IN ('`+evidence.RangeNotAffectedSemver+`', '`+evidence.RangeNotAffectedEcosystem+`') OR COALESCE(aa.state, '') IN ('not_affected', 'fixed')) AND `+fixAvailableSQL+`)::int AS fixable,
+					count(*) FILTER (WHERE NOT (f.range_evaluation IN ('`+evidence.RangeNotAffectedSemver+`', '`+evidence.RangeNotAffectedEcosystem+`') OR COALESCE(aa.state, '') IN ('not_affected', 'fixed')) AND `+fixAvailableSQL+`
 						AND (lower(regexp_replace(f.source_path, '^.*/', '')) = ANY($`+patchableArg+`::text[])
 							OR lower(regexp_replace(f.source_path, '^.*/', '')) LIKE 'requirements%.txt'))::int AS pr_ready,
-					count(*) FILTER (WHERE kf.scan_finding_id IS NOT NULL)::int AS kev_exploited,
-					count(*) FILTER (WHERE aa.project_id IS NOT NULL)::int AS assessed
+					count(*) FILTER (WHERE NOT (f.range_evaluation IN ('`+evidence.RangeNotAffectedSemver+`', '`+evidence.RangeNotAffectedEcosystem+`') OR COALESCE(aa.state, '') IN ('not_affected', 'fixed')) AND kf.scan_finding_id IS NOT NULL)::int AS kev_exploited,
+					count(*) FILTER (WHERE NOT (f.range_evaluation IN ('`+evidence.RangeNotAffectedSemver+`', '`+evidence.RangeNotAffectedEcosystem+`') OR COALESCE(aa.state, '') IN ('not_affected', 'fixed')) AND aa.project_id IS NOT NULL)::int AS assessed,
+					count(*) FILTER (WHERE f.range_evaluation IN ('`+evidence.RangeNotAffectedSemver+`', '`+evidence.RangeNotAffectedEcosystem+`') OR COALESCE(aa.state, '') IN ('not_affected', 'fixed'))::int AS not_affected
 				FROM latest_vuln lv
 				JOIN scan_findings f ON f.org_id = $1 AND f.scan_run_id = lv.scan_run_id
 				LEFT JOIN kev_findings kf ON kf.scan_finding_id = f.id
@@ -236,7 +241,7 @@ func (s *Store) PortfolioReport(ctx context.Context, orgID uuid.UUID) (Portfolio
 				COALESCE(lv.commit_sha, '') AS latest_commit_sha,
 				(ls.project_id IS NOT NULL) AS has_sbom,
 				COALESCE(lv.package_count, ls.package_count, 0)::int AS package_count,
-				COALESCE(lv.finding_count, 0)::int AS finding_count,
+				COALESCE(fs.total_active, 0)::int AS finding_count,
 				COALESCE(fs.critical, 0)::int AS critical,
 				COALESCE(fs.high, 0)::int AS high,
 				COALESCE(fs.medium, 0)::int AS medium,
@@ -246,6 +251,7 @@ func (s *Store) PortfolioReport(ctx context.Context, orgID uuid.UUID) (Portfolio
 				COALESCE(fs.pr_ready, 0)::int AS pr_ready,
 				COALESCE(fs.kev_exploited, 0)::int AS kev_exploited,
 				COALESCE(fs.assessed, 0)::int AS assessed,
+				COALESCE(fs.not_affected, 0)::int AS not_affected,
 				COALESCE(lv.truncated, false) AS truncated,
 				COALESCE(lv.incomplete_file_count, 0)::int AS incomplete_file_count
 			FROM projects p
@@ -256,7 +262,7 @@ func (s *Store) PortfolioReport(ctx context.Context, orgID uuid.UUID) (Portfolio
 			ORDER BY COALESCE(fs.kev_exploited, 0) DESC,
 				COALESCE(fs.critical, 0) DESC,
 				COALESCE(fs.high, 0) DESC,
-				COALESCE(lv.finding_count, 0) DESC,
+				COALESCE(fs.total_active, 0) DESC,
 				p.repo_full_name ASC`, args...)
 		if err != nil {
 			projErr = err
@@ -271,7 +277,7 @@ func (s *Store) PortfolioReport(ctx context.Context, orgID uuid.UUID) (Portfolio
 				&row.LatestScanRequestID, &row.LatestScanFinishedAt, &row.LatestCommitSHA,
 				&row.HasSBOM, &row.PackageCount, &row.FindingCount,
 				&row.Critical, &row.High, &row.Medium, &row.Low, &row.Unknown, &row.Fixable, &row.PRReady,
-				&row.KEVExploited, &row.Assessed, &row.Truncated, &row.IncompleteFileCount,
+				&row.KEVExploited, &row.Assessed, &row.NotAffected, &row.Truncated, &row.IncompleteFileCount,
 			); err != nil {
 				projErr = err
 				return
@@ -299,6 +305,10 @@ func (s *Store) PortfolioReport(ctx context.Context, orgID uuid.UUID) (Portfolio
 				JOIN projects p ON p.id = e.project_id
 				WHERE e.org_id = $1 AND e.scan_type = 'dependency-vulnerabilities' AND e.on_default_branch AND `+ecoWhere+`
 				ORDER BY e.project_id, e.finished_at DESC, e.created_at DESC
+			), active_assessments AS (
+				SELECT fa.project_id, fa.vulnerability_id, fa.package_purl, fa.source_path, fa.state
+				FROM finding_assessments fa
+				WHERE fa.org_id = $1 AND (fa.expires_at IS NULL OR fa.expires_at > now())
 			)
 			SELECT eco,
 				SUM(findings)::int AS findings,
@@ -315,6 +325,11 @@ func (s *Store) PortfolioReport(ctx context.Context, orgID uuid.UUID) (Portfolio
 					COUNT(*) FILTER (WHERE `+fixAvailableSQL+`) AS fixable
 				FROM latest_vuln lv
 				JOIN scan_findings f ON f.org_id = $1 AND f.scan_run_id = lv.scan_run_id
+				LEFT JOIN active_assessments aa ON aa.project_id = lv.project_id
+					AND aa.vulnerability_id = f.vulnerability_id
+					AND aa.package_purl = f.package_purl
+					AND aa.source_path = f.source_path
+				WHERE NOT (f.range_evaluation IN ('`+evidence.RangeNotAffectedSemver+`', '`+evidence.RangeNotAffectedEcosystem+`') OR COALESCE(aa.state, '') IN ('not_affected', 'fixed'))
 				GROUP BY eco, lv.project_id, f.package_name, f.package_version, f.source_path
 			) grouped
 			GROUP BY eco
@@ -388,6 +403,7 @@ func (s *Store) PortfolioReport(ctx context.Context, orgID uuid.UUID) (Portfolio
 		out.Summary.UnknownFindings += row.Unknown
 		out.Summary.KEVExploitedFindings += row.KEVExploited
 		out.Summary.AssessedFindings += row.Assessed
+		out.Summary.NotAffectedFindings += row.NotAffected
 	}
 	return out, nil
 }

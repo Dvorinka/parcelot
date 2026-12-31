@@ -75,6 +75,17 @@ const (
 	RangeUnauditedVersion         = "unaudited_unsupported_version"
 )
 
+// NotAffectedRangeEvaluation reports whether an independent OSV range verdict
+// says the installed version lies outside the advisory's affected range.
+func NotAffectedRangeEvaluation(value string) bool {
+	switch value {
+	case RangeNotAffectedSemver, RangeNotAffectedEcosystem:
+		return true
+	default:
+		return false
+	}
+}
+
 // ValidRangeEvaluation reports whether value is a supported machine-readable
 // independent range verdict. Empty is accepted only for legacy normalized
 // artifacts produced before range evaluation existed.

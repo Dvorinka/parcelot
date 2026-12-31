@@ -57,6 +57,54 @@ Units run as `User=parcelot` with `NoNewPrivileges`, `PrivateTmp`,
 (workers) / `/var/lib/parcelot` (API). Binaries install to `/usr/local/bin/`
 via `just backend-build` output.
 
+### Keeping a systemd scan worker on the control-plane release
+
+A Docker Compose auto-update replaces the API container and any Compose worker
+containers sharing `PARCELOT_VERSION`, but it cannot replace a host binary
+started by `deployments/systemd/parcelot-scan-worker.service`. Use one of these
+two supported ways so the scan worker never stays on an older build:
+
+1. **Container profile (recommended when using Compose):** run the scan worker
+   as part of the same production Compose stack with the same
+   `PARCELOT_VERSION` (`--profile scan-worker`); the image is rebuilt and
+   stamped with the release version/commit like the API. Do not also run the
+   host systemd scan worker for the same pool.
+2. **Host systemd verified install:** after draining the worker, install the
+   matching release binaries with `scripts/install-scan-worker`. The script
+   downloads the Linux release archive, verifies `SHA256SUMS`, verifies
+   `parcelot-scan-worker --version` against the requested release and commit,
+   and atomically replaces `parcelot-scan-worker` plus its co-located
+   `parcelot-sandbox`:
+
+```sh
+# Drain the worker first (POST /api/v1/scan-workers/{id}/drain or /jobs UI).
+sudo scripts/install-scan-worker --api-url https://parcelot.example.invalid
+sudo systemctl restart parcelot-scan-worker
+# Verify then re-enable the worker (POST /api/v1/scan-workers/{id}/enable).
+parcelot-scan-worker --version
+curl -fsSL https://parcelot.example.invalid/api/v1/meta
+```
+
+`--api-url` reads the API's version and commit from `/api/v1/meta` and refuses
+to install a mismatched binary. You can also pin explicitly with
+`--version 2.3.1 --commit <sha>`. `--dry-run` downloads and verifies without
+installing; `--restart` restarts the unit after a verified install. The script
+and its environment variables (`PARCELOT_VERSION`, `PARCELOT_COMMIT`,
+`PARCELOT_API_URL`, `PARCELOT_INSTALL_DIR`, `PARCELOT_SCAN_WORKER_SERVICE`)
+are public and contain no host-specific names or secrets.
+
+Rollout checks on a host with a systemd scan worker:
+
+- `/api/v1/meta` reports the intended `version` and `commit`.
+- `parcelot-scan-worker --version` reports the same `version=` and a `commit=`
+  matching `/api/v1/meta` (release binaries are stamped with the release
+  commit, and the scan-worker image now receives the same `PARCELOT_VERSION` /
+  `PARCELOT_COMMIT` build args).
+- `systemctl is-active parcelot-scan-worker` is `active` and the worker shows
+  `online` in `/api/v1/fleet/status` or Settings -> Workers after re-enable.
+- `parcelot-sandbox` next to the worker binary came from the same archive and
+  `parcelot-scan-worker --version` no longer reports the previous build.
+
 ## Scan worker isolation (`bubblewrap` + seccomp)
 
 `parcelot-scan-worker` defaults to the enforced `bubblewrap` backend

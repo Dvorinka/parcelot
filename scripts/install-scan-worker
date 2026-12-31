@@ -1,0 +1,252 @@
+#!/usr/bin/env bash
+# Install or update the Linux parcelot-scan-worker and parcelot-sandbox binaries
+# from a published Parcelot release, verifying the release checksum and stamped
+# build version/commit before replacing /usr/local/bin.
+#
+# For systemd hosts whose control plane is updated by Docker Compose, run this
+# with --api-url pointing at the API (or pass --version plus --commit) so the
+# host worker tracks the same release/commit as the API.
+#
+# Environment overrides:
+#   PARCELOT_VERSION              release tag/version (without or with leading v)
+#   PARCELOT_COMMIT               expected git commit prefix (optional)
+#   PARCELOT_API_URL              control-plane base URL; reads /api/v1/meta
+#   PARCELOT_INSTALL_DIR          destination directory (default: /usr/local/bin)
+#   PARCELOT_DOWNLOAD_BASE        GitHub releases base URL (default: https://github.com/Dvorinka/parcelot)
+#   PARCELOT_SCAN_WORKER_SERVICE  systemd unit used by --restart (default: parcelot-scan-worker.service)
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: scripts/install-scan-worker [options]
+
+Installs parcelot-scan-worker and parcelot-sandbox from a Parcelot release.
+Verifies SHA256SUMS and the binary's stamped version/commit.
+
+Options:
+  --version TAG      Release version/tag (for example 2.3.1 or v2.3.1)
+  --commit SHA       Expected git commit (or prefix) stamped into the worker
+  --api-url URL      Read version/commit from <URL>/api/v1/meta and require the worker to match
+  --install-dir DIR  Destination directory (default: /usr/local/bin)
+  --download-base URL  Release download base URL (default: https://github.com/Dvorinka/parcelot)
+  --restart          Restart the systemd scan-worker unit after installing
+  --dry-run          Download and verify, but do not install or restart
+  --help             Show this help
+
+Typical upgrade on a systemd host:
+  1. Drain the worker (POST /api/v1/scan-workers/{id}/drain or UI).
+  2. sudo scripts/install-scan-worker --api-url https://parcelot.example.invalid
+  3. sudo systemctl restart parcelot-scan-worker
+  4. Re-enable the worker (POST /api/v1/scan-workers/{id}/enable or UI).
+
+Alternatively run the scan worker in the production Compose stack with the
+same PARCELOT_VERSION/profile as the API; both containers then share a release.
+EOF
+}
+
+version="${PARCELOT_VERSION:-}"
+want_commit="${PARCELOT_COMMIT:-}"
+api_url="${PARCELOT_API_URL:-}"
+install_dir="${PARCELOT_INSTALL_DIR:-/usr/local/bin}"
+download_base="${PARCELOT_DOWNLOAD_BASE:-https://github.com/Dvorinka/parcelot}"
+service="${PARCELOT_SCAN_WORKER_SERVICE:-parcelot-scan-worker.service}"
+restart=0
+dry_run=0
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --version)
+      [ "$#" -ge 2 ] || { echo "--version requires a value" >&2; exit 2; }
+      version="$2"
+      shift 2
+      ;;
+    --commit)
+      [ "$#" -ge 2 ] || { echo "--commit requires a value" >&2; exit 2; }
+      want_commit="$2"
+      shift 2
+      ;;
+    --api-url)
+      [ "$#" -ge 2 ] || { echo "--api-url requires a value" >&2; exit 2; }
+      api_url="$2"
+      shift 2
+      ;;
+    --install-dir)
+      [ "$#" -ge 2 ] || { echo "--install-dir requires a value" >&2; exit 2; }
+      install_dir="$2"
+      shift 2
+      ;;
+    --download-base)
+      [ "$#" -ge 2 ] || { echo "--download-base requires a value" >&2; exit 2; }
+      download_base="$2"
+      shift 2
+      ;;
+    --restart)
+      restart=1
+      shift
+      ;;
+    --dry-run)
+      dry_run=1
+      shift
+      ;;
+    --help|-h)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "unknown argument: $1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+if [ "$os" != "linux" ]; then
+  echo "parcelot-scan-worker requires Linux (found: $os)" >&2
+  exit 1
+fi
+arch="$(uname -m)"
+case "$arch" in
+  x86_64|amd64) arch="amd64" ;;
+  arm64|aarch64) arch="arm64" ;;
+  *) echo "unsupported architecture: $arch (supported: amd64, arm64)" >&2; exit 1 ;;
+esac
+
+normalize_version() {
+  local raw="$1"
+  raw="${raw#v}"
+  raw="${raw%%+*}"
+  printf '%s' "$raw"
+}
+
+api_version=""
+api_commit=""
+if [ -n "$api_url" ]; then
+  meta="$(curl -fsSL "${api_url%/}/api/v1/meta")"
+  api_version="$(printf '%s' "$meta" | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)"
+  api_commit="$(printf '%s' "$meta" | sed -n 's/.*"commit"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)"
+  if [ -z "$api_version" ]; then
+    echo "could not read version from ${api_url%/}/api/v1/meta: $meta" >&2
+    exit 1
+  fi
+  if [ -n "$version" ]; then
+    if [ "$(normalize_version "$version")" != "$(normalize_version "$api_version")" ]; then
+      echo "requested version $version does not match API version $api_version" >&2
+      exit 1
+    fi
+  else
+    version="$api_version"
+  fi
+  if [ -n "$want_commit" ] && [ -n "$api_commit" ]; then
+    want_short="${want_commit:0:7}"
+    api_short="${api_commit:0:7}"
+    if [ "$want_short" != "$api_short" ]; then
+      echo "requested commit $want_commit does not match API commit $api_commit" >&2
+      exit 1
+    fi
+  fi
+  if [ -z "$want_commit" ] && [ -n "$api_commit" ]; then
+    want_commit="$api_commit"
+  fi
+fi
+
+base="${download_base%/}"
+if [ -z "$version" ]; then
+  download_base_url="${base}/releases/latest/download"
+  expected_version=""
+else
+  version="$(normalize_version "$version")"
+  download_base_url="${base}/releases/download/v${version}"
+  expected_version="$version"
+fi
+asset="parcelot_linux_${arch}.tar.gz"
+
+workdir="$(mktemp -d "${TMPDIR:-/tmp}/parcelot-scan-worker.XXXXXX")"
+trap 'rm -rf "$workdir"' EXIT
+
+echo "Downloading ${asset} from ${download_base_url}" >&2
+curl -fsSL "${download_base_url}/${asset}" -o "${workdir}/${asset}"
+curl -fsSL "${download_base_url}/SHA256SUMS" -o "${workdir}/SHA256SUMS"
+expected_sha="$(awk -v file="$asset" '$2 == file || $2 == "./" file { print $1 }' "${workdir}/SHA256SUMS")"
+if [ -z "$expected_sha" ]; then
+  echo "release checksum for ${asset} not found in SHA256SUMS" >&2
+  exit 1
+fi
+if command -v sha256sum >/dev/null 2>&1; then
+  printf '%s  %s\n' "$expected_sha" "${workdir}/${asset}" | sha256sum -c - >/dev/null
+else
+  actual_sha="$(shasum -a 256 "${workdir}/${asset}" | awk '{ print $1 }')"
+  if [ "$actual_sha" != "$expected_sha" ]; then
+    echo "checksum mismatch for ${asset}: got ${actual_sha}, want ${expected_sha}" >&2
+    exit 1
+  fi
+fi
+
+mkdir -p "${workdir}/extract"
+tar -xzf "${workdir}/${asset}" -C "${workdir}/extract"
+worker_src="${workdir}/extract/parcelot-scan-worker"
+sandbox_src="${workdir}/extract/parcelot-sandbox"
+if [ ! -f "$worker_src" ] || [ ! -f "$sandbox_src" ]; then
+  echo "release archive ${asset} is missing parcelot-scan-worker or parcelot-sandbox" >&2
+  exit 1
+fi
+chmod 0755 "$worker_src" "$sandbox_src"
+
+version_output="$("$worker_src" --version)"
+binary_version="$(printf '%s\n' "$version_output" | sed -n 's/^version=//p' | head -n1)"
+binary_commit="$(printf '%s\n' "$version_output" | sed -n 's/^commit=//p' | head -n1)"
+if [ -z "$binary_version" ]; then
+  echo "worker binary did not report a stamped version: ${version_output}" >&2
+  exit 1
+fi
+if [ -z "$expected_version" ]; then
+  expected_version="$binary_version"
+fi
+if [ "$binary_version" != "$expected_version" ]; then
+  echo "worker binary version '${binary_version}' does not match expected '${expected_version}'" >&2
+  exit 1
+fi
+if [ -n "$want_commit" ]; then
+  if [ "${#want_commit}" -ge 7 ]; then
+    want_short="${want_commit:0:7}"
+    binary_short="${binary_commit:0:7}"
+    if [ "$binary_short" != "$want_short" ]; then
+      echo "worker binary commit '${binary_commit}' does not match expected '${want_commit}'" >&2
+      exit 1
+    fi
+  else
+    case "$binary_commit" in
+      "$want_commit"*) ;;
+      *)
+        echo "worker binary commit '${binary_commit}' does not match expected '${want_commit}'" >&2
+        exit 1
+        ;;
+    esac
+  fi
+fi
+
+echo "Verified parcelot-scan-worker ${binary_version} (${binary_commit:-unknown commit}) from ${asset}" >&2
+if [ "$dry_run" = "1" ]; then
+  echo "dry-run: would install parcelot-scan-worker and parcelot-sandbox into ${install_dir}" >&2
+  exit 0
+fi
+
+mkdir -p "$install_dir"
+if [ ! -w "$install_dir" ]; then
+  echo "install directory ${install_dir} is not writable; re-run with sudo or set --install-dir" >&2
+  exit 1
+fi
+worker_tmp="$(mktemp "${install_dir}/.parcelot-scan-worker.XXXXXX")"
+sandbox_tmp="$(mktemp "${install_dir}/.parcelot-sandbox.XXXXXX")"
+trap 'rm -rf "$workdir" "$worker_tmp" "$sandbox_tmp"' EXIT
+cp "$worker_src" "$worker_tmp"
+cp "$sandbox_src" "$sandbox_tmp"
+chmod 0755 "$worker_tmp" "$sandbox_tmp"
+mv -f "$sandbox_tmp" "${install_dir}/parcelot-sandbox"
+mv -f "$worker_tmp" "${install_dir}/parcelot-scan-worker"
+echo "Installed parcelot-scan-worker ${binary_version} (${binary_commit:-unknown commit}) and parcelot-sandbox into ${install_dir}"
+
+if [ "$restart" = "1" ]; then
+  systemctl restart "$service"
+  echo "Restarted ${service}" >&2
+fi

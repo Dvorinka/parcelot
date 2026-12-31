@@ -427,7 +427,9 @@ func evaluateOSVAffected(v osvVulnRecord, pkg Package) ([]evidence.AffectedRange
 // mirror stores them) naming pkg's package into findings with the same
 // severity and range evaluation the API path applies. Withdrawn records and
 // records whose ranges Parcelot cannot confirm against pkg.Version are skipped:
-// name-only matches are not findings. Callers pass every record indexed
+// name-only matches are not findings, and a not_affected_* verdict here means
+// the mirror only indexed the record under the package name rather than OSV
+// asserting the specific version matched. Callers pass every record indexed
 // under the package name so alias severity enrichment stays local.
 func FindingsFromOSVRecords(rawRecords [][]byte, pkg Package) ([]Finding, error) {
 	byID := make(map[string]osvVulnRecord, len(rawRecords))
