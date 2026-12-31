@@ -75,6 +75,7 @@ func newsFeedSourceDefinition(key, name, feedURL string) intel.SourceDefinition 
 		Key: key, Name: "Security news / " + name, UpstreamURL: feedURL,
 		License: "Publisher terms apply", Attribution: newsFeedHost(feedURL),
 		RedistributionClass: "restricted_review", Transformer: "parcelot-intel-news", NormalizationVersion: 1,
+		Owner: "Publisher / operator-configured feed", FreshnessSLOHours: 24,
 	}
 }
 

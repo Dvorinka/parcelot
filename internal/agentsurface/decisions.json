@@ -1137,6 +1137,10 @@
     "cli": "ai analysis",
     "mcp": "parcelot_get_project:ai_analysis"
   },
+  "listIntelligenceDelta": {
+    "cli": "intelligence delta-list",
+    "mcp": "parcelot_search_intelligence:delta_events"
+  },
   "listRiskSignals": {
     "cli": "risk-signal list",
     "mcp": "parcelot_search_risk:risk_signals"

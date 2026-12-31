@@ -59,6 +59,16 @@ func (s *Server) activeIntelligenceDefinitions() []intel.SourceDefinition {
 	}
 	defs = append(defs, s.Cfg.IntelCSAFProviders...)
 	defs = append(defs, s.Cfg.IntelNewsFeeds...)
+	for i := range defs {
+		if defs[i].Transformer == "parcelot-intel-news" {
+			if strings.TrimSpace(defs[i].Owner) == "" {
+				defs[i].Owner = "Publisher / operator-configured feed"
+			}
+			if defs[i].FreshnessSLOHours <= 0 {
+				defs[i].FreshnessSLOHours = 24
+			}
+		}
+	}
 	return defs
 }
 
@@ -463,12 +473,17 @@ func (s *Server) performIntelligenceSync(ctx context.Context, orgID uuid.UUID, k
 	if err := s.Store.MarkIntelligenceSourceRunning(ctx, source.ID); err != nil {
 		return err
 	}
+	startedAt := time.Now()
 	failSync := func(err error) error {
 		_ = s.Store.MarkIntelligenceSourceFailed(context.Background(), source.ID, err)
+		failCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		s.recordFailedIntelligenceDelta(failCtx, orgID, source, startedAt, err)
+		cancel()
 		return err
 	}
 	// Unchanged feeds keep their mirror and matches; only the finish stamp moves.
 	unchanged := func() error {
+		s.recordDebouncedIntelligenceDelta(ctx, orgID, source, startedAt, "unchanged raw sha256")
 		if err := s.Store.MarkIntelligenceSourceSucceeded(ctx, source.ID, source.ItemCount, source.RawSHA256, source.UpstreamRevision); err != nil {
 			return failSync(err)
 		}
@@ -486,16 +501,17 @@ func (s *Server) performIntelligenceSync(ctx context.Context, orgID uuid.UUID, k
 		for _, item := range items {
 			inputs = append(inputs, store.IntelligenceItemInput(item))
 		}
-		if err := s.Store.ReplaceIntelligenceItems(ctx, orgID, source.ID, inputs); err != nil {
+		delta, count, err := s.Store.ReplaceIntelligenceItemsDelta(ctx, orgID, source.ID, inputs)
+		if err != nil {
 			return failSync(err)
 		}
-		if err := s.Store.RebuildIntelligenceMatchesForSource(ctx, orgID, source.ID); err != nil {
+		if err := s.reconcileIntelligenceDelta(ctx, orgID, source, delta, startedAt); err != nil {
 			return failSync(err)
 		}
-		if err := s.Store.MarkIntelligenceSourceSucceeded(ctx, source.ID, len(inputs), rawSHA, revision); err != nil {
+		if err := s.Store.MarkIntelligenceSourceSucceeded(ctx, source.ID, count, rawSHA, revision); err != nil {
 			return failSync(err)
 		}
-		s.Store.Audit(ctx, orgID, nil, "intelligence.synced", fmt.Sprintf("%s:%d", key, len(inputs)))
+		s.Store.Audit(ctx, orgID, nil, "intelligence.synced", fmt.Sprintf("%s:%d", key, count))
 		return nil
 	}
 
@@ -617,11 +633,11 @@ func (s *Server) performIntelligenceSync(ctx context.Context, orgID uuid.UUID, k
 			if err != nil {
 				return failSync(err)
 			}
-			count, err := s.Store.ReplaceIntelligenceItemsStream(ctx, orgID, source.ID, &intelItemIterator{next: parser.Next})
+			delta, count, err := s.Store.ReplaceIntelligenceItemsDeltaStream(ctx, orgID, source.ID, &intelItemIterator{next: parser.Next})
 			if err != nil {
 				return failSync(err)
 			}
-			if err := s.Store.RebuildIntelligenceMatchesForSource(ctx, orgID, source.ID); err != nil {
+			if err := s.reconcileIntelligenceDelta(ctx, orgID, source, delta, startedAt); err != nil {
 				return failSync(err)
 			}
 			if err := s.Store.MarkIntelligenceSourceSucceeded(ctx, source.ID, count, spool.SHA256, parser.Revision()); err != nil {
@@ -668,11 +684,11 @@ func (s *Server) performIntelligenceSync(ctx context.Context, orgID uuid.UUID, k
 			parser = osvParser
 		}
 		it := &intelItemIterator{next: parser.Next, nonEmpty: "archive contains no active advisories"}
-		count, err := s.Store.ReplaceIntelligenceItemsStream(ctx, orgID, source.ID, it)
+		delta, count, err := s.Store.ReplaceIntelligenceItemsDeltaStream(ctx, orgID, source.ID, it)
 		if err != nil {
 			return failSync(err)
 		}
-		if err := s.Store.RebuildIntelligenceMatchesForSource(ctx, orgID, source.ID); err != nil {
+		if err := s.reconcileIntelligenceDelta(ctx, orgID, source, delta, startedAt); err != nil {
 			return failSync(err)
 		}
 		if err := s.Store.MarkIntelligenceSourceSucceeded(ctx, source.ID, count, spool.SHA256, parser.Revision()); err != nil {

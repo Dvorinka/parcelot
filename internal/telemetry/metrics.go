@@ -83,6 +83,10 @@ type Metrics struct {
 	httpDurations               map[httpMetricKey]*histogramData
 	jobCounts                   map[jobMetricKey]uint64
 	jobDurations                map[jobMetricKey]*histogramData
+	intelDeltaEvents            map[string]uint64
+	intelDeltaRuns              map[string]uint64
+	intelDeltaAffected          uint64
+	intelDeltaDurations         *histogramData
 	artifactBackend             string
 	artifactControlPlaneEnabled bool
 	artifactObjectStoreEnabled  bool
@@ -125,10 +129,13 @@ func (m *Metrics) SetArtifactStorageInfo(backend string, controlPlaneEnabled, ob
 
 func NewMetrics() *Metrics {
 	return &Metrics{
-		httpCounts:    make(map[httpMetricKey]uint64),
-		httpDurations: make(map[httpMetricKey]*histogramData),
-		jobCounts:     make(map[jobMetricKey]uint64),
-		jobDurations:  make(map[jobMetricKey]*histogramData),
+		httpCounts:          make(map[httpMetricKey]uint64),
+		httpDurations:       make(map[httpMetricKey]*histogramData),
+		jobCounts:           make(map[jobMetricKey]uint64),
+		jobDurations:        make(map[jobMetricKey]*histogramData),
+		intelDeltaEvents:    make(map[string]uint64),
+		intelDeltaRuns:      make(map[string]uint64),
+		intelDeltaDurations: newHistogramData(),
 	}
 }
 
@@ -186,6 +193,39 @@ func (m *Metrics) RecordJob(jobType, outcome string, d time.Duration) {
 	m.mu.Unlock()
 }
 
+// RecordIntelligenceDeltaEvent counts one typed intelligence delta event.
+func (m *Metrics) RecordIntelligenceDeltaEvent(eventType string) {
+	if m == nil || strings.TrimSpace(eventType) == "" {
+		return
+	}
+	m.mu.Lock()
+	if m.intelDeltaEvents == nil {
+		m.intelDeltaEvents = make(map[string]uint64)
+	}
+	m.intelDeltaEvents[eventType]++
+	m.mu.Unlock()
+}
+
+// RecordIntelligenceDeltaRun counts one delta evaluation and its affected scope.
+func (m *Metrics) RecordIntelligenceDeltaRun(result string, d time.Duration, affectedProjects int) {
+	if m == nil || strings.TrimSpace(result) == "" {
+		return
+	}
+	m.mu.Lock()
+	if m.intelDeltaRuns == nil {
+		m.intelDeltaRuns = make(map[string]uint64)
+	}
+	m.intelDeltaRuns[result]++
+	if affectedProjects > 0 {
+		m.intelDeltaAffected += uint64(affectedProjects)
+	}
+	if m.intelDeltaDurations == nil {
+		m.intelDeltaDurations = newHistogramData()
+	}
+	m.intelDeltaDurations.observe(d.Seconds())
+	m.mu.Unlock()
+}
+
 // WritePrometheus writes Prometheus 0.0.4 text exposition lines deterministically.
 func (m *Metrics) WritePrometheus(w io.Writer, started time.Time, tracerStats TracerStats, db *OperationalMetricsSnapshot, dbOK bool) {
 	m.mu.Lock()
@@ -213,6 +253,19 @@ func (m *Metrics) WritePrometheus(w io.Writer, started time.Time, tracerStats Tr
 	}
 	for k, h := range m.jobDurations {
 		jobDurations[k] = h.clone()
+	}
+	deltaEvents := make(map[string]uint64, len(m.intelDeltaEvents))
+	for k, v := range m.intelDeltaEvents {
+		deltaEvents[k] = v
+	}
+	deltaRuns := make(map[string]uint64, len(m.intelDeltaRuns))
+	for k, v := range m.intelDeltaRuns {
+		deltaRuns[k] = v
+	}
+	deltaAffected := m.intelDeltaAffected
+	var deltaDuration histogramData
+	if m.intelDeltaDurations != nil {
+		deltaDuration = m.intelDeltaDurations.clone()
 	}
 	artifactBackend := m.artifactBackend
 	artifactCP := m.artifactControlPlaneEnabled
@@ -264,6 +317,35 @@ func (m *Metrics) WritePrometheus(w io.Writer, started time.Time, tracerStats Tr
 		writeHistogram(w, "parcelot_job_duration_seconds",
 			fmt.Sprintf("type=%q,outcome=%q", k.jobType, k.outcome),
 			jobDurations[k])
+	}
+
+	_, _ = fmt.Fprintln(w, "# HELP parcelot_intelligence_delta_events_total Total typed intelligence delta events.")
+	_, _ = fmt.Fprintln(w, "# TYPE parcelot_intelligence_delta_events_total counter")
+	deltaEventKeys := make([]string, 0, len(deltaEvents))
+	for k := range deltaEvents {
+		deltaEventKeys = append(deltaEventKeys, k)
+	}
+	sort.Strings(deltaEventKeys)
+	for _, k := range deltaEventKeys {
+		_, _ = fmt.Fprintf(w, "parcelot_intelligence_delta_events_total{event_type=%q} %d\n", k, deltaEvents[k])
+	}
+	_, _ = fmt.Fprintln(w, "# HELP parcelot_intelligence_delta_runs_total Total intelligence delta evaluation runs.")
+	_, _ = fmt.Fprintln(w, "# TYPE parcelot_intelligence_delta_runs_total counter")
+	deltaRunKeys := make([]string, 0, len(deltaRuns))
+	for k := range deltaRuns {
+		deltaRunKeys = append(deltaRunKeys, k)
+	}
+	sort.Strings(deltaRunKeys)
+	for _, k := range deltaRunKeys {
+		_, _ = fmt.Fprintf(w, "parcelot_intelligence_delta_runs_total{result=%q} %d\n", k, deltaRuns[k])
+	}
+	_, _ = fmt.Fprintln(w, "# HELP parcelot_intelligence_delta_affected_projects_total Cumulative affected projects evaluated by delta runs.")
+	_, _ = fmt.Fprintln(w, "# TYPE parcelot_intelligence_delta_affected_projects_total counter")
+	_, _ = fmt.Fprintf(w, "parcelot_intelligence_delta_affected_projects_total %d\n", deltaAffected)
+	_, _ = fmt.Fprintln(w, "# HELP parcelot_intelligence_delta_run_duration_seconds Intelligence delta evaluation duration histogram in seconds.")
+	_, _ = fmt.Fprintln(w, "# TYPE parcelot_intelligence_delta_run_duration_seconds histogram")
+	if m.intelDeltaDurations != nil {
+		writeHistogram(w, "parcelot_intelligence_delta_run_duration_seconds", "", deltaDuration)
 	}
 
 	_, _ = fmt.Fprintln(w, "# HELP parcelot_telemetry_spans_recorded_total Total spans recorded by parcelot-api.")

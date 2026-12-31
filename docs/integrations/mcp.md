@@ -54,7 +54,7 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | `parcelot_search_access` | read | audit_events, members, team, teams |
 | `parcelot_search_automation` | read | cluster_workloads, connections, deployments, github_app_status, items, oauth_providers, policies, registry_connections, registry_images, webhook_deliveries |
 | `parcelot_search_dependencies` | read | diff, graph, index, inventory, packages, snapshots |
-| `parcelot_search_intelligence` | read | items, matches, news_feeds, news_presets, osv_mirror, sources, taxonomy |
+| `parcelot_search_intelligence` | read | delta_events, items, matches, news_feeds, news_presets, osv_mirror, sources, taxonomy |
 | `parcelot_search_jobs` | read | list |
 | `parcelot_search_notifications` | read | deliveries, destinations, rules |
 | `parcelot_search_projects` | read | list |
@@ -189,7 +189,7 @@ Read project workspaces, policy evaluations, supply-chain signals, automation po
 
 #### `parcelot_get_report`
 
-Read one project's compliance and evidence bundle.
+Read one project compliance and evidence bundle.
 
 | Action | Method and path |
 | --- | --- |
@@ -323,10 +323,11 @@ Read dependency index and packages, a project's latest inventory, snapshots, dep
 
 #### `parcelot_search_intelligence`
 
-Search customer-local intelligence sources, security-news feeds and presets, feed items, matches, OSV mirror status and the embedded offline CWE taxonomy reference.
+Search intelligence sources, feeds, items, matches, OSV mirror, delta events and CWE taxonomy.
 
 | Action | Method and path |
 | --- | --- |
+| `delta_events` | GET `/intelligence/delta` |
 | `news_feeds` | GET `/intelligence/feeds` |
 | `news_presets` | GET `/intelligence/feeds/presets` |
 | `items` | GET `/intelligence/items` |
@@ -345,7 +346,7 @@ List recent background jobs with bounded pagination.
 
 #### `parcelot_search_notifications`
 
-Read notification destinations, rules and recent deliveries.
+Read notification destinations, rules and deliveries.
 
 | Action | Method and path |
 | --- | --- |
@@ -388,7 +389,7 @@ Read portfolio, compliance, posture-trend and executive reports over the organiz
 
 #### `parcelot_search_risk`
 
-Search fixes, findings, packages, advisories, package risk, risky packages, shield policy, events and exceptions.
+Search findings, packages, advisories, fixes, risk, shield events and exceptions.
 
 | Action | Method and path |
 | --- | --- |

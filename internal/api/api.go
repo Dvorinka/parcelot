@@ -328,6 +328,7 @@ func (s *Server) registerAuthenticatedRoutes(router *gin.Engine) {
 	authed.GET("/intelligence/items", s.listIntelligenceItems)
 	authed.GET("/intelligence/policy", s.getSeverityPolicy)
 	authed.GET("/intelligence/matches", s.listIntelligenceMatches)
+	authed.GET("/intelligence/delta", s.listIntelligenceDelta)
 	authed.GET("/scan-workers", s.listScanWorkers)
 	authed.GET("/scan-requests", s.listScanRequests)
 	authed.GET("/update-workers", s.listUpdateWorkers)

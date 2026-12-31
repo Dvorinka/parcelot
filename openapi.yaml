@@ -3321,6 +3321,25 @@ paths:
       description: Delete organization policy overrides and revert to default scoring thresholds and weights. Requires admin scope.
       responses:
         '200': { description: Reset severity policy, content: { application/json: { schema: { type: object, required: [policy], properties: { policy: { $ref: '#/components/schemas/SeverityPolicy' } } } } } }
+  /intelligence/delta:
+    get:
+      operationId: listIntelligenceDelta
+      description: List typed intelligence change events (advisory, KEV/EPSS, feed and match changes) and recent delta runs with debounce and affected-project counts.
+      parameters:
+        - { name: source, in: query, required: false, schema: { type: string } }
+        - { name: event_type, in: query, required: false, schema: { type: string } }
+        - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: external_id, in: query, required: false, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 100 } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200':
+          description: Intelligence delta events and recent runs
+          content:
+            application/json:
+              schema: { type: object, required: [events, runs, page], properties: { events: { type: array, items: { type: object, additionalProperties: true } }, runs: { type: array, items: { type: object, additionalProperties: true } }, page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } } } }
+        '400': { description: Invalid filter or pagination, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /intelligence/matches:
     get:
       operationId: listIntelligenceMatches

@@ -187,6 +187,7 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 
 | Command | Method and path | Flags | Summary |
 | --- | --- | --- | --- |
+| `parcelot intelligence delta-list` | GET `/intelligence/delta` | --event_type --external_id --limit --offset --project_id --source | List typed intelligence change events (advisory, KEV/EPSS, feed and match changes) and recent delta runs with debounce and affected-project ... |
 | `parcelot intelligence feed-list` | GET `/intelligence/feeds` | - | List organization-managed and environment-configured security-news feeds with local mirror status, item counts, freshness, and match impact. |
 | `parcelot intelligence feed-add` | POST `/intelligence/feeds` | --feed_url --name --preset_key --site_url --slug | Add an organization-managed security-news feed from a curated preset or a verified public HTTPS RSS/Atom/RDF URL. Custom URLs are fetched an... |
 | `parcelot intelligence feed-apply-presets` | POST `/intelligence/feeds/apply-presets` | --keys | One-click setup that adds one or more curated security-news presets (all presets when keys is omitted or empty), ensures mirror sources, and... |

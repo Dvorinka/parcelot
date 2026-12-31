@@ -515,6 +515,14 @@ var operations = []Operation{
 	{OperationID: "deleteGitHubApp", Method: "DELETE", Path: "/github-app/{id}", Summary: "", Description: "", CLI: "github-app delete", MCP: "parcelot_automation_actions:delete_github_app", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "listIntelligenceDelta", Method: "GET", Path: "/intelligence/delta", Summary: "", Description: "List typed intelligence change events (advisory, KEV/EPSS, feed and match changes) and recent delta runs with debounce and affected-project counts.", CLI: "intelligence delta-list", MCP: "parcelot_search_intelligence:delta_events", Params: []Param{
+		{Name: "event_type", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "external_id", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "100"},
+		{Name: "offset", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "0"},
+		{Name: "project_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "source", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
 	{OperationID: "listIntelligenceNewsFeeds", Method: "GET", Path: "/intelligence/feeds", Summary: "", Description: "List organization-managed and environment-configured security-news feeds with local mirror status, item counts, freshness, and match impact.", CLI: "intelligence feed-list", MCP: "parcelot_search_intelligence:news_feeds"},
 	{OperationID: "createIntelligenceNewsFeed", Method: "POST", Path: "/intelligence/feeds", Summary: "", Description: "Add an organization-managed security-news feed from a curated preset or a verified public HTTPS RSS/Atom/RDF URL. Custom URLs are fetched and validated before saving; the feed source is created and the first sync is queued. Admin role and admin token scope required.", CLI: "intelligence feed-add", MCP: "parcelot_config_actions:add_news_feed", ConfirmRequired: true, BodyType: "application/json", BodyFields: []Param{
 		{Name: "feed_url", In: "body", Type: "string", Format: "uri", Required: false, Description: "Direct HTTPS RSS/Atom/RDF URL when not using a preset", Enum: nil, Default: ""},
