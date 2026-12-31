@@ -1077,5 +1077,55 @@
   "lookupCWETaxonomy": {
     "cli": "taxonomy cwe",
     "mcp": "parcelot_search_intelligence:taxonomy"
+  },
+  "listAIProviderPresets": {
+    "cli": "ai provider-presets",
+    "mcp": "parcelot_overview:ai_provider_presets"
+  },
+  "listAIProviders": {
+    "cli": "ai provider-list",
+    "mcp": "parcelot_overview:ai_providers"
+  },
+  "createAIProvider": {
+    "cli": "ai provider-create",
+    "mcp": "parcelot_config_actions:create_ai_provider",
+    "confirm_required": true
+  },
+  "updateAIProvider": {
+    "cli": "ai provider-update",
+    "mcp": "parcelot_config_actions:update_ai_provider",
+    "confirm_required": true
+  },
+  "deleteAIProvider": {
+    "cli": "ai provider-delete",
+    "mcp": "parcelot_config_actions:delete_ai_provider",
+    "confirm_required": true
+  },
+  "testAIProvider": {
+    "cli": "ai provider-test",
+    "mcp": "parcelot_config_actions:test_ai_provider",
+    "confirm_required": true
+  },
+  "getAIPolicy": {
+    "cli": "ai policy-get",
+    "mcp": "parcelot_overview:ai_policy"
+  },
+  "putAIPolicy": {
+    "cli": "ai policy-put",
+    "mcp": "parcelot_config_actions:put_ai_policy",
+    "confirm_required": true
+  },
+  "getProjectAIPolicy": {
+    "cli": "ai project-policy-get",
+    "mcp": "parcelot_get_project:ai_policy"
+  },
+  "putProjectAIPolicy": {
+    "cli": "ai project-policy-put",
+    "mcp": "parcelot_config_actions:put_project_ai_policy",
+    "confirm_required": true
+  },
+  "getAIUsageSummary": {
+    "cli": "ai usage-summary",
+    "mcp": "parcelot_overview:ai_usage_summary"
   }
 }

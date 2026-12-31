@@ -1,6 +1,6 @@
 # Parcelot roadmap
 
-Status: build `2.3.0`, schema `0001`..`0067`, 7 binaries, 53 MCP tools.
+Status: build `2.3.0`, schema `0001`..`0068`, 7 binaries, 53 MCP tools.
 Machine-readable execution history lives in
 [execution-state.json](../development/execution-state.json). Release notes live
 in [CHANGELOG.md](../../CHANGELOG.md).
@@ -489,5 +489,10 @@ Status: in progress on branch `agent/p21-05-ecosystem-parsers`:
   release provenance verification remains).
 - `P21-08` low-resource profile flag (partial; memory/CPU measurement on
   2-core/2GB still to record).
-- `P32` optional AI provider integration: planned; ADR 0004 and the `internal/ai`
-  provider/usage foundation are being added first (see Phase 32 / section 22).
+- `P32` optional AI provider integration: backend slice in progress - ADR 0004,
+  `internal/ai` adapters/budget/scope foundation, migration `0068`, provider
+  CRUD/sealed keys/connection test, org/project AI policies with budget fields,
+  and usage ledger/summary API/CLI/MCP are shipped on this branch (zero AI calls
+  by default). Still to do: runtime enrichment jobs and use cases, hard-stop
+  enforcement in call paths, Settings UI/usage dashboard, caching/evals/kill
+  switch, and dedicated PQC/scanning phases.

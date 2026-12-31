@@ -63,6 +63,53 @@ var operations = []Operation{
 	{OperationID: "disableAgentWorker", Method: "POST", Path: "/agent-workers/{id}/disable", Summary: "", Description: "", CLI: "agent-worker disable", MCP: "parcelot_worker_actions:disable_agent_worker", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "getAIPolicy", Method: "GET", Path: "/ai/policy", Summary: "", Description: "Read the organization default optional-AI policy (disabled by default when no row exists).", CLI: "ai policy-get", MCP: "parcelot_overview:ai_policy"},
+	{OperationID: "putAIPolicy", Method: "PUT", Path: "/ai/policy", Summary: "", Description: "Set the organization default AI policy, use-case allowlist, project scope, and token/cost budgets. Admin role and write scope required.", CLI: "ai policy-put", MCP: "parcelot_config_actions:put_ai_policy", ConfirmRequired: true, BodyType: "application/json", BodyFields: []Param{
+		{Name: "alert_threshold", In: "body", Type: "number", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "all_projects", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "daily_cost_micros_limit", In: "body", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "daily_token_limit", In: "body", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "enabled", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "hard_stop", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "model_overrides", In: "body", Type: "object", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "monthly_cost_micros_limit", In: "body", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "monthly_token_limit", In: "body", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "use_cases", In: "body", Type: "array", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "listAIProviders", Method: "GET", Path: "/ai/providers", Summary: "", Description: "List organization-scoped optional AI provider connections without returning sealed API keys.", CLI: "ai provider-list", MCP: "parcelot_overview:ai_providers"},
+	{OperationID: "createAIProvider", Method: "POST", Path: "/ai/providers", Summary: "", Description: "Create an organization-scoped optional AI provider connection with a write-only API key sealed under PARCELOT_SECRET_KEY. Admin role and write scope required.", CLI: "ai provider-create", MCP: "parcelot_config_actions:create_ai_provider", ConfirmRequired: true, BodyType: "application/json", BodyFields: []Param{
+		{Name: "api_key", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "api_version", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "base_url", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "enabled", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "model", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "name", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "preset", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "protocol", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: []string{"openai-compatible", "anthropic", "gemini", "azure-openai"}, Default: ""},
+	}},
+	{OperationID: "listAIProviderPresets", Method: "GET", Path: "/ai/providers/presets", Summary: "", Description: "List predefined AI provider presets (OpenAI-compatible, Anthropic, Gemini, Azure OpenAI, and local presets). No keys or tenant data.", CLI: "ai provider-presets", MCP: "parcelot_overview:ai_provider_presets"},
+	{OperationID: "updateAIProvider", Method: "PUT", Path: "/ai/providers/{id}", Summary: "", Description: "Update an AI provider connection. api_key is write-only; omit it to keep the stored key or pass an empty string to clear it. Admin role and write scope required.", CLI: "ai provider-update", MCP: "parcelot_config_actions:update_ai_provider", ConfirmRequired: true, BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}, BodyFields: []Param{
+		{Name: "api_key", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "api_version", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "base_url", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "enabled", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "model", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "name", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "preset", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "protocol", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"openai-compatible", "anthropic", "gemini", "azure-openai"}, Default: ""},
+	}},
+	{OperationID: "deleteAIProvider", Method: "DELETE", Path: "/ai/providers/{id}", Summary: "", Description: "Delete an organization-scoped AI provider connection. Admin role and write scope required.", CLI: "ai provider-delete", MCP: "parcelot_config_actions:delete_ai_provider", ConfirmRequired: true, Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "testAIProvider", Method: "POST", Path: "/ai/providers/{id}/test", Summary: "", Description: "Send a tiny bounded test request through the configured provider adapter, update provider status, and record one usage row. Admin role and write scope required.", CLI: "ai provider-test", MCP: "parcelot_config_actions:test_ai_provider", ConfirmRequired: true, Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "getAIUsageSummary", Method: "GET", Path: "/ai/usage/summary", Summary: "", Description: "Summarize AI usage tokens and cost for the organization, optionally filtered by project or use case.", CLI: "ai usage-summary", MCP: "parcelot_overview:ai_usage_summary", Params: []Param{
+		{Name: "project_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "use_case", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
 	{OperationID: "exportAirgapBundle", Method: "POST", Path: "/airgap/export", Summary: "", Description: "Export factual local OSV mirror records as an Ed25519-signed tar.gz bundle (manifest.json, signature.json, files/osv_mirror/<ecosystem>.jsonl). Admin role and write scope required.", CLI: "airgap remote-export", MCP: "parcelot_config_actions:export_airgap", BodyType: "application/json", BodyFields: []Param{
 		{Name: "ecosystems", In: "body", Type: "array", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "private_key_pem", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
@@ -644,6 +691,23 @@ var operations = []Operation{
 		{Name: "snapshot_id", In: "body", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "target_paths", In: "body", Type: "array", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "title", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "getProjectAIPolicy", Method: "GET", Path: "/projects/{id}/ai-policy", Summary: "", Description: "Read a project's optional AI policy override (disabled by default when no row exists).", CLI: "ai project-policy-get", MCP: "parcelot_get_project:ai_policy", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "putProjectAIPolicy", Method: "PUT", Path: "/projects/{id}/ai-policy", Summary: "", Description: "Set a project's optional AI policy override, use cases, and token/cost budgets. Write scope and project maintain permission required.", CLI: "ai project-policy-put", MCP: "parcelot_config_actions:put_project_ai_policy", ConfirmRequired: true, BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}, BodyFields: []Param{
+		{Name: "alert_threshold", In: "body", Type: "number", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "all_projects", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "daily_cost_micros_limit", In: "body", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "daily_token_limit", In: "body", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "enabled", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "hard_stop", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "model_overrides", In: "body", Type: "object", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "monthly_cost_micros_limit", In: "body", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "monthly_token_limit", In: "body", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "use_cases", In: "body", Type: "array", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "publishCommitStatus", Method: "POST", Path: "/projects/{id}/automation/commit-status", Summary: "", Description: "Publish an external commit status (pending, success, failure, error) for a project commit through its forge connection. Read-only providers return 409 provider_write_unsupported.", CLI: "project automation-commit-status", MCP: "parcelot_automation_actions:publish_commit_status", ConfirmRequired: true, BodyType: "application/json", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},

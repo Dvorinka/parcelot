@@ -40,15 +40,15 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | --- | --- | --- |
 | `parcelot_access_actions` | write (opt-in, confirm) | create_member, create_team, delete_team, delete_team_project, remove_team_member, set_org_policy, set_team_member, set_team_project, update_member_role |
 | `parcelot_automation_actions` | write (opt-in, confirm) | apply_all_policies, cluster_sync, connect_provider, create_registry_connection, delete_github_app, delete_registry_connection, disconnect, open_issue, open_pr, publish_commit_status, reconcile_all, reconcile_github_app, reconcile_project, register_github_app, replay_webhook, resolve_registry_image, scan_registry_image, set_policy, sync, sync_connection, update_github_app |
-| `parcelot_config_actions` | write (opt-in, confirm) | add_news_feed, apply_news_presets, bootstrap_osv_mirror, create_siem_sink, delete_board_plan, delete_siem_sink, discover_news_feed, export_airgap, flush_siem_sink, import_airgap, remove_news_feed, reset_severity_policy, set_board_plan, set_severity_policy, set_update_schedule, sync_source, update_news_feed |
+| `parcelot_config_actions` | write (opt-in, confirm) | add_news_feed, apply_news_presets, bootstrap_osv_mirror, create_ai_provider, create_siem_sink, delete_ai_provider, delete_board_plan, delete_siem_sink, discover_news_feed, export_airgap, flush_siem_sink, import_airgap, put_ai_policy, put_project_ai_policy, remove_news_feed, reset_severity_policy, set_board_plan, set_severity_policy, set_update_schedule, sync_source, test_ai_provider, update_ai_provider, update_news_feed |
 | `parcelot_get_automation` | read | webhook_delivery |
 | `parcelot_get_job` | read | get |
 | `parcelot_get_policy` | read | org_policy, severity_policy |
-| `parcelot_get_project` | read | assessments, automation_policy, policy_evaluations, scan_schedules, supply_chain, update_schedule, vex, workspaces |
+| `parcelot_get_project` | read | ai_policy, assessments, automation_policy, policy_evaluations, scan_schedules, supply_chain, update_schedule, vex, workspaces |
 | `parcelot_get_report` | read | project |
 | `parcelot_get_scan` | read | diff, get, sbom_diff |
 | `parcelot_notification_actions` | write (opt-in, confirm) | create_destination, create_rule, delete_destination, delete_rule, digest, evaluate, test_destination, update_destination, update_rule |
-| `parcelot_overview` | read | bootstrap_board, get_autonomy, get_board_plan, get_fleet, get_meta, get_observability, get_overview |
+| `parcelot_overview` | read | ai_policy, ai_provider_presets, ai_providers, ai_usage_summary, bootstrap_board, get_autonomy, get_board_plan, get_fleet, get_meta, get_observability, get_overview |
 | `parcelot_remediation_actions` | write (opt-in, confirm) | cancel_agent_task, cancel_plan, cancel_risk_acceptance, cancel_update_request, capture_snapshot, consolidate, create_campaign, create_plan, create_risk_acceptance, import_sbom, publish_gate, queue_agent_task, queue_plan_update, queue_security_fix, queue_update_plan, refresh_supply_chain, revoke_risk_acceptance, set_assessment, verify_plan |
 | `parcelot_scan_actions` | write (opt-in, confirm) | archive, cancel, create, quick, quick_all, set_schedule, start |
 | `parcelot_search_access` | read | audit_events, members, team, teams |
@@ -118,6 +118,11 @@ Set or delete the board plan, update schedules, severity policy, sync intelligen
 
 | Action | Method and path |
 | --- | --- |
+| `put_ai_policy` | PUT `/ai/policy` |
+| `create_ai_provider` | POST `/ai/providers` |
+| `update_ai_provider` | PUT `/ai/providers/{id}` |
+| `delete_ai_provider` | DELETE `/ai/providers/{id}` |
+| `test_ai_provider` | POST `/ai/providers/{id}/test` |
 | `export_airgap` | POST `/airgap/export` |
 | `import_airgap` | POST `/airgap/import` |
 | `set_board_plan` | PUT `/board/plan` |
@@ -131,6 +136,7 @@ Set or delete the board plan, update schedules, severity policy, sync intelligen
 | `set_severity_policy` | PUT `/intelligence/policy` |
 | `reset_severity_policy` | DELETE `/intelligence/policy` |
 | `sync_source` | POST `/intelligence/sources/{key}/sync` |
+| `put_project_ai_policy` | PUT `/projects/{id}/ai-policy` |
 | `set_update_schedule` | PUT `/projects/{id}/update-schedule` |
 | `create_siem_sink` | POST `/siem/sinks` |
 | `delete_siem_sink` | DELETE `/siem/sinks/{id}` |
@@ -167,6 +173,7 @@ Read project workspaces, policy evaluations, supply-chain signals, automation po
 
 | Action | Method and path |
 | --- | --- |
+| `ai_policy` | GET `/projects/{id}/ai-policy` |
 | `automation_policy` | GET `/projects/{id}/automation/policy` |
 | `assessments` | GET `/projects/{id}/finding-assessments` |
 | `policy_evaluations` | GET `/projects/{id}/policy/evaluations` |
@@ -216,6 +223,10 @@ Read the control-plane overview, board bootstrap and saved plan, public meta, au
 
 | Action | Method and path |
 | --- | --- |
+| `ai_policy` | GET `/ai/policy` |
+| `ai_providers` | GET `/ai/providers` |
+| `ai_provider_presets` | GET `/ai/providers/presets` |
+| `ai_usage_summary` | GET `/ai/usage/summary` |
 | `bootstrap_board` | GET `/board/bootstrap` |
 | `get_board_plan` | GET `/board/plan` |
 | `get_fleet` | GET `/fleet/status` |

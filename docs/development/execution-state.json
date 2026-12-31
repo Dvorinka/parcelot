@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "updated_at": "2026-12-29",
+  "updated_at": "2026-12-31",
   "product": "Parcelot",
   "build_version": "2.3.0",
-  "migrations": "0001..0067",
+  "migrations": "0001..0068",
   "statuses": [
     "pending",
     "in_progress",

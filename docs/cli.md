@@ -69,6 +69,22 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot agent-worker create` | POST `/agent-workers` | --capabilities* --max_concurrency --name* --pool --region; `*` = required |  |
 | `parcelot agent-worker disable` | POST `/agent-workers/{id}/disable` | --id*; `*` = required |  |
 
+### `ai`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot ai policy-get` | GET `/ai/policy` | - | Read the organization default optional-AI policy (disabled by default when no row exists). |
+| `parcelot ai policy-put` | PUT `/ai/policy` | --alert_threshold --all_projects --daily_cost_micros_limit --daily_token_limit --enabled --hard_stop --model_overrides --monthly_cost_micros_limit --monthly_token_limit --use_cases | Set the organization default AI policy, use-case allowlist, project scope, and token/cost budgets. Admin role and write scope required. |
+| `parcelot ai provider-list` | GET `/ai/providers` | - | List organization-scoped optional AI provider connections without returning sealed API keys. |
+| `parcelot ai provider-create` | POST `/ai/providers` | --api_key --api_version --base_url* --enabled --model* --name* --preset --protocol*; `*` = required | Create an organization-scoped optional AI provider connection with a write-only API key sealed under PARCELOT_SECRET_KEY. Admin role and wri... |
+| `parcelot ai provider-presets` | GET `/ai/providers/presets` | - | List predefined AI provider presets (OpenAI-compatible, Anthropic, Gemini, Azure OpenAI, and local presets). No keys or tenant data. |
+| `parcelot ai provider-update` | PUT `/ai/providers/{id}` | --id* --api_key --api_version --base_url --enabled --model --name --preset --protocol; `*` = required | Update an AI provider connection. api_key is write-only; omit it to keep the stored key or pass an empty string to clear it. Admin role and ... |
+| `parcelot ai provider-delete` | DELETE `/ai/providers/{id}` | --id*; `*` = required | Delete an organization-scoped AI provider connection. Admin role and write scope required. |
+| `parcelot ai provider-test` | POST `/ai/providers/{id}/test` | --id*; `*` = required | Send a tiny bounded test request through the configured provider adapter, update provider status, and record one usage row. Admin role and w... |
+| `parcelot ai usage-summary` | GET `/ai/usage/summary` | --project_id --use_case | Summarize AI usage tokens and cost for the organization, optionally filtered by project or use case. |
+| `parcelot ai project-policy-get` | GET `/projects/{id}/ai-policy` | --id*; `*` = required | Read a project's optional AI policy override (disabled by default when no row exists). |
+| `parcelot ai project-policy-put` | PUT `/projects/{id}/ai-policy` | --id* --alert_threshold --all_projects --daily_cost_micros_limit --daily_token_limit --enabled --hard_stop --model_overrides --monthly_cost_micros_limit --monthly_token_limit --use_cases; `*` = required | Set a project's optional AI policy override, use cases, and token/cost budgets. Write scope and project maintain permission required. |
+
 ### `airgap`
 
 | Command | Method and path | Flags | Summary |

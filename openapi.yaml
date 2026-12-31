@@ -3589,12 +3589,223 @@ paths:
         '200': { description: Terminal agent result recorded, content: { application/json: { schema: { type: object, required: [ok], properties: { ok: { type: boolean } } } } } }
         '400': { description: Invalid agent result envelope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '409': { description: Agent run is terminal or contract verification failed, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /ai/providers/presets:
+    get:
+      operationId: listAIProviderPresets
+      description: List predefined AI provider presets (OpenAI-compatible, Anthropic, Gemini, Azure OpenAI, and local presets). No keys or tenant data.
+      responses:
+        '200': { description: AI provider presets, content: { application/json: { schema: { type: object, required: [presets], properties: { presets: { type: array, items: { type: object, additionalProperties: true } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /ai/providers:
+    get:
+      operationId: listAIProviders
+      description: List organization-scoped optional AI provider connections without returning sealed API keys.
+      responses:
+        '200': { description: AI providers, content: { application/json: { schema: { type: object, required: [providers], properties: { providers: { type: array, items: { $ref: '#/components/schemas/AIProvider' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createAIProvider
+      description: Create an organization-scoped optional AI provider connection with a write-only API key sealed under PARCELOT_SECRET_KEY. Admin role and write scope required.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [name, protocol, base_url, model], properties: { name: { type: string }, preset: { type: string }, protocol: { type: string, enum: [openai-compatible, anthropic, gemini, azure-openai] }, base_url: { type: string }, api_key: { type: string }, model: { type: string }, api_version: { type: string }, enabled: { type: boolean } } } } }
+      responses:
+        '201': { description: AI provider created, content: { application/json: { schema: { type: object, required: [provider], properties: { provider: { $ref: '#/components/schemas/AIProvider' } } } } } }
+        '400': { description: Invalid provider input, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing admin role or write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '409': { description: Provider name already exists, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '503': { description: Secret store unavailable, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /ai/providers/{id}:
+    put:
+      operationId: updateAIProvider
+      description: Update an AI provider connection. api_key is write-only; omit it to keep the stored key or pass an empty string to clear it. Admin role and write scope required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { name: { type: string }, preset: { type: string }, protocol: { type: string, enum: [openai-compatible, anthropic, gemini, azure-openai] }, base_url: { type: string }, api_key: { type: string }, model: { type: string }, api_version: { type: string }, enabled: { type: boolean } } } } }
+      responses:
+        '200': { description: AI provider updated, content: { application/json: { schema: { type: object, required: [provider], properties: { provider: { $ref: '#/components/schemas/AIProvider' } } } } } }
+        '400': { description: Invalid provider input, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing admin role or write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: AI provider not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '409': { description: Provider name already exists, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+    delete:
+      operationId: deleteAIProvider
+      description: Delete an organization-scoped AI provider connection. Admin role and write scope required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: AI provider deleted }
+        '400': { description: Invalid provider id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing admin role or write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: AI provider not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /ai/providers/{id}/test:
+    post:
+      operationId: testAIProvider
+      description: Send a tiny bounded test request through the configured provider adapter, update provider status, and record one usage row. Admin role and write scope required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Connection test result, content: { application/json: { schema: { type: object, required: [ok, provider, result], properties: { ok: { type: boolean }, provider: { $ref: '#/components/schemas/AIProvider' }, result: { type: object, additionalProperties: true } } } } } }
+        '400': { description: Invalid provider id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing admin role or write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: AI provider not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '422': { description: Provider API key could not be decrypted, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '503': { description: Secret store unavailable, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /ai/policy:
+    get:
+      operationId: getAIPolicy
+      description: Read the organization default optional-AI policy (disabled by default when no row exists).
+      responses:
+        '200': { description: AI policy, content: { application/json: { schema: { type: object, required: [policy], properties: { policy: { $ref: '#/components/schemas/AIPolicy' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: putAIPolicy
+      description: Set the organization default AI policy, use-case allowlist, project scope, and token/cost budgets. Admin role and write scope required.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AIPolicyInput' } } }
+      responses:
+        '200': { description: AI policy saved, content: { application/json: { schema: { type: object, required: [policy], properties: { policy: { $ref: '#/components/schemas/AIPolicy' } } } } } }
+        '400': { description: Invalid policy input, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing admin role or write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /ai/usage/summary:
+    get:
+      operationId: getAIUsageSummary
+      description: Summarize AI usage tokens and cost for the organization, optionally filtered by project or use case.
+      parameters:
+        - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: use_case, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': { description: AI usage summary, content: { application/json: { schema: { type: object, required: [summary], properties: { summary: { $ref: '#/components/schemas/AIUsageSummary' } } } } } }
+        '400': { description: Invalid filter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /projects/{id}/ai-policy:
+    get:
+      operationId: getProjectAIPolicy
+      description: Read a project's optional AI policy override (disabled by default when no row exists).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Project AI policy, content: { application/json: { schema: { type: object, required: [policy], properties: { policy: { $ref: '#/components/schemas/AIPolicy' } } } } } }
+        '400': { description: Invalid project id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Project read forbidden, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+    put:
+      operationId: putProjectAIPolicy
+      description: Set a project's optional AI policy override, use cases, and token/cost budgets. Write scope and project maintain permission required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AIPolicyInput' } } }
+      responses:
+        '200': { description: Project AI policy saved, content: { application/json: { schema: { type: object, required: [policy], properties: { policy: { $ref: '#/components/schemas/AIPolicy' } } } } } }
+        '400': { description: Invalid policy or project id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing write scope or project maintain permission, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+
 components:
   responses:
     Unauthorized:
       description: Authentication required
       content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } }
   schemas:
+    AIProvider:
+      type: object
+      required: [id, org_id, name, preset, protocol, base_url, model, enabled, status, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        name: { type: string }
+        preset: { type: string }
+        protocol: { type: string }
+        base_url: { type: string }
+        model: { type: string }
+        api_version: { type: string }
+        enabled: { type: boolean }
+        status: { type: string, enum: [untested, ok, error, disabled] }
+        last_error: { type: string }
+        last_tested_at: { type: string, format: date-time }
+        has_api_key: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    AIPolicyInput:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        all_projects: { type: boolean }
+        use_cases: { type: array, items: { type: string } }
+        model_overrides: { type: object, additionalProperties: { type: string } }
+        daily_token_limit: { type: integer }
+        monthly_token_limit: { type: integer }
+        daily_cost_micros_limit: { type: integer }
+        monthly_cost_micros_limit: { type: integer }
+        hard_stop: { type: boolean }
+        alert_threshold: { type: number }
+    AIPolicy:
+      type: object
+      required: [id, org_id, enabled, all_projects, use_cases, hard_stop, alert_threshold]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        enabled: { type: boolean }
+        all_projects: { type: boolean }
+        use_cases: { type: array, items: { type: string } }
+        model_overrides: { type: object, additionalProperties: true }
+        daily_token_limit: { type: integer }
+        monthly_token_limit: { type: integer }
+        daily_cost_micros_limit: { type: integer }
+        monthly_cost_micros_limit: { type: integer }
+        hard_stop: { type: boolean }
+        alert_threshold: { type: number }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    AIUsageTotals:
+      type: object
+      properties:
+        requests: { type: integer }
+        input_tokens: { type: integer }
+        output_tokens: { type: integer }
+        cached_input_tokens: { type: integer }
+        reasoning_tokens: { type: integer }
+        total_tokens: { type: integer }
+        cost_micros: { type: integer }
+        cost_known_requests: { type: integer }
+        cost_unknown_requests: { type: integer }
+        error_requests: { type: integer }
+    AIUsageGroup:
+      type: object
+      properties:
+        key: { type: string }
+        label: { type: string }
+        requests: { type: integer }
+        input_tokens: { type: integer }
+        output_tokens: { type: integer }
+        cached_input_tokens: { type: integer }
+        reasoning_tokens: { type: integer }
+        total_tokens: { type: integer }
+        cost_micros: { type: integer }
+        cost_known_requests: { type: integer }
+        cost_unknown_requests: { type: integer }
+        error_requests: { type: integer }
+    AIUsageSummary:
+      type: object
+      required: [totals, by_use_case, by_provider]
+      properties:
+        totals: { $ref: '#/components/schemas/AIUsageTotals' }
+        by_use_case: { type: array, items: { $ref: '#/components/schemas/AIUsageGroup' } }
+        by_provider: { type: array, items: { $ref: '#/components/schemas/AIUsageGroup' } }
     APIError:
       type: object
       required: [error]
