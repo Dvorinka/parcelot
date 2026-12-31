@@ -80,6 +80,12 @@ const NAV_ROUTES: { to: string; label: string; group: string; detail: string }[]
 		detail: "KEV, EPSS, OSV, GHSA, NVD & severity scoring policy",
 	},
 	{
+		to: "/watchtower",
+		label: "Watchtower",
+		group: "Navigate",
+		detail: "Relevant advisory deltas, KEV/EPSS moves, matched news & digests",
+	},
+	{
 		to: "/sbom",
 		label: "SBOM",
 		group: "Navigate",

@@ -597,6 +597,12 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot update-worker create` | POST `/update-workers` | --capabilities* --max_concurrency --name* --pool --region; `*` = required |  |
 | `parcelot update-worker disable` | POST `/update-workers/{id}/disable` | --id*; `*` = required |  |
 
+### `watchtower`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot watchtower get` | GET `/watchtower` | --days --project_id | Per-tenant Watchtower threat brief with relevant advisory/KEV/EPSS deltas, explicitly identifier-matched news, unverified unlinked news, dai... |
+
 ### `webhook-delivery`
 
 | Command | Method and path | Flags | Summary |

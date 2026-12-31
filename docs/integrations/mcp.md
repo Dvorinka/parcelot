@@ -54,7 +54,7 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | `parcelot_search_access` | read | audit_events, members, team, teams |
 | `parcelot_search_automation` | read | cluster_workloads, connections, deployments, github_app_status, items, oauth_providers, policies, registry_connections, registry_images, webhook_deliveries |
 | `parcelot_search_dependencies` | read | diff, graph, index, inventory, packages, snapshots |
-| `parcelot_search_intelligence` | read | delta_events, items, matches, news_feeds, news_presets, osv_mirror, sources, taxonomy |
+| `parcelot_search_intelligence` | read | delta_events, items, matches, news_feeds, news_presets, osv_mirror, sources, taxonomy, watchtower |
 | `parcelot_search_jobs` | read | list |
 | `parcelot_search_notifications` | read | deliveries, destinations, rules |
 | `parcelot_search_projects` | read | list |
@@ -223,7 +223,7 @@ Create, update, delete and test notification destinations and rules; evaluate al
 
 #### `parcelot_overview`
 
-Read the control-plane overview, board bootstrap and saved plan, public meta, autonomy, observability and HA fleet status.
+Read overview, board bootstrap, saved plan, meta, autonomy, observability and HA fleet status.
 
 | Action | Method and path |
 | --- | --- |
@@ -323,7 +323,7 @@ Read dependency index and packages, a project's latest inventory, snapshots, dep
 
 #### `parcelot_search_intelligence`
 
-Search intelligence sources, feeds, items, matches, OSV mirror, delta events and CWE taxonomy.
+Search intelligence sources, feeds, items, matches, OSV mirror, delta events, watchtower and CWE.
 
 | Action | Method and path |
 | --- | --- |
@@ -335,6 +335,7 @@ Search intelligence sources, feeds, items, matches, OSV mirror, delta events and
 | `osv_mirror` | GET `/intelligence/osv-mirror` |
 | `sources` | GET `/intelligence/sources` |
 | `taxonomy` | GET `/taxonomy/cwe` |
+| `watchtower` | GET `/watchtower` |
 
 #### `parcelot_search_jobs`
 
@@ -435,7 +436,7 @@ Read configured SIEM audit-stream sinks without secrets.
 
 #### `parcelot_search_updates`
 
-Search update requests and portfolio update campaigns and read upgrade confidence.
+Search update requests, portfolio update campaigns and upgrade confidence.
 
 | Action | Method and path |
 | --- | --- |

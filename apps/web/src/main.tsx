@@ -28,6 +28,7 @@ import {
 	loadShieldPage,
 	loadUpdatesPage,
 	loadVulnerabilitiesPage,
+	loadWatchtowerPage,
 } from "./lib/routes-loader";
 import { Layout } from "./components/layout";
 import { RouteErrorBoundary } from "./components/route-error";
@@ -55,6 +56,7 @@ const UpdatesPage = lazy(loadUpdatesPage);
 const AgentsPage = lazy(loadAgentsPage);
 const PackageRiskPage = lazy(loadPackageRiskPage);
 const ShieldPage = lazy(loadShieldPage);
+const WatchtowerPage = lazy(loadWatchtowerPage);
 const load = (el: React.ReactNode) => (
 	<Suspense
 		fallback={
@@ -96,6 +98,7 @@ const router = createBrowserRouter([
 					{ path: "agents", element: load(<AgentsPage />) },
 					{ path: "packages/risk", element: load(<PackageRiskPage />) },
 					{ path: "shield", element: load(<ShieldPage />) },
+					{ path: "watchtower", element: load(<WatchtowerPage />) },
 					{ path: "connect", element: load(<ConnectPage />) },
 				],
 			},

@@ -3187,6 +3187,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/watchtower": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Per-tenant Watchtower threat brief with relevant advisory/KEV/EPSS deltas, explicitly identifier-matched news, unverified unlinked news, daily digests and a timeline. */
+        get: operations["getWatchtower"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/intelligence/delta": {
         parameters: {
             query?: never;
@@ -8199,6 +8216,59 @@ export interface components {
             scan_request: components["schemas"]["ScanRequest"];
             evidence: components["schemas"]["ScanEvidence"];
             findings: components["schemas"]["IngestedFinding"][];
+        };
+        WatchtowerProjectRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        WatchtowerTimelineEntry: {
+            id: string;
+            kind: string;
+            /** Format: date-time */
+            occurred_at: string;
+            title: string;
+            summary: string;
+            source_key: string;
+            external_id?: string;
+            identifiers: string[];
+            projects: components["schemas"]["WatchtowerProjectRef"][];
+            confidence: string;
+            match_basis: string;
+            event_type?: string;
+            evidence_url?: string;
+            payload?: {
+                [key: string]: unknown;
+            };
+        };
+        WatchtowerDigest: {
+            date: string;
+            headline: string;
+            summary: string;
+            counts: {
+                [key: string]: number;
+            };
+        };
+        WatchtowerSummary: {
+            relevant_changes: number;
+            advisory_changes: number;
+            kev_changes: number;
+            epss_changes: number;
+            matched_news: number;
+            unverified_news: number;
+            affected_projects: number;
+        };
+        WatchtowerBrief: {
+            /** Format: date-time */
+            generated_at: string;
+            /** Format: date-time */
+            window_start: string;
+            /** Format: date-time */
+            window_end: string;
+            window_days: number;
+            summary: components["schemas"]["WatchtowerSummary"];
+            digests: components["schemas"]["WatchtowerDigest"][];
+            timeline: components["schemas"]["WatchtowerTimelineEntry"][];
         };
         PackageRiskSignalDefinition: {
             id: string;
@@ -18825,6 +18895,48 @@ export interface operations {
                     "application/json": {
                         policy: components["schemas"]["SeverityPolicy"];
                     };
+                };
+            };
+        };
+    };
+    getWatchtower: {
+        parameters: {
+            query?: {
+                project_id?: string;
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Watchtower threat brief */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchtowerBrief"];
+                };
+            };
+            /** @description Invalid days or project filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing project read permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
                 };
             };
         };

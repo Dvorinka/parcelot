@@ -14,7 +14,7 @@ type ToolSpec struct {
 // Read tools are exposed by default; write tools require explicit opt-in.
 var ToolSpecs = []ToolSpec{
 	{Name: "parcelot_overview", Title: "Parcelot overview and platform status",
-		Description: "Read the control-plane overview, board bootstrap and saved plan, public meta, autonomy, observability and HA fleet status."},
+		Description: "Read overview, board bootstrap, saved plan, meta, autonomy, observability and HA fleet status."},
 	{Name: "parcelot_search_risk", Title: "Find what is broken",
 		Description: "Search findings, packages, advisories, fixes, risk, shield events and exceptions."},
 	{Name: "parcelot_search_dependencies", Title: "Search dependency inventory",
@@ -30,9 +30,9 @@ var ToolSpecs = []ToolSpec{
 	{Name: "parcelot_search_remediation", Title: "Search remediation work",
 		Description: "Search remediation plans, risk acceptances, agent tasks and credential grants with details."},
 	{Name: "parcelot_search_updates", Title: "Search update requests",
-		Description: "Search update requests and portfolio update campaigns and read upgrade confidence."},
+		Description: "Search update requests, portfolio update campaigns and upgrade confidence."},
 	{Name: "parcelot_search_intelligence", Title: "Search vulnerability intelligence",
-		Description: "Search intelligence sources, feeds, items, matches, OSV mirror, delta events and CWE taxonomy."},
+		Description: "Search intelligence sources, feeds, items, matches, OSV mirror, delta events, watchtower and CWE."},
 	{Name: "parcelot_search_automation", Title: "Search automation and integrations",
 		Description: "Search GitHub automation items and policies, GitHub App status, provider and registry connections, registry images, deployments, cluster workloads, OAuth providers and webhook deliveries."},
 	{Name: "parcelot_get_automation", Title: "Get automation detail",

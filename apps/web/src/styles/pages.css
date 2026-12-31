@@ -1267,3 +1267,93 @@ button.pn-row:hover,
 		flex: 1 1 auto;
 	}
 }
+
+.watchtower-controls {
+	justify-content: space-between;
+	align-items: center;
+}
+.watchtower-project {
+	min-width: 220px;
+}
+.watchtower-digests {
+	display: grid;
+	gap: 8px;
+}
+.watchtower-digest {
+	border: 1px solid var(--line);
+	border-radius: 3px;
+	padding: 10px 12px;
+	background: var(--surface-2);
+	min-width: 0;
+}
+.watchtower-digest header {
+	display: flex;
+	justify-content: space-between;
+	gap: 10px;
+	flex-wrap: wrap;
+	align-items: baseline;
+}
+.watchtower-digest p {
+	margin: 4px 0 0;
+	color: var(--text-2);
+	font-size: 13px;
+	overflow-wrap: anywhere;
+}
+.watchtower-timeline {
+	display: grid;
+	gap: 18px;
+}
+.watchtower-day {
+	display: grid;
+	gap: 8px;
+}
+.watchtower-day h2 {
+	margin: 0;
+	font-size: 13px;
+	font-weight: 650;
+	color: var(--text-2);
+}
+.watchtower-entries {
+	display: grid;
+	gap: 8px;
+}
+.watchtower-entry {
+	border: 1px solid var(--line);
+	border-radius: 3px;
+	padding: 12px;
+	background: var(--surface);
+	display: grid;
+	gap: 6px;
+	min-width: 0;
+}
+.watchtower-entry-head {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	flex-wrap: wrap;
+	align-items: center;
+}
+.watchtower-entry h3 {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 650;
+	overflow-wrap: anywhere;
+}
+.watchtower-entry p {
+	margin: 0;
+	color: var(--text-2);
+	font-size: 13px;
+	overflow-wrap: anywhere;
+}
+.watchtower-entry-meta {
+	font-size: 12.5px;
+}
+@media (max-width: 720px) {
+	.watchtower-controls {
+		align-items: stretch;
+	}
+	.watchtower-project {
+		min-width: 0;
+		width: 100%;
+	}
+}
