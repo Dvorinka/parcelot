@@ -401,6 +401,9 @@ func validateSchedulingSettings(cfg *Config) error {
 	if cfg.LowResource && strings.TrimSpace(getenv("PARCELOT_JOB_CONCURRENCY")) == "" {
 		cfg.JobConcurrency = 1
 	}
+	if cfg.LowResource && strings.TrimSpace(getenv("PARCELOT_DB_MAX_CONNS")) == "" && cfg.DBMaxConns > 8 {
+		cfg.DBMaxConns = 8
+	}
 	if !instanceIDPattern.MatchString(cfg.InstanceID) {
 		return fmt.Errorf("PARCELOT_INSTANCE_ID %q must be 2-96 alphanumeric, dot, underscore, or hyphen characters", cfg.InstanceID)
 	}

@@ -632,9 +632,9 @@
       "id": "P21-08",
       "title": "Low-resource profile and performance budgets",
       "phase": 21,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": "PARCELOT_LOW_RESOURCE flag landed in PR #101; remaining work is measured RSS/CPU on 2-core/2GB and closing/publishing the remaining 200-project board latency gap."
+      "evidence": "PARCELOT_LOW_RESOURCE now bounds both job concurrency (default 1) and DB pool default (8) unless explicitly overridden; internal/config tests cover LOW_RESOURCE + explicit DB/JOB overrides. Added scripts/bench-low-resource / just bench-low-resource: deterministic 200-package offline fixture under systemd-run --user --scope -p MemoryMax=2G -p CPUQuota=200% with 7 measured runs + warm-up, /usr/bin/time RSS/CPU. Measured/checked in docs/operations/low-resource-baseline.json: wall p50 35.502 ms, p95 37.726 ms, max 37.726 ms; peak RSS p50 15.88 MiB, p95 16.01 MiB; CPU p50/p95 10.0 ms; 200 packages parsed, report 53,597 bytes; limits.enforced=true. Documented in docs/operations/performance.md; remaining 200-project/100k-finding board latency residual (460.11 ms p50) remains published in performance.md with exact perf-seed command."
     },
     {
       "id": "P21-04",

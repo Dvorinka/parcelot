@@ -1,0 +1,32 @@
+{
+  "command": "scripts/bench-low-resource",
+  "cpu_ms": {
+    "max": 10.0,
+    "p50": 10.0,
+    "p95": 10.0
+  },
+  "fixture": {
+    "packages": 200,
+    "report_bytes": 53597
+  },
+  "limits": {
+    "cpu_cores": 2,
+    "enforced": true,
+    "memory_mib": 2048,
+    "via": "systemd-run --user --scope -p MemoryMax=2G -p CPUQuota=200%"
+  },
+  "parsed_packages": 200,
+  "peak_rss_mib": {
+    "max": 16.01,
+    "p50": 15.88,
+    "p95": 16.01
+  },
+  "samples": 7,
+  "scan_wall_ms": {
+    "max": 37.726,
+    "min": 32.956,
+    "p50": 35.502,
+    "p95": 37.726
+  },
+  "schema": "parcelot.low-resource-bench.v1"
+}
