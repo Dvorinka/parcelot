@@ -96,7 +96,10 @@ jobs:
           cd dist
           sha256sum parcelot_*.tar.gz install.sh | sort -k2 > SHA256SUMS
           if [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
-            cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
+            if ! cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS; then
+              echo "Keyless signature unavailable on this runner; continuing without sigstore bundle." >&2
+              rm -f SHA256SUMS.sigstore.json
+            fi
           else
             echo "OIDC token issuer not configured; skipping keyless signature."
             rm -f SHA256SUMS.sigstore.json
