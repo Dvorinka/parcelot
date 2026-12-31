@@ -1935,6 +1935,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List org-scoped signed, digest-pinned process-boundary modules with manifest, signature fingerprint, archive digest and license. Module code never runs in parcelot-api. */
+        get: operations["listModules"];
+        put?: never;
+        /** @description Verify an Ed25519-signed parcelot.module.v1 archive against PARCELOT_MODULE_TRUSTED_KEYS, pin its manifest and archive digests in artifact storage, and install the module record. Admin role and write scope required; no module code executes. */
+        post: operations["installModule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/modules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Remove one org-scoped installed module registration. Existing immutable archive bytes remain in artifact storage and no new scan can pin the removed module. Admin role and write scope required. */
+        delete: operations["removeModule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/automation/items": {
         parameters: {
             query?: never;
@@ -2494,6 +2529,23 @@ export interface paths {
         /** @description Create or replace one executable scan automation policy. Only dependency-vulnerabilities is currently executable. `enabled` controls recurring scans; `scan_on_push` independently controls scans after successful push-driven inventory. */
         put: operations["upsertScanSchedule"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/module-scans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Queue one installed scanner module against the project's latest complete repository snapshot. Admin role and write scope required. Module execution happens only in parcelot-scan-worker under the sandbox with manifest-derived network and write capabilities. */
+        post: operations["createModuleScan"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7669,6 +7721,67 @@ export interface components {
             /** @description Finding class this grade was derived for. */
             finding_kind: string;
             reachability_tier: components["schemas"]["ReachabilityTier"];
+        };
+        ModuleCapabilities: {
+            network_allowlist?: string[];
+            read_scope?: string[];
+            write_scope?: string[];
+        };
+        ModuleResourceLimits: {
+            max_memory_mib: number;
+            max_pids: number;
+            max_cpu_millicores: number;
+            max_disk_mib: number;
+            timeout_seconds: number;
+        };
+        ModuleOutputs: {
+            schema: string;
+            kind: string;
+        };
+        ModuleProvenance: {
+            publisher?: string;
+            source_url?: string;
+        };
+        ModuleManifest: {
+            schema: string;
+            id: string;
+            version: string;
+            /** @enum {string} */
+            type: "scanner" | "signaler" | "mitigation";
+            entrypoint: string;
+            inputs: string[];
+            capabilities: components["schemas"]["ModuleCapabilities"];
+            resource_limits: components["schemas"]["ModuleResourceLimits"];
+            outputs: components["schemas"]["ModuleOutputs"];
+            license: string;
+            provenance?: components["schemas"]["ModuleProvenance"];
+            signature: string;
+        };
+        InstalledModule: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            org_id: string;
+            module_id: string;
+            version: string;
+            /** @enum {string} */
+            type: "scanner" | "signaler" | "mitigation";
+            manifest: components["schemas"]["ModuleManifest"];
+            manifest_sha256: string;
+            archive_sha256: string;
+            archive_storage: string;
+            archive_key: string;
+            /** Format: int64 */
+            archive_size_bytes: number;
+            signature: string;
+            signing_key: string;
+            license: string;
+            /** Format: uuid */
+            installed_by?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
         };
         RiskSignalEvidence: {
             /** Format: uuid */
@@ -14238,6 +14351,154 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    listModules: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Installed modules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        modules: components["schemas"]["InstalledModule"][];
+                    };
+                };
+            };
+            /** @description Invalid limit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    installModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    archive: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Installed module */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        module: components["schemas"]["InstalledModule"];
+                    };
+                };
+            };
+            /** @description Invalid archive or signature */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing admin role or write scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Module already installed or no trusted signing keys configured */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Artifact storage unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    removeModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Module removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid module id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing admin role or write scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Module not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     listAutomationItems: {
         parameters: {
             query?: {
@@ -15781,6 +16042,91 @@ export interface operations {
             };
             /** @description Project not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    createModuleScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    module_id: string;
+                    idempotency_key?: string;
+                    /** @default 100 */
+                    priority?: number;
+                    /** @default 3 */
+                    max_attempts?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Module scan queued */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        scan_request: components["schemas"]["ScanRequest"];
+                        module: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Invalid module or scan request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing admin role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Project or module not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description No complete snapshot */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Artifact storage unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

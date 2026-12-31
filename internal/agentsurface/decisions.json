@@ -1148,5 +1148,24 @@
   "getRiskSignalLegend": {
     "cli": "risk-signal legend",
     "mcp": "parcelot_search_risk:risk_signal_legend"
+  },
+  "listModules": {
+    "cli": "module list",
+    "mcp": "parcelot_search_scans:modules"
+  },
+  "installModule": {
+    "cli": "module install",
+    "mcp": "parcelot_config_actions:install_module",
+    "confirm_required": true
+  },
+  "removeModule": {
+    "cli": "module remove",
+    "mcp": "parcelot_config_actions:remove_module",
+    "confirm_required": true
+  },
+  "createModuleScan": {
+    "cli": "project module-scan",
+    "mcp": "parcelot_scan_actions:module_scan",
+    "confirm_required": true
   }
 }

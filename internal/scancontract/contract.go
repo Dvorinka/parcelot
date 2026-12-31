@@ -31,6 +31,7 @@ const (
 	ScanRepositoryPosture         ScanType = "repository-security-posture"
 	ScanPackageSupplyChain        ScanType = "package-supply-chain-risks"
 	ScanMaliciousPackage          ScanType = "malicious-package-intelligence"
+	ScanModule                    ScanType = "module"
 )
 
 // ValidScanType reports whether a scan type is part of parcelot.scan.v1.
@@ -47,6 +48,7 @@ var scanTypes = map[ScanType]bool{
 	ScanRepositoryPosture:         true,
 	ScanPackageSupplyChain:        true,
 	ScanMaliciousPackage:          true,
+	ScanModule:                    true,
 }
 
 type TargetKind string
@@ -68,11 +70,12 @@ const (
 	ArtifactNormalizedOutput ArtifactKind = "normalized-output"
 	ArtifactLog              ArtifactKind = "execution-log"
 	ArtifactErrorOutput      ArtifactKind = "error-output"
+	ArtifactModule           ArtifactKind = "module"
 )
 
 var artifactKinds = map[ArtifactKind]bool{
 	ArtifactInput: true, ArtifactInputSBOM: true, ArtifactRawOutput: true, ArtifactNormalizedOutput: true,
-	ArtifactLog: true, ArtifactErrorOutput: true,
+	ArtifactLog: true, ArtifactErrorOutput: true, ArtifactModule: true,
 }
 
 var (
@@ -314,6 +317,9 @@ type IsolationPolicy struct {
 	MaxPIDs                int      `json:"max_pids"`
 	MaxCPUMillicores       int      `json:"max_cpu_millicores"`
 	MaxDiskMiB             int      `json:"max_disk_mib"`
+	// ReadOnlyWorkspace denies workspace writes inside the sandbox (used for
+	// modules that did not declare a write capability).
+	ReadOnlyWorkspace bool `json:"read_only_workspace,omitempty"`
 }
 
 func (p IsolationPolicy) validate() error {
@@ -478,21 +484,23 @@ func (w WorkEnvelope) ComputeInputDigest() (string, error) {
 		return artifacts[i].Key < artifacts[j].Key
 	})
 	canonical := struct {
-		Contract       string        `json:"contract"`
-		OrgID          uuid.UUID     `json:"org_id"`
-		ProjectID      uuid.UUID     `json:"project_id"`
-		ScanType       ScanType      `json:"scan_type"`
-		Engine         EngineSpec    `json:"engine"`
-		Target         ScanTarget    `json:"target"`
-		InputArtifacts []ArtifactRef `json:"input_artifacts,omitempty"`
-		NetworkPolicy  string        `json:"network_policy"`
-		CredentialMode string        `json:"credential_mode"`
-		AllowedEgress  []string      `json:"allowed_egress,omitempty"`
+		Contract          string        `json:"contract"`
+		OrgID             uuid.UUID     `json:"org_id"`
+		ProjectID         uuid.UUID     `json:"project_id"`
+		ScanType          ScanType      `json:"scan_type"`
+		Engine            EngineSpec    `json:"engine"`
+		Target            ScanTarget    `json:"target"`
+		InputArtifacts    []ArtifactRef `json:"input_artifacts,omitempty"`
+		NetworkPolicy     string        `json:"network_policy"`
+		CredentialMode    string        `json:"credential_mode"`
+		AllowedEgress     []string      `json:"allowed_egress,omitempty"`
+		ReadOnlyWorkspace bool          `json:"read_only_workspace,omitempty"`
 	}{
 		Contract: Version, OrgID: w.OrgID, ProjectID: w.ProjectID, ScanType: w.ScanType,
 		Engine: w.Engine, Target: w.Target, InputArtifacts: artifacts,
 		NetworkPolicy: w.Isolation.NetworkPolicy, CredentialMode: w.Isolation.CredentialMode,
-		AllowedEgress: append([]string(nil), w.Isolation.AllowedEgress...),
+		AllowedEgress:     append([]string(nil), w.Isolation.AllowedEgress...),
+		ReadOnlyWorkspace: w.Isolation.ReadOnlyWorkspace,
 	}
 	sort.Strings(canonical.AllowedEgress)
 	encoded, err := json.Marshal(canonical)

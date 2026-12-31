@@ -1,6 +1,6 @@
 # Parcelot roadmap
 
-Status: build `2.3.1`, schema `0001`..`0070`, 7 binaries, 53 MCP tools.
+Status: build `2.3.1`, schema `0001`..`0072`, 7 binaries, 53 MCP tools.
 Machine-readable execution history lives in
 [execution-state.json](../development/execution-state.json). Release notes live
 in [CHANGELOG.md](../../CHANGELOG.md).
@@ -481,6 +481,7 @@ targets, testing/research programme, and adoption/governance plans.
 
 Status: in progress (v3.0 Phase 21 foundation):
 - `P21-01` evidence/risk-signal schema (done on branch `agent/p21-01-evidence-risk-schema`; migration `0070`, typed `risk_signals` + evidence links, per-finding kind/tier/provenance, API/CLI/MCP/UI metadata legend).
+- `P21-02` signed module protocol and sandbox execution (done on branch `agent/p21-02-module-protocol`; migrations `0071`/`0072`, signed archive install/list/remove, module scan queue, worker-only sandbox execution with capability-derived policy, reference module and fail-closed probes).
 - `P21-05` ecosystem wave 1 parsers + classification/tests (done; pinned
   real-repo corpus entries still tracked as P21-05B).
 - `P21-07` public `/.well-known/agents.json` + served `llms.txt` (done).

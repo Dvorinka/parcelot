@@ -49,6 +49,7 @@ const DOC_TITLES: Record<string, string> = {
 		"ADR 0004: Optional AI provider boundary",
 	"docs/architecture/external-dependencies.md": "External Dependencies and Platform Sovereignty",
 	"docs/architecture/overview.md": "Parcelot architecture overview",
+	"docs/architecture/modules.md": "Signed modules (parcelot.module.v1)",
 	"docs/architecture/renovate-boundary.md":
 		"Renovate isolated-worker boundary design (parcelot.update.v1)",
 	"docs/architecture/risk-signals.md": "Risk signals and finding metadata",

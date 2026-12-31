@@ -1883,6 +1883,55 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/RiskSignalLegend' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /modules:
+    get:
+      operationId: listModules
+      description: List org-scoped signed, digest-pinned process-boundary modules with manifest, signature fingerprint, archive digest and license. Module code never runs in parcelot-api.
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 100 } }
+      responses:
+        '200':
+          description: Installed modules
+          content:
+            application/json:
+              schema: { type: object, required: [modules], properties: { modules: { type: array, items: { $ref: '#/components/schemas/InstalledModule' } } } }
+        '400': { description: Invalid limit, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: installModule
+      description: Verify an Ed25519-signed parcelot.module.v1 archive against PARCELOT_MODULE_TRUSTED_KEYS, pin its manifest and archive digests in artifact storage, and install the module record. Admin role and write scope required; no module code executes.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [archive]
+              properties:
+                archive: { type: string, format: binary }
+      responses:
+        '201':
+          description: Installed module
+          content:
+            application/json:
+              schema: { type: object, required: [module], properties: { module: { $ref: '#/components/schemas/InstalledModule' } } }
+        '400': { description: Invalid archive or signature, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing admin role or write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '409': { description: Module already installed or no trusted signing keys configured, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '503': { description: Artifact storage unavailable, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /modules/{id}:
+    delete:
+      operationId: removeModule
+      description: Remove one org-scoped installed module registration. Existing immutable archive bytes remain in artifact storage and no new scan can pin the removed module. Admin role and write scope required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Module removed }
+        '400': { description: Invalid module id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing admin role or write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Module not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /automation/items:
     get:
       operationId: listAutomationItems
@@ -2402,6 +2451,36 @@ paths:
         '200': { description: Scan schedule stored, content: { application/json: { schema: { type: object, required: [scan_schedule], properties: { scan_schedule: { $ref: '#/components/schemas/ScanSchedule' } } } } } }
         '400': { description: Invalid scan type or interval, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /projects/{id}/module-scans:
+    post:
+      operationId: createModuleScan
+      description: Queue one installed scanner module against the project's latest complete repository snapshot. Admin role and write scope required. Module execution happens only in parcelot-scan-worker under the sandbox with manifest-derived network and write capabilities.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [module_id]
+              properties:
+                module_id: { type: string, format: uuid }
+                idempotency_key: { type: string }
+                priority: { type: integer, minimum: 1, maximum: 1000, default: 100 }
+                max_attempts: { type: integer, minimum: 1, maximum: 10, default: 3 }
+      responses:
+        '201':
+          description: Module scan queued
+          content:
+            application/json:
+              schema: { type: object, required: [scan_request, module], properties: { scan_request: { $ref: '#/components/schemas/ScanRequest' }, module: { type: object, additionalProperties: true } } }
+        '400': { description: Invalid module or scan request, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing admin role, write scope, or project maintain permission, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Project or module not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '409': { description: No complete snapshot, duplicate idempotency key, or unavailable archive storage, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '503': { description: Artifact storage unavailable, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /projects/{id}/scans:
     post:
       operationId: startProjectScan
@@ -7254,6 +7333,69 @@ components:
         gaps: { type: array, items: { type: string } }
         finding_kind: { type: string, description: Finding class this grade was derived for. }
         reachability_tier: { $ref: '#/components/schemas/ReachabilityTier' }
+    ModuleCapabilities:
+      type: object
+      properties:
+        network_allowlist: { type: array, items: { type: string } }
+        read_scope: { type: array, items: { type: string } }
+        write_scope: { type: array, items: { type: string } }
+    ModuleResourceLimits:
+      type: object
+      required: [max_memory_mib, max_pids, max_cpu_millicores, max_disk_mib, timeout_seconds]
+      properties:
+        max_memory_mib: { type: integer }
+        max_pids: { type: integer }
+        max_cpu_millicores: { type: integer }
+        max_disk_mib: { type: integer }
+        timeout_seconds: { type: integer }
+    ModuleOutputs:
+      type: object
+      required: [schema, kind]
+      properties:
+        schema: { type: string }
+        kind: { type: string }
+    ModuleProvenance:
+      type: object
+      properties:
+        publisher: { type: string }
+        source_url: { type: string }
+    ModuleManifest:
+      type: object
+      required: [schema, id, version, type, entrypoint, inputs, capabilities, resource_limits, outputs, license, signature]
+      properties:
+        schema: { type: string }
+        id: { type: string }
+        version: { type: string }
+        type: { type: string, enum: [scanner, signaler, mitigation] }
+        entrypoint: { type: string }
+        inputs: { type: array, items: { type: string } }
+        capabilities: { $ref: '#/components/schemas/ModuleCapabilities' }
+        resource_limits: { $ref: '#/components/schemas/ModuleResourceLimits' }
+        outputs: { $ref: '#/components/schemas/ModuleOutputs' }
+        license: { type: string }
+        provenance: { $ref: '#/components/schemas/ModuleProvenance' }
+        signature: { type: string }
+    InstalledModule:
+      type: object
+      required: [id, org_id, module_id, version, type, manifest, manifest_sha256, archive_sha256, archive_storage, archive_key, archive_size_bytes, signature, signing_key, license, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        module_id: { type: string }
+        version: { type: string }
+        type: { type: string, enum: [scanner, signaler, mitigation] }
+        manifest: { $ref: '#/components/schemas/ModuleManifest' }
+        manifest_sha256: { type: string }
+        archive_sha256: { type: string }
+        archive_storage: { type: string }
+        archive_key: { type: string }
+        archive_size_bytes: { type: integer, format: int64 }
+        signature: { type: string }
+        signing_key: { type: string }
+        license: { type: string }
+        installed_by: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
     RiskSignalEvidence:
       type: object
       required: [id, evidence_type, evidence_ref, description, sha256, created_at]

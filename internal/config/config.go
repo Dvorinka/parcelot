@@ -15,6 +15,7 @@ import (
 	"github.com/dvorinka/parcelot/internal/ai"
 	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/dvorinka/parcelot/internal/intel"
+	"github.com/dvorinka/parcelot/internal/module"
 	"github.com/dvorinka/parcelot/internal/osvmirror"
 )
 
@@ -32,6 +33,7 @@ var (
 // Config is the control-plane configuration.
 type Config struct {
 	AIPrices                    []ai.Pricing
+	ModuleTrustedKeys           string
 	Env                         string
 	HTTPAddr                    string
 	DatabaseURL                 string
@@ -129,6 +131,10 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 	cfg.AIPrices = prices
+	cfg.ModuleTrustedKeys = envString("PARCELOT_MODULE_TRUSTED_KEYS", "")
+	if _, err := module.ParseTrustedKeys(cfg.ModuleTrustedKeys); err != nil {
+		return nil, fmt.Errorf("PARCELOT_MODULE_TRUSTED_KEYS: %w", err)
+	}
 	if err := applyConnectionSettings(cfg); err != nil {
 		return nil, err
 	}

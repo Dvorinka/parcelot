@@ -285,6 +285,9 @@ func executeSandboxedProcess(ctx context.Context, cfg Config, argv []string, wor
 			"--max-output-bytes="+strconv.FormatInt(maxOut, 10),
 		)
 	}
+	if policy.ReadOnlyWorkspace {
+		supervisorArgv = append(supervisorArgv, "--read-only-work")
+	}
 	if engineData != "" {
 		resolvedData, err := filepath.Abs(engineData)
 		if err != nil {

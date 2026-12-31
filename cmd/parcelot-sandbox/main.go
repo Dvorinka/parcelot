@@ -36,6 +36,7 @@ func run(args []string) error {
 		return err
 	}
 	var workspace, engine, proxyPortText, maxDiskText, outputFile, maxOutputText, engineData, workMode string
+	readOnlyWork := false
 	scannerEnv := []string{}
 	seen := map[string]bool{}
 	separator := -1
@@ -75,6 +76,8 @@ func run(args []string) error {
 		case strings.HasPrefix(args[i], "--engine-data="):
 			engineData = strings.TrimPrefix(args[i], "--engine-data=")
 			seen["engine-data"] = true
+		case args[i] == "--read-only-work":
+			readOnlyWork = true
 		case strings.HasPrefix(args[i], "--setenv="):
 			scannerEnv = append(scannerEnv, strings.TrimPrefix(args[i], "--setenv="))
 		default:
@@ -157,6 +160,9 @@ func run(args []string) error {
 	}
 	if copyWork && proxyPort != 0 {
 		return fmt.Errorf("--work-mode=copy requires --proxy-port=0")
+	}
+	if readOnlyWork && outputFile != "" {
+		return fmt.Errorf("--read-only-work cannot be combined with --output-file")
 	}
 
 	stageDir, hasInput, err := mountBoundedWorkspace(workspace, maxDiskMiB, copyWork)
@@ -245,8 +251,12 @@ func run(args []string) error {
 		"--die-with-parent", "--new-session", "--hostname", "parcelot-scan",
 		"--ro-bind", engine, engineMount,
 		"--ro-bind", "/etc/ssl/certs", "/etc/ssl/certs",
-		"--bind", stageDir, "/work",
 	)
+	if readOnlyWork {
+		argv = append(argv, "--ro-bind", stageDir, "/work")
+	} else {
+		argv = append(argv, "--bind", stageDir, "/work")
+	}
 	if hasInput {
 		argv = append(argv, "--ro-bind", filepath.Join(workspace, "input"), "/work/input")
 	}

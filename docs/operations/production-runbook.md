@@ -1,6 +1,6 @@
 # Parcelot Production Operations Runbook
 
-Date: 2026-12-24. Authoritative operational guide for running Parcelot in production. Schema `0001`..`0070` (70 migrations); see also [workers.md](workers.md), [enterprise.md](enterprise.md), and [performance.md](performance.md).
+Date: 2026-12-24. Authoritative operational guide for running Parcelot in production. Schema `0001`..`0072` (72 migrations); see also [workers.md](workers.md), [enterprise.md](enterprise.md), and [performance.md](performance.md).
 
 ## 1. Deployment topology
 
@@ -203,6 +203,7 @@ fail closed. Key production variables:
 | `SENTRY_DSN`, `PARCELOT_SENTRY_CONNECT_ORIGIN` | optional (disabled when unset) | Opt-in Sentry envelope delivery (`internal/telemetry/sentry.go`). |
 | `PARCELOT_SCAN_WORKER_*`, `PARCELOT_UPDATE_WORKER_*`, `PARCELOT_AGENT_WORKER_*` | per-worker hosts | Server URL, pool token, concurrency, `ALLOW_APPLY=false` defaults. See [workers.md](workers.md). |
 | `PARCELOT_MCP_ENABLE_WRITE` | `false` | Exposes the 7 MCP write tools (still scope-gated server-side). |
+| `PARCELOT_MODULE_TRUSTED_KEYS` | empty | Comma-separated base64 Ed25519 public keys trusted to sign `parcelot.module.v1` archives. Empty disables module installs. |
 
 ## 7. Security posture (summary)
 
