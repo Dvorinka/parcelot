@@ -45,6 +45,8 @@ const DOC_TITLES: Record<string, string> = {
 		"ADR 0002: Renovate isolated-worker and AGPL-3.0-only boundary",
 	"docs/architecture/decisions/0003-openssf-scorecard-adapter-deferral.md":
 		"ADR 0003: OpenSSF Scorecard adapter deferral",
+	"docs/architecture/decisions/0004-optional-ai-provider-boundary.md":
+		"ADR 0004: Optional AI provider boundary",
 	"docs/architecture/external-dependencies.md": "External Dependencies and Platform Sovereignty",
 	"docs/architecture/overview.md": "Parcelot architecture overview",
 	"docs/architecture/renovate-boundary.md":

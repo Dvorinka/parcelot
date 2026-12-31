@@ -87,7 +87,10 @@ See [architecture overview](../architecture/overview.md) and
   cryptographic-agility/hybrid post-quantum signing (Phase 31), full media/
   artifact malware scanning, live email/DNS/network monitoring, policy-as-code
   admission gate, case management, WebAuthn/step-up (Phase 25-31), and
-  automated retention/legal hold/auditor portal.
+  automated retention/legal hold/auditor portal. Optional AI provider
+  connections (Phase 32, ADR 0004) are designed and have an `internal/ai`
+  adapter/usage/budget foundation, but provider CRUD/UI/CLI/MCP and runtime
+  enrichment are not shipped yet; no AI call is made by default.
 
 ## Vulnerability disclosure
 

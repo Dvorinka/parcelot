@@ -692,7 +692,7 @@ trust boundary requires it. Prefer extending existing binaries and contracts.
 
 ## 7. Phased execution plan
 
-Phases 21-31 are planned, not started. Each task lists a done-when gate. Sizes:
+Phases 21-32 are planned, not started. Each task lists a done-when gate. Sizes:
 S (<=1 day), M (2-4 days), L (5-10 days) at one focused maintainer; split L
 tasks before starting. Every task inherits Parcelot rules: migrations are new
 goose files, OpenAPI + generated client + CLI + MCP coverage, UI at 1440/390
@@ -1240,6 +1240,84 @@ requirements are in section 20.
   with authoritative source links; no fear-based claims. Done when docs are
   published and the drill runbook is tested.
 
+### Phase 32 - Optional AI provider integration and grounded enhancement (v3.7)
+
+Everything in Phase 32 is optional and disabled by default. Parcelot must remain
+fully functional with zero AI provider configured; the deterministic evidence,
+CLI, REST, MCP, scanners, and coding-agent workflows never require it. Full
+design, provider list, use cases, budgets, and safety model are in section 22.
+
+- **P32-01 Provider connection model and encrypted secrets (L).** Migration for
+  `ai_providers` (org-scoped, protocol, base URL, default model, status, last
+  test/error, created/updated), sealed API keys under `PARCELOT_SECRET_KEY`,
+  write-only key handling, key rotation, delete/revoke, audit. Done when keys
+  never appear in API/CLI/MCP/logs/audit, tenant isolation tests pass, and
+  provider CRUD round-trips without returning key material.
+- **P32-02 Provider presets and protocol adapters (L).** Predefined presets
+  (OpenAI, Anthropic, Google Gemini, Azure OpenAI, Mistral, Groq, OpenRouter,
+  DeepSeek, xAI, Together, Fireworks, Ollama/LM Studio/llama.cpp local, custom
+  OpenAI-compatible) plus normalized request/response adapters, model listing
+  where supported, bounded responses/timeouts, and `test connection`. Done when
+  fixture HTTP servers prove headers/paths/usage parsing/error redaction for
+  each protocol without real network calls.
+- **P32-03 Scope and project/use-case policy (M).** Org enable/disable, per-
+  project opt-in (all projects or selected projects), per-use-case toggles and
+  model selection, cached/deterministic fallback when disabled. Done when a
+  project with AI off produces byte-identical existing behavior and policy
+  precedence tests cover org/project/use-case.
+- **P32-04 Usage ledger, pricing and atomic budgets (L).** Record requests,
+  prompt/completion/cached/reasoning tokens, estimated/actual cost with pricing
+  version/provenance, latency, outcome, provider/model, project and use case;
+  budgets per org/project/use-case/day/month and single-request caps; atomic
+  reservation/check prevents concurrent overspend; hard stop, soft alert,
+  reset, and usage summary. Done when concurrency tests cannot exceed a hard
+  budget, unknown pricing is labeled, and all surfaces show usage/source.
+- **P32-05 Async analysis jobs and AI-artifact storage (M).** Queue-based
+  enrichment jobs with bounded context, prompt versioning, output stored as
+  separate AI-generated artifact with citations to findings/evidence and
+  explicit "AI-generated, not evidence" label; deterministic fallback and
+  retries. Done when output never overwrites raw findings/evidence and stale/
+  deleted inputs invalidate or mark outputs.
+- **P32-06 Use cases: triage, PR/issue drafting, Watchtower/news, codebase
+  context, remediation (L).** Ship opt-in use-case templates with citation
+  requirements and no invented IDs: finding explanation/fix guidance, PR and
+  issue description improvement, threat/news analysis restricted to matched
+  IDs, codebase/build context summarization, remediation plan/release-note
+  drafting. Done when golden fixtures verify citations/refusals and no
+  automated write/approval/merge occurs from AI output.
+- **P32-07 Settings UI and usage dashboard (M).** AI providers tab with preset
+  picker, write-only key field, test connection, project overrides, use-case
+  toggles, budget controls, usage/cost charts, hard-stop state and alerts;
+  1440/390 Ink/Paper, axe clean. Done when UI actions call existing API routes
+  and disabled state is clearly visible.
+- **P32-08 CLI and MCP parity (M).** `parcelot ai provider|usage|explain...`
+  commands and MCP read/preview tools under same scopes, redaction, preview/
+  confirm rules; read-only tokens can inspect usage but cannot write. Done when
+  API coverage map, generated docs, and CLI/MCP safety tests pass.
+- **P32-09 Privacy, prompt-injection and egress protection (L).** Treat all
+  repository/advisory/news text as untrusted data in delimited prompt blocks;
+  no tool execution from model output; redact secrets before sending; explicit
+  operator consent per provider; honor `PARCELOT_OFFLINE_MODE` (local
+  providers only); SSRF-safe custom base URLs; audit metadata without storing
+  raw prompts by default; configurable data-minimization. Done when adversarial
+  fixtures cannot trigger writes/exfil and offline mode blocks remote providers.
+- **P32-10 Quality evaluation, caching and kill switch (M).** Evaluation set
+  with citation accuracy, refusal on unknown IDs, injection resistance, cost/
+  latency budgets; response cache keyed by prompt version+inputs+model;
+  per-provider circuit breaker/kill switch; automatic disable on repeated
+  failures. Done when evals run in CI, cache respects tenant isolation, and
+  kill switch stops calls immediately.
+- **P32-11 Optional coding-agent bridge documentation (S).** Document that CLI
+  + MCP with a user's coding agent is the zero-provider alternative and cannot
+  be silently replaced by AI provider mode; add examples for common agents.
+  Done when docs/Connect page explain both paths and no feature requires an AI
+  provider.
+- **P32-12 Trust, retention and cost provenance docs (S).** Document provider
+  data handling, token/cost estimation limits, pricing source/date, budget
+  semantics, deletion of provider data, and admin audit. Done when trust center
+  and docs link to evidence and tests prove provider deletion clears secrets/
+  cached outputs per retention policy.
+
 ---
 
 ## 8. Sequencing and first 90 days
@@ -1267,7 +1345,11 @@ repository hardening or MFA, and keep P30-03 admission behind policy-as-code
 tests. Phase 31 depends on P30-08 (key rotation/audit hardening), P21-02
 (module isolation), and P29-01 (verified assets for live crypto checks);
 P31-01/P31-09 (Parcelot's own cryptography) can start immediately after
-P30-08 because it protects Parcelot's own trust chain.
+P30-08 because it protects Parcelot's own trust chain. Phase 32 (optional AI
+providers) is independent of the scanning phases except for using the shared
+secrets/store/job/audit patterns; start P32-01/02 only after the schema and
+module boundaries stabilize, and keep every AI feature behind an explicit
+org/project/use-case opt-in.
 
 Release cuts:
 
@@ -1294,7 +1376,14 @@ Release cuts:
   crypto posture, signing crypto inventory, PQC migration planner, Quantum Watch
   standards tracker, PQC compliance profiles, HSM/PKCS#11 key custody, crypto
   module corpus, mTLS posture, education/readiness drill.
-  Total programme estimate: ~340 person-weeks core (see 14.1).
+- **v3.7 (Phase 32):** optional AI provider integration: encrypted provider
+  connections and presets, OpenAI-compatible/Anthropic/Gemini/local adapters,
+  per-project/use-case scoping, usage/cost ledger with atomic budgets and hard
+  stops, async grounded enrichment artifacts, PR/news/triage/remediation use
+  cases, UI/CLI/MCP parity, privacy/injection/egress guards, evals and kill
+  switch. Zero-provider installs remain fully functional.
+  Total programme estimate: ~340 person-weeks core (see 14.1; excludes Phase
+  32, which adds about 35-45 person-weeks).
 
 ---
 
@@ -1560,7 +1649,8 @@ committing dates.
 | 29 | Live project, email, DNS, network sensor | ~39 |
 | 30 | Repo/CI hardening, admission, CBOM, cases, MFA, drills | ~38 |
 | 31 | Post-quantum: crypto agility, CBOM, HNDL, live crypto, planner, custody | ~44 |
-| **Total** | Phases 21-31 | **~340 (about 6.5 person-years core)** |
+| 32 | Optional AI providers, budgets, grounded use cases, UI/CLI/MCP, safety | ~40 |
+| **Total** | Phases 21-32 | **~380 (about 7.3 person-years core)** |
 
 Add roughly 25-35% for reviews, support, docs, bugfix, and hardening
 overhead. MVP slice (Phase 21 + Phase 22 + P23-01..03 + P30-01/02/08) is about
@@ -1986,3 +2076,156 @@ iteration:
   findings and fixes.
 - **H6-10 Red-team rotation plan for Parcelot itself** (release, registry,
   shield bypass, agent guard, sensor) with tracked findings and fixes.
+
+---
+
+## 22. Optional AI provider integration and grounded enhancement (Phase 32 deep dive)
+
+Parcelot must stay fully deterministic and useful with zero AI configured. This
+programme adds an **optional enhancement layer**, never a dependency: a user can
+connect an AI provider with an API key, scope it to chosen projects and use
+cases, set token/cost budgets, and turn it off at any time. Users who prefer
+their coding agent over the CLI/MCP keep the exact same functionality; the AI
+provider is just another optional endpoint connection.
+
+### 22.1 Product principles
+
+1. **Optional by default.** No provider configured = zero AI calls, zero extra
+   egress, existing UI/CLI/API/MCP behavior unchanged. Every AI feature has a
+   deterministic fallback.
+2. **Enhancement, not truth.** Model output is stored separately as an
+   AI-generated artifact with citations to real findings/evidence and an
+   explicit label; it never overwrites raw evidence, severity, findings, VEX,
+   policy verdicts, or audit records.
+3. **User-chosen scope.** Enable per organization, project (all or selected),
+   and use case; choose model per use case; disable any project instantly.
+4. **Budgets are hard limits.** Token and cost budgets at org/project/use-case/
+   period and per-request caps are enforced atomically before calls; alerts at
+   soft thresholds; calls stop at hard limits even under concurrency.
+5. **No hidden exfiltration.** Data leaves only when the operator connects a
+   provider and enables a use case for that project; local/offline providers
+   are supported; `PARCELOT_OFFLINE_MODE` blocks remote providers.
+6. **Model output is untrusted.** Parse responses strictly, never execute tools
+   from model text, require citations, reject invented identifiers, delimit
+   untrusted repository/advisory/news text, and let humans approve every write.
+7. **Two equivalent paths.** UI AI enhancement or CLI/MCP with the user's own
+   coding agent; neither is required and neither silently replaces the other.
+
+### 22.2 Provider connection model
+
+- **Presets (predefined):** OpenAI, Anthropic, Google Gemini, Azure OpenAI,
+  Mistral, Groq, OpenRouter, DeepSeek, xAI, Together, Fireworks, Ollama, LM
+  Studio, llama.cpp server, and a generic OpenAI-compatible custom endpoint.
+  Each preset declares protocol, default base URL, auth header style, local vs
+  remote, docs link, and supported features (chat, model listing, streaming).
+- **Protocols (adapters):** `openai-compatible` (`/chat/completions`),
+  `anthropic` (`/messages`), `gemini` (`models/{model}:generateContent`),
+  `azure-openai` (deployment path + `api-key` header), and local presets using
+  the OpenAI-compatible adapter. Future protocols plug into the same interface.
+- **Connection fields:** id, org, name, preset, protocol, base URL, default
+  model, optional model override per use case, sealed API key (write-only,
+  never returned to UI/CLI/MCP/logs), optional provider-specific headers
+  (allowlist/validated; no credential echo), status, last successful test,
+  last error, created/updated/rotated timestamps.
+- **Validation:** base URL must be http(s) without userinfo/query/fragment;
+  plain http allowed only for loopback/private hosts; SSRF/egress guard applies;
+  `test connection` performs a tiny bounded request and reports redacted error.
+
+### 22.3 Scope and use-case matrix
+
+| Use case | What the AI improves | Inputs (minimized) | Output (separate artifact) | Writes? |
+| --- | --- | --- | --- | --- |
+| `triage_explanation` | Plain-language "what happened / why it matters / next action" beside findings | Finding facts, evidence grade, package/version, advisory IDs, reachability tier | Explanation + fix guidance with citations | Never |
+| `pr_draft` | Better PR/issue description, grouping rationale, test/verification plan | Change metadata, lockfile diff summary, finding IDs, policy context | Draft text; human edits/approves before PR write | Preview only |
+| `issue_draft` | Clear tracking issue with evidence and acceptance criteria | Same as PR plus owner/CODEOWNERS | Draft text | Preview only |
+| `intel_analysis` | Summarize new advisories/news matched by explicit IDs; explain relevance | Watchtower items, explicit CVE/GHSA/CWE/package IDs, feed provenance | Cited brief; no unlinked findings created | Never auto-links |
+| `codebase_context` | Summarize workspace/build layout to improve ownership and upgrade-risk explanations | Parsed manifests, workspace metadata, file paths (no secret files) | Context summary stored as AI artifact | Never |
+| `remediation_plan` | Draft phased upgrade/test/rollback checklist for a campaign | Package update facts, upgrade confidence, CI outcomes | Plan draft with cited facts | Human approval only |
+| `release_notes` | Draft customer-facing summary of fixes/evidence | Verified findings/change IDs | Draft text | Human approval only |
+
+Default policy: all use cases off; each toggle names the data sent and provider
+used. Org admins set budgets and allowed providers; project maintainers enable
+projects within org policy. Per-user opt-out is always honored.
+
+### 22.4 Usage, cost and budget model
+
+- **Meter every call:** provider, model, protocol, project, use case, request
+  id, prompt/completion/cached/reasoning tokens (when provider reports them,
+  otherwise estimated and labeled), latency, status, retry count, pricing
+  version, estimated/actual cost in micro-USD, cache hit flag.
+- **Pricing registry:** versioned per provider/model input/output/cache prices
+  with source/effective date; unknown model => cost unknown (token budget still
+  enforced) unless the operator sets a custom price. Never invent a cost.
+- **Budgets:** org/project/use-case daily/monthly token and cost caps, single
+  request max tokens, soft alert thresholds (e.g. 80%), hard-stop mode
+  (block calls and visibly mark "AI paused: budget reached"), periodic reset,
+  admin override with audit. Atomic reservation + post-call reconciliation in
+  PostgreSQL prevents concurrent overspend.
+- **Protection:** request timeout, bounded retries/backoff, max input context
+  bytes, response size cap, circuit breaker on provider errors, cache keyed by
+  tenant+prompt version+inputs+model, and immediate kill switch.
+
+### 22.5 Security, privacy and trust
+
+- API keys sealed with `PARCELOT_SECRET_KEY`; write-only API; stdin/prompt for
+  CLI; never returned by read APIs/MCP/logs/audit/errors; rotation and deletion
+  audited; deleting a provider removes / invalidates cached outputs per policy.
+- Data minimization: send only selected evidence/metadata, redact secrets and
+  configured sensitive fields before provider calls; raw prompts not stored by
+  default (hash+metadata only); optional local provider keeps data on-host;
+  offline mode forbids remote provider endpoints.
+- Prompt-injection resistance: repository/advisory/news contents are untrusted
+  data in delimited blocks, not instructions; model cannot cause tool calls,
+  writes, approvals, or policy changes; JSON responses validated against strict
+  schemas; invented CVE/GHSA/package IDs rejected or flagged.
+- Auditing: provider add/update/delete/test, policy/budget changes, every call
+  metadata, budget block events, kill switch events.
+- Quality/evals: golden prompts with citation accuracy, refusal on unknown IDs,
+  injection-resistance, and cost/latency budgets run in CI; downgrade/fallback
+  to deterministic text on failure; visible "AI unavailable" state.
+
+### 22.6 Data model sketch (new migration after 0067)
+
+- `ai_providers` (org, name, preset, protocol, base_url, default_model, sealed
+  key, optional sealed headers, status, last_test_at, last_error, timestamps).
+- `ai_project_policies` (org, project_id nullable for org default, enabled,
+  allowed use cases/model overrides, budgets, updated_by, timestamps).
+- `ai_budgets` (scope org/project/use_case, period day/month, token_limit,
+  cost_micros_limit, alert_threshold, hard_stop, spent counters/reservations).
+- `ai_usage` (append-only ledger: request_id, provider_id, project_id,
+  use_case, model, tokens, cost_micros, pricing_version, latency_ms, status,
+  cache_hit, created_at) and `ai_generation_artifacts` (input refs, prompt
+  version, output text, citations, model, usage row, status, expires_at).
+- `ai_calls_in_flight`/reservations or equivalent transactional counters for
+  atomic budget enforcement.
+
+### 22.7 Surfaces and UX
+
+- **Settings -> AI providers:** preset picker, write-only key, base/model,
+  test connection, status, rotate/delete; budget editor; usage/cost charts and
+  hard-stop banner.
+- **Project settings:** AI enabled toggle, use-case toggles, per-use-case model
+  override, project budget; explicit "what data will be sent" summary.
+- **Finding/PR/issue/watchtower views:** "Explain with AI" / "Draft PR text"
+  buttons appear only when enabled and budget remains; output is labelled AI
+  generated, citations link to real evidence, copy/apply is manual; deterministic
+  text remains the default when disabled.
+- **API/CLI/MCP:** provider CRUD/test (keys write-only), policy/budget CRUD,
+  usage summary, preview generation; dangerous writes stay human-approved;
+  read-only tokens read usage only; full CLI/MCP parity via generated coverage.
+- **Connect page/docs:** explain the zero-provider coding-agent path (CLI/MCP)
+  as equivalent, and the optional AI provider path with data/limit warnings.
+
+### 22.8 Success criteria
+
+- A fresh install with no provider configured passes all existing tests and
+  behaves identically; no AI network call is possible unless explicitly enabled.
+- A user can add a preset provider, test it, enable it for one project and one
+  use case, set a small budget, generate a cited explanation/PR draft, see
+  exact usage/cost, hit the hard stop, and turn it off again - all via UI,
+  CLI, and MCP with audit.
+- Adversarial tests prove secrets never leak to provider/API/logs, untrusted
+  text cannot cause writes, invented IDs are rejected, and offline mode blocks
+  remote providers.
+- Budget concurrency test shows reservations cannot overspend a hard cap.
+- Disabling AI or losing the provider leaves Parcelot fully functional.
