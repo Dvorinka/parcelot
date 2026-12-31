@@ -624,9 +624,9 @@
       "id": "P21-05B",
       "title": "Pinned real-repo corpus entries for ecosystem wave 1",
       "phase": 21,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": "P21-05 parsers landed in PR #101; remaining work is pinned real-repo corpus entries and incremental parity coverage."
+      "evidence": "scripts/parser-corpus.json now pins 14 real-repo cases across wave-1 ecosystems (swift: toptal/gitignore.io, ml-explore/mlx-swift-examples; hex: phoenixframework/phoenix_live_dashboard, wintermeyer/vutuv; conan: XRPLF/xrpld, openvinotoolkit/openvino; julia: canarionyc/JuliaProjects, cmichelenstrofer/dotfiles; cran: microsoft/datamations, ClaudioZandonella/trackdown; hackage: hasura/graphql-engine, concrete-utopia/utopia; helm: nixys/nxs-universal-chart, mastodon/chart), bringing the corpus to 36 commit-pinned SHA-256 cases across 16 ecosystems. osv_indexed=false marks ConanCenter and Helm (no OSV advisory database) so min_findings is only required where OSV is indexed; canonical OSV names mapped in internal/ciscan/ecosystems.go (SwiftURL, Hex, Julia, CRAN, Hackage, ConanCenter, Helm, CocoaPods, Carthage) and helm/conan/cocoapods/carthage report OSV unsupported. python3 scripts/verify-parser-corpus --offline passed 36/36 plus incremental monorepo parity (workspaces=44 files=44 unchanged_rescanned=0 changed_workspace=nuget-trivy identical_to_full=true); online run passed 36/36 with live OSV findings (swift 9/3, hex 23/78, julia 546/449, cran 5/3, hackage 14/16; conan/helm 0 as osv_indexed=false). go test ./internal/ciscan ./internal/deps wave1 tests passed."
     },
     {
       "id": "P21-08",
@@ -650,7 +650,7 @@
       "phase": 21,
       "status": "completed",
       "needs": [],
-      "evidence": "Parsers for Swift Package Manager, Elixir mix.lock, Conan, Julia, R, Haskell and Helm landed with classification and tests in PR #101; pinned real-repo corpus entries tracked as P21-05B."
+      "evidence": "Parsers for Swift Package Manager, Elixir mix.lock, Conan, Julia, R, Haskell and Helm landed with classification and tests in PR #101; pinned real-repo corpus entries completed in P21-05B (36 cases across 16 ecosystems)."
     },
     {
       "id": "P21-06",
