@@ -20,6 +20,7 @@ func main() {
 		filepath.Join("docs", "api-coverage.md"):                    agentsurface.GenerateCoverageDoc,
 		filepath.Join("docs", "cli.md"):                             agentsurface.GenerateCLIDoc,
 		filepath.Join("llms.txt"):                                   agentsurface.GenerateLLMS,
+		filepath.Join("internal", "agentsurface", "llms_gen.go"):    agentsurface.GenerateLLMSGo,
 		filepath.Join("docs", "mcp.md"): func(string) ([]byte, error) {
 			return mcp.GenerateDocs(), nil
 		},
@@ -27,7 +28,7 @@ func main() {
 			return mcp.GenerateDocs(), nil
 		},
 	}
-	names := []string{filepath.Join("internal", "agentsurface", "catalog_gen.go"), filepath.Join("docs", "api-coverage.md"), filepath.Join("docs", "cli.md"), filepath.Join("llms.txt"), filepath.Join("docs", "mcp.md"), filepath.Join("docs", "integrations", "mcp.md")}
+	names := []string{filepath.Join("internal", "agentsurface", "catalog_gen.go"), filepath.Join("docs", "api-coverage.md"), filepath.Join("docs", "cli.md"), filepath.Join("llms.txt"), filepath.Join("internal", "agentsurface", "llms_gen.go"), filepath.Join("docs", "mcp.md"), filepath.Join("docs", "integrations", "mcp.md")}
 	failed := false
 	for _, name := range names {
 		want, err := files[name](*root)

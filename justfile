@@ -46,6 +46,11 @@ parser-corpus:
 	TMPDIR=$PWD/.cache/tmp GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -o bin/parcelot ./cmd/parcelot
 	python3 scripts/verify-parser-corpus
 
+bench-compare:
+	mkdir -p bin .cache/tmp .cache/go-tmp
+	TMPDIR=$PWD/.cache/tmp GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -o bin/parcelot ./cmd/parcelot
+	python3 scripts/bench-compare
+
 test: backend-test web-test
 
 compose-up:

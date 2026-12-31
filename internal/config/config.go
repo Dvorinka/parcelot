@@ -103,6 +103,7 @@ type Config struct {
 	InstanceID                  string
 	Region                      string
 	JobConcurrency              int
+	LowResource                 bool
 	JobLeaseTTL                 time.Duration
 	SchedulerLeaseTTL           time.Duration
 	WorkerStaleAfter            time.Duration
@@ -377,6 +378,16 @@ func validateArtifactSettings(cfg *Config) error {
 }
 
 func validateSchedulingSettings(cfg *Config) error {
+	if raw := strings.TrimSpace(getenv("PARCELOT_LOW_RESOURCE")); raw != "" {
+		parsed, err := strconv.ParseBool(raw)
+		if err != nil {
+			return fmt.Errorf("PARCELOT_LOW_RESOURCE %q must be a boolean", raw)
+		}
+		cfg.LowResource = parsed
+	}
+	if cfg.LowResource && strings.TrimSpace(getenv("PARCELOT_JOB_CONCURRENCY")) == "" {
+		cfg.JobConcurrency = 1
+	}
 	if !instanceIDPattern.MatchString(cfg.InstanceID) {
 		return fmt.Errorf("PARCELOT_INSTANCE_ID %q must be 2-96 alphanumeric, dot, underscore, or hyphen characters", cfg.InstanceID)
 	}

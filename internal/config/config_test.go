@@ -32,6 +32,7 @@ func clearTestConfigEnv(t *testing.T) {
 		"PARCELOT_INSTANCE_ID",
 		"PARCELOT_REGION",
 		"PARCELOT_JOB_CONCURRENCY",
+		"PARCELOT_LOW_RESOURCE",
 		"PARCELOT_JOB_LEASE_TTL",
 		"PARCELOT_SCHEDULER_LEASE_TTL",
 		"PARCELOT_WORKER_STALE_AFTER",
@@ -62,6 +63,38 @@ func TestLoadArtifactDefaults(t *testing.T) {
 	}
 	if !cfg.ArtifactS3PathStyle || cfg.ArtifactS3Region != "us-east-1" || cfg.ArtifactS3Timeout != 30*time.Second {
 		t.Fatalf("unexpected S3 defaults: pathStyle=%v region=%q timeout=%s", cfg.ArtifactS3PathStyle, cfg.ArtifactS3Region, cfg.ArtifactS3Timeout)
+	}
+}
+
+func TestLoadLowResourceProfile(t *testing.T) {
+	clearTestConfigEnv(t)
+	t.Setenv("PARCELOT_ENV", "development")
+	t.Setenv("PARCELOT_LOW_RESOURCE", "true")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load low resource: %v", err)
+	}
+	if !cfg.LowResource || cfg.JobConcurrency != 1 {
+		t.Fatalf("low resource config = LowResource %v, JobConcurrency %d; want true, 1", cfg.LowResource, cfg.JobConcurrency)
+	}
+
+	clearTestConfigEnv(t)
+	t.Setenv("PARCELOT_ENV", "development")
+	t.Setenv("PARCELOT_LOW_RESOURCE", "true")
+	t.Setenv("PARCELOT_JOB_CONCURRENCY", "3")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("Load low resource with explicit concurrency: %v", err)
+	}
+	if !cfg.LowResource || cfg.JobConcurrency != 3 {
+		t.Fatalf("explicit concurrency must win: LowResource %v, JobConcurrency %d", cfg.LowResource, cfg.JobConcurrency)
+	}
+
+	clearTestConfigEnv(t)
+	t.Setenv("PARCELOT_ENV", "development")
+	t.Setenv("PARCELOT_LOW_RESOURCE", "not-a-bool")
+	if _, err := Load(); err == nil {
+		t.Fatal("expected invalid PARCELOT_LOW_RESOURCE to fail")
 	}
 }
 

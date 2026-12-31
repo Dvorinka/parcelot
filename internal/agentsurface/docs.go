@@ -127,6 +127,7 @@ func GenerateLLMS(root string) ([]byte, error) {
 	b.WriteString("- [CLI reference](docs/cli.md): every non-excluded API operation as `<noun> <verb>` with flags and conventions\n")
 	b.WriteString("- [MCP reference](docs/mcp.md): 27 task-shaped tools, legacy aliases, streamable HTTP and stdio transports, resources, prompts and safety\n")
 	b.WriteString("- [API coverage map](docs/api-coverage.md): every OpenAPI operation mapped to CLI, MCP, resource or deliberate exclusion\n")
+	b.WriteString("- [Agent discovery](/.well-known/agents.json): machine-readable transport, auth and safety metadata (also served at this URL)\n")
 	b.WriteString("- [External dependencies](docs/architecture/external-dependencies.md): every external component and its fallback\n")
 	b.WriteString("- [Operations runbook](docs/operations/production-runbook.md)\n")
 	b.WriteString("- [Enterprise SSO/SCIM/SIEM](docs/operations/enterprise.md)\n\n")

@@ -472,5 +472,15 @@ migration planner, standards tracker, compliance profiles, HSM custody). The
 plan also includes long-horizon v4/v5
 candidates, conceptual data-model and event contracts, deployment topologies,
 threat model, effort/milestone/risk/ADR backlogs, coverage audits, SLO
-targets, testing/research programme, and adoption/governance plans. Status:
-planned, not started.
+targets, testing/research programme, and adoption/governance plans.
+
+Status: in progress on branch `agent/p21-05-ecosystem-parsers`:
+- `P21-05` ecosystem wave 1 parsers + classification/tests (done; pinned
+  real-repo corpus entries still to add).
+- `P21-07` public `/.well-known/agents.json` + served `llms.txt` (done).
+- `P21-04` reproducible benchmark harness + checked-in baseline (done; board
+  latency requires a live instance/token).
+- `P21-06` trust center overview and provenance/gap honesty (done; automated
+  release provenance verification remains).
+- `P21-08` low-resource profile flag (partial; memory/CPU measurement on
+  2-core/2GB still to record).

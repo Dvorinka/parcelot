@@ -38,6 +38,16 @@ per-scan OSV API calls for quick scans and keeps matching local:
   replica. Claiming uses `FOR UPDATE SKIP LOCKED`, so more replicas scale
   linearly until PostgreSQL saturates.
 
+## Low-resource profile
+
+Set `PARCELOT_LOW_RESOURCE=true` for single-node, homelab, or 2-core/2 GB
+deployments. It lowers the default in-process orchestration concurrency to 1
+when `PARCELOT_JOB_CONCURRENCY` is not explicitly set; explicit concurrency
+values still win. Pair it with one external worker slot per host, a bounded
+OSV mirror (or no mirror), and `PARCELOT_OFFLINE_MODE=true` where no public
+egress exists. Measure the actual footprint with `scripts/bench-compare` and
+host RSS/CPU before choosing sizing.
+
 ## Database pool sizing
 
 - `PARCELOT_DB_MAX_CONNS` defaults to 16 and is clamped to 4..64.
@@ -97,6 +107,18 @@ lists are server-paginated at 25 rows with server-side grouping
 If a deployment sits behind a slow proxy, raise intervals in the route
 components instead of disabling polling - stale worker lease states are
 surfaced via `GET /api/v1/fleet/status` either way.
+
+## Reproducible benchmark harness
+
+Run `just bench-compare` (or `scripts/bench-compare --out <path>`) for a
+checked-in baseline at [benchmark-baseline.json](benchmark-baseline.json). It
+builds `bin/parcelot`, generates a deterministic 200-package lockfile fixture,
+discards one warm-up run and reports p50/p95/mean/min/max for
+`parcelot ci scan --offline --no-secrets --no-misconfig`. Set
+`PARCELOT_BENCH_BASE_URL` and a read-only `PARCELOT_BENCH_TOKEN` to also
+measure `/api/v1/board/bootstrap?trend_days=30` against a running instance.
+No performance claim should be published without the matching command and
+fixture input.
 
 ## Worker throughput checklist
 

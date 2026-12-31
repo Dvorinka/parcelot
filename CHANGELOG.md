@@ -4,6 +4,10 @@
 
 ### Added
 - Dependency parser coverage for Swift (`Package.resolved` v1/v2), Elixir (`mix.lock` Hex entries), Conan (`conan.lock` v1/v2), Julia (`Manifest.toml`), R (`renv.lock` repository packages), Haskell (`cabal.project.freeze`/`cabal.config` and `stack.yaml.lock`), Helm (`Chart.lock`), CocoaPods (`Podfile.lock`), and Carthage (`Cartfile.resolved`), with inventory/ciscan classification and parser tests. Non-repository or unpinned entries are skipped with explicit warnings.
+- Public agent discovery endpoints: `GET /.well-known/agents.json` (schema `parcelot.agents.v1`: transports, auth, MCP counts, safety metadata; no tenant data/secrets) and `GET /llms.txt` served from the generated embedded index. Generated `internal/agentsurface/llms_gen.go` keeps the served text identical to `llms.txt`.
+- Reproducible benchmark harness `scripts/bench-compare` / `just bench-compare`, with a checked-in 200-package offline scan baseline in `docs/operations/benchmark-baseline.json`, optional authenticated board-bootstrap timing, and documentation in `docs/operations/performance.md`.
+- Trust center overview (`docs/operations/trust-center.md`): trust boundaries, data flows, shipped controls, provenance status, honest gaps, and customer due-diligence checklist; linked in the `/docs` reader. `SECURITY.md` supported versions updated to `2.3.x`.
+- Low-resource profile via `PARCELOT_LOW_RESOURCE=true`: defaults in-process orchestration concurrency to 1 unless `PARCELOT_JOB_CONCURRENCY` is explicitly set; invalid boolean values fail startup. Documented in `docs/operations/performance.md`.
 
 ## v2.3.0 (2026-12-29)
 

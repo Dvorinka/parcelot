@@ -186,6 +186,8 @@ func (s *Server) registerProbes(router *gin.Engine) {
 	router.GET("/readyz", s.ready)
 	router.GET("/metrics", s.prometheusMetrics)
 	router.GET("/api/v1/meta", s.meta)
+	router.GET("/llms.txt", s.llmsText)
+	router.GET("/.well-known/agents.json", s.agentsDiscovery)
 }
 
 func (s *Server) registerPublicAuthRoutes(router *gin.Engine) {

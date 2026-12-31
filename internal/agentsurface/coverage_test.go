@@ -33,6 +33,7 @@ func TestGeneratedCatalogAndDocsAreFresh(t *testing.T) {
 		{"docs/api-coverage.md", GenerateCoverageDoc},
 		{"docs/cli.md", GenerateCLIDoc},
 		{"llms.txt", GenerateLLMS},
+		{"internal/agentsurface/llms_gen.go", GenerateLLMSGo},
 	}
 	for _, tc := range checks {
 		want, err := tc.gen(root)
