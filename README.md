@@ -168,6 +168,7 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
 parcelot ci scan . --fail-on high --sarif parcelot.sarif --sbom parcelot.cdx.json
 parcelot ci scan . --incremental prior.json --json next.json
 parcelot connect --url https://parcelot.example.invalid
+scripts/adoption-quickstart   # clean-HOME endpoints check + shield fixture block
 ```
 
 ### Connect agents and CLI (control plane required)
@@ -258,7 +259,7 @@ guides: [production runbook](docs/operations/production-runbook.md),
 | Category | Guides |
 | --- | --- |
 | Operations | [Production runbook](docs/operations/production-runbook.md) · [Workers](docs/operations/workers.md) · [Enterprise (SSO/SAML/SCIM/SIEM)](docs/operations/enterprise.md) · [Performance](docs/operations/performance.md) |
-| Integrations | [CI/CD & CLI](docs/integrations/ci-cd.md) · [CLI reference](docs/cli.md) · [Providers & registries](docs/integrations/providers.md) · [GitHub automation](docs/integrations/github-automation.md) · [Notifications](docs/integrations/notifications.md) · [Upgrade confidence](docs/integrations/upgrade-confidence.md) · [MCP server (27 task-shaped tools)](docs/mcp.md) · [API coverage map](docs/api-coverage.md) · [llms.txt](llms.txt) |
+| Integrations | [Adoption kit](docs/integrations/adoption-kit.md) · [CI/CD & CLI](docs/integrations/ci-cd.md) · [CLI reference](docs/cli.md) · [Providers & registries](docs/integrations/providers.md) · [GitHub automation](docs/integrations/github-automation.md) · [Notifications](docs/integrations/notifications.md) · [Upgrade confidence](docs/integrations/upgrade-confidence.md) · [MCP server (27 task-shaped tools)](docs/mcp.md) · [API coverage map](docs/api-coverage.md) · [llms.txt](llms.txt) |
 | Architecture | [Overview](docs/architecture/overview.md) · [External dependencies](docs/architecture/external-dependencies.md) · [Lockfile parity vs osv-scanner](docs/development/lockfile-parity.md) · [Scanner adapters](docs/architecture/scanner-adapters.md) · [Scan worker](docs/architecture/scan-worker.md) · [Scan contract](docs/architecture/scan-worker-contract.md) · [Scan runtime](docs/architecture/scan-runtime.md) · [Findings](docs/architecture/scan-findings.md) · [Evidence quality & claims](docs/architecture/evidence-quality.md) · [Embedded taxonomy](docs/architecture/taxonomy.md) · [SBOM export](docs/architecture/sbom-export.md) · [Intelligence](docs/architecture/vulnerability-intelligence.md) · [Compliance reports](docs/architecture/compliance-reports.md) · [Update worker](docs/architecture/update-worker.md) · [Agent worker](docs/architecture/agent-worker.md) · [Renovate boundary](docs/architecture/renovate-boundary.md) |
 | Security & research | [Hardening invariants](docs/development/security.md) · [Sandbox isolation proof](docs/development/scan-isolation-design.md) · [Licensing constraints](docs/research/licensing.md) · [Competitive analysis](docs/research/competitive-analysis.md) |
 | Product & brand | [Roadmap](docs/product/roadmap.md) · [Design system](docs/product/visual-system.md) · [Identity](docs/product/visual-identity.md) · [Changelog](CHANGELOG.md) |

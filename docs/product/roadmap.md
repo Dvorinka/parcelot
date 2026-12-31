@@ -483,6 +483,7 @@ Status: in progress (v3.0 Phase 21 foundation):
 - `P21-01` evidence/risk-signal schema (done on branch `agent/p21-01-evidence-risk-schema`; migration `0070`, typed `risk_signals` + evidence links, per-finding kind/tier/provenance, API/CLI/MCP/UI metadata legend).
 - `P23-07` freshness SLO ownership and stale alerts (done on branch `agent/p23-07-freshness-slo`; owner/SLO per source, autonomy freshness alerts, tests/docs).
 - `P22-05` `parcelot shield` install-time gate (done; CLI wrapper + local proxy shims across 15 managers, local policy/feeds, API risk signals, Ed25519-signed offline decision cache, explicit fail-open/fail-closed, audited overrides, local + API `shield.decision` audit events; decision file-warm p95 125.616 us under 50 ms budget).
+- `P22-08` adoption kit (done; GitHub Actions shield composite action, pre-commit hook manifest/script, CI/Compose/Docker examples, docs, demo malicious feed fixture, clean-HOME `scripts/adoption-quickstart` verified against local API + runtime gate).
 - `P22-04` malicious-package feed sync and air-gap round-trip (done;
   exact `MAL-*` entries across mirrors, license/version metadata, signed
   `malicious_feed/` bundle payload with subset verification, full/subset

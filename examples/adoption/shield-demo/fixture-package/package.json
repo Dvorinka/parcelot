@@ -1,0 +1,8 @@
+{
+  "name": "evil-fixture",
+  "version": "1.0.0",
+  "description": "Demo fixture package; its postinstall hook would write PWNED if install scripts were allowed to run.",
+  "scripts": {
+    "postinstall": "touch PWNED"
+  }
+}

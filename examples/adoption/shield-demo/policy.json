@@ -1,0 +1,5 @@
+{
+  "schema": "parcelot.shield.policy.v1",
+  "feeds": ["/demo/malicious-feed.json"],
+  "fail_open": false
+}

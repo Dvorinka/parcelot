@@ -1,0 +1,15 @@
+{
+  "schema": "parcelot.shield.feeds.v1",
+  "items": [
+    {
+      "ecosystem": "npm",
+      "name": "evil-fixture",
+      "version": "1.0.0",
+      "id": "MAL-2026-0001",
+      "source": "adoption-demo",
+      "license": "CC-BY-4.0",
+      "severity": "critical",
+      "summary": "Demo malicious fixture package used by the adoption quickstart; package code never runs."
+    }
+  ]
+}

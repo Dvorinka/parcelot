@@ -173,6 +173,9 @@ prevent public HTTP(S) egress during CI scans and uploads.
 
 ## GitHub Actions
 
+Install-time prevention with the shield composite action and adoption templates
+are in [adoption-kit.md](adoption-kit.md).
+
 ```yaml
 - uses: Dvorinka/parcelot@main
   with:

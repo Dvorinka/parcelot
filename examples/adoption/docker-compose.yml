@@ -1,0 +1,61 @@
+# Compose example: control plane + shield demo in one stack.
+# From the repository root:
+#   docker compose -f examples/adoption/docker-compose.yml up -d postgres parcelot-api
+#   docker compose -f examples/adoption/docker-compose.yml --profile shield-demo run --rm shield-demo
+# The shield-demo service is expected to exit 6 because the demo feed marks
+# evil-fixture@1.0.0 as malicious. The Parcelot CI image runs no package code.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: parcelot
+      POSTGRES_PASSWORD: parcelot
+      POSTGRES_DB: parcelot
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U parcelot -d parcelot"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - parcelot-adoption-pg:/var/lib/postgresql/data
+
+  parcelot-api:
+    image: ghcr.io/dvorinka/parcelot-api:${PARCELOT_VERSION:-2.3.1}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PARCELOT_ENV: development
+      PARCELOT_HTTP_ADDR: :8080
+      PARCELOT_DATABASE_URL: postgres://parcelot:parcelot@postgres:5432/parcelot?sslmode=disable
+      PARCELOT_PUBLIC_URL: ${PARCELOT_PUBLIC_URL:-http://localhost:18080}
+      PARCELOT_SECRET_KEY: ${PARCELOT_SECRET_KEY:-01234567890123456789012345678901}
+      PARCELOT_BOOTSTRAP_EMAIL: ${PARCELOT_BOOTSTRAP_EMAIL:-admin@parcelot.local}
+      PARCELOT_BOOTSTRAP_PASSWORD: ${PARCELOT_BOOTSTRAP_PASSWORD:-parcelot-admin-password}
+      PARCELOT_ARTIFACT_DIR: /var/lib/parcelot/artifacts
+    ports:
+      - "18080:8080"
+    volumes:
+      - parcelot-adoption-artifacts:/var/lib/parcelot/artifacts
+
+  shield-demo:
+    profiles: ["shield-demo"]
+    build:
+      context: ../..
+      dockerfile: deployments/ci.Dockerfile
+    environment:
+      PARCELOT_OFFLINE_MODE: "true"
+    volumes:
+      - ./shield-demo:/demo:ro
+    command:
+      - shield
+      - --offline
+      - --policy
+      - /demo/policy.json
+      - npm
+      - install
+      - evil-fixture@1.0.0
+
+volumes:
+  parcelot-adoption-pg:
+  parcelot-adoption-artifacts:

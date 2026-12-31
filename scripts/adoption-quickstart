@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Clean-HOME adoption quickstart: verifies Parcelot endpoints, installs nothing,
+# and proves parcelot shield blocks the demo malicious fixture package before
+# the package manager runs.
+#
+# usage:
+#   PARCELOT_URL=http://127.0.0.1:18080 \
+#   PARCELOT_EMAIL=admin@parcelot.local \
+#   PARCELOT_PASSWORD=parcelot-admin-password scripts/adoption-quickstart
+set -euo pipefail
+cd "$(dirname "$0")/.."
+url="${PARCELOT_URL:-http://127.0.0.1:18080}"
+email="${PARCELOT_EMAIL:-admin@parcelot.local}"
+password="${PARCELOT_PASSWORD:-parcelot-admin-password}"
+bin="$PWD/bin/parcelot"
+if [ ! -x "$bin" ]; then
+  mkdir -p bin .cache/tmp .cache/go-tmp
+  TMPDIR="$PWD/.cache/tmp" GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="${GOCACHE:-$HOME/.cache/go-build}" \
+    go build -o "$bin" ./cmd/parcelot
+fi
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+home="$tmp/home"
+mkdir -p "$home/.config" "$tmp/bin"
+run_cli() {
+  env -i PATH="$PATH" HOME="$home" XDG_CONFIG_HOME="$home/.config" \
+    PARCELOT_PROFILE="" PARCELOT_TOKEN="" PARCELOT_URL="" "$@"
+}
+export no_proxy="*"
+
+curl -fsS "$url/healthz" | jq -e '.ok == true' >/dev/null
+curl -fsS "$url/api/v1/meta" | jq -e '.name == "Parcelot"' >/dev/null
+echo "endpoints: healthz and meta verified"
+
+run_cli PARCELOT_PASSWORD="$password" "$bin" login --url "$url" --email "$email" --name adoption-quickstart >/dev/null
+config="$home/.config/parcelot/config.json"
+[ -s "$config" ] || { echo "login did not write the clean-HOME CLI config" >&2; exit 1; }
+echo "endpoints: auth token stored in clean HOME ($config)"
+
+# CLI/API parity checks for the risk surface endpoints.
+risk_json="$(run_cli "$bin" risk package --subject_key pkg:npm/evil-fixture@1.0.0 --json)"
+jq -e '.subject_key == "pkg:npm/evil-fixture@1.0.0" and (.signals | type == "array") and (.versions | type == "array") and (.repositories | type == "array")' <<<"$risk_json" >/dev/null
+events_before="$(run_cli "$bin" shield events --limit 5 --json)"
+jq -e '.summary and (.events | type == "array")' <<<"$events_before" >/dev/null
+echo "endpoints: /packages/risk and /shield/events verified through CLI"
+
+# Demo fixture: local feed blocks evil-fixture before the package manager runs.
+feed="$PWD/examples/adoption/shield-demo/malicious-feed.json"
+policy="$tmp/policy.json"
+jq -n --arg feed "$feed" '{schema: "parcelot.shield.policy.v1", feeds: [$feed], fail_open: false}' >"$policy"
+marker="$tmp/npm-ran"
+cat >"$tmp/bin/npm" <<FAKE
+#!/bin/sh
+touch "$marker"
+exit 0
+FAKE
+chmod 0755 "$tmp/bin/npm"
+set +e
+log="$(run_cli PATH="$tmp/bin:$PATH" FAKE_NPM_MARKER="$marker" "$bin" shield \
+  --policy "$policy" --cache "$tmp/cache.json" --cache-key "$tmp/cache-key.pem" \
+  --audit-file "$tmp/audit.jsonl" npm install evil-fixture@1.0.0 2>&1)"
+rc=$?
+set -e
+if [ "$rc" -ne 6 ]; then
+  echo "expected shield to block evil-fixture with exit 6, got $rc:" >&2
+  echo "$log" >&2
+  exit 1
+fi
+if [ -e "$marker" ]; then
+  echo "fake npm ran despite the malicious block" >&2
+  exit 1
+fi
+grep -q 'pkg.malware.feed' <<<"$log" || { echo "block output did not name pkg.malware.feed" >&2; echo "$log" >&2; exit 1; }
+echo "shield: evil-fixture@1.0.0 blocked with exit 6 before npm ran"
+
+# Local audit + control-plane event record the blocked decision.
+jq -e 'select(.purl == "pkg:npm/evil-fixture@1.0.0" and .decision == "block")' "$tmp/audit.jsonl" >/dev/null
+events_json="$(run_cli "$bin" shield events --subject pkg:npm/evil-fixture@1.0.0 --json)"
+jq -e '.summary.total >= 1 and ([.events[] | select(.subject == "pkg:npm/evil-fixture@1.0.0" and .metadata.decision == "block" and .metadata.source == "local-feed")] | length) >= 1' <<<"$events_json" >/dev/null
+echo "endpoints: blocked decision recorded locally and at /shield/events"
+echo "adoption quickstart passed"
