@@ -44,6 +44,24 @@ Status: build `2.4.0`, schema `0001`..`0077`. The full product roadmap and relea
 | **No synthetic findings** | Unimplemented capabilities stay explicit rather than rendering fake rows, inert controls, or invented risk scores. |
 | **One control plane, every surface** | UI, CLI, OpenAPI/REST, and MCP expose the same authenticated capabilities under the same scopes and approval boundaries. |
 
+## Showcase
+
+![Parcelot overview board showing impact-sized package parcels, severity contrast, and factual upgrade confidence](apps/web/public/showcase/hero-board.png)
+
+Every vulnerable package across your repositories renders as a parcel sized by real advisory counts. Selecting a package exposes semver distance, cached public-registry release age, and cross-repository PR outcomes without invented risk scores.
+
+![Parcelot vulnerabilities queue with CODEOWNERS ownership and production context beside the four-step immutable scan story](apps/web/public/showcase/triage-and-scan.png)
+
+Filter vulnerabilities by severity, ecosystem, dependency scope, reachability, CODEOWNERS owner, or linked deployment environment from one bar, or use keyboard triage (`A` / `R` / `S`). Each scan tells the four-step story of what was read, what failed to parse, what was found, and what changed since the prior scan.
+
+![Parcelot zoomed repository board beside fleet-wide dependency version sprawl](apps/web/public/showcase/project-and-sprawl.png)
+
+Project detail focuses one repository beside its latest scan coverage, policy verdict, public-view controls, and PR gate controls. Dependencies groups packages across the fleet so version sprawl is visible at a glance.
+
+![Parcelot Connect page creating a read-only agent token, copying MCP client config and showing last agent connection time](apps/web/public/showcase/connect.png)
+
+Connect creates least-privilege tokens (read-only by default), copies stdio or streamable HTTP configs for Claude Code, Codex, Cursor, OpenCode, and VS Code, and shows the last agent connection timestamp from token last-used metadata.
+
 ## Platform capabilities
 
 ### Dependency and software inventory
@@ -123,24 +141,6 @@ Parcelot's shipped cryptographic baseline is deliberately conservative:
 - PQC compliance profiles, HSM/PKCS#11 key custody options, and dated readiness drills.
 
 The [trust center](docs/operations/trust-center.md) keeps shipped controls and known gaps explicit so security reviews do not mistake roadmap scope for delivered controls.
-
-## Showcase
-
-![Parcelot overview board showing impact-sized package parcels, severity contrast, and factual upgrade confidence](apps/web/public/showcase/hero-board.png)
-
-Every vulnerable package across your repositories renders as a parcel sized by real advisory counts. Selecting a package exposes semver distance, cached public-registry release age, and cross-repository PR outcomes without invented risk scores.
-
-![Parcelot vulnerabilities queue with CODEOWNERS ownership and production context beside the four-step immutable scan story](apps/web/public/showcase/triage-and-scan.png)
-
-Filter vulnerabilities by severity, ecosystem, dependency scope, reachability, CODEOWNERS owner, or linked deployment environment from one bar, or use keyboard triage (`A` / `R` / `S`). Each scan tells the four-step story of what was read, what failed to parse, what was found, and what changed since the prior scan.
-
-![Parcelot zoomed repository board beside fleet-wide dependency version sprawl](apps/web/public/showcase/project-and-sprawl.png)
-
-Project detail focuses one repository beside its latest scan coverage, policy verdict, public-view controls, and PR gate controls. Dependencies groups packages across the fleet so version sprawl is visible at a glance.
-
-![Parcelot Connect page creating a read-only agent token, copying MCP client config and showing last agent connection time](apps/web/public/showcase/connect.png)
-
-Connect creates least-privilege tokens (read-only by default), copies stdio or streamable HTTP configs for Claude Code, Codex, Cursor, OpenCode, and VS Code, and shows the last agent connection timestamp from token last-used metadata.
 
 ## Architecture
 
