@@ -30,6 +30,15 @@ func TestEcosystemMappingHelpers(t *testing.T) {
 		{"composer", "Packagist", "Packagist", true},
 		{"pypi", "PyPI", "PyPI", true},
 		{"maven", "Maven", "Maven", true},
+		{"swift", "SwiftURL", "SwiftURL", true},
+		{"hex", "Hex", "Hex", true},
+		{"julia", "Julia", "Julia", true},
+		{"cran", "CRAN", "CRAN", true},
+		{"hackage", "Hackage", "Hackage", true},
+		{"conan", "ConanCenter", "ConanCenter", false},
+		{"helm", "Helm", "Helm", false},
+		{"cocoapods", "CocoaPods", "CocoaPods", false},
+		{"carthage", "Carthage", "Carthage", false},
 	}
 	for _, tc := range cases {
 		if got := OSVEcosystemName(tc.in); got != tc.osv {
