@@ -53,7 +53,7 @@ inputs:
     required: false
     default: ""
   version:
-    description: "Parcelot release tag to download (for example v2.3.1). Defaults to the action ref when it is a v* tag, otherwise latest"
+    description: "Parcelot release tag to download (for example v2.4.0). Defaults to the action ref when it is a v* tag, otherwise latest"
     required: false
     default: ""
 

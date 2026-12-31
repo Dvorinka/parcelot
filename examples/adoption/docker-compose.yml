@@ -20,7 +20,7 @@ services:
       - parcelot-adoption-pg:/var/lib/postgresql/data
 
   parcelot-api:
-    image: ghcr.io/dvorinka/parcelot-api:${PARCELOT_VERSION:-2.3.1}
+    image: ghcr.io/dvorinka/parcelot-api:${PARCELOT_VERSION:-2.4.0}
     depends_on:
       postgres:
         condition: service_healthy

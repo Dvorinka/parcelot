@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v2.4.0 (2026-12-31)
 
 ### Added
 - **P23-08 public policy gate views and specific PR gate links** (migration `0077_public_views_and_gate_pr_metadata.sql`): opt-in public views scoped to a project, repository (`repo_full_name`), or GitHub account (`account_login`), disabled by default with customizable title/subtitle/sections and optional `expires_at`. Admin API/CLI (`public-view list|upsert|update|delete`) manages views; unauthenticated `GET /api/v1/public/views/{public_id}` and `GET /api/v1/public/gates/{id}` serve only active views, redacting violation evidence for confidential repositories and never exposing disabled/expired links. Policy gate checks/statuses/comments now link to the specific gate evaluation (`/gates/{evaluation_id}`) instead of the generic project, persist PR metadata (`pr_number`, `pr_url`, `pr_title`, `pr_state`, `pr_author`, `pr_base_ref`, `pr_head_ref`, `pr_merged`, `pr_metadata_at`) resolved once from the forge (including commit-to-PR lookup when `pr_number` is absent and 5-minute freshness reuse), and include the PR reference in gate text where disclosure permits. New `/gates/:id` and `/public/:publicId` pages in ink/paper at 1440/390, Settings -> **Public views**, project Settings compact controls, and gate links in project detail; Playwright axe/public-view coverage. Baseten research and adopted expiring-share pattern documented in [docs/research/baseten.md](docs/research/baseten.md) and [docs/operations/public-views.md](docs/operations/public-views.md).

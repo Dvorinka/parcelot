@@ -72,7 +72,7 @@ The repository ships `.pre-commit-hooks.yaml`. Add to `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/Dvorinka/parcelot
-    rev: v2.3.1
+    rev: v2.4.0
     hooks:
       - id: parcelot-ci-scan
 ```
@@ -103,7 +103,7 @@ GitLab CI scan:
 ```yaml
 parcelot_scan:
   image:
-    name: ghcr.io/dvorinka/parcelot-ci:2.3.1
+    name: ghcr.io/dvorinka/parcelot-ci:2.4.0
     entrypoint: [""]
   script:
     - parcelot ci scan . --fail-on high --json parcelot-report.json --sbom parcelot.cdx.json
@@ -124,7 +124,7 @@ parcelot shield --policy .parcelot-shield.json --offline npm ci
 - Local development stack: `deployments/docker-compose.yml` (PostgreSQL + API
   with the embedded console).
 - Adoption demo stack: [`examples/adoption/docker-compose.yml`](../../examples/adoption/docker-compose.yml)
-  runs PostgreSQL + `ghcr.io/dvorinka/parcelot-api:2.3.1` and a one-shot
+  runs PostgreSQL + `ghcr.io/dvorinka/parcelot-api:2.4.0` and a one-shot
   `shield-demo` service built from `deployments/ci.Dockerfile`:
 
 ```sh
