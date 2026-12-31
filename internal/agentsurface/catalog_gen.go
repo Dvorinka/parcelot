@@ -1296,6 +1296,14 @@ var operations = []Operation{
 	{OperationID: "scimDeleteUser", Method: "DELETE", Path: "/scim/v2/Users/{id}", Summary: "", Description: "", CLI: "excluded:identity_provisioning", MCP: "excluded:identity_provisioning", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "evaluateShieldPolicy", Method: "POST", Path: "/shield/evaluate", Summary: "", Description: "Evaluate the effective install-gate decision for one package from org policy, dev/CI/prod profile, active dual-control exceptions and stored package risk signals. Records a shield.decision audit event (delivered by audit export and SIEM streams) unless record=false.", CLI: "shield-policy evaluate", MCP: "excluded:shield_policy_admin", BodyType: "application/json", BodyFields: []Param{
+		{Name: "ecosystem", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "environment", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"dev", "ci", "prod", "development", "production", "test"}, Default: ""},
+		{Name: "package_name", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "project_id", In: "body", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "record", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: "true"},
+		{Name: "version", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
 	{OperationID: "listShieldEvents", Method: "GET", Path: "/shield/events", Summary: "", Description: "List shield.decision audit events for the organization (install-gate CLI decisions). Supports audit query/subject filters and pagination.", CLI: "excluded:shield_cli_protocol", MCP: "excluded:shield_cli_protocol", Params: []Param{
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "100"},
 		{Name: "offset", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "0"},
@@ -1303,6 +1311,46 @@ var operations = []Operation{
 		{Name: "subject", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "recordShieldEvent", Method: "POST", Path: "/shield/events", Summary: "", Description: "Record one local parcelot shield install-gate decision as a shield.decision audit event. Used by the CLI; package code never runs in parcelot-api.", CLI: "excluded:shield_cli_protocol", MCP: "excluded:shield_cli_protocol", BodyType: "application/json"},
+	{OperationID: "listShieldExceptions", Method: "GET", Path: "/shield/exceptions", Summary: "", Description: "List shield policy exceptions with computed expired status, optional status and project filters.", CLI: "shield-exception list", MCP: "excluded:shield_policy_admin", Params: []Param{
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "100"},
+		{Name: "project_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "status", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"pending", "active", "rejected", "revoked", "expired"}, Default: ""},
+	}},
+	{OperationID: "createShieldException", Method: "POST", Path: "/shield/exceptions", Summary: "", Description: "Request a scoped, expiring install-gate exception. It remains pending until a different admin approves it (dual control). Admin role and write scope required; optional project scope requires maintain permission.", CLI: "shield-exception create", MCP: "excluded:shield_policy_admin", BodyType: "application/json", BodyFields: []Param{
+		{Name: "ecosystem", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "effect", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"allow", "warn"}, Default: ""},
+		{Name: "environment", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"all", "dev", "ci", "prod"}, Default: ""},
+		{Name: "expires_at", In: "body", Type: "string", Format: "date-time", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "package_name", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "project_id", In: "body", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "reason", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "signal_id", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "version", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "getShieldException", Method: "GET", Path: "/shield/exceptions/{id}", Summary: "", Description: "Get one shield exception by id.", CLI: "shield-exception get", MCP: "excluded:shield_policy_admin", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "approveShieldException", Method: "POST", Path: "/shield/exceptions/{id}/approve", Summary: "", Description: "Approve a pending shield exception. Dual control rejects the requester approving their own exception; approval activates it until expires_at. Admin role and write scope required.", CLI: "shield-exception approve", MCP: "excluded:shield_policy_admin", BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}, BodyFields: []Param{
+		{Name: "decision_note", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "rejectShieldException", Method: "POST", Path: "/shield/exceptions/{id}/reject", Summary: "", Description: "Reject a pending shield exception. Admin role and write scope required.", CLI: "shield-exception reject", MCP: "excluded:shield_policy_admin", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "revokeShieldException", Method: "POST", Path: "/shield/exceptions/{id}/revoke", Summary: "", Description: "Revoke a pending or active shield exception. Admin role and write scope required.", CLI: "shield-exception revoke", MCP: "excluded:shield_policy_admin", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "getShieldPolicy", Method: "GET", Path: "/shield/policy", Summary: "", Description: "Get the organization install-gate policy (allow/block/warn lists, signal-to-policy mapping, dev/CI/prod profiles, fail mode) with revision.", CLI: "shield-policy get", MCP: "parcelot_search_risk:shield_policy"},
+	{OperationID: "putShieldPolicy", Method: "PUT", Path: "/shield/policy", Summary: "", Description: "Replace the organization install-gate policy after validating signal ids against the package risk registry and environment profile keys. Admin role and write scope required.", CLI: "shield-policy set", MCP: "excluded:shield_policy_admin", BodyType: "application/json", BodyFields: []Param{
+		{Name: "allow", In: "body", Type: "array", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "block", In: "body", Type: "array", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "fail_open", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "profiles", In: "body", Type: "object", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "schema", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "signal_policy", In: "body", Type: "object", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "warn", In: "body", Type: "array", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
 	{OperationID: "listSIEMSinks", Method: "GET", Path: "/siem/sinks", Summary: "", Description: "", CLI: "siem list", MCP: "parcelot_search_siem:list"},
 	{OperationID: "createSIEMSink", Method: "POST", Path: "/siem/sinks", Summary: "", Description: "", CLI: "siem create", MCP: "parcelot_config_actions:create_siem_sink", BodyType: "application/json", BodyFields: []Param{
 		{Name: "enabled", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
