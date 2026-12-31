@@ -51,6 +51,7 @@ const DOC_TITLES: Record<string, string> = {
 	"docs/architecture/overview.md": "Parcelot architecture overview",
 	"docs/architecture/renovate-boundary.md":
 		"Renovate isolated-worker boundary design (parcelot.update.v1)",
+	"docs/architecture/risk-signals.md": "Risk signals and finding metadata",
 	"docs/architecture/sbom-export.md": "CycloneDX & SPDX SBOM export, catalog, and package diff",
 	"docs/architecture/scan-findings.md": "Scan findings persistence",
 	"docs/architecture/scanner-adapters.md": "Scanner adapter boundary",

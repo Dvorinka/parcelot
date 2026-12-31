@@ -1830,6 +1830,59 @@ paths:
                   summary: { $ref: '#/components/schemas/PortfolioPackagesSummary' }
                   page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } }
         '400': { description: Invalid filter or sort parameter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /risk-signals:
+    get:
+      operationId: listRiskSignals
+      description: List org-scoped typed risk signals with their evidence links, newest observed first. Every signal explains its confidence, license and provenance.
+      parameters:
+        - { name: subject_type, in: query, required: false, schema: { type: string, enum: [package, finding, project, artifact, asset] } }
+        - { name: subject_key, in: query, required: false, schema: { type: string } }
+        - { name: signal_id, in: query, required: false, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 100 } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200':
+          description: Typed risk signals and page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [signals, page]
+                properties:
+                  signals: { type: array, items: { $ref: '#/components/schemas/RiskSignal' } }
+                  page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } }
+        '400': { description: Invalid filter or page parameter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createRiskSignal
+      description: Upsert one org-scoped typed risk signal and its evidence links. Admin role and write scope required. Signals require at least one evidence link and a license.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RiskSignalInput' } } }
+      responses:
+        '200':
+          description: Risk signal stored
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [signal]
+                properties:
+                  signal: { $ref: '#/components/schemas/RiskSignal' }
+        '400': { description: Invalid signal input, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing admin role or write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /risk-signals/legend:
+    get:
+      operationId: getRiskSignalLegend
+      description: Static vocabulary for risk-signal subjects, confidence, evidence types, finding kinds and reachability tiers.
+      responses:
+        '200':
+          description: Risk signal metadata legend
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiskSignalLegend' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /automation/items:
     get:
       operationId: listAutomationItems
@@ -5144,7 +5197,7 @@ components:
         priority_explanation: { type: array, items: { type: string } }
     ScanFinding:
       type: object
-      required: [vulnerability_id, aliases, summary, severity, severity_source, published, modified, fixed_versions, group_ids, called, reachability, reachability_source, affected_ranges, range_evaluation, package_purl, package_name, package_version, ecosystem, source_path, evidence_quality]
+      required: [vulnerability_id, aliases, summary, severity, severity_source, published, modified, fixed_versions, group_ids, called, reachability, reachability_source, affected_ranges, range_evaluation, package_purl, package_name, package_version, ecosystem, source_path, finding_kind, reachability_tier, source_provenance, evidence_quality]
       properties:
         vulnerability_id: { type: string }
         aliases: { type: array, items: { type: string } }
@@ -5167,9 +5220,16 @@ components:
         package_version: { type: string }
         ecosystem: { type: string }
         source_path: { type: string }
+        finding_kind: { type: string, description: Finding class; legacy dependency findings default to dependency_vulnerability. }
+        reachability_tier: { $ref: '#/components/schemas/ReachabilityTier' }
+        source_provenance: { type: object, additionalProperties: true, description: Engine, artifact or source metadata recorded with the finding. }
         owner: { type: string, description: CODEOWNERS owner for source_path, falling back to the repository namespace. }
         assessment: { $ref: '#/components/schemas/FindingAssessment' }
         evidence_quality: { $ref: '#/components/schemas/EvidenceQuality' }
+    ReachabilityTier:
+      type: string
+      enum: [dependency, symbol, runtime, unknown]
+      description: Evidence tier that established reachability (dependency graph, symbol analysis, runtime observation, or unknown).
     ScanRangeEvent:
       type: object
       properties:
@@ -7136,7 +7196,7 @@ components:
         latest_observed_at: { type: string, format: date-time, nullable: true }
     PortfolioFinding:
       type: object
-      required: [id, project_id, project_name, scan_run_id, fingerprint, vulnerability_id, aliases, summary, severity, severity_source, effective_severity, fixed_versions, range_evaluation, reachability, reachability_source, package_purl, package_name, package_version, ecosystem, source_path, dependency_groups, exposure, environments, production, finished_at, kev_exploited, assessment_state, active, open_pr_url, open_pr_number, open_issue_url, open_issue_number, evidence_quality, cwes]
+      required: [id, project_id, project_name, scan_run_id, fingerprint, vulnerability_id, aliases, summary, severity, severity_source, effective_severity, fixed_versions, range_evaluation, reachability, reachability_source, finding_kind, reachability_tier, source_provenance, package_purl, package_name, package_version, ecosystem, source_path, dependency_groups, exposure, environments, production, finished_at, kev_exploited, assessment_state, active, open_pr_url, open_pr_number, open_issue_url, open_issue_number, evidence_quality, cwes]
       properties:
         id: { type: string, format: uuid }
         project_id: { type: string, format: uuid }
@@ -7153,6 +7213,9 @@ components:
         range_evaluation: { type: string }
         reachability: { $ref: '#/components/schemas/Reachability' }
         reachability_source: { type: string }
+        finding_kind: { type: string, description: Finding class; legacy dependency findings default to dependency_vulnerability. }
+        reachability_tier: { $ref: '#/components/schemas/ReachabilityTier' }
+        source_provenance: { type: object, additionalProperties: true, description: Engine, artifact or source metadata recorded with the finding. }
         package_purl: { type: string }
         package_name: { type: string }
         package_version: { type: string }
@@ -7179,7 +7242,7 @@ components:
     EvidenceQuality:
       type: object
       description: Deterministic proof-strength summary derived from immutable scan, range-evaluation, intelligence-mirror, reachability, and VEX facts. It measures evidence strength, not risk.
-      required: [grade, verification, rationale, counterevidence, gaps]
+      required: [grade, verification, rationale, counterevidence, gaps, finding_kind, reachability_tier]
       properties:
         grade: { type: integer, minimum: 1, maximum: 4, description: 'Number of independent supporting evidence layers: 1 scanner report only, up to 4 with range confirmation, mirror corroboration, and reachable code evidence.' }
         verification:
@@ -7189,6 +7252,75 @@ components:
         rationale: { type: string }
         counterevidence: { type: array, items: { type: string } }
         gaps: { type: array, items: { type: string } }
+        finding_kind: { type: string, description: Finding class this grade was derived for. }
+        reachability_tier: { $ref: '#/components/schemas/ReachabilityTier' }
+    RiskSignalEvidence:
+      type: object
+      required: [id, evidence_type, evidence_ref, description, sha256, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        evidence_type: { type: string, enum: [finding, scan_run, artifact, advisory, package, project, url, document] }
+        evidence_ref: { type: string }
+        description: { type: string }
+        sha256: { type: string }
+        created_at: { type: string, format: date-time }
+    RiskSignal:
+      type: object
+      required: [id, org_id, signal_id, signal_version, subject_type, subject_key, severity, confidence, title, explanation, license, detail, evidence, observed_at, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        signal_id: { type: string }
+        signal_version: { type: string }
+        subject_type: { type: string, enum: [package, finding, project, artifact, asset] }
+        subject_key: { type: string }
+        severity: { type: string, enum: [critical, high, medium, low, info] }
+        confidence: { type: string, enum: [unknown, low, medium, high, confirmed] }
+        title: { type: string }
+        explanation: { type: string }
+        license: { type: string }
+        detail: { type: object, additionalProperties: true }
+        evidence: { type: array, items: { $ref: '#/components/schemas/RiskSignalEvidence' } }
+        observed_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    RiskSignalInput:
+      type: object
+      required: [signal_id, subject_type, subject_key, license, evidence]
+      properties:
+        signal_id: { type: string, description: Lowercase signal id such as pkg.install-script.network. }
+        signal_version: { type: string, default: '1.0.0' }
+        subject_type: { type: string, enum: [package, finding, project, artifact, asset] }
+        subject_key: { type: string, description: PURL, finding fingerprint/id, project id or artifact digest. }
+        severity: { type: string, enum: [critical, high, medium, low, info], default: info }
+        confidence: { type: string, enum: [unknown, low, medium, high, confirmed], default: unknown }
+        title: { type: string }
+        explanation: { type: string }
+        license: { type: string, description: License of the signal definition or data source. }
+        detail: { type: object, additionalProperties: true }
+        evidence:
+          type: array
+          items:
+            type: object
+            required: [evidence_type, evidence_ref]
+            properties:
+              evidence_type: { type: string, enum: [finding, scan_run, artifact, advisory, package, project, url, document] }
+              evidence_ref: { type: string }
+              description: { type: string }
+              sha256: { type: string }
+        observed_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time, nullable: true }
+    RiskSignalLegend:
+      type: object
+      required: [subject_types, confidence, evidence_types, finding_kinds, reachability_tiers, defaults]
+      properties:
+        subject_types: { type: array, items: { type: string } }
+        confidence: { type: array, items: { type: string } }
+        evidence_types: { type: array, items: { type: string } }
+        finding_kinds: { type: array, items: { type: string } }
+        reachability_tiers: { type: array, items: { type: string } }
+        defaults: { type: object, required: [finding_kind, reachability_tier, signal_version], properties: { finding_kind: { type: string }, reachability_tier: { type: string }, signal_version: { type: string } } }
     CWETaxonomyEntry:
       type: object
       required: [id, name, url]

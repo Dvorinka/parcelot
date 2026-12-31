@@ -1900,6 +1900,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/risk-signals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List org-scoped typed risk signals with their evidence links, newest observed first. Every signal explains its confidence, license and provenance. */
+        get: operations["listRiskSignals"];
+        put?: never;
+        /** @description Upsert one org-scoped typed risk signal and its evidence links. Admin role and write scope required. Signals require at least one evidence link and a license. */
+        post: operations["createRiskSignal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/risk-signals/legend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Static vocabulary for risk-signal subjects, confidence, evidence types, finding kinds and reachability tiers. */
+        get: operations["getRiskSignalLegend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/automation/items": {
         parameters: {
             query?: never;
@@ -5365,11 +5400,23 @@ export interface components {
             package_version: string;
             ecosystem: string;
             source_path: string;
+            /** @description Finding class; legacy dependency findings default to dependency_vulnerability. */
+            finding_kind: string;
+            reachability_tier: components["schemas"]["ReachabilityTier"];
+            /** @description Engine */
+            source_provenance: {
+                [key: string]: unknown;
+            };
             /** @description CODEOWNERS owner for source_path */
             owner?: string;
             assessment?: components["schemas"]["FindingAssessment"];
             evidence_quality: components["schemas"]["EvidenceQuality"];
         };
+        /**
+         * @description Evidence tier that established reachability (dependency graph, symbol analysis, runtime observation, or unknown).
+         * @enum {string}
+         */
+        ReachabilityTier: "dependency" | "symbol" | "runtime" | "unknown";
         ScanRangeEvent: {
             introduced?: string;
             fixed?: string;
@@ -7565,6 +7612,13 @@ export interface components {
             range_evaluation: string;
             reachability: components["schemas"]["Reachability"];
             reachability_source: string;
+            /** @description Finding class; legacy dependency findings default to dependency_vulnerability. */
+            finding_kind: string;
+            reachability_tier: components["schemas"]["ReachabilityTier"];
+            /** @description Engine */
+            source_provenance: {
+                [key: string]: unknown;
+            };
             package_purl: string;
             package_name: string;
             package_version: string;
@@ -7612,6 +7666,100 @@ export interface components {
             rationale: string;
             counterevidence: string[];
             gaps: string[];
+            /** @description Finding class this grade was derived for. */
+            finding_kind: string;
+            reachability_tier: components["schemas"]["ReachabilityTier"];
+        };
+        RiskSignalEvidence: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            evidence_type: "finding" | "scan_run" | "artifact" | "advisory" | "package" | "project" | "url" | "document";
+            evidence_ref: string;
+            description: string;
+            sha256: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        RiskSignal: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            org_id: string;
+            signal_id: string;
+            signal_version: string;
+            /** @enum {string} */
+            subject_type: "package" | "finding" | "project" | "artifact" | "asset";
+            subject_key: string;
+            /** @enum {string} */
+            severity: "critical" | "high" | "medium" | "low" | "info";
+            /** @enum {string} */
+            confidence: "unknown" | "low" | "medium" | "high" | "confirmed";
+            title: string;
+            explanation: string;
+            license: string;
+            detail: {
+                [key: string]: unknown;
+            };
+            evidence: components["schemas"]["RiskSignalEvidence"][];
+            /** Format: date-time */
+            observed_at: string;
+            /** Format: date-time */
+            expires_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        RiskSignalInput: {
+            /** @description Lowercase signal id such as pkg.install-script.network. */
+            signal_id: string;
+            /** @default 1.0.0 */
+            signal_version: string;
+            /** @enum {string} */
+            subject_type: "package" | "finding" | "project" | "artifact" | "asset";
+            /** @description PURL */
+            subject_key: string;
+            /**
+             * @default info
+             * @enum {string}
+             */
+            severity: "critical" | "high" | "medium" | "low" | "info";
+            /**
+             * @default unknown
+             * @enum {string}
+             */
+            confidence: "unknown" | "low" | "medium" | "high" | "confirmed";
+            title?: string;
+            explanation?: string;
+            /** @description License of the signal definition or data source. */
+            license: string;
+            detail?: {
+                [key: string]: unknown;
+            };
+            evidence: {
+                /** @enum {string} */
+                evidence_type: "finding" | "scan_run" | "artifact" | "advisory" | "package" | "project" | "url" | "document";
+                evidence_ref: string;
+                description?: string;
+                sha256?: string;
+            }[];
+            /** Format: date-time */
+            observed_at?: string;
+            /** Format: date-time */
+            expires_at?: string | null;
+        };
+        RiskSignalLegend: {
+            subject_types: string[];
+            confidence: string[];
+            evidence_types: string[];
+            finding_kinds: string[];
+            reachability_tiers: string[];
+            defaults: {
+                finding_kind: string;
+                reachability_tier: string;
+                signal_version: string;
+            };
         };
         CWETaxonomyEntry: {
             /** @description Canonical identifier such as CWE-79. */
@@ -13979,6 +14127,115 @@ export interface operations {
                     "application/json": components["schemas"]["APIError"];
                 };
             };
+        };
+    };
+    listRiskSignals: {
+        parameters: {
+            query?: {
+                subject_type?: "package" | "finding" | "project" | "artifact" | "asset";
+                subject_key?: string;
+                signal_id?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Typed risk signals and page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        signals: components["schemas"]["RiskSignal"][];
+                        page: {
+                            limit: number;
+                            offset: number;
+                            total: number;
+                        };
+                    };
+                };
+            };
+            /** @description Invalid filter or page parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createRiskSignal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RiskSignalInput"];
+            };
+        };
+        responses: {
+            /** @description Risk signal stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        signal: components["schemas"]["RiskSignal"];
+                    };
+                };
+            };
+            /** @description Invalid signal input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing admin role or write scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getRiskSignalLegend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Risk signal metadata legend */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiskSignalLegend"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     listAutomationItems: {

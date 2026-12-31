@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/dvorinka/parcelot/internal/risk"
 	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 )
 
@@ -23,6 +24,11 @@ type EvidenceQuality struct {
 	Rationale       string   `json:"rationale"`
 	Counterevidence []string `json:"counterevidence"`
 	Gaps            []string `json:"gaps"`
+	// FindingKind and ReachabilityTier identify the schema class and the tier
+	// at which reachability evidence was recorded; legacy dependency findings
+	// default to dependency_vulnerability and dependency.
+	FindingKind      string `json:"finding_kind"`
+	ReachabilityTier string `json:"reachability_tier"`
 }
 
 // EvidenceQualityInput is the normalized set of recorded facts used to derive
@@ -42,6 +48,8 @@ type EvidenceQualityInput struct {
 	FixedVersions      []string
 	Exposure           string
 	AssessmentState    string
+	FindingKind        string
+	ReachabilityTier   string
 }
 
 // EvaluateEvidenceQuality deterministically grades recorded finding evidence.
@@ -50,6 +58,15 @@ func EvaluateEvidenceQuality(in EvidenceQualityInput) EvidenceQuality {
 	reach := strings.ToLower(strings.TrimSpace(in.Reachability))
 	exposure := strings.ToLower(strings.TrimSpace(in.Exposure))
 	assessment := strings.ToLower(strings.TrimSpace(in.AssessmentState))
+	kind := risk.NormalizeFindingKind(in.FindingKind)
+	if !risk.ValidFindingKind(kind) {
+		kind = risk.FindingKindDependencyVulnerability
+	}
+	tier := risk.NormalizeReachabilityTier(in.ReachabilityTier)
+	if !risk.ValidReachabilityTier(tier) {
+		tier = risk.ReachabilityTierDependency
+	}
+	dependencyFinding := kind == risk.FindingKindDependencyVulnerability
 	allKeys := append([]string(nil), in.SourceKeys...)
 	sort.Strings(allKeys)
 	// EPSS is an exploitation-likelihood score, not an advisory or exploitation
@@ -117,10 +134,18 @@ func EvaluateEvidenceQuality(in EvidenceQualityInput) EvidenceQuality {
 		if detail == "" {
 			detail = "not recorded"
 		}
-		gaps = append(gaps, fmt.Sprintf("No independent affected-range confirmation (%s); an advisory identifier alone does not prove the installed version is affected.", detail))
+		if dependencyFinding {
+			gaps = append(gaps, fmt.Sprintf("No independent affected-range confirmation (%s); an advisory identifier alone does not prove the installed version is affected.", detail))
+		} else {
+			gaps = append(gaps, fmt.Sprintf("No independent confirmation is recorded for this %s finding (%s).", kind, detail))
+		}
 	}
 	if reach == "" || reach == "unknown" {
-		gaps = append(gaps, "Reachability is unknown; no call-graph or import evidence was recorded.")
+		if tier == risk.ReachabilityTierDependency {
+			gaps = append(gaps, "Reachability is unknown; no call-graph or import evidence was recorded.")
+		} else {
+			gaps = append(gaps, fmt.Sprintf("Reachability is unknown at the %s evidence tier.", tier))
+		}
 	}
 	if len(keys) == 0 {
 		gaps = append(gaps, "No customer-local advisory or exploitation mirror corroborated this advisory identifier.")
@@ -192,13 +217,18 @@ func EvaluateEvidenceQuality(in EvidenceQualityInput) EvidenceQuality {
 	if in.Ecosystem != "" {
 		parts = append(parts, fmt.Sprintf("Ecosystem: %s.", in.Ecosystem))
 	}
+	if !dependencyFinding || tier != risk.ReachabilityTierDependency {
+		parts = append(parts, fmt.Sprintf("Finding kind: %s (reachability tier: %s).", kind, tier))
+	}
 
 	return EvidenceQuality{
-		Grade:           grade,
-		Verification:    verification,
-		Rationale:       strings.Join(parts, " "),
-		Counterevidence: counter,
-		Gaps:            nonNil(gaps),
+		Grade:            grade,
+		Verification:     verification,
+		Rationale:        strings.Join(parts, " "),
+		Counterevidence:  counter,
+		Gaps:             nonNil(gaps),
+		FindingKind:      kind,
+		ReachabilityTier: tier,
 	}
 }
 
@@ -219,6 +249,8 @@ func EvidenceQualityForPortfolioFinding(f PortfolioFinding) EvidenceQuality {
 		FixedVersions:      f.FixedVersions,
 		Exposure:           f.Exposure,
 		AssessmentState:    f.AssessmentState,
+		FindingKind:        f.FindingKind,
+		ReachabilityTier:   f.ReachabilityTier,
 	})
 }
 
@@ -243,6 +275,8 @@ func PopulateScanFindingEvidenceQuality(f *ScanFinding) {
 		ReachabilitySource: f.ReachabilitySource,
 		FixedVersions:      f.FixedVersions,
 		AssessmentState:    state,
+		FindingKind:        f.FindingKind,
+		ReachabilityTier:   f.ReachabilityTier,
 	})
 }
 

@@ -44,6 +44,9 @@ type NormalizedFinding struct {
 	PackageVersion     string          `json:"package_version"`
 	Ecosystem          string          `json:"ecosystem"`
 	SourcePath         string          `json:"source_path"`
+	FindingKind        string          `json:"finding_kind,omitempty"`
+	ReachabilityTier   string          `json:"reachability_tier,omitempty"`
+	SourceProvenance   map[string]any  `json:"source_provenance,omitempty"`
 }
 
 // RangeEvent is the subset of OSV range events needed to reproduce Parcelot's

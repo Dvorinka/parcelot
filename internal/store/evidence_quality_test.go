@@ -90,3 +90,37 @@ func TestPopulateScanFindingEvidenceQuality(t *testing.T) {
 		t.Fatalf("invalid verification %q", f.EvidenceQuality.Verification)
 	}
 }
+
+func TestEvidenceQualityNewFindingKindIsExplicit(t *testing.T) {
+	dep := EvaluateEvidenceQuality(EvidenceQualityInput{
+		VulnerabilityID: "CVE-2026-1",
+		PackageName:     "example",
+		PackageVersion:  "1.0.0",
+	})
+	if dep.FindingKind != "dependency_vulnerability" || dep.ReachabilityTier != "dependency" {
+		t.Fatalf("legacy finding kind/tier = %+v", dep)
+	}
+	if strings.Contains(dep.Rationale, "Finding kind:") {
+		t.Fatalf("legacy rationale changed: %q", dep.Rationale)
+	}
+	if strings.Contains(dep.Gaps[0], "this") {
+		t.Fatalf("legacy gap wording changed: %v", dep.Gaps)
+	}
+
+	malware := EvaluateEvidenceQuality(EvidenceQualityInput{
+		VulnerabilityID:    "MAL-2026-1",
+		FindingKind:        "artifact_malware",
+		ReachabilityTier:   "runtime",
+		Reachability:       "reachable",
+		ReachabilitySource: "runtime-agent",
+	})
+	if malware.FindingKind != "artifact_malware" || malware.ReachabilityTier != "runtime" {
+		t.Fatalf("new finding kind/tier = %+v", malware)
+	}
+	if !strings.Contains(malware.Rationale, "Finding kind: artifact_malware (reachability tier: runtime).") {
+		t.Fatalf("new rationale missing explicit kind/tier: %q", malware.Rationale)
+	}
+	if len(malware.Gaps) == 0 || !strings.Contains(malware.Gaps[0], "artifact_malware") {
+		t.Fatalf("new finding gaps = %v", malware.Gaps)
+	}
+}

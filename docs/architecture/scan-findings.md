@@ -92,6 +92,18 @@ Redaction is defense in depth. The worker removes Trivy line-context objects and
 
 Read API: `GET /api/v1/scan-requests/:id/observations?limit&offset` returns the evidence record plus a deterministic observation page for the exact run. There is no cross-run aggregation, project-level secret state, suppression/triage, or scan-to-scan observation diff yet.
 
+## Finding metadata and typed risk signals (migration `0070_risk_signals.sql`)
+
+`scan_findings` now stores `finding_kind` (legacy default
+`dependency_vulnerability`), `reachability_tier` (legacy default `dependency`)
+and bounded JSON `source_provenance`. Empty legacy values normalize to these
+defaults on read, so existing findings keep their exact evidence-quality
+rationale and gap wording; new finding kinds report their kind and tier
+explicitly. `risk_signals` stores typed, org-scoped, license-bearing signals
+with `risk_signal_evidence` links (subject, confidence, severity, explanation,
+bounded detail, expiry). See [risk-signals.md](risk-signals.md) for the
+contract, API/CLI/MCP surfaces and validation rules.
+
 ## Derived evidence quality
 
 `evidence_quality` is derived deterministically on read from scanner evidence, independent `range_evaluation`, reachability, intelligence mirrors, VEX state, and exposure (no new stored evidence or manual override). Grade 1–4 measures proof strength, not risk; verification is `verified`, `corroborated`, `unverified`, or `contested`; rationale/counterevidence/gaps cite the facts behind the grade. See [evidence-quality.md](evidence-quality.md). Markdown project report export applies the claim guard and heading-injection neutralization described there.

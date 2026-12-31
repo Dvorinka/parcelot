@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/dvorinka/parcelot/internal/remediation"
+	"github.com/dvorinka/parcelot/internal/risk"
 	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 )
 
@@ -125,6 +126,9 @@ type ScanFinding struct {
 	PackageVersion     string                   `json:"package_version"`
 	Ecosystem          string                   `json:"ecosystem"`
 	SourcePath         string                   `json:"source_path"`
+	FindingKind        string                   `json:"finding_kind"`
+	ReachabilityTier   string                   `json:"reachability_tier"`
+	SourceProvenance   map[string]any           `json:"source_provenance"`
 	Owner              string                   `json:"owner"`
 	Assessment         *FindingAssessment       `json:"assessment,omitempty"`
 	EvidenceQuality    EvidenceQuality          `json:"evidence_quality"`
@@ -167,15 +171,26 @@ func nonNilRanges(v []evidence.AffectedRange) []evidence.AffectedRange {
 
 func scanFinding(row pgx.Row) (ScanFinding, error) {
 	var f ScanFinding
-	var ranges []byte
+	var ranges, provenance []byte
 	if err := row.Scan(&f.VulnerabilityID, &f.Aliases, &f.Summary, &f.Severity, &f.Published, &f.Modified, &f.FixedVersions, &f.GroupIDs, &f.Called,
-		&ranges, &f.RangeEvaluation, &f.PackagePURL, &f.PackageName, &f.PackageVersion, &f.Ecosystem, &f.SourcePath, &f.SeveritySource, &f.Reachability, &f.ReachabilitySource); err != nil {
+		&ranges, &f.RangeEvaluation, &f.PackagePURL, &f.PackageName, &f.PackageVersion, &f.Ecosystem, &f.SourcePath, &f.SeveritySource, &f.Reachability, &f.ReachabilitySource,
+		&f.FindingKind, &f.ReachabilityTier, &provenance); err != nil {
 		return ScanFinding{}, err
 	}
 	if len(ranges) == 0 {
 		f.AffectedRanges = []evidence.AffectedRange{}
 	} else if err := json.Unmarshal(ranges, &f.AffectedRanges); err != nil {
 		return ScanFinding{}, fmt.Errorf("decode affected ranges: %w", err)
+	}
+	if len(provenance) > 0 {
+		if err := json.Unmarshal(provenance, &f.SourceProvenance); err != nil {
+			return ScanFinding{}, fmt.Errorf("decode source provenance: %w", err)
+		}
+	}
+	f.FindingKind = risk.NormalizeFindingKind(f.FindingKind)
+	f.ReachabilityTier = risk.NormalizeReachabilityTier(f.ReachabilityTier)
+	if f.SourceProvenance == nil {
+		f.SourceProvenance = map[string]any{}
 	}
 	PopulateScanFindingEvidenceQuality(&f)
 	return f, nil
@@ -199,11 +214,42 @@ func NormalizeScanFindingReachability(f ScanFinding) (string, string) {
 	return reach, src
 }
 
+// NormalizeScanFindingMetadata validates and defaults finding kind, reachability
+// evidence tier and source provenance. Malformed metadata fails closed.
+func NormalizeScanFindingMetadata(f *ScanFinding) error {
+	if f == nil {
+		return nil
+	}
+	kind := strings.ToLower(strings.TrimSpace(f.FindingKind))
+	if !risk.ValidFindingKind(kind) {
+		return fmt.Errorf("%w: unsupported finding_kind %q", ErrInvalid, f.FindingKind)
+	}
+	tier := strings.ToLower(strings.TrimSpace(f.ReachabilityTier))
+	if !risk.ValidReachabilityTier(tier) {
+		return fmt.Errorf("%w: unsupported reachability_tier %q", ErrInvalid, f.ReachabilityTier)
+	}
+	f.FindingKind = risk.NormalizeFindingKind(kind)
+	f.ReachabilityTier = risk.NormalizeReachabilityTier(tier)
+	if f.SourceProvenance == nil {
+		f.SourceProvenance = map[string]any{}
+	}
+	raw, err := json.Marshal(f.SourceProvenance)
+	if err != nil {
+		return fmt.Errorf("%w: source_provenance is not valid JSON", ErrInvalid)
+	}
+	if len(raw) > 8192 {
+		return fmt.Errorf("%w: source_provenance exceeds 8192 bytes", ErrInvalid)
+	}
+	return nil
+}
+
 const scanFindingCols = `vulnerability_id, aliases, summary, severity, published, modified, fixed_versions, group_ids, called,
-	affected_ranges, range_evaluation, package_purl, package_name, package_version, ecosystem, source_path, severity_source, reachability, reachability_source`
+	affected_ranges, range_evaluation, package_purl, package_name, package_version, ecosystem, source_path, severity_source, reachability, reachability_source,
+	finding_kind, reachability_tier, source_provenance`
 
 const prefixedScanFindingCols = `f.vulnerability_id, f.aliases, f.summary, f.severity, f.published, f.modified, f.fixed_versions, f.group_ids, f.called,
-	f.affected_ranges, f.range_evaluation, f.package_purl, f.package_name, f.package_version, f.ecosystem, f.source_path, f.severity_source, f.reachability, f.reachability_source`
+	f.affected_ranges, f.range_evaluation, f.package_purl, f.package_name, f.package_version, f.ecosystem, f.source_path, f.severity_source, f.reachability, f.reachability_source,
+	f.finding_kind, f.reachability_tier, f.source_provenance`
 
 // DeduplicateScanPackages merges duplicate (purl, source_path) entries so
 // repeated nested lockfile dependencies persist cleanly against the unique key.
@@ -363,17 +409,26 @@ func insertScanEvidence(ctx context.Context, tx pgx.Tx, run ScanRun, finishedAt 
 	}
 	findingRows := make([][]any, 0, len(in.Findings))
 	for _, f := range in.Findings {
+		if err := NormalizeScanFindingMetadata(&f); err != nil {
+			return err
+		}
 		ranges, err := json.Marshal(nonNilRanges(f.AffectedRanges))
 		if err != nil {
 			return fmt.Errorf("marshal affected ranges: %w", err)
 		}
+		provenance, err := json.Marshal(f.SourceProvenance)
+		if err != nil {
+			return fmt.Errorf("marshal source provenance: %w", err)
+		}
 		reach, reachSrc := NormalizeScanFindingReachability(f)
 		findingRows = append(findingRows, []any{run.ID, run.OrgID, f.VulnerabilityID, nonNil(f.Aliases), f.Summary, f.Severity, f.Published, f.Modified,
-			nonNil(f.FixedVersions), nonNil(f.GroupIDs), f.Called, string(ranges), f.RangeEvaluation, f.PackagePURL, f.PackageName, f.PackageVersion, f.Ecosystem, f.SourcePath, f.SeveritySource, reach, reachSrc})
+			nonNil(f.FixedVersions), nonNil(f.GroupIDs), f.Called, string(ranges), f.RangeEvaluation, f.PackagePURL, f.PackageName, f.PackageVersion, f.Ecosystem, f.SourcePath, f.SeveritySource, reach, reachSrc,
+			f.FindingKind, f.ReachabilityTier, string(provenance)})
 	}
 	if _, err := tx.CopyFrom(ctx, pgx.Identifier{"scan_findings"},
 		[]string{"scan_run_id", "org_id", "vulnerability_id", "aliases", "summary", "severity", "published", "modified",
-			"fixed_versions", "group_ids", "called", "affected_ranges", "range_evaluation", "package_purl", "package_name", "package_version", "ecosystem", "source_path", "severity_source", "reachability", "reachability_source"},
+			"fixed_versions", "group_ids", "called", "affected_ranges", "range_evaluation", "package_purl", "package_name", "package_version", "ecosystem", "source_path", "severity_source", "reachability", "reachability_source",
+			"finding_kind", "reachability_tier", "source_provenance"},
 		pgx.CopyFromRows(findingRows)); err != nil {
 		return err
 	}
@@ -752,38 +807,41 @@ func (s *Store) ScanFindingsOnlyIn(ctx context.Context, orgID, in, notIn uuid.UU
 // PortfolioFinding enriches a latest-scan dependency finding with project metadata,
 // KEV/EPSS intelligence, active VEX assessment, and linked GitHub automation state.
 type PortfolioFinding struct {
-	ID                 uuid.UUID `json:"id"`
-	ProjectID          uuid.UUID `json:"project_id"`
-	ProjectName        string    `json:"project_name"`
-	ScanRunID          uuid.UUID `json:"scan_run_id"`
-	Fingerprint        string    `json:"fingerprint"`
-	VulnerabilityID    string    `json:"vulnerability_id"`
-	Aliases            []string  `json:"aliases"`
-	Summary            string    `json:"summary"`
-	Severity           string    `json:"severity"`
-	SeveritySource     string    `json:"severity_source"`
-	EffectiveSeverity  string    `json:"effective_severity"`
-	FixedVersions      []string  `json:"fixed_versions"`
-	RangeEvaluation    string    `json:"range_evaluation"`
-	Reachability       string    `json:"reachability"`
-	ReachabilitySource string    `json:"reachability_source"`
-	PackagePURL        string    `json:"package_purl"`
-	PackageName        string    `json:"package_name"`
-	PackageVersion     string    `json:"package_version"`
-	Ecosystem          string    `json:"ecosystem"`
-	SourcePath         string    `json:"source_path"`
-	Owner              string    `json:"owner"`
-	DependencyGroups   []string  `json:"dependency_groups"`
-	Exposure           string    `json:"exposure"`
-	Environments       []string  `json:"environments"`
-	Production         bool      `json:"production"`
-	FinishedAt         time.Time `json:"finished_at"`
-	KEVExploited       bool      `json:"kev_exploited"`
-	MaxEPSS            *float64  `json:"max_epss"`
-	SourceKeys         []string  `json:"source_keys"`
-	CWEs               []string  `json:"cwes"`
-	Active             bool      `json:"active"`
-	AssessmentState    string    `json:"assessment_state"`
+	ID                 uuid.UUID      `json:"id"`
+	ProjectID          uuid.UUID      `json:"project_id"`
+	ProjectName        string         `json:"project_name"`
+	ScanRunID          uuid.UUID      `json:"scan_run_id"`
+	Fingerprint        string         `json:"fingerprint"`
+	VulnerabilityID    string         `json:"vulnerability_id"`
+	Aliases            []string       `json:"aliases"`
+	Summary            string         `json:"summary"`
+	Severity           string         `json:"severity"`
+	SeveritySource     string         `json:"severity_source"`
+	EffectiveSeverity  string         `json:"effective_severity"`
+	FixedVersions      []string       `json:"fixed_versions"`
+	RangeEvaluation    string         `json:"range_evaluation"`
+	Reachability       string         `json:"reachability"`
+	ReachabilitySource string         `json:"reachability_source"`
+	FindingKind        string         `json:"finding_kind"`
+	ReachabilityTier   string         `json:"reachability_tier"`
+	SourceProvenance   map[string]any `json:"source_provenance"`
+	PackagePURL        string         `json:"package_purl"`
+	PackageName        string         `json:"package_name"`
+	PackageVersion     string         `json:"package_version"`
+	Ecosystem          string         `json:"ecosystem"`
+	SourcePath         string         `json:"source_path"`
+	Owner              string         `json:"owner"`
+	DependencyGroups   []string       `json:"dependency_groups"`
+	Exposure           string         `json:"exposure"`
+	Environments       []string       `json:"environments"`
+	Production         bool           `json:"production"`
+	FinishedAt         time.Time      `json:"finished_at"`
+	KEVExploited       bool           `json:"kev_exploited"`
+	MaxEPSS            *float64       `json:"max_epss"`
+	SourceKeys         []string       `json:"source_keys"`
+	CWEs               []string       `json:"cwes"`
+	Active             bool           `json:"active"`
+	AssessmentState    string         `json:"assessment_state"`
 	// AssessmentExpiresAt is set when the active assessment is time-boxed,
 	// e.g. a `@parcelot ignore` deferral.
 	AssessmentExpiresAt *time.Time      `json:"assessment_expires_at,omitempty"`
@@ -1176,6 +1234,7 @@ func (s *Store) buildPortfolioFindingsCTE(ctx context.Context, orgID uuid.UUID, 
 		base AS (
 			SELECT f.id, l.project_id, p.repo_full_name, f.scan_run_id,
 				f.vulnerability_id, f.aliases, f.summary, upper(f.severity) AS severity, f.severity_source, f.reachability, f.reachability_source,
+				f.finding_kind, f.reachability_tier, f.source_provenance,
 				f.fixed_versions, f.range_evaluation, f.package_purl, f.package_name,
 				f.package_version, ` + normalizedEcosystemSQLExpr("f.ecosystem") + ` AS ecosystem, f.source_path, l.finished_at,
 				(p.provider = 'github' AND NOT p.archived AND p.status = 'active') AS github_automation_available,
@@ -1437,7 +1496,8 @@ func (s *Store) PortfolioFindings(ctx context.Context, orgID uuid.UUID, filter P
 		offsetPos := len(queryArgs)
 		rows, err := s.pool.Query(ctx, built.cte+`
 			SELECT id, project_id, repo_full_name, scan_run_id, vulnerability_id, aliases, summary, severity, severity_source,
-				fixed_versions, range_evaluation, reachability, reachability_source, package_purl, package_name, package_version, ecosystem, source_path,
+				fixed_versions, range_evaluation, reachability, reachability_source, finding_kind, reachability_tier, source_provenance,
+				package_purl, package_name, package_version, ecosystem, source_path,
 				dependency_groups, exposure, environments, production,
 				finished_at, kev_exploited, max_epss, source_keys, cwes, assessment_state, assessment_expires_at, open_pr_url, open_pr_number, open_issue_url, open_issue_number
 			FROM filtered
@@ -1451,10 +1511,12 @@ func (s *Store) PortfolioFindings(ctx context.Context, orgID uuid.UUID, filter P
 		list := []PortfolioFinding{}
 		for rows.Next() {
 			var row PortfolioFinding
+			var provenance []byte
 			if err := rows.Scan(
 				&row.ID, &row.ProjectID, &row.ProjectName, &row.ScanRunID,
 				&row.VulnerabilityID, &row.Aliases, &row.Summary, &row.Severity, &row.SeveritySource,
-				&row.FixedVersions, &row.RangeEvaluation, &row.Reachability, &row.ReachabilitySource, &row.PackagePURL,
+				&row.FixedVersions, &row.RangeEvaluation, &row.Reachability, &row.ReachabilitySource,
+				&row.FindingKind, &row.ReachabilityTier, &provenance, &row.PackagePURL,
 				&row.PackageName, &row.PackageVersion, &row.Ecosystem, &row.SourcePath,
 				&row.DependencyGroups, &row.Exposure, &row.Environments, &row.Production,
 				&row.FinishedAt, &row.KEVExploited, &row.MaxEPSS, &row.SourceKeys, &row.CWEs, &row.AssessmentState, &row.AssessmentExpiresAt,
@@ -1469,6 +1531,15 @@ func (s *Store) PortfolioFindings(ctx context.Context, orgID uuid.UUID, filter P
 			row.CWEs = nonNil(row.CWEs)
 			row.DependencyGroups = nonNil(row.DependencyGroups)
 			row.Environments = nonNil(row.Environments)
+			row.FindingKind = risk.NormalizeFindingKind(row.FindingKind)
+			row.ReachabilityTier = risk.NormalizeReachabilityTier(row.ReachabilityTier)
+			row.SourceProvenance = map[string]any{}
+			if len(provenance) > 0 {
+				_ = json.Unmarshal(provenance, &row.SourceProvenance)
+				if row.SourceProvenance == nil {
+					row.SourceProvenance = map[string]any{}
+				}
+			}
 			row.Active = !FindingSuppressed(row.RangeEvaluation, row.AssessmentState)
 			row.Fingerprint = FindingFingerprint(row.PackagePURL, row.VulnerabilityID, row.SourcePath)
 			row.EvidenceQuality = EvidenceQualityForPortfolioFinding(row)

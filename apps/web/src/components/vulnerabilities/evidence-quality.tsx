@@ -83,6 +83,17 @@ export function EvidenceQualityPanel({ quality }: { quality: EvidenceQuality }) 
 				<span className="muted text-[12px]">{meta.description}</span>
 			</div>
 			<div className="note text-[12.5px]">{quality.rationale}</div>
+			<div className="row-actions text-[11.5px] muted" data-testid="finding-metadata-legend">
+				<span>
+					Finding kind <code>{quality.finding_kind}</code>
+				</span>
+				<span>
+					Reachability tier <code>{quality.reachability_tier}</code>
+				</span>
+				<span>
+					Finding kind and reachability tier describe evidence; they are not a severity score.
+				</span>
+			</div>
 			{quality.counterevidence.length > 0 && (
 				<div className="stack-xs">
 					<div className="section-label">Counterevidence</div>
