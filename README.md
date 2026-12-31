@@ -11,120 +11,158 @@
 </p>
 
 <p align="center">
+  <a href="#why-parcelot">Why</a> ·
+  <a href="#platform-capabilities">Capabilities</a> ·
   <a href="#showcase">Showcase</a> ·
   <a href="#architecture">Architecture</a> ·
-  <a href="#capabilities">Capabilities</a> ·
+  <a href="#security--enterprise-readiness">Security</a> ·
+  <a href="#cryptographic-posture--post-quantum-roadmap">Post-quantum</a> ·
   <a href="#quickstart">Quickstart</a> ·
   <a href="#deployment">Deployment</a> ·
-  <a href="#documentation">Documentation</a> ·
+  <a href="#documentation">Docs</a> ·
   <a href="https://parcelot.tdvorak.dev/">Live site</a>
 </p>
 
 # Parcelot
 
-Parcelot is a source-available, self-hosted dependency-intelligence and software
-supply-chain security control plane. It inventories repository dependency files
-across multiple forges, executes pinned scanners in isolated workers,
-preserves byte-verified evidence, matches it against customer-local
-vulnerability intelligence, and exposes results through a dashboard, CLI,
-REST/OpenAPI API, and MCP server.
+**Parcelot is the self-hosted dependency-security control plane for teams that cannot outsource trust.**
 
-Parcelot orchestrates proven tools instead of reimplementing them: OSV-Scanner,
-Syft, Grype, Trivy, and Renovate execute strictly outside `parcelot-api` in
-leased, sandboxed workers with zero PostgreSQL credentials.
+It inventories dependencies across repositories and forges, runs pinned scanners in isolated workers, preserves byte-verified evidence, matches findings against customer-local threat intelligence, enforces policy in CI and at install time, and turns the next safe upgrade into a reviewable change.
 
-Status: build `2.4.0`, schema `0001`..`0077`. The full product roadmap and
-release history live in [docs/product/roadmap.md](docs/product/roadmap.md) and
-[CHANGELOG.md](CHANGELOG.md).
+Parcelot orchestrates proven tools rather than reimplementing them: OSV-Scanner, Syft, Grype, Trivy, and Renovate execute strictly outside `parcelot-api` in leased, sandboxed workers with zero PostgreSQL credentials.
+
+Status: build `2.4.0`, schema `0001`..`0077`. The full product roadmap and release history live in [docs/product/roadmap.md](docs/product/roadmap.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## Why Parcelot
 
-- **Evidence before decoration** - scan inputs and outputs are immutable,
-  size- and SHA-256-verified artifacts. Unreadable lockfiles fail explicitly as
-  incomplete scans instead of passing as clean.
-- **One next action** - the board sizes every vulnerable package by advisory
-  impact, uses contrast for severity, and reserves coral for the single upgrade
-  to do next.
-- **Strict isolation boundary** - scanners, updaters, and remediation agents
-  run out of process under leased jobs, heartbeats, cancellation, seccomp, zero
-  capabilities, default-drop egress, and cgroup limits.
-- **Self-hosted and offline-ready** - Go API, PostgreSQL 16, React 19 console,
-  `PARCELOT_OFFLINE_MODE` hard egress guard, local streaming OSV mirror with
-  one-shot bootstrap, Ed25519-signed air-gap bundles and admin export/import
-  APIs, and offline searchable `/docs`. Zero mandatory SaaS accounts or
-  telemetry.
-- **No synthetic findings** - unimplemented surfaces stay explicit rather than
-  showing fake rows or inert controls.
+| Principle | What it means in the product |
+| --- | --- |
+| **Evidence before decoration** | Scan inputs and outputs are immutable, size- and SHA-256-verified artifacts. Corrupt or unreadable lockfiles fail as incomplete scans instead of passing as clean. |
+| **One next action** | The Board sizes every vulnerable package by advisory impact, uses contrast for severity, and reserves coral for the single upgrade to do next. |
+| **Strict execution boundary** | Scanners, updaters, modules, detonation probes, and remediation agents run out of process under leases, heartbeats, cancellation, seccomp, zero capabilities, default-drop egress, and cgroup limits. |
+| **Self-hosted and offline-ready** | Go API, PostgreSQL 16, and React 19 console run in your environment. `PARCELOT_OFFLINE_MODE`, a streaming local OSV mirror, Ed25519-signed air-gap bundles, and offline searchable `/docs` keep disconnected deployments fully operational. |
+| **No synthetic findings** | Unimplemented capabilities stay explicit rather than rendering fake rows, inert controls, or invented risk scores. |
+| **One control plane, every surface** | UI, CLI, OpenAPI/REST, and MCP expose the same authenticated capabilities under the same scopes and approval boundaries. |
 
 ## Showcase
 
 ![Parcelot overview board showing impact-sized package parcels, severity contrast, and factual upgrade confidence](apps/web/public/showcase/hero-board.png)
 
-Every vulnerable package across your repositories renders as a parcel sized by
-real advisory counts. Selecting a package exposes semver distance, cached
-public-registry release age, and cross-repository PR outcomes without invented
-risk scores.
+Every vulnerable package across your repositories renders as a parcel sized by real advisory counts. Selecting a package exposes semver distance, cached public-registry release age, and cross-repository PR outcomes without invented risk scores.
 
 ![Parcelot vulnerabilities queue with CODEOWNERS ownership and production context beside the four-step immutable scan story](apps/web/public/showcase/triage-and-scan.png)
 
-Filter vulnerabilities by severity, ecosystem, dependency scope, reachability,
-CODEOWNERS owner, or linked deployment environment from a single bar, or switch
-to keyboard triage (`A` / `R` / `S`). Each scan tells a four-step story of what
-was read, what failed to parse, what was found, and what changed since the
-prior scan.
+Filter vulnerabilities by severity, ecosystem, dependency scope, reachability, CODEOWNERS owner, or linked deployment environment from one bar, or use keyboard triage (`A` / `R` / `S`). Each scan tells the four-step story of what was read, what failed to parse, what was found, and what changed since the prior scan.
 
 ![Parcelot zoomed repository board beside fleet-wide dependency version sprawl](apps/web/public/showcase/project-and-sprawl.png)
 
-Project detail zooms one repository beside its latest scan coverage, org policy
-verdict, and PR gate controls. Dependencies groups packages across the fleet
-so version sprawl is visible at a glance.
+Project detail focuses one repository beside its latest scan coverage, policy verdict, public-view controls, and PR gate controls. Dependencies groups packages across the fleet so version sprawl is visible at a glance.
 
 ![Parcelot Connect page creating a read-only agent token, copying MCP client config and showing last agent connection time](apps/web/public/showcase/connect.png)
 
-The Connect page creates least-privilege tokens (read-only by default), copies
-stdio or streamable HTTP configs for Claude Code, Codex, Cursor, OpenCode and
-VS Code, and shows the last agent connection timestamp from token last-used
-metadata. Verified at 1440px and 390px in Ink and Paper with zero horizontal
-overflow and zero serious/critical axe violations.
+Connect creates least-privilege tokens (read-only by default), copies stdio or streamable HTTP configs for Claude Code, Codex, Cursor, OpenCode, and VS Code, and shows the last agent connection timestamp from token last-used metadata.
 
-![Parcelot Paper light theme tile minimaps paired with the 390px Ink mobile console](apps/web/public/showcase/themes-and-mobile.png)
+## Platform capabilities
 
-Both Ink (dark) and Paper (light) themes keep strict contrast, zero raw hex in
-views, full keyboard focus trapping/restoration, and complete 390px parity with
-zero serious or critical axe violations.
+### Dependency and software inventory
+
+- **Broad parser coverage** (`parcelot-dependency-parser/5`): npm, pnpm, Yarn Classic/Berry, Bun, Go, pip, Poetry, uv, Pipenv, PDM, Cargo, Bundler, Composer, Maven, Gradle, NuGet, Dart/Pub, Swift `Package.resolved`, Elixir `mix.lock`, Conan, Julia, R `renv.lock`, Haskell cabal/stack, Helm `Chart.lock`, CocoaPods `Podfile.lock`, Carthage `Cartfile.resolved`, Terraform lock, GitHub Actions, Dockerfile, and Compose.
+- **Normalized graph data**: Package URL rows with graph-derived scope and exposure (`runtime`, `development`, `unknown`), monorepo workspaces, per-file evidence, and dependency version sprawl across the fleet.
+- **Repository and registry visibility**: multi-forge sync (GitHub App/PAT, GitLab, Gitea, Forgejo, Bitbucket Cloud/DC, Azure DevOps, generic Git) plus OCI v2 registry digest discovery and pinned `sha256:` image scan queueing.
+
+### Scanning and isolation
+
+- **Pinned scanners**: OSV-Scanner, Syft, Grype, and Trivy run in external leased workers; server-side OSV quick scans cover fast feedback; manifest-only, sanitized full-repository archive, and digest-pinned container-image scans are supported.
+- **Reachability and coverage**: Go, JavaScript, and Python AST reachability; incremental monorepo rescans; incomplete-scan gating; four-step scan story (what was read, what failed, what was found, what changed).
+- **Sandboxed execution**: default rootless Linux `bubblewrap` supervisor with namespaces, cBPF seccomp, zero capabilities, bounded `noexec` tmpfs, cgroup memory/PID/CPU/disk limits, and fail-closed host capability checks.
+- **Signed modules**: Ed25519-verified `parcelot.module.v1` archives execute only in sandboxed scan workers under capability-derived network and write policies.
+- **Behavioral detonation**: opt-in package detonation inside `parcelot-sandbox` captures process, file, network, and blocked-syscall evidence, signed by the worker and explicitly labelled behavioral evidence, never sole block authority.
+
+### Threat intelligence, freshness, and early warning
+
+- **Customer-local mirrors**: CISA KEV, FIRST EPSS, OSV (plus per-ecosystem OSV exports), GHSA, NVD, RustSec, Go Vulnerability DB, OpenSSF Malicious Packages, PyPA, CISA Vulnrichment, optional licensed CSAF 2.0 provider feeds, endoflife.date, and OpenSSF Scorecard metadata with license, attribution, redistribution, and freshness provenance.
+- **Delta event engine**: staged reconciliation emits typed advisory, KEV, EPSS, feed, and match delta events; unchanged syncs debounce without touching match rows; affected-project-only rebuilds reduce sync work.
+- **Watchtower threat watch**: per-tenant brief and timeline of relevant advisory/KEV/EPSS deltas and explicitly identifier-matched news; news without a CVE/GHSA identifier stays unverified and never creates findings or matches.
+- **Embedded CWE taxonomy**: 957-entry MITRE CWE lookup with source/license/provenance and clickable CWE tags across intelligence and findings.
+- **Signed air-gap bundles**: Ed25519-signed OSV, intelligence, and malicious-feed export/import with digest verification for disconnected operations.
+
+### Prevention, policy, and remediation
+
+- **Pre-install defense**: `parcelot shield` wraps 15 package-manager shims, evaluates local allow/warn/block policy, malicious feeds, control-plane package risk signals, and scoped dual-control exceptions before an install runs; offline signed decision cache and audit log included.
+- **Static package analysis**: bounded ZIP/tar.gz archive inspection for network calls, shell chaining, credential paths, obfuscation, lifecycle hooks, and embedded binaries.
+- **Risk signals**: 10 explainable package risk signals with evidence links, confidence, license, expiry, and dual-control overrides; package risk pages show identity, affected versions, repositories, and registry coverage.
+- **Policy gates**: central organization policy (licenses, malicious packages, unpinned actions, floating images, EOL runtimes, SLAs, severity thresholds), native GitHub Check Runs and forge commit statuses, PR comments, and opt-in public gate views.
+- **Public policy gate views**: project-, repository-, or GitHub-account-scoped shares, disabled by default, with customizable title/subtitle/sections and optional expiry; confidential disclosure always redacts violation detail. Specific `/gates/{evaluation_id}` links show the matching PR/commit evaluation instead of a generic project page.
+- **Safe updates**: approval-gated Renovate `parcelot.update.v1` boundary plus MIT `lockfile-regen` across npm/pnpm/Yarn/Bun, Go, Cargo, uv/Poetry/PDM/Pipenv, Bundler, Composer, NuGet, and Pub; draft PRs, scripts disabled, `ALLOW_APPLY=false` default, confidential PRs by default, and factual upgrade confidence without invented scores.
+- **Remediation workflow**: governed remediation plans with verification scans, dual-control bulk risk acceptances, propose-first agent tasks, OpenVEX assessments, and idempotent GitHub automation items.
+
+### SBOM, compliance, and reporting
+
+- **SBOM**: deterministic CycloneDX 1.6 and SPDX 2.3 export with NTIA/CRA enrichment, external SBOM import, and cross-scan diff; streamed exports for large evidence sets.
+- **External evidence ingest**: strict SARIF 2.1.0, `parcelot.findings.v1`, CSAF 2.0, and OpenVEX 0.2.0 imports preserve raw and normalized artifacts, dedupe keys, and engine provenance without executing external engines in the API.
+- **Reporting**: compliance profiles (`cra`, `nis2`, `soc2`, `iso27001`, `ntia`), portfolio and project reports, posture trends, executive summaries, evidence-quality grades, and audit CSV/API exports.
+
+### Developer and agent surfaces
+
+- **Console**: React 19 console with Ink/Paper themes, 1440px and 390px parity, keyboard triage and command palette, Board with persisted plans, ranked "Fix this week", project detail, public gate pages, and a searchable offline `/docs` reader.
+- **CLI**: dual-mode `parcelot` client for every non-excluded API operation plus standalone `parcelot ci scan`, device login, offline profiles, `--json`, `--dry-run`, `--watch`, completion, `doctor`, and `mcp install`.
+- **REST/OpenAPI**: versioned API with generated TypeScript client and CLI/MCP catalog parity enforced in CI; `/llms.txt` and `/.well-known/agents.json` describe public agent metadata without tenant data.
+- **MCP**: streamable HTTP and stdio server with 27 task-shaped tools (20 read-only + 7 opt-in write tools that preview first and require `confirm=true`), 54 callable legacy aliases for one release, and human approval endpoints excluded from MCP.
+- **Public trust surfaces**: `/welcome`, `/docs`, `/public/{public_id}`, and `/gates/{evaluation_id}` served by the same binary with opt-in sharing and confidential redaction.
+
+### Security and enterprise readiness
+
+| Capability | Shipped |
+| --- | --- |
+| **Identity** | Local Argon2id accounts, OIDC PKCE SSO, SAML 2.0 SP (signature/wrapping/audience/replay/expiry tests), SCIM 2.0 provisioning and deprovisioning with session/token revocation |
+| **Access control** | Organization roles (`owner`/`admin`/`member`), team and repository ACLs (`read`/`triage`/`maintain`), scoped API tokens, least-privilege Connect defaults, and MCP scope enforcement |
+| **Data protection** | AES-256-GCM sealed provider/SSO/registry/notification secrets under `PARCELOT_SECRET_KEY`; opaque hashed sessions and API tokens; CSRF/origin checks; CSP and security headers |
+| **Supply-chain integrity** | Verified webhooks with replay protection, immutable SHA-256 artifacts, incomplete-scan gating, evidence provenance, signed modules, signed air-gap bundles |
+| **Auditability and operations** | Audit events API/CSV, SIEM streaming (`webhook`, `syslog_tls`, `otlp_logs`), Prometheus `/metrics`, OTLP/HTTP tracing, opt-in Sentry, 8 notification modes, HA scheduler leases, worker drain/disable |
+| **Deployment sovereignty** | Self-hosted PostgreSQL 16; Docker Compose, systemd, and Helm; multi-arch GHCR images; Linux/macOS amd64/arm64 binaries; `PARCELOT_OFFLINE_MODE` hard egress guard; zero mandatory SaaS accounts or telemetry |
+| **Trust documentation** | [Trust center](docs/operations/trust-center.md), hardening invariants, sandbox isolation design, production runbook, licensing and dependency provenance notes |
+
+## Cryptographic posture and post-quantum roadmap
+
+Parcelot's shipped cryptographic baseline is deliberately conservative:
+
+- AES-256-GCM sealing for stored provider, SSO, registry, and notification secrets under `PARCELOT_SECRET_KEY`.
+- Argon2id password hashing, opaque hashed sessions and API tokens, HMAC-verified webhooks, SAML signature and replay checks, and OIDC PKCE.
+- Ed25519 signatures for `parcelot.module.v1` archives and air-gap bundles; signed `SHA256SUMS` release manifests with `install.sh` checksum verification and a keyless Sigstore bundle when the release runner provides OIDC.
+- Container image builds with SBOM and `provenance: mode=max` attestations; pinned dependencies in `go.mod`/`go.sum` and the web lockfile.
+- No custom cryptographic primitives, no home-grown post-quantum algorithms, and no unverified cryptographic claims.
+
+**Post-quantum and cryptographic security is a planned programme (Phase 31), not a shipped claim today.** The roadmap in [docs/product/competitive-superiority-plan.md](docs/product/competitive-superiority-plan.md) defines the target scope:
+
+- Cryptographic asset inventory and CycloneDX CBOM generation linked to assets, evidence, and ownership.
+- Quantum and harvest-now-decrypt-later (HNDL) risk ranking for long-lived signatures and key exchange.
+- Crypto-agility and hybrid classical+PQC signing where the ecosystem supports it.
+- Live crypto posture checks, PQC migration planner and verification, NIST IR 8547 and related standards tracking.
+- PQC compliance profiles, HSM/PKCS#11 key custody options, and dated readiness drills.
+
+The [trust center](docs/operations/trust-center.md) keeps shipped controls and known gaps explicit so security reviews do not mistake roadmap scope for delivered controls.
 
 ## Architecture
 
 ![Parcelot seven-binary architecture and trust boundaries](apps/web/public/showcase/architecture.png)
 
-### Binaries
+### Seven binaries, explicit trust boundaries
 
-| Binary | Source | Role & trust boundary |
-| --- | --- | --- |
-| `parcelot-api` | `cmd/parcelot-api` | Control-plane HTTP API, embedded SPA, `/welcome`, offline `/docs`, auth/OIDC/SAML/SCIM, provider sync, PostgreSQL queue (`LISTEN`/`NOTIFY`), policy engine, and orchestration. Executes zero scanner, updater, or agent code. |
-| `parcelot` | `cmd/parcelot` | Dual-mode CLI: complete `<noun> <verb>` client for every non-excluded API operation (`--json`, profiles, `--dry-run`, `--yes`, `--watch`, completion, `doctor`, `mcp install`), standalone serverless CI scanning (`parcelot ci scan`), device login (`parcelot connect`), Ed25519 air-gap bundles (`parcelot airgap`), and scheduled Kubernetes workload sync (`parcelot cluster-sync`). |
-| `parcelot-scan-worker` | `cmd/parcelot-scan-worker` | External worker running pinned OSV-Scanner, Syft, Grype, and Trivy over HTTPS leases. Zero PostgreSQL credentials. |
-| `parcelot-sandbox` | `cmd/parcelot-sandbox` | Default rootless Linux `bubblewrap` supervisor enforcing namespaces, cBPF seccomp, zero capabilities, bounded `noexec` tmpfs, and cgroup resource limits. |
-| `parcelot-update-worker` | `cmd/parcelot-update-worker` | External MIT update worker running isolated Renovate `parcelot.update.v1` plan/apply (ADR 0002) and the MIT `lockfile-regen` engine (`ALLOW_APPLY=false` default). |
-| `parcelot-agent-worker` | `cmd/parcelot-agent-worker` | External propose-first remediation agent runner (`command`, `claude-code`, `codex` adapters) with zero credentials in propose phase. |
-| `parcelot-mcp` | `cmd/parcelot-mcp` | Official MCP server speaking revision `2025-11-25` over stdio (`parcelot-mcp`) and streamable HTTP (`POST /api/v1/mcp` on `parcelot-api`): 27 task-shaped tools (20 read-only + 7 opt-in write, preview-first with `confirm=true`) plus all 54 legacy tool names as callable aliases for one release. |
-
-## Capabilities
-
-| Area | Shipped |
+| Binary | Role and boundary |
 | --- | --- |
-| Dependency parsing (`parcelot-dependency-parser/5`) | npm, pnpm, Yarn (Classic/Berry), Bun, Go, Python (pip/Poetry/uv/Pipenv/PDM), Cargo, Ruby/Bundler, PHP/Composer, Maven/Gradle, NuGet, Dart/Pub, Swift (`Package.resolved`), Elixir (`mix.lock`), Conan, Julia, R (`renv.lock`), Haskell (cabal freeze/`stack.yaml.lock`), Helm (`Chart.lock`), CocoaPods (`Podfile.lock`), Carthage (`Cartfile.resolved`), Terraform lock, GitHub Actions, Dockerfile/Compose - normalized to Package URL rows with graph-derived scope/exposure |
-| Scanning & reachability | Pinned OSV-Scanner 2.3.1, Grype 0.122.1, Trivy 0.76.2, Syft 1.57.2; manifest-only, sanitized full-repository archive, and digest-pinned container-image scans (`TargetContainerImage`, brokered private registry auth); server-side OSV quick scans; `govulncheck` + Go/JS/Python AST reachability; incomplete-scan gating for corrupt lockfiles; incremental monorepo rescans (`--incremental`) |
-| Intelligence & ownership | Customer-local KEV, EPSS, OSV, GHSA, NVD, RustSec, Go vuln DB, OpenSSF malicious, and PyPA mirrors; streaming local OSV mirror with one-shot bootstrap and private registry/EOL overrides; signed air-gap export/import APIs; per-feed last-success and staleness in Intelligence and Settings -> Autonomy; CODEOWNERS parsing, owner display, and owner-based notification routing; Compose/Kubernetes deployment linking plus scheduled `parcelot cluster-sync` workload snapshots and runtime-live KEV correlation |
-| SBOM & compliance | Deterministic CycloneDX 1.6 and SPDX 2.3 export with NTIA/CRA enrichment, external CycloneDX/SPDX import, cross-scan diff, OpenVEX 0.2.0 lifecycle, and compliance profiles (`cra`, `nis2`, `soc2`, `iso27001`, `ntia`) |
-| Updates & automation | Approval-gated Renovate `parcelot.update.v1` boundary plus MIT `lockfile-regen` covering npm, pnpm, Yarn, Bun, Go, Cargo, uv, Poetry, PDM, Pipenv, Bundler, Composer, NuGet, and Pub (draft PRs, scripts disabled, `ALLOW_APPLY=false` default); factual upgrade confidence (semver distance, registry release age, cross-repo PR outcomes); confidential-by-default PRs/issues and native Check Run/commit-status gating |
-| Remediation & enterprise | Governed remediation plans with verification scans, dual-control bulk risk acceptances, propose-first agent tasks, OIDC PKCE SSO, SAML 2.0 SP, SCIM 2.0 provisioning, org/team/project ACLs, central Org Policy Engine, audit CSV export, HA leader-fenced SIEM streaming (`webhook`/`syslog_tls`/`otlp_logs`), posture trends, and executive reports |
-| Optional AI | [Project drafts and spending limits](docs/operations/ai-providers.md) with provider opt-in, cited suggestions, usage and cost estimates, and a provider-free CLI/MCP path |
-| Operations & access | HA scheduler leases, `LISTEN`/`NOTIFY` job wakeups, worker-pool drain/enable/disable, Prometheus `/metrics`, OTLP/HTTP tracing, opt-in Sentry, 8 notification modes with event alerts and digests, `PARCELOT_OFFLINE_MODE` egress guard, ETag/304 conditional hot reads, streamed CSV/SBOM/SARIF exports, Ed25519 air-gap bundles, Compose/systemd/Helm charts, React 19 console with persisted Board plans, "Fix this week" ranked actions and inline triage, CLI, OpenAPI, Connect page, task-shaped 27-tool MCP server (stdio + streamable HTTP) with 54 legacy aliases |
+| `parcelot-api` | Control-plane HTTP API, embedded SPA, `/welcome`, offline `/docs`, public gate views, auth/OIDC/SAML/SCIM, provider sync, PostgreSQL queue (`LISTEN`/`NOTIFY`), policy engine, orchestration. Executes zero scanner, updater, or agent code. |
+| `parcelot` | Dual-mode CLI: complete `<noun> <verb>` client (`--json`, profiles, `--dry-run`, `--yes`, `--watch`, completion, `doctor`, `mcp install`), standalone `ci scan`, `connect`, `airgap`, and `cluster-sync`. |
+| `parcelot-scan-worker` | External worker running pinned OSV-Scanner, Syft, Grype, and Trivy over HTTPS leases. Zero PostgreSQL credentials. |
+| `parcelot-sandbox` | Default rootless Linux `bubblewrap` supervisor enforcing namespaces, cBPF seccomp, zero capabilities, bounded `noexec` tmpfs, and cgroup limits. |
+| `parcelot-update-worker` | External MIT worker running isolated Renovate `parcelot.update.v1` plan/apply (ADR 0002) and the MIT `lockfile-regen` engine (`ALLOW_APPLY=false` default). |
+| `parcelot-agent-worker` | External propose-first remediation agent runner (`command`, `claude-code`, `codex` adapters) with zero credentials in propose phase. |
+| `parcelot-mcp` | Official MCP server over stdio and `POST /api/v1/mcp` with 27 task-shaped tools (20 read-only + 7 opt-in write) and 54 legacy aliases. |
 
-## Provider Support
+Workers authenticate with per-pool scoped tokens, hold no PostgreSQL credentials, and pull leases, materialization, and broker credentials provided per job over HTTPS. The control plane keeps PostgreSQL 16 as the durable system of record and job queue.
 
-| Provider | Read / sync | Webhook | Write (PRs / issues / status) | Notes |
+## Provider support
+
+| Provider | Read / sync | Webhook | Write (PRs / issues / statuses) | Notes |
 | --- | --- | --- | --- | --- |
 | GitHub App | Yes | `POST /api/v1/webhooks/github` | Yes | Manifest flow, installation tokens, native Check Runs, shared-app support |
 | GitHub PAT | Yes | `POST /api/v1/webhooks/github-pat` | Yes | Fine-grained or classic token connection |
@@ -142,17 +180,14 @@ Setup guides: [docs/integrations/providers.md](docs/integrations/providers.md).
 
 ### Install release binaries
 
-Tagged releases publish Linux and macOS `amd64`/`arm64` archives with all
-seven binaries, `SHA256SUMS`, `install.sh`, and a keyless Sigstore bundle:
+Tagged releases publish Linux and macOS `amd64`/`arm64` archives with all seven binaries, `SHA256SUMS`, `install.sh`, and a keyless Sigstore bundle when the release runner provides OIDC:
 
 ```sh
 curl -fsSL https://github.com/Dvorinka/parcelot/releases/latest/download/install.sh | sh
 "$HOME/.local/bin/parcelot" version
 ```
 
-Pin a version with `PARCELOT_VERSION=v2.4.0`, choose a directory with
-`PARCELOT_INSTALL_DIR=/usr/local/bin`, or set `PARCELOT_INSTALL_ALL=1` to
-install all seven binaries. Verify the signature with Cosign:
+Pin a version with `PARCELOT_VERSION=v2.4.0`, choose a directory with `PARCELOT_INSTALL_DIR=/usr/local/bin`, or set `PARCELOT_INSTALL_ALL=1` to install all seven binaries. When `SHA256SUMS.sigstore.json` is published with the release, verify it with Cosign:
 
 ```sh
 curl -fsSLO https://github.com/Dvorinka/parcelot/releases/latest/download/SHA256SUMS
@@ -167,14 +202,29 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
 ```sh
 parcelot ci scan . --fail-on high --sarif parcelot.sarif --sbom parcelot.cdx.json
 parcelot ci scan . --incremental prior.json --json next.json
-parcelot connect --url https://parcelot.example.invalid
-scripts/adoption-quickstart   # clean-HOME endpoints check + shield fixture block
+
+# Clean-HOME adoption proof: endpoints check plus shield fixture block
+scripts/adoption-quickstart
 ```
 
-### Connect agents and CLI (control plane required)
+### Local development
+
+Requires Go 1.27+, Node 24+, pnpm 12+, PostgreSQL 16+, Docker, and `just`:
 
 ```sh
-# Terminal: device auth, PARCELOT_TOKEN env or piped token (never a --token argument)
+cp .env.example .env
+just compose-up    # PostgreSQL on localhost:15432
+just api           # terminal 1 - http://localhost:18080 (loads .env)
+just web           # terminal 2 - http://localhost:5173
+```
+
+`just` loads `.env` into every recipe. Development bootstrap credentials default to `admin@parcelot.local` / `parcelot-admin-password`; always override them via `PARCELOT_BOOTSTRAP_EMAIL` and `PARCELOT_BOOTSTRAP_PASSWORD` outside local development.
+
+### Connect CLI and agents
+
+```sh
+# Terminal: device auth, PARCELOT_TOKEN env, or piped token (never a --token argument)
+parcelot connect --url https://parcelot.example.invalid
 printf '%s' "$PARCELOT_TOKEN" | parcelot connect --url https://parcelot.example.invalid --token-stdin --profile prod
 parcelot doctor --json
 parcelot scan list --json
@@ -191,52 +241,29 @@ parcelot mcp install vscode
 # POST https://parcelot.example.invalid/api/v1/mcp
 ```
 
-The console `/connect` page creates least-privilege tokens (read-only by
-default), copies per-client configs, and shows when an agent last connected.
-Human approvals are never exposed over MCP. See [docs/cli.md](docs/cli.md) and
-[docs/mcp.md](docs/mcp.md); all coverage decisions are generated in
-[docs/api-coverage.md](docs/api-coverage.md) and enforced by CI.
+The console `/connect` page creates least-privilege tokens, copies per-client configs, and shows when an agent last connected. Human approvals are never exposed over MCP. See [docs/cli.md](docs/cli.md), [docs/mcp.md](docs/mcp.md), and the generated [docs/api-coverage.md](docs/api-coverage.md).
 
-### Local development
-
-Requires Go 1.27+, Node 24+, pnpm 12+, PostgreSQL 16+, Docker, and `just`:
-
-```sh
-cp .env.example .env
-just compose-up    # PostgreSQL on localhost:15432
-just api           # terminal 1 - http://localhost:18080 (loads .env)
-just web           # terminal 2 - http://localhost:5173
-```
-
-`just` loads `.env` into every recipe. Development bootstrap credentials
-default to `admin@parcelot.local` / `parcelot-admin-password`; always override
-them via `PARCELOT_BOOTSTRAP_EMAIL` and `PARCELOT_BOOTSTRAP_PASSWORD` outside
-local development.
-
-Verify the repository:
+### Verify the repository
 
 ```sh
 ./scripts/verify           # formatting, OpenAPI freshness, version parity, lint, tests, build
 just backend-dbtest        # PostgreSQL -race -tags=dbtest suite
-just web-e2e               # Playwright desktop/mobile & axe accessibility suite
+just web-e2e               # Playwright desktop/mobile and axe accessibility suite
 ./scripts/verify --runtime # sandbox probes, live API, scanners, workers, CLI, HA scheduling
 ```
 
-Public pages served directly by `parcelot-api`: `/welcome` (interactive landing
-page and screenshot gallery) and `/docs` (offline-searchable documentation built
-from repository markdown).
+Public pages served directly by `parcelot-api`: `/welcome` (interactive landing page and screenshot gallery), `/docs` (offline-searchable documentation built from repository markdown), `/public/{public_id}` (opt-in shared gate view), and `/gates/{evaluation_id}` (specific gate detail).
 
 ## Deployment
 
-Production Compose pulls multi-arch GHCR images (`ghcr.io/dvorinka/parcelot-*`,
-default tag `2.4.0`; override with `PARCELOT_VERSION`) and fails closed unless
-secrets and `PARCELOT_PUBLIC_URL` are explicitly configured:
+Production Compose pulls multi-arch GHCR images (`ghcr.io/dvorinka/parcelot-*`, default tag `2.4.0`; override with `PARCELOT_VERSION`) and fails closed unless secrets and `PARCELOT_PUBLIC_URL` are explicitly configured:
 
 ```sh
 export PARCELOT_POSTGRES_PASSWORD='generate-a-long-random-database-password'
 export PARCELOT_SECRET_KEY='generate-exactly-32-random-bytes!!'
 export PARCELOT_BOOTSTRAP_PASSWORD='generate-a-long-random-admin-password'
 export PARCELOT_PUBLIC_URL='https://parcelot.example.invalid'
+
 docker compose -f deployments/docker-compose.yml -f deployments/docker-compose.prod.yml up -d
 docker compose -f deployments/docker-compose.yml -f deployments/docker-compose.prod.yml \
   --profile scan-worker --profile update-worker --profile agent-worker up -d
@@ -249,33 +276,43 @@ helm upgrade --install parcelot deployments/helm/parcelot \
   --namespace parcelot --create-namespace
 ```
 
-Systemd units live in `deployments/systemd/`. Full deployment and scaling
-guides: [production runbook](docs/operations/production-runbook.md),
-[workers](docs/operations/workers.md), and
-[enterprise](docs/operations/enterprise.md).
+Systemd units live in `deployments/systemd/`. Full deployment, HA, backup/restore, and scaling guides: [production runbook](docs/operations/production-runbook.md), [workers](docs/operations/workers.md), and [enterprise](docs/operations/enterprise.md).
+
+## Roadmap and planned capabilities
+
+Parcelot ships in verified slices and keeps planned capabilities visibly separate from shipped behavior. See the [roadmap](docs/product/roadmap.md), [execution ledger](docs/development/execution-state.json), and [competitive-superiority plan](docs/product/competitive-superiority-plan.md).
+
+Planned phases include:
+
+- **Phase 24 - scanning and security graph:** broader SAST, secret, IaC, container, DAST ingestion, artifact/ClamAV/YARA scanning, and a unified asset/finding graph.
+- **Phase 25 - agentic-era safety:** model and MCP gateway controls, model artifact scanning, and stronger agent action policy boundaries.
+- **Phase 26 - remediation that lands:** deeper cross-ecosystem fix agents, validation, and campaign orchestration.
+- **Phase 27 - universal project and hardware parity:** additional languages, build systems, hardware targets, and environment providers.
+- **Phase 28 - enterprise and open ecosystem leadership:** expanded governance, enterprise integrations, and open extensibility.
+- **Phase 29 - live project monitoring:** verified assets, email/DNS posture and drift, live application checks, authorized DAST, and optional passive sensor work.
+- **Phase 30 - hardening and response coverage:** repository/CI posture, policy-as-code and admission gates, CBOM integration, case management, MFA/step-up, CVSS v4/SSVC, and resilience drills.
+- **Phase 31 - post-quantum and cryptographic security:** crypto inventory, CycloneDX CBOM, quantum/HNDL risk ranking, hybrid/PQC signing and crypto-agility, live crypto posture, migration planner, standards tracker, compliance profiles, and HSM/PKCS#11 custody. **Planned, not yet shipped.**
+- **Phase 32 - optional AI enhancements:** the opt-in AI provider foundation (encrypted provider connections, budgets, usage ledger, cited project drafts) is shipped; broader multi-step AI workflows remain roadmap items.
 
 ## Documentation
 
 | Category | Guides |
 | --- | --- |
-| Operations | [Production runbook](docs/operations/production-runbook.md) · [Workers](docs/operations/workers.md) · [Enterprise (SSO/SAML/SCIM/SIEM)](docs/operations/enterprise.md) · [Performance](docs/operations/performance.md) |
-| Integrations | [Adoption kit](docs/integrations/adoption-kit.md) · [CI/CD & CLI](docs/integrations/ci-cd.md) · [CLI reference](docs/cli.md) · [Providers & registries](docs/integrations/providers.md) · [GitHub automation](docs/integrations/github-automation.md) · [Notifications](docs/integrations/notifications.md) · [Upgrade confidence](docs/integrations/upgrade-confidence.md) · [MCP server (27 task-shaped tools)](docs/mcp.md) · [API coverage map](docs/api-coverage.md) · [llms.txt](llms.txt) |
-| Architecture | [Overview](docs/architecture/overview.md) · [External dependencies](docs/architecture/external-dependencies.md) · [Lockfile parity vs osv-scanner](docs/development/lockfile-parity.md) · [Scanner adapters](docs/architecture/scanner-adapters.md) · [Scan worker](docs/architecture/scan-worker.md) · [Scan contract](docs/architecture/scan-worker-contract.md) · [Scan runtime](docs/architecture/scan-runtime.md) · [Findings](docs/architecture/scan-findings.md) · [Evidence quality & claims](docs/architecture/evidence-quality.md) · [Embedded taxonomy](docs/architecture/taxonomy.md) · [SBOM export](docs/architecture/sbom-export.md) · [Intelligence](docs/architecture/vulnerability-intelligence.md) · [Compliance reports](docs/architecture/compliance-reports.md) · [Update worker](docs/architecture/update-worker.md) · [Agent worker](docs/architecture/agent-worker.md) · [Renovate boundary](docs/architecture/renovate-boundary.md) |
-| Security & research | [Hardening invariants](docs/development/security.md) · [Sandbox isolation proof](docs/development/scan-isolation-design.md) · [Licensing constraints](docs/research/licensing.md) · [Competitive analysis](docs/research/competitive-analysis.md) |
-| Product & brand | [Roadmap](docs/product/roadmap.md) · [Design system](docs/product/visual-system.md) · [Identity](docs/product/visual-identity.md) · [Changelog](CHANGELOG.md) |
+| **Operations** | [Production runbook](docs/operations/production-runbook.md) · [Workers](docs/operations/workers.md) · [Enterprise (SSO/SAML/SCIM/SIEM)](docs/operations/enterprise.md) · [Public policy gate views](docs/operations/public-views.md) · [Trust center](docs/operations/trust-center.md) · [Performance](docs/operations/performance.md) · [Optional AI providers](docs/operations/ai-providers.md) |
+| **Integrations** | [Adoption kit](docs/integrations/adoption-kit.md) · [CI/CD and CLI](docs/integrations/ci-cd.md) · [CLI reference](docs/cli.md) · [Providers and registries](docs/integrations/providers.md) · [GitHub automation](docs/integrations/github-automation.md) · [Notifications](docs/integrations/notifications.md) · [Upgrade confidence](docs/integrations/upgrade-confidence.md) · [MCP server](docs/mcp.md) · [API coverage](docs/api-coverage.md) · [llms.txt](llms.txt) |
+| **Architecture** | [Overview](docs/architecture/overview.md) · [External dependencies](docs/architecture/external-dependencies.md) · [Lockfile parity vs osv-scanner](docs/development/lockfile-parity.md) · [Scanner adapters](docs/architecture/scanner-adapters.md) · [Scan worker](docs/architecture/scan-worker.md) · [Scan contract](docs/architecture/scan-worker-contract.md) · [Scan runtime](docs/architecture/scan-runtime.md) · [Findings](docs/architecture/scan-findings.md) · [Evidence quality](docs/architecture/evidence-quality.md) · [Embedded taxonomy](docs/architecture/taxonomy.md) · [SBOM export](docs/architecture/sbom-export.md) · [Vulnerability intelligence](docs/architecture/vulnerability-intelligence.md) · [Compliance reports](docs/architecture/compliance-reports.md) · [Update worker](docs/architecture/update-worker.md) · [Agent worker](docs/architecture/agent-worker.md) · [Renovate boundary](docs/architecture/renovate-boundary.md) · [Shield policy](docs/architecture/shield-policy.md) · [Static archive analysis](docs/architecture/static-archive-analysis.md) · [Detonation](docs/architecture/detonation.md) · [Signed modules](docs/architecture/modules.md) · [Risk signals](docs/architecture/risk-signals.md) · [Package risk signals](docs/architecture/package-risk-signals.md) |
+| **Security and research** | [Hardening invariants](docs/development/security.md) · [Sandbox isolation proof](docs/development/scan-isolation-design.md) · [Licensing constraints](docs/research/licensing.md) · [Competitive analysis](docs/research/competitive-analysis.md) · [Baseten research](docs/research/baseten.md) |
+| **Product and brand** | [Roadmap](docs/product/roadmap.md) · [Competitive-superiority plan](docs/product/competitive-superiority-plan.md) · [Design system](docs/product/visual-system.md) · [Identity](docs/product/visual-identity.md) · [Changelog](CHANGELOG.md) |
 
-## Contributing & Community
+## Contributing and community
 
 - Contributions: [CONTRIBUTING.md](CONTRIBUTING.md)
-- Support & troubleshooting: [SUPPORT.md](SUPPORT.md)
+- Support and troubleshooting: [SUPPORT.md](SUPPORT.md)
 - Code of conduct: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - Security disclosures: [SECURITY.md](SECURITY.md)
 
 ## License
 
-FSL-1.1-ALv2 - source-available, free for internal use and self-hosting; competing commercial use requires a commercial license. See [LICENSE](LICENSE) and [LICENSING.md](LICENSING.md); each release converts to Apache-2.0 after two years. Third-party scanner and vulnerability-data
-licenses remain with their respective projects and are documented in
-[docs/research/licensing.md](docs/research/licensing.md).
+FSL-1.1-ALv2 - source-available, free for internal use and self-hosting; competing commercial use requires a commercial license. See [LICENSE](LICENSE) and [LICENSING.md](LICENSING.md); each release converts to Apache-2.0 after two years. Third-party scanner and vulnerability-data licenses remain with their respective projects and are documented in [docs/research/licensing.md](docs/research/licensing.md).
 
-No trademark clearance has been completed for the name "Parcelot"; perform a
-trademark search before commercial use.
+No trademark clearance has been completed for the name "Parcelot"; perform a trademark search before commercial use.
