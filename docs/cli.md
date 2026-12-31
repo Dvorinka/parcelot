@@ -284,7 +284,8 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | Command | Method and path | Flags | Summary |
 | --- | --- | --- | --- |
 | `parcelot package list` | GET `/findings/packages` | --assessment_state --ecosystem --environment --exposure --fixable --has_pr --include_suppressed --kev --limit --offset --package_name --project_id --q --range_evaluation --reachability --severity --sort --source --source_path --unassessed | Server-side grouped active vulnerable packages across active portfolio repositories with facet summaries and safe upgrade recommendations. |
-| `parcelot package risk` | GET `/packages/risk` | --subject_key | Explainable package risk page for one PURL with org-scoped stored signals enriched with registry docs, registry definitions and missing sign... |
+| `parcelot package risk` | GET `/packages/risk` | --subject_key | Explainable package risk page for one PURL with org-scoped stored signals enriched with registry docs, registry definitions, missing signal ... |
+| `parcelot package risky` | GET `/packages/risky` | --limit --offset --q --signal_id | List active package risk-signal groups for the risky-packages board lens, ordered by worst severity then signal count. Expired signals are e... |
 
 ### `project`
 

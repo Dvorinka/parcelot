@@ -681,7 +681,7 @@ func runCompletion(args []string) error {
 	if len(args) > 0 {
 		shell = args[0]
 	}
-	top := []string{"login", "logout", "connect", "whoami", "doctor", "profile", "completion", "mcp", "ci", "airgap", "github-app", "version", "help"}
+	top := []string{"login", "logout", "connect", "whoami", "doctor", "profile", "completion", "mcp", "ci", "airgap", "shield", "risk", "github-app", "version", "help"}
 	nouns := agentsurface.CLINouns()
 	nounNames := make([]string, 0, len(nouns))
 	for n := range nouns {

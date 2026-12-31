@@ -113,23 +113,36 @@ func nonNilStrings(values []string) []string {
 }
 
 // listShieldEvents returns shield.decision audit rows bounded by the normal
-// audit filter semantics.
+// audit filter semantics, with org-wide decision summary counts.
 func (s *Server) listShieldEvents(c *gin.Context) {
 	user, _ := currentUser(c)
 	limit, offset, ok := boundedPageParams(c, 100, 200)
 	if !ok {
 		return
 	}
+	decision := strings.ToLower(strings.TrimSpace(c.Query("decision")))
+	switch decision {
+	case "", shield.DecisionAllow, shield.DecisionWarn, shield.DecisionBlock:
+	default:
+		fail(c, http.StatusBadRequest, "invalid_decision", "decision must be allow, warn or block")
+		return
+	}
 	events, total, err := s.Store.AuditEvents(c.Request.Context(), user.OrgID, store.AuditFilter{
 		Action: "shield.decision", Query: c.Query("q"), Subject: c.Query("subject"),
-		Limit: limit, Offset: offset,
+		MetadataDecision: decision, Limit: limit, Offset: offset,
 	})
 	if err != nil {
 		s.internalError(c, err)
 		return
 	}
+	summary, err := s.Store.ShieldEventSummary(c.Request.Context(), user.OrgID)
+	if err != nil {
+		s.internalError(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{
-		"events": events,
-		"page":   gin.H{"limit": limit, "offset": offset, "total": total},
+		"events":  events,
+		"summary": summary,
+		"page":    gin.H{"limit": limit, "offset": offset, "total": total},
 	})
 }

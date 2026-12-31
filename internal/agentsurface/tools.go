@@ -16,7 +16,7 @@ var ToolSpecs = []ToolSpec{
 	{Name: "parcelot_overview", Title: "Parcelot overview and platform status",
 		Description: "Read the control-plane overview, board bootstrap and saved plan, public meta, autonomy, observability and HA fleet status."},
 	{Name: "parcelot_search_risk", Title: "Find what is broken",
-		Description: "Search ranked fixes, portfolio findings (with deterministic evidence-quality grades, verification states, counterevidence and gaps), grouped packages, advisories and one project's latest findings. Use this first to find what is broken and rank it by risk."},
+		Description: "Search fixes, findings, packages, advisories, package risk, risky packages, shield policy, events and exceptions."},
 	{Name: "parcelot_search_dependencies", Title: "Search dependency inventory",
 		Description: "Read dependency index and packages, a project's latest inventory, snapshots, dependency diff and dependency graph."},
 	{Name: "parcelot_get_project", Title: "Get project context",
@@ -28,7 +28,7 @@ var ToolSpecs = []ToolSpec{
 	{Name: "parcelot_search_projects", Title: "List projects",
 		Description: "List Parcelot projects visible to the caller's organization and repository ACLs."},
 	{Name: "parcelot_search_remediation", Title: "Search remediation work",
-		Description: "Search remediation plans, risk acceptances, remediation agent tasks and credential grants, plus details for one plan, request or task."},
+		Description: "Search remediation plans, risk acceptances, agent tasks and credential grants with details."},
 	{Name: "parcelot_search_updates", Title: "Search update requests",
 		Description: "Search update requests and portfolio update campaigns and read upgrade confidence."},
 	{Name: "parcelot_search_intelligence", Title: "Search vulnerability intelligence",
@@ -56,7 +56,7 @@ var ToolSpecs = []ToolSpec{
 	{Name: "parcelot_scan_actions", Title: "Start or cancel scans", Write: true, Destructive: true,
 		Description: "Queue a project scan, quick scan, archive scan or portfolio quick scan; create or cancel a scan request; set a project's scan schedule. All writes return a preview first and require confirm=true."},
 	{Name: "parcelot_remediation_actions", Title: "Propose and manage remediation", Write: true, Destructive: true,
-		Description: "Queue or cancel propose-only agent tasks, create and manage remediation plans and risk acceptances, queue update/security-fix plans, capture posture snapshots, update finding assessments, refresh supply-chain signals, publish policy gates and import project SBOMs. Human approval stays in the web UI. All writes return a preview first and require confirm=true."},
+		Description: "Queue or cancel propose-only agent tasks, remediation plans, risk acceptances and update/security-fix plans; capture snapshots; update assessments; refresh supply-chain signals; publish policy gates; import SBOMs. Human approval stays in the web UI. Writes preview first and require confirm=true."},
 	{Name: "parcelot_automation_actions", Title: "Manage GitHub and integration automation", Write: true, Destructive: true,
 		Description: "Sync automation, apply automation policies, reconcile repositories and GitHub Apps, open idempotent security PRs/issues, publish commit status, connect/disconnect/sync providers, manage registry connections, cluster workload snapshots and webhook replay. All writes return a preview first and require confirm=true."},
 	{Name: "parcelot_access_actions", Title: "Manage organization access", Write: true, Destructive: true,
@@ -66,7 +66,7 @@ var ToolSpecs = []ToolSpec{
 	{Name: "parcelot_notification_actions", Title: "Manage notifications", Write: true, Destructive: true,
 		Description: "Create, update, delete and test notification destinations and rules; evaluate alerts and send the organization digest. Sends to real destinations, so every write returns a preview first and requires confirm=true."},
 	{Name: "parcelot_config_actions", Title: "Manage platform configuration", Write: true, Destructive: true,
-		Description: "Set or delete the board plan, update schedules, severity policy, sync intelligence sources, discover and manage security-news feeds, bootstrap the OSV mirror, manage SIEM sinks and airgap bundle export/import. All writes return a preview first and require confirm=true."},
+		Description: "Set or delete the board plan, update schedules, severity policy, sync intelligence, manage news feeds, bootstrap the OSV mirror, manage SIEM sinks and airgap bundle export/import. Writes preview first and require confirm=true."},
 }
 
 // ResourceTemplate describes one MCP resource URI template for large documents.

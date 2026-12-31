@@ -92,6 +92,18 @@ const NAV_ROUTES: { to: string; label: string; group: string; detail: string }[]
 		detail: "Cross-repository package URL index",
 	},
 	{
+		to: "/packages/risk",
+		label: "Package risk",
+		group: "Navigate",
+		detail: "Package risk signals, versions, repositories and evidence",
+	},
+	{
+		to: "/shield",
+		label: "Shield decisions",
+		group: "Navigate",
+		detail: "Install-gate decisions, overrides and blocked packages",
+	},
+	{
 		to: "/updates",
 		label: "Updates",
 		group: "Navigate",

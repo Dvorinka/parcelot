@@ -25,14 +25,15 @@ type AuditEvent struct {
 
 // AuditFilter configures AuditEvents queries.
 type AuditFilter struct {
-	Action  string
-	UserID  *uuid.UUID
-	Subject string
-	Query   string
-	Since   *time.Time
-	Until   *time.Time
-	Limit   int
-	Offset  int
+	Action           string
+	UserID           *uuid.UUID
+	Subject          string
+	Query            string
+	MetadataDecision string
+	Since            *time.Time
+	Until            *time.Time
+	Limit            int
+	Offset           int
 }
 
 // auditScope accumulates parameterized predicates for audit_events queries.
@@ -59,6 +60,11 @@ func (sc *auditScope) since(column string, value time.Time) {
 func (sc *auditScope) until(column string, value time.Time) {
 	sc.args = append(sc.args, value)
 	sc.predicates = append(sc.predicates, fmt.Sprintf("%s <= $%d", column, len(sc.args)))
+}
+
+func (sc *auditScope) metadataDecision(value string) {
+	sc.args = append(sc.args, strings.ToLower(strings.TrimSpace(value)))
+	sc.predicates = append(sc.predicates, fmt.Sprintf("a.metadata->>'decision'=$%d", len(sc.args)))
 }
 
 func (sc *auditScope) textSearch(term string) {
@@ -97,6 +103,9 @@ func buildAuditFilterScope(orgID uuid.UUID, filter AuditFilter) (*auditScope, in
 	}
 	if query := strings.TrimSpace(filter.Query); query != "" {
 		scope.textSearch(query)
+	}
+	if decision := strings.ToLower(strings.TrimSpace(filter.MetadataDecision)); decision != "" {
+		scope.metadataDecision(decision)
 	}
 	if filter.Since != nil {
 		scope.since("a.created_at", filter.Since.UTC())
