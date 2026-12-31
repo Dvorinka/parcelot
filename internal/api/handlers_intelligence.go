@@ -59,6 +59,16 @@ func (s *Server) activeIntelligenceDefinitions() []intel.SourceDefinition {
 	}
 	defs = append(defs, s.Cfg.IntelCSAFProviders...)
 	defs = append(defs, s.Cfg.IntelNewsFeeds...)
+	for i := range defs {
+		if defs[i].Transformer == "parcelot-intel-news" {
+			if strings.TrimSpace(defs[i].Owner) == "" {
+				defs[i].Owner = "Publisher / operator-configured feed"
+			}
+			if defs[i].FreshnessSLOHours <= 0 {
+				defs[i].FreshnessSLOHours = 24
+			}
+		}
+	}
 	return defs
 }
 
