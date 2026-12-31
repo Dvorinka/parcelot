@@ -1,0 +1,899 @@
+import { Select, confirmDialog } from "../controls";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState, type FormEvent } from "react";
+import { APIError, api } from "../../lib/api";
+import {
+	Button,
+	Card,
+	CheckRow,
+	EmptyState,
+	Field,
+	FormGrid,
+	Input,
+	Notice,
+	Stat,
+	Stats,
+	Table,
+	Tag,
+	Time,
+} from "../ui";
+
+type AIProvider = {
+	id: string;
+	org_id: string;
+	name: string;
+	preset: string;
+	protocol: string;
+	base_url: string;
+	model: string;
+	api_version: string;
+	enabled: boolean;
+	status: string;
+	last_error: string;
+	last_tested_at: string | null;
+	has_api_key: boolean;
+	created_at: string;
+	updated_at: string;
+};
+
+type AIPreset = {
+	id: string;
+	name: string;
+	protocol: string;
+	base_url: string;
+	local: boolean;
+	notes?: string;
+};
+
+type AIPolicy = {
+	id?: string;
+	org_id?: string;
+	project_id?: string | null;
+	enabled: boolean;
+	all_projects: boolean;
+	use_cases: string[];
+	model_overrides?: Record<string, string>;
+	daily_token_limit: number;
+	monthly_token_limit: number;
+	daily_cost_micros_limit: number;
+	monthly_cost_micros_limit: number;
+	hard_stop: boolean;
+	alert_threshold: number;
+};
+
+type AITotals = {
+	requests: number;
+	input_tokens: number;
+	output_tokens: number;
+	cached_input_tokens: number;
+	reasoning_tokens: number;
+	total_tokens: number;
+	cost_micros: number;
+	cost_known_requests: number;
+	cost_unknown_requests: number;
+	error_requests: number;
+};
+
+type AIUsageGroup = AITotals & { key: string; label?: string };
+
+type AIUsageSummary = {
+	totals: AITotals;
+	by_use_case: AIUsageGroup[];
+	by_provider: AIUsageGroup[];
+};
+
+const USE_CASES: { id: string; label: string; hint: string }[] = [
+	{
+		id: "triage_explanation",
+		label: "Triage explanation",
+		hint: "Plain-language finding help with citations",
+	},
+	{ id: "pr_draft", label: "PR draft", hint: "Draft PR title/body and test plan" },
+	{ id: "issue_draft", label: "Issue draft", hint: "Draft tracking issue text" },
+	{
+		id: "intel_analysis",
+		label: "Threat/news analysis",
+		hint: "Summarize matched advisories and news",
+	},
+	{ id: "codebase_context", label: "Codebase context", hint: "Summarize workspace/build layout" },
+	{
+		id: "remediation_plan",
+		label: "Remediation plan",
+		hint: "Draft upgrade/test/rollback checklist",
+	},
+	{ id: "release_notes", label: "Release notes", hint: "Draft customer-facing release summary" },
+];
+
+function emptyPolicy(projectId: string | null = null): AIPolicy {
+	return {
+		project_id: projectId,
+		enabled: false,
+		all_projects: false,
+		use_cases: [],
+		model_overrides: {},
+		daily_token_limit: 0,
+		monthly_token_limit: 0,
+		daily_cost_micros_limit: 0,
+		monthly_cost_micros_limit: 0,
+		hard_stop: true,
+		alert_threshold: 0.8,
+	};
+}
+
+function microsToUSD(micros: number): string {
+	if (!micros) return "0";
+	return String(Number((micros / 1_000_000).toFixed(4)));
+}
+
+function usdToMicros(value: string): number {
+	const parsed = Number.parseFloat(value);
+	return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed * 1_000_000) : 0;
+}
+
+function tokensToNumber(value: string): number {
+	const parsed = Number.parseInt(value, 10);
+	return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+function formatTokens(value: number): string {
+	return value.toLocaleString();
+}
+
+function formatCost(micros: number): string {
+	return `$${(micros / 1_000_000).toFixed(4)}`;
+}
+
+function statusTone(status: string): "ok" | "err" | "warn" | "outline" {
+	switch (status) {
+		case "ok":
+			return "ok";
+		case "error":
+			return "err";
+		case "disabled":
+			return "warn";
+		default:
+			return "outline";
+	}
+}
+
+function UseCasePicker({
+	selected,
+	onChange,
+}: {
+	selected: string[];
+	onChange: (next: string[]) => void;
+}) {
+	const toggle = (id: string) => {
+		onChange(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id]);
+	};
+	return (
+		<div className="grid-2" role="group" aria-label="AI use cases">
+			{USE_CASES.map((useCase) => (
+				<CheckRow key={useCase.id} label={useCase.label} hint={useCase.hint}>
+					<input
+						type="checkbox"
+						checked={selected.includes(useCase.id)}
+						onChange={() => toggle(useCase.id)}
+					/>
+				</CheckRow>
+			))}
+		</div>
+	);
+}
+
+function PolicyForm({
+	policy,
+	onSave,
+	saving,
+	error,
+	saveLabel,
+	projectScope,
+	testId,
+}: {
+	policy: AIPolicy;
+	onSave: (next: AIPolicy) => void;
+	saving: boolean;
+	error?: unknown;
+	saveLabel: string;
+	projectScope?: boolean;
+	testId: string;
+}) {
+	const [draft, setDraft] = useState<AIPolicy>(policy);
+	useEffect(() => setDraft(policy), [policy]);
+	const [dailyTokens, setDailyTokens] = useState(String(policy.daily_token_limit || ""));
+	const [monthlyTokens, setMonthlyTokens] = useState(String(policy.monthly_token_limit || ""));
+	const [dailyCost, setDailyCost] = useState(
+		policy.daily_cost_micros_limit ? microsToUSD(policy.daily_cost_micros_limit) : "",
+	);
+	const [monthlyCost, setMonthlyCost] = useState(
+		policy.monthly_cost_micros_limit ? microsToUSD(policy.monthly_cost_micros_limit) : "",
+	);
+	const [alertPercent, setAlertPercent] = useState(
+		String(Math.round((policy.alert_threshold || 0.8) * 100)),
+	);
+
+	useEffect(() => {
+		setDraft(policy);
+		setDailyTokens(String(policy.daily_token_limit || ""));
+		setMonthlyTokens(String(policy.monthly_token_limit || ""));
+		setDailyCost(policy.daily_cost_micros_limit ? microsToUSD(policy.daily_cost_micros_limit) : "");
+		setMonthlyCost(
+			policy.monthly_cost_micros_limit ? microsToUSD(policy.monthly_cost_micros_limit) : "",
+		);
+		setAlertPercent(String(Math.round((policy.alert_threshold || 0.8) * 100)));
+	}, [policy]);
+
+	const submit = (event: FormEvent) => {
+		event.preventDefault();
+		const parsedAlert = Number.parseInt(alertPercent, 10);
+		onSave({
+			...draft,
+			all_projects: projectScope ? false : draft.all_projects,
+			daily_token_limit: tokensToNumber(dailyTokens),
+			monthly_token_limit: tokensToNumber(monthlyTokens),
+			daily_cost_micros_limit: usdToMicros(dailyCost),
+			monthly_cost_micros_limit: usdToMicros(monthlyCost),
+			hard_stop: draft.hard_stop,
+			alert_threshold:
+				Number.isFinite(parsedAlert) && parsedAlert > 0 && parsedAlert <= 100
+					? parsedAlert / 100
+					: 0.8,
+		});
+	};
+
+	return (
+		<form className="pad stack-sm" onSubmit={submit} data-testid={testId}>
+			<div className="grid-2">
+				<CheckRow
+					label={
+						projectScope ? "Enable AI for this project" : "Enable optional AI for this organization"
+					}
+					hint={
+						projectScope
+							? "Projects are off unless enabled here or by org all-projects scope."
+							: "Off by default; no AI calls happen while disabled."
+					}
+				>
+					<input
+						type="checkbox"
+						checked={draft.enabled}
+						onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
+					/>
+				</CheckRow>
+				{!projectScope && (
+					<CheckRow
+						label="Allow all projects"
+						hint="Otherwise only projects with an enabled override may use AI."
+					>
+						<input
+							type="checkbox"
+							checked={draft.all_projects}
+							onChange={(e) => setDraft({ ...draft, all_projects: e.target.checked })}
+						/>
+					</CheckRow>
+				)}
+			</div>
+			<UseCasePicker
+				selected={draft.use_cases}
+				onChange={(next) => setDraft({ ...draft, use_cases: next })}
+			/>
+			{projectScope && draft.use_cases.length === 0 && (
+				<p className="note">
+					No project use cases selected: project override inherits the org use-case allowlist.
+				</p>
+			)}
+			<FormGrid>
+				<Field label="Daily token limit" hint="0 = unlimited. Hard stop blocks calls when reached.">
+					<Input
+						type="number"
+						min={0}
+						value={dailyTokens}
+						onChange={(e) => setDailyTokens(e.target.value)}
+					/>
+				</Field>
+				<Field label="Monthly token limit" hint="0 = unlimited.">
+					<Input
+						type="number"
+						min={0}
+						value={monthlyTokens}
+						onChange={(e) => setMonthlyTokens(e.target.value)}
+					/>
+				</Field>
+				<Field
+					label="Daily cost limit (USD)"
+					hint="Estimated from pricing table; unknown pricing is labelled."
+				>
+					<Input
+						type="number"
+						min={0}
+						step="0.01"
+						value={dailyCost}
+						onChange={(e) => setDailyCost(e.target.value)}
+					/>
+				</Field>
+				<Field label="Monthly cost limit (USD)" hint="0 = unlimited.">
+					<Input
+						type="number"
+						min={0}
+						step="0.01"
+						value={monthlyCost}
+						onChange={(e) => setMonthlyCost(e.target.value)}
+					/>
+				</Field>
+				<Field label="Alert threshold (%)" hint="Soft warning threshold, 1-100.">
+					<Input
+						type="number"
+						min={1}
+						max={100}
+						value={alertPercent}
+						onChange={(e) => setAlertPercent(e.target.value)}
+					/>
+				</Field>
+				<CheckRow label="Hard stop at limit" hint="Refuse calls rather than exceeding the budget.">
+					<input
+						type="checkbox"
+						checked={draft.hard_stop}
+						onChange={(e) => setDraft({ ...draft, hard_stop: e.target.checked })}
+					/>
+				</CheckRow>
+			</FormGrid>
+			{error !== undefined && error !== null && (
+				<Notice tone="err">
+					{error instanceof APIError ? error.message : "Could not save AI policy."}
+				</Notice>
+			)}
+			<div>
+				<Button type="submit" variant="primary" disabled={saving}>
+					{saving ? "Saving…" : saveLabel}
+				</Button>
+			</div>
+		</form>
+	);
+}
+
+export function AIPanel() {
+	const qc = useQueryClient();
+	const providersQuery = useQuery({
+		queryKey: ["ai-providers"],
+		queryFn: () => api.get<{ providers: AIProvider[] }>("/ai/providers"),
+	});
+	const presetsQuery = useQuery({
+		queryKey: ["ai-presets"],
+		queryFn: () => api.get<{ presets: AIPreset[] }>("/ai/providers/presets"),
+	});
+	const orgPolicyQuery = useQuery({
+		queryKey: ["ai-policy"],
+		queryFn: () => api.get<{ policy: AIPolicy }>("/ai/policy"),
+	});
+	const projectsQuery = useQuery({
+		queryKey: ["projects"],
+		queryFn: () => api.get<{ projects: { id: string; name: string; slug: string }[] }>("/projects"),
+	});
+	const usageQuery = useQuery({
+		queryKey: ["ai-usage"],
+		queryFn: () => api.get<{ summary: AIUsageSummary }>("/ai/usage/summary"),
+	});
+
+	const providers = providersQuery.data?.providers ?? [];
+	const presets = presetsQuery.data?.presets ?? [];
+	const projects = projectsQuery.data?.projects ?? [];
+	const orgPolicy = orgPolicyQuery.data?.policy ?? emptyPolicy();
+
+	const [editingId, setEditingId] = useState<string | null>(null);
+	const [editingHasKey, setEditingHasKey] = useState(false);
+	const [name, setName] = useState("");
+	const [presetId, setPresetId] = useState("openai");
+	const [protocol, setProtocol] = useState("openai-compatible");
+	const [baseUrl, setBaseUrl] = useState("https://api.openai.com/v1");
+	const [model, setModel] = useState("");
+	const [apiVersion, setApiVersion] = useState("");
+	const [apiKey, setApiKey] = useState("");
+	const [enabled, setEnabled] = useState(true);
+	const [providerNotice, setProviderNotice] = useState<string | null>(null);
+	const [providerError, setProviderError] = useState<string | null>(null);
+
+	const applyPreset = (id: string) => {
+		setPresetId(id);
+		const preset = presets.find((item) => item.id === id);
+		if (preset) {
+			setProtocol(preset.protocol);
+			setBaseUrl(preset.base_url);
+		}
+	};
+
+	const resetProviderForm = () => {
+		setEditingId(null);
+		setEditingHasKey(false);
+		setName("");
+		setPresetId("openai");
+		setProtocol("openai-compatible");
+		setBaseUrl("https://api.openai.com/v1");
+		setModel("");
+		setApiVersion("");
+		setApiKey("");
+		setEnabled(true);
+	};
+
+	const saveProvider = useMutation({
+		mutationFn: () => {
+			const body: Record<string, unknown> = {
+				name: name.trim(),
+				preset: presetId,
+				protocol,
+				base_url: baseUrl.trim(),
+				model: model.trim(),
+				api_version: apiVersion.trim(),
+				enabled,
+			};
+			if (apiKey.trim() !== "") body.api_key = apiKey.trim();
+			if (editingId) {
+				return api.put(`/ai/providers/${editingId}`, body);
+			}
+			return api.post("/ai/providers", body);
+		},
+		onSuccess: () => {
+			setProviderNotice(editingId ? "Provider updated." : "Provider created.");
+			setProviderError(null);
+			resetProviderForm();
+			void qc.invalidateQueries({ queryKey: ["ai-providers"] });
+			void qc.invalidateQueries({ queryKey: ["ai-usage"] });
+		},
+		onError: (err) => {
+			setProviderNotice(null);
+			setProviderError(err instanceof APIError ? err.message : "Could not save provider.");
+		},
+	});
+
+	const startEdit = (provider: AIProvider) => {
+		setEditingId(provider.id);
+		setEditingHasKey(provider.has_api_key);
+		setName(provider.name);
+		setPresetId(provider.preset || "custom-openai-compatible");
+		setProtocol(provider.protocol);
+		setBaseUrl(provider.base_url);
+		setModel(provider.model);
+		setApiVersion(provider.api_version);
+		setApiKey("");
+		setEnabled(provider.enabled);
+		setProviderNotice(null);
+		setProviderError(null);
+	};
+
+	const testProvider = useMutation({
+		mutationFn: (id: string) =>
+			api.post<{ ok: boolean; result?: { latency_ms?: number; error?: string } }>(
+				`/ai/providers/${id}/test`,
+			),
+		onSuccess: (data) => {
+			setProviderError(null);
+			setProviderNotice(
+				data.ok
+					? `Connection test passed${data.result?.latency_ms !== undefined ? ` (${data.result.latency_ms} ms)` : ""}.`
+					: `Connection test failed: ${data.result?.error ?? "check provider settings."}`,
+			);
+			void qc.invalidateQueries({ queryKey: ["ai-providers"] });
+			void qc.invalidateQueries({ queryKey: ["ai-usage"] });
+		},
+		onError: (err) => {
+			setProviderNotice(null);
+			setProviderError(err instanceof APIError ? err.message : "Connection test failed.");
+		},
+	});
+
+	const deleteProvider = useMutation({
+		mutationFn: (id: string) => api.delete(`/ai/providers/${id}`),
+		onSuccess: () => {
+			setProviderNotice("Provider deleted.");
+			void qc.invalidateQueries({ queryKey: ["ai-providers"] });
+			void qc.invalidateQueries({ queryKey: ["ai-usage"] });
+		},
+		onError: (err) =>
+			setProviderError(err instanceof APIError ? err.message : "Could not delete provider."),
+	});
+
+	const clearProviderKey = useMutation({
+		mutationFn: (id: string) => api.put(`/ai/providers/${id}`, { api_key: "" }),
+		onSuccess: () => {
+			setProviderNotice("Stored API key cleared.");
+			setEditingHasKey(false);
+			void qc.invalidateQueries({ queryKey: ["ai-providers"] });
+		},
+		onError: (err) =>
+			setProviderError(err instanceof APIError ? err.message : "Could not clear key."),
+	});
+
+	const saveOrgPolicy = useMutation({
+		mutationFn: (next: AIPolicy) => api.put("/ai/policy", next),
+		onSuccess: () => void qc.invalidateQueries({ queryKey: ["ai-policy"] }),
+	});
+
+	const [projectId, setProjectId] = useState("");
+	const effectiveProjectId = projectId || projects[0]?.id || "";
+	const projectPolicyQuery = useQuery({
+		queryKey: ["ai-project-policy", effectiveProjectId],
+		queryFn: () => api.get<{ policy: AIPolicy }>(`/projects/${effectiveProjectId}/ai-policy`),
+		enabled: effectiveProjectId !== "",
+	});
+	const projectPolicy = projectPolicyQuery.data?.policy ?? emptyPolicy(effectiveProjectId || null);
+	const saveProjectPolicy = useMutation({
+		mutationFn: (next: AIPolicy) => api.put(`/projects/${effectiveProjectId}/ai-policy`, next),
+		onSuccess: () => {
+			void qc.invalidateQueries({ queryKey: ["ai-project-policy", effectiveProjectId] });
+		},
+	});
+
+	const submitProvider = (event: FormEvent) => {
+		event.preventDefault();
+		if (!name.trim() || !baseUrl.trim() || !model.trim()) return;
+		saveProvider.mutate();
+	};
+
+	const usage = usageQuery.data?.summary;
+	const totals = usage?.totals;
+
+	return (
+		<div className="stack" data-testid="ai-panel">
+			<Notice tone="live">
+				Optional AI enhancement. Parcelot works fully without any provider: no AI calls happen
+				unless a provider is connected and an organization/project policy enables a use case. Model
+				output is stored separately as AI-generated text and never replaces evidence or performs
+				writes.
+			</Notice>
+
+			<Card
+				title="AI providers"
+				sub="Optional, disabled by default · API keys are write-only and sealed"
+				testId="ai-providers-card"
+			>
+				<div className="pad stack-sm">
+					{providerNotice && <Notice tone="ok">{providerNotice}</Notice>}
+					{providerError && <Notice tone="err">{providerError}</Notice>}
+					{providers.length === 0 ? (
+						<EmptyState
+							title="No AI provider configured"
+							hint="Connect a predefined or OpenAI-compatible provider below if you want optional AI help. Everything works without one."
+						/>
+					) : (
+						<Table<AIProvider>
+							rows={providers}
+							rowKey={(p) => p.id}
+							minWidth={760}
+							testId="ai-provider-table"
+							columns={[
+								{
+									key: "name",
+									label: "Provider",
+									primary: true,
+									render: (p) => (
+										<>
+											<span className="cell-main">{p.name}</span>
+											<div className="cell-sub mono">
+												{p.preset || "custom"} · {p.protocol} · {p.model}
+											</div>
+											{p.base_url && <div className="cell-sub mono">{p.base_url}</div>}
+										</>
+									),
+								},
+								{
+									key: "status",
+									label: "Status",
+									render: (p) => (
+										<>
+											<Tag tone={statusTone(p.status)}>{p.status}</Tag>
+											{p.last_tested_at && (
+												<div className="cell-sub">
+													Tested <Time value={p.last_tested_at} />
+												</div>
+											)}
+											{p.last_error && <div className="cell-sub">{p.last_error}</div>}
+										</>
+									),
+								},
+								{
+									key: "key",
+									label: "API key",
+									render: (p) => (
+										<Tag tone={p.has_api_key ? "ok" : "outline"}>
+											{p.has_api_key ? "sealed" : "not set"}
+										</Tag>
+									),
+								},
+								{
+									key: "enabled",
+									label: "Enabled",
+									render: (p) => (
+										<Tag tone={p.enabled ? "ok" : "warn"}>{p.enabled ? "on" : "off"}</Tag>
+									),
+								},
+								{
+									key: "actions",
+									label: "Actions",
+									hideLabel: true,
+									align: "right",
+									render: (p) => (
+										<div
+											className="actions-row"
+											style={{
+												display: "grid",
+												gridTemplateColumns: "repeat(2, max-content)",
+												gap: "4px",
+												justifyContent: "end",
+											}}
+										>
+											<Button size="sm" onClick={() => startEdit(p)}>
+												Edit
+											</Button>
+											<Button
+												size="sm"
+												onClick={() => testProvider.mutate(p.id)}
+												disabled={testProvider.isPending}
+											>
+												Test
+											</Button>
+											<Button
+												size="sm"
+												variant="danger"
+												onClick={async () => {
+													if (
+														await confirmDialog({
+															title: "Delete AI provider",
+															message: `Delete "${p.name}"? Its sealed key is removed permanently.`,
+															confirmLabel: "Delete provider",
+														})
+													) {
+														deleteProvider.mutate(p.id);
+													}
+												}}
+											>
+												Delete
+											</Button>
+										</div>
+									),
+								},
+							]}
+						/>
+					)}
+
+					<form className="stack-sm" onSubmit={submitProvider} data-testid="ai-provider-form">
+						<h3 className="text-[13px] font-semibold">
+							{editingId ? "Edit provider" : "Connect provider"}
+						</h3>
+						<FormGrid>
+							<Field label="Name" hint="Unique in this organization.">
+								<Input
+									value={name}
+									onChange={(e) => setName(e.target.value)}
+									placeholder="team-openai"
+									required
+								/>
+							</Field>
+							<Field label="Preset">
+								<Select
+									className="input"
+									value={presetId}
+									onChange={(e) => applyPreset(e.target.value)}
+								>
+									{presets.map((preset) => (
+										<option key={preset.id} value={preset.id}>
+											{preset.name}
+											{preset.local ? " (local)" : ""}
+										</option>
+									))}
+								</Select>
+							</Field>
+							<Field label="Protocol">
+								<Select
+									className="input"
+									value={protocol}
+									onChange={(e) => setProtocol(e.target.value)}
+								>
+									<option value="openai-compatible">openai-compatible</option>
+									<option value="anthropic">anthropic</option>
+									<option value="gemini">gemini</option>
+									<option value="azure-openai">azure-openai</option>
+								</Select>
+							</Field>
+							<Field
+								label="Base URL"
+								hint="HTTPS required except loopback/private/local providers."
+							>
+								<Input
+									value={baseUrl}
+									onChange={(e) => setBaseUrl(e.target.value)}
+									placeholder="https://api.openai.com/v1"
+									required
+								/>
+							</Field>
+							<Field label="Model" hint="Model id or Azure deployment name.">
+								<Input
+									value={model}
+									onChange={(e) => setModel(e.target.value)}
+									placeholder="gpt-4.1-mini"
+									required
+								/>
+							</Field>
+							<Field label="API version" hint="Optional; Azure OpenAI only.">
+								<Input value={apiVersion} onChange={(e) => setApiVersion(e.target.value)} />
+							</Field>
+							<Field
+								label="API key"
+								hint={
+									editingId
+										? "Leave blank to keep the existing sealed key."
+										: "Write-only; sealed under PARCELOT_SECRET_KEY."
+								}
+							>
+								<Input
+									type="password"
+									autoComplete="new-password"
+									value={apiKey}
+									onChange={(e) => setApiKey(e.target.value)}
+									placeholder={editingId ? "unchanged" : "sk-…"}
+								/>
+							</Field>
+							<CheckRow label="Enabled" hint="Disabled providers are never called.">
+								<input
+									type="checkbox"
+									checked={enabled}
+									onChange={(e) => setEnabled(e.target.checked)}
+								/>
+							</CheckRow>
+						</FormGrid>
+						<div className="actions-row">
+							<Button
+								type="submit"
+								variant="primary"
+								disabled={
+									saveProvider.isPending || !name.trim() || !baseUrl.trim() || !model.trim()
+								}
+							>
+								{saveProvider.isPending ? "Saving…" : editingId ? "Save provider" : "Add provider"}
+							</Button>
+							{editingId && (
+								<Button type="button" onClick={resetProviderForm}>
+									Cancel edit
+								</Button>
+							)}
+							{editingId && editingHasKey && (
+								<Button
+									type="button"
+									onClick={() => clearProviderKey.mutate(editingId)}
+									disabled={clearProviderKey.isPending}
+								>
+									Clear stored key
+								</Button>
+							)}
+						</div>
+					</form>
+				</div>
+			</Card>
+
+			<Card
+				title="Organization AI policy"
+				sub="Default off · use cases, scope and budgets"
+				testId="ai-org-policy"
+			>
+				{orgPolicyQuery.isError ? (
+					<div className="pad">
+						<Notice tone="err">Could not load organization AI policy.</Notice>
+					</div>
+				) : (
+					<PolicyForm
+						policy={orgPolicy}
+						onSave={(next) => saveOrgPolicy.mutate(next)}
+						saving={saveOrgPolicy.isPending}
+						error={saveOrgPolicy.error}
+						saveLabel="Save organization policy"
+						testId="ai-org-policy-form"
+					/>
+				)}
+			</Card>
+
+			<Card
+				title="Project override"
+				sub="Enable AI only for selected projects or narrow use cases"
+				testId="ai-project-policy"
+			>
+				<div className="pad stack-sm">
+					{projects.length === 0 ? (
+						<EmptyState
+							title="No projects"
+							hint="Connect and sync a repository to configure a project override."
+						/>
+					) : (
+						<>
+							<Field label="Project">
+								<Select
+									className="input"
+									value={effectiveProjectId}
+									onChange={(e) => setProjectId(e.target.value)}
+								>
+									{projects.map((project) => (
+										<option key={project.id} value={project.id}>
+											{project.name} ({project.slug})
+										</option>
+									))}
+								</Select>
+							</Field>
+							{projectPolicyQuery.isLoading ? (
+								<p className="note">Loading project policy…</p>
+							) : (
+								<PolicyForm
+									policy={projectPolicy}
+									onSave={(next) => saveProjectPolicy.mutate(next)}
+									saving={saveProjectPolicy.isPending}
+									error={saveProjectPolicy.error}
+									saveLabel="Save project policy"
+									projectScope
+									testId="ai-project-policy-form"
+								/>
+							)}
+						</>
+					)}
+				</div>
+			</Card>
+
+			<Card
+				title="AI usage and estimated cost"
+				sub="Append-only ledger; unknown pricing is never invented"
+				testId="ai-usage-summary"
+			>
+				<div className="pad stack-sm">
+					{usageQuery.isError && <Notice tone="err">Could not load AI usage.</Notice>}
+					{totals && (
+						<Stats label="AI usage totals">
+							<Stat label="Requests" value={formatTokens(totals.requests)} />
+							<Stat label="Total tokens" value={formatTokens(totals.total_tokens)} />
+							<Stat label="Estimated cost" value={formatCost(totals.cost_micros)} />
+							<Stat
+								label="Unknown cost"
+								value={`${formatTokens(totals.cost_unknown_requests)} req`}
+							/>
+						</Stats>
+					)}
+					{!usage || usage.by_use_case.length === 0 ? (
+						<EmptyState
+							title="No AI usage yet"
+							hint="Usage appears here after a connection test or an enabled AI enrichment call."
+						/>
+					) : (
+						<Table<AIUsageGroup>
+							rows={usage.by_use_case}
+							rowKey={(g) => `use-${g.key}`}
+							minWidth={640}
+							testId="ai-usage-table"
+							columns={[
+								{ key: "use_case", label: "Use case", primary: true, render: (g) => g.key },
+								{
+									key: "requests",
+									label: "Requests",
+									align: "right",
+									render: (g) => formatTokens(g.requests),
+								},
+								{
+									key: "tokens",
+									label: "Tokens",
+									align: "right",
+									render: (g) => formatTokens(g.total_tokens),
+								},
+								{
+									key: "cost",
+									label: "Known cost",
+									align: "right",
+									render: (g) => formatCost(g.cost_micros),
+								},
+								{
+									key: "unknown",
+									label: "Unknown/error",
+									align: "right",
+									render: (g) =>
+										`${formatTokens(g.cost_unknown_requests)} / ${formatTokens(g.error_requests)}`,
+								},
+							]}
+						/>
+					)}
+				</div>
+			</Card>
+		</div>
+	);
+}

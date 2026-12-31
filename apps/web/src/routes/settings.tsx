@@ -2,6 +2,7 @@ import { Select, confirmDialog } from "../components/controls";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
+import { AIPanel } from "../components/settings/ai-panel";
 import { AuditPanel } from "../components/settings/audit-panel";
 import { AutonomyPanel } from "../components/settings/autonomy-panel";
 import { PolicyPanel } from "../components/settings/policy-panel";
@@ -49,10 +50,11 @@ type SettingsTab =
 	| "policy"
 	| "audit"
 	| "mcp"
+	| "ai"
 	| "autonomy"
 	| "instance";
 
-const ADMIN_ONLY_TABS: SettingsTab[] = ["sso", "policy", "audit"];
+const ADMIN_ONLY_TABS: SettingsTab[] = ["sso", "policy", "audit", "ai"];
 
 function parseSettingsTab(raw: string | null): SettingsTab {
 	switch (raw) {
@@ -62,6 +64,7 @@ function parseSettingsTab(raw: string | null): SettingsTab {
 		case "policy":
 		case "audit":
 		case "mcp":
+		case "ai":
 		case "autonomy":
 		case "instance":
 			return raw;
@@ -396,6 +399,7 @@ export function SettingsPage() {
 							{ id: "policy", label: "Policy", count: undefined, show: isAdmin },
 							{ id: "audit", label: "Audit", count: undefined, show: isAdmin },
 							{ id: "mcp", label: "MCP & CLI", count: undefined, show: true },
+							{ id: "ai", label: "AI providers", count: undefined, show: isAdmin },
 							{ id: "autonomy", label: "Autonomy & boundaries", count: undefined, show: true },
 							{ id: "instance", label: "Account & runtime", count: undefined, show: true },
 						] as { id: SettingsTab; label: string; count?: number; show: boolean }[]
@@ -414,6 +418,7 @@ export function SettingsPage() {
 						))}
 				</nav>
 				<div className="pn">
+					{activeTab === "ai" && <AIPanel />}
 					{activeTab === "tokens" && (
 						<>
 							<div className="grid-2 pn-token-setup">

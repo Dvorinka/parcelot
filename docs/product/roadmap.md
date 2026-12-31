@@ -492,7 +492,8 @@ Status: in progress on branch `agent/p21-05-ecosystem-parsers`:
 - `P32` optional AI provider integration: backend slice in progress - ADR 0004,
   `internal/ai` adapters/budget/scope foundation, migration `0068`, provider
   CRUD/sealed keys/connection test, org/project AI policies with budget fields,
-  and usage ledger/summary API/CLI/MCP are shipped on this branch (zero AI calls
-  by default). Still to do: runtime enrichment jobs and use cases, hard-stop
-  enforcement in call paths, Settings UI/usage dashboard, caching/evals/kill
-  switch, and dedicated PQC/scanning phases.
+  usage ledger/summary API/CLI/MCP, and the Settings -> AI providers UI/usage
+  dashboard with Playwright/axe/visual checks are shipped on this branch (zero
+  AI calls by default). Still to do: runtime enrichment jobs and use cases,
+  hard-stop enforcement in call paths, pricing table/versioned lookup, caching/
+  evals/kill switch, and dedicated PQC/scanning phases.
