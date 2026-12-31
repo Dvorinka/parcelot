@@ -223,10 +223,10 @@ func previewRequest(req agentsurface.Request) map[string]any {
 		for name, file := range req.BinaryFiles {
 			files[name] = map[string]any{"filename": file.Filename, "size_bytes": len(file.Data)}
 		}
-		preview["multipart_fields"] = req.Body
+		preview["multipart_fields"] = agentsurface.RedactPreviewValue(req.Body)
 		preview["multipart_files"] = files
 	} else if len(req.Body) > 0 {
-		preview["body"] = req.Body
+		preview["body"] = agentsurface.RedactPreviewValue(req.Body)
 	}
 	return preview
 }
@@ -311,7 +311,7 @@ func runOperationCLI(op agentsurface.Operation, args []string) error {
 	bodyFlag := &rawFlag{}
 	fs.Var(bodyFlag, "body", "JSON object merged into the request body (or raw payload for arbitrary JSON endpoints)")
 	bodyFileFlag := &rawFlag{}
-	fs.Var(bodyFileFlag, "body-file", "path to a JSON request body file")
+	fs.Var(bodyFileFlag, "body-file", "path to a JSON request body file or - for stdin")
 	jsonOut := fs.Bool("json", false, "emit machine-readable JSON output with stable field names")
 	dryRun := fs.Bool("dry-run", false, "print the request preview without sending it")
 	yes := fs.Bool("yes", false, "confirm destructive operations")
@@ -379,7 +379,16 @@ func runOperationCLI(op agentsurface.Operation, args []string) error {
 		}
 	}
 	if bodyFileFlag.set {
-		raw, err := os.ReadFile(bodyFileFlag.value)
+		var raw []byte
+		var err error
+		if bodyFileFlag.value == "-" {
+			raw, err = io.ReadAll(io.LimitReader(os.Stdin, (1<<20)+1))
+			if len(raw) > 1<<20 {
+				return &exitError{code: exitUsage, msg: "--body-file - exceeds 1 MiB"}
+			}
+		} else {
+			raw, err = os.ReadFile(bodyFileFlag.value)
+		}
 		if err != nil {
 			return &exitError{code: exitUsage, msg: "read --body-file: " + err.Error()}
 		}

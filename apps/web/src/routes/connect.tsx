@@ -166,7 +166,7 @@ export function ConnectPage() {
 		<div className="page" data-testid="connect-page">
 			<PageHeader
 				title="Connect agents and CLI"
-				desc="Create a least-privilege token, copy the config for your MCP client, and see when an agent last connected. Tokens default to read-only; writes are opt-in. Human approvals stay in this console, never in MCP."
+				desc="Create a least-privilege token, copy the config for your MCP client, and see when an agent last connected. Tokens default to read-only; writes are opt-in. Approvals stay in this console. Your coding agent can review findings through the CLI or MCP without configuring an AI provider in Parcelot."
 				meta={
 					<span className="actions-row">
 						<Tag tone="outline">Streamable HTTP</Tag>

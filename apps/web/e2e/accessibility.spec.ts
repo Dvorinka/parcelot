@@ -18,6 +18,7 @@ const AUTHENTICATED_ROUTES = [
 	"/integrations",
 	"/notifications",
 	"/settings",
+	"/settings?tab=ai",
 	"/connect",
 ];
 

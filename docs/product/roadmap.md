@@ -1,6 +1,6 @@
 # Parcelot roadmap
 
-Status: build `2.3.1`, schema `0001`..`0067`, 7 binaries, 53 MCP tools.
+Status: build `2.3.1`, schema `0001`..`0069`, 7 binaries, 53 MCP tools.
 Machine-readable execution history lives in
 [execution-state.json](../development/execution-state.json). Release notes live
 in [CHANGELOG.md](../../CHANGELOG.md).
@@ -451,3 +451,47 @@ managed ENV file. Only bootstrap values stay ENV-only.
   drift, syncs back, unsets, and verifies secrets never appear in API/CLI/MCP
   responses or logs. Done when the settings contract acceptance gates pass in
   CI and systemd/Compose/Helm docs show the managed ENV path.
+
+## Competitive superiority programme (v3.x, planned)
+
+Full analysis and phased plan:
+[competitive-superiority-plan.md](competitive-superiority-plan.md). Covers Gen
+Digital, Socket, Snyk, Aikido, Patchstack, and CERT Polska Artemis plus adjacent
+leaders, the gap map against build `2.3.0`, ten measurable superiority wedges,
+and planned phases 21-32 (`P21-01`..`P32-12`) including the security, malware,
+and threat scanning suite (Phase 24: SAST/secrets/IaC/container/DAST engine
+ingestion, ClamAV/YARA artifact scanning, indicator matching, opt-in attack
+surface modules), live project defense (Phase 29: verified assets, email/DNS
+posture and drift, live app checks, authorized DAST, optional passive
+`parcelot-sensor` for ARP/DHCP/DNS anomalies, IDS/WAF log ingest), hardening/
+response coverage (Phase 30: repository/CI posture, policy-as-code + admission
+gate, CBOM/PQC, model/MCP gateway, case management, MFA/step-up, CVSS v4/SSVC,
+resilience drills), and the post-quantum programme (Phase 31: crypto agility,
+hybrid signing, CBOM engine, HNDL risk ranking, live crypto posture, PQC
+migration planner, standards tracker, compliance profiles, HSM custody), and
+the optional AI provider integration (Phase 32: encrypted provider connections,
+predefined/OpenAI-compatible/local presets, per-project and per-use-case scope,
+usage/cost ledger with atomic budgets and hard stops, grounded triage/PR/news/
+remediation artifacts, UI/CLI/MCP parity, privacy/injection/egress guards; no
+AI provider is ever required and all existing paths work without it). The
+plan also includes long-horizon v4/v5
+candidates, conceptual data-model and event contracts, deployment topologies,
+threat model, effort/milestone/risk/ADR backlogs, coverage audits, SLO
+targets, testing/research programme, and adoption/governance plans.
+
+Status: in progress on branch `agent/p21-05-ecosystem-parsers`:
+- `P21-05` ecosystem wave 1 parsers + classification/tests (done; pinned
+  real-repo corpus entries still to add).
+- `P21-07` public `/.well-known/agents.json` + served `llms.txt` (done).
+- `P21-04` reproducible benchmark harness + checked-in baseline (done; board
+  latency requires a live instance/token).
+- `P21-06` trust center overview and provenance/gap honesty (done; automated
+  release provenance verification remains).
+- `P21-08` low-resource profile flag (partial; memory/CPU measurement on
+  2-core/2GB still to record).
+- `P32` optional AI provider integration (partial). [Operations guide](../operations/ai-providers.md)
+  covers encrypted connections, policies, manual project drafts across seven
+  templates, budget reservations, usage, cached artifacts and CLI/MCP. Remaining
+  work includes inline actions outside Settings, full article and build context,
+  provider model discovery, per-user preferences and vendor invoice reconciliation.
+  Dedicated post-quantum and scanning phases remain separate.

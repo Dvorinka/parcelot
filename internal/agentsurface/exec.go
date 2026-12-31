@@ -408,3 +408,28 @@ func OperationsForMCP(tool string) []Operation {
 	}
 	return out
 }
+
+// RedactPreviewValue copies JSON values without exposing credentials in CLI or MCP previews.
+func RedactPreviewValue(value any) any {
+	switch typed := value.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(typed))
+		for key, item := range typed {
+			lower := strings.ToLower(key)
+			if strings.Contains(lower, "token") || strings.Contains(lower, "password") || strings.Contains(lower, "secret") || strings.Contains(lower, "api_key") || strings.Contains(lower, "private_key") || strings.Contains(lower, "pem") {
+				out[key] = "[redacted]"
+				continue
+			}
+			out[key] = RedactPreviewValue(item)
+		}
+		return out
+	case []any:
+		out := make([]any, len(typed))
+		for i, item := range typed {
+			out[i] = RedactPreviewValue(item)
+		}
+		return out
+	default:
+		return value
+	}
+}

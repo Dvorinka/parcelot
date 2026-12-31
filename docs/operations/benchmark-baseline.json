@@ -1,0 +1,19 @@
+{
+  "board": {
+    "measured": false,
+    "reason": "PARCELOT_BENCH_BASE_URL and PARCELOT_BENCH_TOKEN not set"
+  },
+  "scan": {
+    "command": "parcelot ci scan <generated-fixture> --offline --no-secrets --no-misconfig --quiet --json <report>",
+    "fixture_packages": 200,
+    "max_ms": 19.139,
+    "mean_ms": 18.2,
+    "min_ms": 17.509,
+    "p50_ms": 18.128,
+    "p95_ms": 19.139,
+    "packages": 200,
+    "report_bytes": 53595,
+    "runs": 7
+  },
+  "schema": "parcelot.bench.v1"
+}

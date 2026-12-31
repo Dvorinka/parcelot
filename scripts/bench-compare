@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Reproducible Parcelot benchmark harness.
+
+Measures the standalone CLI scan on a deterministic generated fixture and,
+when PARCELOT_BENCH_BASE_URL and PARCELOT_BENCH_TOKEN are set, measures the
+hot board bootstrap endpoint. Results are printed as JSON and can be written
+to a checked-in baseline file with --out.
+"""
+
+import argparse
+import json
+import os
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SCHEMA = "parcelot.bench.v1"
+RUNS = 7
+PACKAGE_COUNT = 200
+
+
+def ensure_binary() -> Path:
+    binary = ROOT / "bin" / "parcelot"
+    if binary.exists():
+        return binary
+    env = dict(os.environ)
+    env.setdefault("GOTMPDIR", str(ROOT / ".cache" / "go-tmp"))
+    env.setdefault("GOCACHE", str(Path.home() / ".cache" / "go-build"))
+    Path(env["GOTMPDIR"]).mkdir(parents=True, exist_ok=True)
+    completed = subprocess.run(
+        ["go", "build", "-o", str(binary), "./cmd/parcelot"],
+        cwd=ROOT,
+        env=env,
+        text=True,
+        capture_output=True,
+    )
+    if completed.returncode != 0:
+        raise RuntimeError(f"go build failed: {completed.stderr}")
+    return binary
+
+
+def write_fixture(directory: Path) -> None:
+    packages = {
+        "": {
+            "name": "parcelot-bench-fixture",
+            "version": "1.0.0",
+            "dependencies": {f"pkg-{i:03d}": f"1.0.{i}" for i in range(PACKAGE_COUNT)},
+        }
+    }
+    for i in range(PACKAGE_COUNT):
+        name = f"pkg-{i:03d}"
+        version = f"1.0.{i}"
+        packages[f"node_modules/{name}"] = {
+            "version": version,
+            "resolved": f"https://registry.npmjs.org/{name}/-/{name}-{version}.tgz",
+            "integrity": "sha512-parcelot-bench-fixture",
+        }
+    lock = {
+        "name": "parcelot-bench-fixture",
+        "version": "1.0.0",
+        "lockfileVersion": 3,
+        "packages": packages,
+    }
+    (directory / "package-lock.json").write_text(json.dumps(lock, indent=2) + "\n")
+
+
+def percentile(values: list[float], pct: float) -> float:
+    ordered = sorted(values)
+    if not ordered:
+        return 0.0
+    index = min(len(ordered) - 1, int(round((pct / 100.0) * (len(ordered) - 1))))
+    return ordered[index]
+
+
+def summarize(values: list[float], unit: str) -> dict:
+    suffix = f"_{unit}"
+    return {
+        "runs": len(values),
+        f"p50{suffix}": round(statistics.median(values), 3),
+        f"p95{suffix}": round(percentile(values, 95), 3),
+        f"mean{suffix}": round(statistics.mean(values), 3),
+        f"min{suffix}": round(min(values), 3),
+        f"max{suffix}": round(max(values), 3),
+    }
+
+
+def measure_scan(binary: Path) -> dict:
+    with tempfile.TemporaryDirectory(prefix="parcelot-bench-", dir=ROOT / ".cache") as tmp:
+        tmp_path = Path(tmp)
+        fixture = tmp_path / "fixture"
+        fixture.mkdir()
+        write_fixture(fixture)
+        report = tmp_path / "report.json"
+        command = [
+            str(binary),
+            "ci",
+            "scan",
+            str(fixture),
+            "--offline",
+            "--no-secrets",
+            "--no-misconfig",
+            "--quiet",
+            "--json",
+            str(report),
+        ]
+        env = dict(os.environ)
+        env["TMPDIR"] = str(tmp_path)
+        timings: list[float] = []
+        package_counts: list[int] = []
+        for run in range(RUNS + 1):
+            if report.exists():
+                report.unlink()
+            started = time.perf_counter()
+            completed = subprocess.run(command, cwd=ROOT, env=env, text=True, capture_output=True, timeout=60)
+            elapsed_ms = (time.perf_counter() - started) * 1000.0
+            if completed.returncode != 0:
+                raise RuntimeError(f"scan failed exit={completed.returncode}: {completed.stderr.strip()}")
+            data = json.loads(report.read_text())
+            package_counts.append(len(data.get("packages") or []))
+            if run > 0:  # first run is a discarded warm-up
+                timings.append(elapsed_ms)
+        result = summarize(timings, "ms")
+        result["packages"] = package_counts[-1]
+        result["fixture_packages"] = PACKAGE_COUNT
+        result["report_bytes"] = report.stat().st_size
+        result["command"] = "parcelot ci scan <generated-fixture> --offline --no-secrets --no-misconfig --quiet --json <report>"
+        return result
+
+
+def measure_board() -> dict:
+    base = os.environ.get("PARCELOT_BENCH_BASE_URL", "").strip()
+    token = os.environ.get("PARCELOT_BENCH_TOKEN", "").strip()
+    if not base or not token:
+        return {"measured": False, "reason": "PARCELOT_BENCH_BASE_URL and PARCELOT_BENCH_TOKEN not set"}
+    url = base.rstrip("/") + "/api/v1/board/bootstrap?trend_days=30"
+    timings: list[float] = []
+    bytes_read: list[int] = []
+    for run in range(RUNS):
+        request = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}", "Accept": "application/json"})
+        started = time.perf_counter()
+        with urllib.request.urlopen(request, timeout=60) as response:
+            payload = response.read()
+            if response.status != 200:
+                raise RuntimeError(f"board bootstrap status={response.status}")
+        timings.append((time.perf_counter() - started) * 1000.0)
+        bytes_read.append(len(payload))
+    result = summarize(timings, "ms")
+    result["measured"] = True
+    result["url_path"] = "/api/v1/board/bootstrap?trend_days=30"
+    result["response_bytes"] = int(statistics.median(bytes_read))
+    return result
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Parcelot benchmark harness")
+    parser.add_argument("--out", help="write JSON results to this path")
+    parser.add_argument("--skip-scan", action="store_true")
+    parser.add_argument("--skip-board", action="store_true")
+    args = parser.parse_args()
+
+    binary = ensure_binary()
+    results = {"schema": SCHEMA}
+    if not args.skip_scan:
+        results["scan"] = measure_scan(binary)
+    if not args.skip_board:
+        results["board"] = measure_board() if not args.skip_board else {"measured": False}
+    encoded = json.dumps(results, indent=2, sort_keys=True) + "\n"
+    if args.out:
+        Path(args.out).write_text(encoded)
+    print(encoded, end="")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as exc:  # noqa: BLE001 - CLI harness should print a clear failure
+        print(f"bench-compare: {exc}", file=sys.stderr)
+        sys.exit(1)

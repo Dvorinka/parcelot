@@ -33,7 +33,7 @@ Parcelot orchestrates proven tools instead of reimplementing them: OSV-Scanner,
 Syft, Grype, Trivy, and Renovate execute strictly outside `parcelot-api` in
 leased, sandboxed workers with zero PostgreSQL credentials.
 
-Status: build `2.3.1`, schema `0001`..`0067`. The full product roadmap and
+Status: build `2.3.1`, schema `0001`..`0069`. The full product roadmap and
 release history live in [docs/product/roadmap.md](docs/product/roadmap.md) and
 [CHANGELOG.md](CHANGELOG.md).
 
@@ -113,12 +113,13 @@ zero serious or critical axe violations.
 
 | Area | Shipped |
 | --- | --- |
-| Dependency parsing (`parcelot-dependency-parser/5`) | npm, pnpm, Yarn (Classic/Berry), Bun, Go, Python (pip/Poetry/uv/Pipenv/PDM), Cargo, Ruby/Bundler, PHP/Composer, Maven/Gradle, NuGet, Dart/Pub, Terraform lock, GitHub Actions, Dockerfile/Compose - normalized to Package URL rows with graph-derived scope/exposure |
+| Dependency parsing (`parcelot-dependency-parser/5`) | npm, pnpm, Yarn (Classic/Berry), Bun, Go, Python (pip/Poetry/uv/Pipenv/PDM), Cargo, Ruby/Bundler, PHP/Composer, Maven/Gradle, NuGet, Dart/Pub, Swift (`Package.resolved`), Elixir (`mix.lock`), Conan, Julia, R (`renv.lock`), Haskell (cabal freeze/`stack.yaml.lock`), Helm (`Chart.lock`), CocoaPods (`Podfile.lock`), Carthage (`Cartfile.resolved`), Terraform lock, GitHub Actions, Dockerfile/Compose - normalized to Package URL rows with graph-derived scope/exposure |
 | Scanning & reachability | Pinned OSV-Scanner 2.3.1, Grype 0.122.1, Trivy 0.76.2, Syft 1.57.2; manifest-only, sanitized full-repository archive, and digest-pinned container-image scans (`TargetContainerImage`, brokered private registry auth); server-side OSV quick scans; `govulncheck` + Go/JS/Python AST reachability; incomplete-scan gating for corrupt lockfiles; incremental monorepo rescans (`--incremental`) |
 | Intelligence & ownership | Customer-local KEV, EPSS, OSV, GHSA, NVD, RustSec, Go vuln DB, OpenSSF malicious, and PyPA mirrors; streaming local OSV mirror with one-shot bootstrap and private registry/EOL overrides; signed air-gap export/import APIs; per-feed last-success and staleness in Intelligence and Settings -> Autonomy; CODEOWNERS parsing, owner display, and owner-based notification routing; Compose/Kubernetes deployment linking plus scheduled `parcelot cluster-sync` workload snapshots and runtime-live KEV correlation |
 | SBOM & compliance | Deterministic CycloneDX 1.6 and SPDX 2.3 export with NTIA/CRA enrichment, external CycloneDX/SPDX import, cross-scan diff, OpenVEX 0.2.0 lifecycle, and compliance profiles (`cra`, `nis2`, `soc2`, `iso27001`, `ntia`) |
 | Updates & automation | Approval-gated Renovate `parcelot.update.v1` boundary plus MIT `lockfile-regen` covering npm, pnpm, Yarn, Bun, Go, Cargo, uv, Poetry, PDM, Pipenv, Bundler, Composer, NuGet, and Pub (draft PRs, scripts disabled, `ALLOW_APPLY=false` default); factual upgrade confidence (semver distance, registry release age, cross-repo PR outcomes); confidential-by-default PRs/issues and native Check Run/commit-status gating |
 | Remediation & enterprise | Governed remediation plans with verification scans, dual-control bulk risk acceptances, propose-first agent tasks, OIDC PKCE SSO, SAML 2.0 SP, SCIM 2.0 provisioning, org/team/project ACLs, central Org Policy Engine, audit CSV export, HA leader-fenced SIEM streaming (`webhook`/`syslog_tls`/`otlp_logs`), posture trends, and executive reports |
+| Optional AI | [Project drafts and spending limits](docs/operations/ai-providers.md) with provider opt-in, cited suggestions, usage and cost estimates, and a provider-free CLI/MCP path |
 | Operations & access | HA scheduler leases, `LISTEN`/`NOTIFY` job wakeups, worker-pool drain/enable/disable, Prometheus `/metrics`, OTLP/HTTP tracing, opt-in Sentry, 8 notification modes with event alerts and digests, `PARCELOT_OFFLINE_MODE` egress guard, ETag/304 conditional hot reads, streamed CSV/SBOM/SARIF exports, Ed25519 air-gap bundles, Compose/systemd/Helm charts, React 19 console with persisted Board plans, "Fix this week" ranked actions and inline triage, CLI, OpenAPI, Connect page, task-shaped 27-tool MCP server (stdio + streamable HTTP) with 54 legacy aliases |
 
 ## Provider Support

@@ -57,6 +57,32 @@ func TestClassifyPath(t *testing.T) {
 	}
 }
 
+func TestClassifyPathWave1CParsers(t *testing.T) {
+	tests := []struct {
+		path      string
+		ecosystem string
+	}{
+		{"Package.resolved", "swift"},
+		{"app.xcworkspace/xcshareddata/swiftpm/Package.resolved", "swift"},
+		{"mix.lock", "hex"},
+		{"conan.lock", "conan"},
+		{"Manifest.toml", "julia"},
+		{"renv.lock", "cran"},
+		{"cabal.project.freeze", "hackage"},
+		{"cabal.config", "hackage"},
+		{"stack.yaml.lock", "hackage"},
+		{"charts/app/Chart.lock", "helm"},
+		{"ios/Podfile.lock", "cocoapods"},
+		{"ios/Cartfile.resolved", "carthage"},
+	}
+	for _, test := range tests {
+		got := ClassifyPath(test.path)
+		if got.Ecosystem != test.ecosystem || !got.Lockfile {
+			t.Errorf("ClassifyPath(%q)=%+v, want ecosystem=%q lockfile=true", test.path, got, test.ecosystem)
+		}
+	}
+}
+
 func TestClassifyPathUnknown(t *testing.T) {
 	for _, filePath := range []string{"README.md", "src/main.go", "random.toml", "package.json5"} {
 		if got := ClassifyPath(filePath); got.Ecosystem != "" || got.Manifest || got.Lockfile || got.Config || got.Kind() != "other" {

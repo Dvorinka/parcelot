@@ -1,3 +1,4 @@
+import { ProjectDraft } from "../ai-draft";
 import { confirmDialog } from "../controls";
 import { APIError } from "../../lib/api";
 import { Link } from "react-router-dom";
@@ -49,6 +50,9 @@ export function ProjectFixesTab({ view }: { view: ProjectDetailView }) {
 	} = view;
 	return (
 		<>
+			{canAdmin && projectGroups.length > 0 && (
+				<ProjectDraft key={projectID} projectId={projectID} projectName={project.repo_full_name} />
+			)}
 			{projectGroups.length > 0 ? (
 				<section className="pn-parcel pn-flush" style={{ marginTop: 10 }}>
 					<Table<PackageGroup>

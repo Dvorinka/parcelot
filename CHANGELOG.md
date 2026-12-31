@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Dependency parser coverage for Swift (`Package.resolved` v1/v2), Elixir (`mix.lock` Hex entries), Conan (`conan.lock` v1/v2), Julia (`Manifest.toml`), R (`renv.lock` repository packages), Haskell (`cabal.project.freeze`/`cabal.config` and `stack.yaml.lock`), Helm (`Chart.lock`), CocoaPods (`Podfile.lock`), and Carthage (`Cartfile.resolved`), with inventory/ciscan classification and parser tests. Non-repository or unpinned entries are skipped with explicit warnings.
+- Public agent discovery endpoints: `GET /.well-known/agents.json` (schema `parcelot.agents.v1`: transports, auth, MCP counts, safety metadata; no tenant data/secrets) and `GET /llms.txt` served from the generated embedded index. Generated `internal/agentsurface/llms_gen.go` keeps the served text identical to `llms.txt`.
+- Reproducible benchmark harness `scripts/bench-compare` / `just bench-compare`, with a checked-in 200-package offline scan baseline in `docs/operations/benchmark-baseline.json`, optional authenticated board-bootstrap timing, and documentation in `docs/operations/performance.md`.
+- Trust center overview (`docs/operations/trust-center.md`): trust boundaries, data flows, shipped controls, provenance status, honest gaps, and customer due-diligence checklist; linked in the `/docs` reader. `SECURITY.md` supported versions updated to `2.3.x`.
+- Low-resource profile via `PARCELOT_LOW_RESOURCE=true`: defaults in-process orchestration concurrency to 1 unless `PARCELOT_JOB_CONCURRENCY` is explicitly set; invalid boolean values fail startup. Documented in `docs/operations/performance.md`.
+- Optional AI provider integration design (Phase 32 + section 22 of the competitive plan, ADR 0004): disabled by default, org/project/use-case scoped, encrypted write-only provider keys, predefined OpenAI-compatible/Anthropic/Gemini/Azure/local presets, usage/cost ledger with atomic budgets and hard stops, grounded cited artifacts, UI/CLI/MCP parity, and privacy/prompt-injection/egress guards. Foundation package `internal/ai` ships provider presets, normalized protocol adapters (OpenAI-compatible, Azure OpenAI, Anthropic, Gemini), endpoint validation/SSRF guards, error redaction, normalized token usage, versioned pricing/cost estimation, budget semantics, and use-case scope policy with fixture tests.
+- Migration `0068_optional_ai_providers` and backend surfaces for optional AI configuration: org-scoped provider CRUD with AES-256-GCM sealed write-only API keys, presets listing, a bounded `test connection` call that records usage, org/project AI policies (disabled by default, `all_projects` or per-project scope, use-case allowlist, model overrides, token/cost budget fields, hard-stop/alert threshold), and an org/project/use-case usage summary API. All operations are generated into the CLI (`parcelot ai provider-*|policy-*|project-policy-*|usage-summary`) and MCP tools with preview/confirm rules.
+- Settings -> **AI providers** tab (admin): optional-by-default notice, provider table and create/edit form (preset picker, protocol, base URL, model, API version, write-only API key, enabled), test connection, clear stored key, delete with confirmation; organization AI policy form (enable, all-projects scope, use-case checkboxes, daily/monthly token and USD cost budgets, hard-stop, alert threshold); per-project override editor; and usage/cost summary with unknown-cost/error counts. Added Playwright `e2e/ai-settings.spec.ts` (6 tests covering 1440/390 ink/paper health, create/test/clear/delete, policy save/restore) and axe accessibility route coverage for `/settings?tab=ai`; screenshots checked at 1440/390 ink/paper with zero horizontal overflow. Refreshed the autonomy visual-regression baselines for the new settings nav item (`autonomy-ink-1440`, `autonomy-paper-390`) after local E2E-seed reproduction.
+- Migration `0069_ai_analysis` adds optional queued, cited project drafts, org/project/use-case reservations, token and USD limits, operator prices, usage provenance, scoped caching and automatic provider disablement. Drafts are manual and metadata-only. Settings, API, CLI and MCP share this workflow. CLI and MCP previews redact provider keys. See [the AI operations guide](docs/operations/ai-providers.md).
+
 ## v2.3.1 (2026-12-30)
 
 ### Changed
@@ -46,7 +59,7 @@
 ### Changed
 - `/dependencies` uses compact ecosystem chips, visible quick facets, and denser package rows with health and version spread; `/jobs` uses compact summary tiles, a tighter timeline, and a selected-job facts strip.
 - Automation policy UI and API expose separate PR/issue rules, disclosure, KEV-only, grouping, labels, and fix-suggestion controls; generated API types, CLI docs, and MCP surface docs refreshed.
-- GitHub CI scan workflow migrated from Hexu naming/action to Parcelot with the pinned Parcelot action and artifact paths.
+- GitHub CI scan workflow migrated from the retired earlier brand naming/action to Parcelot with the pinned Parcelot action and artifact paths.
 
 ### Fixed
 - Lockfile regeneration hints now pick the correct npm, pnpm, yarn, or bun lockfile sibling when the dependency source is a manifest path.
