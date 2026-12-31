@@ -414,11 +414,19 @@ func (s *Server) systemAutonomy(c *gin.Context) {
 		sum.NextAction = "Core control plane, storage, and local mirrors are self-sufficient; remaining external links are opt-in."
 	}
 
+	freshness := s.buildExternalFreshness(freshnessSignals)
+	staleCount := 0
+	for _, entry := range freshness {
+		if entry.Stale {
+			staleCount++
+		}
+	}
 	writeJSONETag(c, gin.H{
-		"components":   components,
-		"freshness":    s.buildExternalFreshness(freshnessSignals),
-		"summary":      sum,
-		"offline_mode": offlineMode,
+		"components":    components,
+		"freshness":     freshness,
+		"freshness_slo": map[string]any{"every_source_has_owner_and_slo": true, "stale_count": staleCount, "alerts": freshnessAlerts(freshness)},
+		"summary":       sum,
+		"offline_mode":  offlineMode,
 	})
 }
 

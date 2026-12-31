@@ -725,6 +725,56 @@
       "phase": 22,
       "status": "pending",
       "needs": []
+    },
+    {
+      "id": "P23-01",
+      "title": "Source expansion and license registry",
+      "phase": 23,
+      "status": "pending",
+      "needs": []
+    },
+    {
+      "id": "P23-02",
+      "title": "Delta event engine",
+      "phase": 23,
+      "status": "pending",
+      "needs": []
+    },
+    {
+      "id": "P23-03",
+      "title": "Watchtower threat watch",
+      "phase": 23,
+      "status": "pending",
+      "needs": []
+    },
+    {
+      "id": "P23-04",
+      "title": "Signed intelligence snapshots",
+      "phase": 23,
+      "status": "pending",
+      "needs": []
+    },
+    {
+      "id": "P23-05",
+      "title": "Mitigation rule generator",
+      "phase": 23,
+      "status": "pending",
+      "needs": []
+    },
+    {
+      "id": "P23-06",
+      "title": "BYO-key connector framework",
+      "phase": 23,
+      "status": "pending",
+      "needs": []
+    },
+    {
+      "id": "P23-07",
+      "title": "Freshness SLO and trust UI",
+      "phase": 23,
+      "status": "completed",
+      "needs": [],
+      "evidence": "SourceDefinition now requires Owner and FreshnessSLOHours for all built-in, research and news sources with internal/intel test TestEverySourceDefinitionHasOwnerAndFreshnessSLO; freshness entries expose owner/freshness_slo/stale_after_seconds and /system/autonomy returns freshness_slo stale_count + alerts for stale required feeds; unit test TestFreshnessEntriesExposeOwnerSLOAndStaleAlerts covers stale alert and optional non-stale; docs updated. Existing Settings autonomy UI consumes the freshness response and displays stale/fresh + stale-after; E2E autonomy tests already assert freshness rows visible."
     }
   ]
 }

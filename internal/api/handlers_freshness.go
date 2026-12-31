@@ -17,10 +17,15 @@ type externalFreshnessEntry struct {
 	LastSuccessAt  *time.Time `json:"last_success_at"`
 	Stale          bool       `json:"stale"`
 	StaleAfterSecs int64      `json:"stale_after_seconds"`
+	Owner          string     `json:"owner"`
+	FreshnessSLO   string     `json:"freshness_slo"`
 	Detail         string     `json:"detail"`
 }
 
 func freshnessEntry(key, name, category string, required bool, last *time.Time, staleAfter time.Duration, detail string) externalFreshnessEntry {
+	if staleAfter <= 0 {
+		staleAfter = 24 * time.Hour
+	}
 	stale := last == nil && required
 	if last != nil && time.Since(*last) > staleAfter {
 		stale = true
@@ -33,7 +38,32 @@ func freshnessEntry(key, name, category string, required bool, last *time.Time, 
 		LastSuccessAt:  last,
 		Stale:          stale,
 		StaleAfterSecs: int64(staleAfter.Seconds()),
+		Owner:          freshnessOwner(key),
+		FreshnessSLO:   staleAfter.String(),
 		Detail:         detail,
+	}
+}
+
+func freshnessOwner(key string) string {
+	switch {
+	case strings.HasPrefix(key, "feed-"):
+		return "Parcelot intelligence / upstream publisher"
+	case key == "osv-mirror":
+		return "OSV.dev / Parcelot maintainers"
+	case key == "eol":
+		return "endoflife.date / Parcelot maintainers"
+	case key == "scorecard":
+		return "OpenSSF Scorecard / Parcelot maintainers"
+	case key == "registries":
+		return "Upstream package registries / Parcelot maintainers"
+	case key == "renovate":
+		return "Renovate upstream / Parcelot release"
+	case strings.HasPrefix(key, "forge-"):
+		return "Customer provider connection owner"
+	case key == "notifications":
+		return "Customer notification operator"
+	default:
+		return "Parcelot maintainers"
 	}
 }
 
@@ -52,7 +82,11 @@ func (s *Server) buildExternalFreshness(signals store.FreshnessSignals) []extern
 		if last != nil {
 			detail = "Mirrored locally in PostgreSQL"
 		}
-		entries = append(entries, freshnessEntry("feed-"+def.Key, def.Name, "feed", true, last, intelFreshnessWindow, detail))
+		slo := intelFreshnessWindow
+		if def.FreshnessSLOHours > 0 {
+			slo = time.Duration(def.FreshnessSLOHours) * time.Hour
+		}
+		entries = append(entries, freshnessEntry("feed-"+def.Key, def.Name, "feed", true, last, slo, detail))
 	}
 
 	osvLast := signals.OSVMirrorLastSync
@@ -138,4 +172,27 @@ func categoryOrder(category string) int {
 	default:
 		return 5
 	}
+}
+
+type freshnessAlert struct {
+	Key      string `json:"key"`
+	Name     string `json:"name"`
+	Severity string `json:"severity"`
+	Message  string `json:"message"`
+	Owner    string `json:"owner"`
+	SLO      string `json:"freshness_slo"`
+}
+
+func freshnessAlerts(entries []externalFreshnessEntry) []freshnessAlert {
+	alerts := []freshnessAlert{}
+	for _, entry := range entries {
+		if !entry.Stale {
+			continue
+		}
+		alerts = append(alerts, freshnessAlert{
+			Key: entry.Key, Name: entry.Name, Severity: "warn", Owner: entry.Owner, SLO: entry.FreshnessSLO,
+			Message: entry.Name + " is stale: no successful sync within " + entry.FreshnessSLO,
+		})
+	}
+	return alerts
 }
