@@ -736,8 +736,9 @@
       "id": "P23-01",
       "title": "Source expansion and license registry",
       "phase": 23,
-      "status": "pending",
-      "needs": []
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added source expansion and license registry: internal/intel defines cisa-vulnrichment plus six additional OSV ecosystem exports (osv-npm, osv-maven, osv-rubygems, osv-nuget, osv-composer, osv-pub) with explicit license/attribution/redistribution/owner/freshness metadata; streaming Vulnrichment ZIP parser (CISA-ADP SSVC/CWE normalization, rejected/non-enriched skip, duplicate/malformed fail-closed); CSAF 2.0 provider feed parser (single or array documents, multi-vulnerability items, CWE/severity/reference normalization) configured via PARCELOT_INTEL_CSAF_PROVIDERS with strict license metadata; additional URL overrides in config; ValidateSourceDefinition(s) rejects unlicensed/unknown/attribution-missing/unknown-redistribution/bad freshness/owner/transformer sources and ensureIntelligenceSources enforces it; endoflife.date + Scorecard definitions registered and exposed with license/attribution/redistribution/freshness on /system/autonomy freshness rows alongside feed sources; sync wired for ZIP/OSV/Vulnrichment/CSAF paths and source listing shows provenance + stale state. Evidence: go test ./... passed (new registry/vulnrichment/CSAF/OSV-export/config tests); full go test -race -tags=dbtest -p 1 ./internal/store ./internal/api -count=1 passed (store 13.865s, api 72.890s) including TestIntelligenceSourceExpansionLicenseProvenanceAndStaleStateDB (unlicensed config rejected, source provenance, Vulnrichment/npm/CSAF sync, fresh vs stale source listing and autonomy freshness with license/attribution/redistribution); ./scripts/verify static passed. No schema change (migrations remain 0001..0075)."
     },
     {
       "id": "P23-02",
