@@ -360,6 +360,8 @@ func (s *Server) registerAuthenticatedRoutes(router *gin.Engine) {
 	authed.GET("/risk-signals/registry", s.listRiskSignalRegistry)
 	authed.GET("/packages/risk", s.getPackageRisk)
 	authed.GET("/modules", s.listModules)
+	authed.GET("/shield/events", s.listShieldEvents)
+	authed.POST("/shield/events", s.requireScope("write"), s.recordShieldEvent)
 	authed.GET("/automation/items", s.listAutomationItems)
 	authed.GET("/automation/policies", s.listAutomationPolicies)
 	authed.POST("/automation/sync", s.requireScope("write"), s.syncAutomationItems)

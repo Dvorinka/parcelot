@@ -1883,6 +1883,36 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/RiskSignalLegend' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /shield/events:
+    get:
+      operationId: listShieldEvents
+      description: List shield.decision audit events for the organization (install-gate CLI decisions). Supports audit query/subject filters and pagination.
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string } }
+        - { name: subject, in: query, required: false, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 100 } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200':
+          description: Shield decision audit events
+          content:
+            application/json:
+              schema: { type: object, required: [events, page], properties: { events: { type: array, items: { type: object, additionalProperties: true } }, page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } } } }
+        '400': { description: Invalid pagination, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: recordShieldEvent
+      description: Record one local parcelot shield install-gate decision as a shield.decision audit event. Used by the CLI; package code never runs in parcelot-api.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '201': { description: Shield decision audit event recorded, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { description: Invalid shield event, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /modules:
     get:
       operationId: listModules
