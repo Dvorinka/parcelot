@@ -1,6 +1,6 @@
 {
   "schema": "parcelot.parser-corpus.v1",
-  "description": "Commit-pinned, SHA-256-checked real-world lockfiles for every Parcelot package ecosystem. expected_packages are checked-in expected counts; minimum findings are verified against live OSV in the weekly workflow.",
+  "description": "Commit-pinned, SHA-256-checked real-world lockfiles for every Parcelot package ecosystem. expected_packages are checked-in expected counts; minimum findings are verified against live OSV in the weekly workflow. Cases with osv_indexed=false track ecosystems OSV does not index yet (ConanCenter, Helm) so only parser counts and incremental parity are verified.",
   "ecosystems": [
     "npm",
     "golang",
@@ -10,7 +10,14 @@
     "composer",
     "maven",
     "nuget",
-    "pub"
+    "pub",
+    "swift",
+    "hex",
+    "conan",
+    "julia",
+    "cran",
+    "hackage",
+    "helm"
   ],
   "cases": [
     {
@@ -395,6 +402,220 @@
       ],
       "expected_packages": 2,
       "min_findings": 1
+    },
+    {
+      "id": "swift-gitignore-io",
+      "ecosystem": "swift",
+      "repository": "toptal/gitignore.io",
+      "revision": "fd3331d935ac5029c59d4f4455c4bd1b29dcb3b1",
+      "format": "gitignore-io Package.resolved",
+      "files": [
+        {
+          "path": "Package.resolved",
+          "sha256": "8ade90da783daec00387309793764bf25176cab860d11c15d30bd1178be0bbcc"
+        }
+      ],
+      "expected_packages": 20,
+      "min_findings": 1
+    },
+    {
+      "id": "swift-mlx-examples",
+      "ecosystem": "swift",
+      "repository": "ml-explore/mlx-swift-examples",
+      "revision": "ef1084dd5692611a8758b24b07efdad5404ac3ce",
+      "format": "mlx-swift-examples Package.resolved",
+      "files": [
+        {
+          "path": "Package.resolved",
+          "sha256": "6cd7406a2c4a2685e1c3a4f32c1b100a9a908f3010609a80c3b18ee43198d597"
+        }
+      ],
+      "expected_packages": 11,
+      "min_findings": 1
+    },
+    {
+      "id": "hex-phoenix-live-dashboard",
+      "ecosystem": "hex",
+      "repository": "phoenixframework/phoenix_live_dashboard",
+      "revision": "c08acf7af68c9104e76ced5cc8ed8735b97499a5",
+      "format": "Elixir mix.lock",
+      "files": [
+        {
+          "path": "mix.lock",
+          "sha256": "afc459faf1747f3635d2c91024fceff278d58f94cb5ab991d2a16b596a819358"
+        }
+      ],
+      "expected_packages": 50,
+      "min_findings": 1
+    },
+    {
+      "id": "hex-vutuv",
+      "ecosystem": "hex",
+      "repository": "wintermeyer/vutuv",
+      "revision": "e85a67dfc1c8b698dcd1bd1cef052785320484f8",
+      "format": "Elixir mix.lock",
+      "files": [
+        {
+          "path": "mix.lock",
+          "sha256": "3237bc64e15ce89c298279ed352e62668a671c6feb1acbaf2d62aff8854d0fa2"
+        }
+      ],
+      "expected_packages": 68,
+      "min_findings": 1
+    },
+    {
+      "id": "conan-xrpld",
+      "ecosystem": "conan",
+      "repository": "XRPLF/xrpld",
+      "revision": "11de3ab5c29e4b5a985922738f21adea3ff0c312",
+      "format": "Conan conan.lock",
+      "files": [
+        {
+          "path": "conan.lock",
+          "sha256": "6f0906a836c2b09b524dc5e79ef3faa84c493095473de472aed3e82e40e2e3a2"
+        }
+      ],
+      "expected_packages": 34,
+      "min_findings": 0,
+      "osv_indexed": false
+    },
+    {
+      "id": "conan-openvino",
+      "ecosystem": "conan",
+      "repository": "openvinotoolkit/openvino",
+      "revision": "85a1c322e679bc37d3617248edca1c5472cbff80",
+      "format": "Conan conan.lock",
+      "files": [
+        {
+          "path": "conan.lock",
+          "sha256": "fa615793004f3e21c469d36deabfe94eebaf57e53b00a3d355b5abcd30c4cdf1"
+        }
+      ],
+      "expected_packages": 26,
+      "min_findings": 0,
+      "osv_indexed": false
+    },
+    {
+      "id": "julia-JuliaProjects",
+      "ecosystem": "julia",
+      "repository": "canarionyc/JuliaProjects",
+      "revision": "9af02287d52e6bedbeb87d943d5abe8687eed4d5",
+      "format": "Julia Manifest.toml",
+      "files": [
+        {
+          "path": ".julia/environments/v1.10/Manifest.toml",
+          "sha256": "5124222a4fb6d1d215bd2d58c9484568fed0defb3fdb632127b36dfc2a933b79"
+        }
+      ],
+      "expected_packages": 306,
+      "min_findings": 1
+    },
+    {
+      "id": "julia-dotfiles",
+      "ecosystem": "julia",
+      "repository": "cmichelenstrofer/dotfiles",
+      "revision": "32b3cd47d6075a869a1a470e4b0b7a13fc93b4ad",
+      "format": "Julia Manifest.toml",
+      "files": [
+        {
+          "path": ".julia/config/environments/lts/sci/Manifest.toml",
+          "sha256": "4d07626f18851b64933d95915f6278641106bf0d037689441c5ace596ec9dd3f"
+        }
+      ],
+      "expected_packages": 362,
+      "min_findings": 1
+    },
+    {
+      "id": "cran-datamations",
+      "ecosystem": "cran",
+      "repository": "microsoft/datamations",
+      "revision": "5a766ae7f509f3ad6590df5f72682446b856e9d3",
+      "format": "renv.lock",
+      "files": [
+        {
+          "path": "renv.lock",
+          "sha256": "208143416084165b207067f92699b7ee284d6e2bea5ba5dcb5b79c58e2627999"
+        }
+      ],
+      "expected_packages": 143,
+      "min_findings": 1
+    },
+    {
+      "id": "cran-trackdown",
+      "ecosystem": "cran",
+      "repository": "ClaudioZandonella/trackdown",
+      "revision": "242d7ff615721eca613937c3765d7fbcc6b9c0b7",
+      "format": "renv.lock",
+      "files": [
+        {
+          "path": "renv.lock",
+          "sha256": "c1368d6204e02ff6287ec79f04b73cfe60f4bb96dfc0f94e467a93c33de570e5"
+        }
+      ],
+      "expected_packages": 176,
+      "min_findings": 1
+    },
+    {
+      "id": "hackage-graphql-engine",
+      "ecosystem": "hackage",
+      "repository": "hasura/graphql-engine",
+      "revision": "15af404206c3243d4cd88feec1783775ed8425e5",
+      "format": "cabal.project.freeze",
+      "files": [
+        {
+          "path": "cabal.project.freeze",
+          "sha256": "704c0852c378708ac08be71206785f911c867219680185ae30ed71b2e21bbc3c"
+        }
+      ],
+      "expected_packages": 426,
+      "min_findings": 1
+    },
+    {
+      "id": "hackage-utopia",
+      "ecosystem": "hackage",
+      "repository": "concrete-utopia/utopia",
+      "revision": "9b605c1bfb5e9c74c9bb8c2102ca5bd9b515ba77",
+      "format": "cabal.project.freeze",
+      "files": [
+        {
+          "path": "server/cabal.project.freeze",
+          "sha256": "08235ee4ba9b8e02848bc67eb5bb77d1b69208ab417e75396685ad7f91f17533"
+        }
+      ],
+      "expected_packages": 300,
+      "min_findings": 1
+    },
+    {
+      "id": "helm-nxs-universal-chart",
+      "ecosystem": "helm",
+      "repository": "nixys/nxs-universal-chart",
+      "revision": "e1ef1f5b8471e05f5f671314bd7eb56b7a118be1",
+      "format": "Helm Chart.lock",
+      "files": [
+        {
+          "path": "Chart.lock",
+          "sha256": "194aad5cf955e354673552a88959544e1433062dd0f7e3a20f80d79dd9615860"
+        }
+      ],
+      "expected_packages": 24,
+      "min_findings": 0,
+      "osv_indexed": false
+    },
+    {
+      "id": "helm-mastodon-chart",
+      "ecosystem": "helm",
+      "repository": "mastodon/chart",
+      "revision": "351b652401c31759c95b4929318f95e89d1784e9",
+      "format": "Helm Chart.lock",
+      "files": [
+        {
+          "path": "Chart.lock",
+          "sha256": "4b54300629c1c55758f8145547345ae41431da2f589389cd4fddedd49f15b7b4"
+        }
+      ],
+      "expected_packages": 3,
+      "min_findings": 0,
+      "osv_indexed": false
     }
   ]
 }
