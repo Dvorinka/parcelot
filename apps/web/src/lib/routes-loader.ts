@@ -33,6 +33,10 @@ export const loadUpdatesPage = () =>
 	import("../routes/updates").then((m) => ({ default: m.UpdatesPage }));
 export const loadAgentsPage = () =>
 	import("../routes/agents").then((m) => ({ default: m.AgentsPage }));
+export const loadPackageRiskPage = () =>
+	import("../routes/package-risk").then((m) => ({ default: m.PackageRiskPage }));
+export const loadShieldPage = () =>
+	import("../routes/shield").then((m) => ({ default: m.ShieldPage }));
 export const loadCommandPalette = () =>
 	import("../components/command-palette").then((m) => ({ default: m.CommandPalette }));
 
@@ -54,6 +58,8 @@ const ROUTE_LOADERS: Record<string, () => Promise<unknown>> = {
 	"/settings": loadSettingsPage,
 	"/updates": loadUpdatesPage,
 	"/agents": loadAgentsPage,
+	"/packages/risk": loadPackageRiskPage,
+	"/shield": loadShieldPage,
 };
 
 const preloaded = new Set<string>();

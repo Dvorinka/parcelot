@@ -381,3 +381,34 @@ func TestAIKeyPreview(t *testing.T) {
 		t.Fatal("expected redacted provider preview")
 	}
 }
+
+func TestTaskToolRiskSurfaceReadsUseShieldAndRiskyActions(t *testing.T) {
+	cases := []struct {
+		action string
+		args   map[string]any
+		path   string
+		body   string
+	}{
+		{"risky_packages", map[string]any{"action": "risky_packages", "limit": 10}, "/api/v1/packages/risky", `{"packages":[],"summary":{"total":0},"page":{"limit":10,"offset":0,"total":0}}`},
+		{"shield_events", map[string]any{"action": "shield_events", "decision": "block", "limit": 10}, "/api/v1/shield/events", `{"events":[],"summary":{"total":0,"allow":0,"warn":0,"block":0},"page":{"limit":10,"offset":0,"total":0}}`},
+		{"shield_exceptions", map[string]any{"action": "shield_exceptions", "limit": 10}, "/api/v1/shield/exceptions", `{"exceptions":[]}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.action, func(t *testing.T) {
+			responses, recorder, closeServer := callTaskAgainstUpstream(t, "task-token", false, func(w http.ResponseWriter, r *http.Request) {
+				_, _ = fmt.Fprint(w, tc.body)
+			}, "parcelot_search_risk", tc.args)
+			defer closeServer()
+			result := toolResult(t, responses)
+			if result["isError"] != false {
+				t.Fatalf("task tool error: %#v", result)
+			}
+			if recorder.count() != 1 || recorder.hits[0].Path != tc.path {
+				t.Fatalf("unexpected upstream call: %+v", recorder.hits)
+			}
+			if tc.action == "shield_events" && recorder.hits[0].Query.Get("decision") != "block" {
+				t.Fatalf("shield events decision not forwarded: %+v", recorder.hits[0].Query)
+			}
+		})
+	}
+}

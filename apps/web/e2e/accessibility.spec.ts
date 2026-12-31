@@ -10,6 +10,8 @@ const AUTHENTICATED_ROUTES = [
 	"/vulnerabilities",
 	"/intelligence",
 	"/dependencies",
+	"/packages/risk",
+	"/shield",
 	"/scans",
 	"/sbom",
 	"/updates",

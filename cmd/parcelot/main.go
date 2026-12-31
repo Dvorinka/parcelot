@@ -83,6 +83,8 @@ func run(args []string) error {
 		return runAirgap(rest)
 	case "shield":
 		return runShield(rest)
+	case "risk":
+		return runRisk(rest)
 	case "github-app", "app":
 		return runGitHubApp(rest)
 	case "version", "-v", "--version":

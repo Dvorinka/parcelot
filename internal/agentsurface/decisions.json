@@ -1196,14 +1196,6 @@
     "cli": "package risk",
     "mcp": "parcelot_search_risk:package_risk"
   },
-  "listShieldEvents": {
-    "cli": "excluded:shield_cli_protocol",
-    "mcp": "excluded:shield_cli_protocol"
-  },
-  "recordShieldEvent": {
-    "cli": "excluded:shield_cli_protocol",
-    "mcp": "excluded:shield_cli_protocol"
-  },
   "createDetonation": {
     "cli": "detonation create",
     "mcp": "excluded:file_upload"
@@ -1215,6 +1207,18 @@
   "getDetonation": {
     "cli": "detonation get",
     "mcp": "parcelot_search_scans:detonation"
+  },
+  "listRiskyPackages": {
+    "cli": "package risky",
+    "mcp": "parcelot_search_risk:risky_packages"
+  },
+  "listShieldEvents": {
+    "cli": "excluded:shield_cli_protocol",
+    "mcp": "parcelot_search_risk:shield_events"
+  },
+  "recordShieldEvent": {
+    "cli": "excluded:shield_cli_protocol",
+    "mcp": "excluded:shield_cli_protocol"
   },
   "getShieldPolicy": {
     "cli": "shield-policy get",
@@ -1230,11 +1234,11 @@
   },
   "listShieldExceptions": {
     "cli": "shield-exception list",
-    "mcp": "excluded:shield_policy_admin"
+    "mcp": "parcelot_search_risk:shield_exceptions"
   },
   "getShieldException": {
     "cli": "shield-exception get",
-    "mcp": "excluded:shield_policy_admin"
+    "mcp": "parcelot_search_risk:shield_exception"
   },
   "createShieldException": {
     "cli": "shield-exception create",

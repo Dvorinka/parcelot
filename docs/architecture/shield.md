@@ -23,6 +23,7 @@ export PATH="$HOME/.local/share/parcelot/shims:$PATH"
 
 # inspect recorded decisions (same shield.decision audit rows in the API)
 parcelot shield events --limit 50
+parcelot shield events --decision block --subject pkg:npm/evil@1.0.0 --json
 ```
 
 Wrapper flags must come before the manager: `--offline`, `--fail-open`,
@@ -96,8 +97,10 @@ Online runs with a configured token also POST the event to
 `shield.decision` row in `audit_events` with manager, ecosystem, package,
 version, PURL, decision, reason, signals, source, offline, fail-open, override,
 policy path and client version. `GET /api/v1/shield/events` lists those rows
-with `q`/`subject` filters and pagination. Offline audit remains local and is
-never uploaded until an operator chooses to inspect/forward it.
+with `q`/`subject`/`decision` filters, pagination and org-wide decision summary
+counts. The web console exposes the same data at `/shield`, with links to the
+package risk page for each row. Offline audit remains local and is never
+uploaded until an operator chooses to inspect/forward it.
 
 ## Performance
 

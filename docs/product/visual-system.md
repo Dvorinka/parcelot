@@ -56,6 +56,12 @@ grey on purpose: ecosystems are named, not colour-coded.
   triage (`A` add to plan, `R` accept risk, `S` skip).
 - **Dependencies.** Ecosystem blocks filter grouped package rows; version
   segments scale with how many repositories install each version.
+- **Package risk and Shield.** `/packages/risk` answers one PURL's risk with
+  recorded signals, evidence, versions and repositories plus registry gaps;
+  `/shield` lists install-gate decisions with one search bar and decision
+  counts; the Board lens `Risky packages` renders active risk signals as a
+  severity-shaded treemap. Incomplete exception: the `/shield` page focuses on
+  decision events; policy and exception editing remains CLI/API in this slice.
 - **Scan detail.** Four-step story (what was read, what could not be read, what
   was found, what changed since the prior scan) with raw artifacts last.
 - **Intelligence.** Leads with exploited advisories matching your packages; when

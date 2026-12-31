@@ -18,12 +18,14 @@ import {
 	loadLoginPage,
 	loadNotificationsPage,
 	loadOverviewPage,
+	loadPackageRiskPage,
 	loadProjectDetailPage,
 	loadProjectsPage,
 	loadSBOMPage,
 	loadScanDetailPage,
 	loadScansPage,
 	loadSettingsPage,
+	loadShieldPage,
 	loadUpdatesPage,
 	loadVulnerabilitiesPage,
 } from "./lib/routes-loader";
@@ -51,6 +53,8 @@ const SBOMPage = lazy(loadSBOMPage);
 const SettingsPage = lazy(loadSettingsPage);
 const UpdatesPage = lazy(loadUpdatesPage);
 const AgentsPage = lazy(loadAgentsPage);
+const PackageRiskPage = lazy(loadPackageRiskPage);
+const ShieldPage = lazy(loadShieldPage);
 const load = (el: React.ReactNode) => (
 	<Suspense
 		fallback={
@@ -90,6 +94,8 @@ const router = createBrowserRouter([
 					{ path: "updates", element: load(<UpdatesPage />) },
 					{ path: "sbom", element: load(<SBOMPage />) },
 					{ path: "agents", element: load(<AgentsPage />) },
+					{ path: "packages/risk", element: load(<PackageRiskPage />) },
+					{ path: "shield", element: load(<ShieldPage />) },
 					{ path: "connect", element: load(<ConnectPage />) },
 				],
 			},

@@ -27,6 +27,7 @@ const PRIMARY_NAV: NavItem[] = [
 ];
 
 const OPS_NAV: NavItem[] = [
+	{ to: "/shield", label: "Shield", icon: "shield" },
 	{ to: "/scans", label: "Scans", icon: "scans" },
 	{ to: "/sbom", label: "SBOM", icon: "sbom" },
 	{ to: "/updates", label: "Updates", icon: "updates" },
