@@ -229,6 +229,7 @@ if [ -z "$ready" ]; then
 fi
 curl -fsS "http://127.0.0.1:$port/healthz" | grep -q '"ok":true'
 curl -fsS "http://127.0.0.1:$port/api/v1/meta" | grep -q '"name":"Parcelot"'
+PARCELOT_URL="http://127.0.0.1:$port" scripts/adoption-quickstart
 PARCELOT_VERIFY_API_URL="http://127.0.0.1:$port" PARCELOT_VERIFY_ARTIFACT_DIR="$artifact_dir" PARCELOT_VERIFY_OSV_SCANNER="$osv_scanner" PARCELOT_VERIFY_SYFT="$syft" PARCELOT_VERIFY_GRYPE="$grype" PARCELOT_VERIFY_GRYPE_DB_DIR="$grype_db" PARCELOT_VERIFY_TRIVY="$trivy" PARCELOT_VERIFY_TRIVY_DB_DIR="$trivy_db" python3 scripts/verify_scan_artifacts.py
 PARCELOT_VERIFY_API_URL="http://127.0.0.1:$port" python3 scripts/verify_finding_assessments.py
 PARCELOT_VERIFY_API_URL="http://127.0.0.1:$port" python3 scripts/verify_intelligence.py

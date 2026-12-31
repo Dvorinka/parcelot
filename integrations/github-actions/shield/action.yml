@@ -1,0 +1,151 @@
+name: "Parcelot Shield Install Gate"
+description: "Guard package-manager installs before package code or lifecycle scripts run with parcelot shield."
+author: "Parcelot"
+branding:
+  icon: "shield"
+  color: "slate"
+
+inputs:
+  manager:
+    description: "Package manager to wrap (npm, pnpm, yarn, bun, pip, uv, poetry, cargo, go, gem, composer, dotnet, pub)"
+    required: true
+  args:
+    description: "Arguments passed to the package manager, for example 'install example@1.0.0'"
+    required: true
+  policy:
+    description: "Path to a parcelot.shield.policy.v1 JSON policy file"
+    required: false
+    default: ""
+  feed:
+    description: "Path to a local parcelot.shield.feeds.v1 malicious-package feed file"
+    required: false
+    default: ""
+  offline:
+    description: "Do not contact the control plane; use local policy, feeds and signed cache"
+    required: false
+    default: "false"
+  fail-open:
+    description: "Allow installs when offline without a valid cached decision (default is fail-closed)"
+    required: false
+    default: "false"
+  allow:
+    description: "Comma-separated PURLs to allow for this run (audited override)"
+    required: false
+    default: ""
+  cache:
+    description: "Path to the signed offline decision cache JSON"
+    required: false
+    default: ""
+  cache-key:
+    description: "Path to the Ed25519 decision cache key PEM"
+    required: false
+    default: ""
+  audit-file:
+    description: "Path to the local JSONL shield audit file"
+    required: false
+    default: ""
+  api-url:
+    description: "Parcelot control-plane base URL for package risk signals and shield audit events"
+    required: false
+    default: ""
+  token:
+    description: "Parcelot API token with read scope for risk signals and write scope for audit events"
+    required: false
+    default: ""
+  version:
+    description: "Parcelot release tag to download (for example v2.3.1). Defaults to the action ref when it is a v* tag, otherwise latest"
+    required: false
+    default: ""
+
+outputs:
+  exit-code:
+    description: "parcelot shield exit code (0 allowed or warned, 6 blocked, 1 execution error)"
+    value: ${{ steps.shield.outputs.exit-code }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Download Parcelot CLI
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+        ACTION_REF: ${{ github.action_ref }}
+      run: |
+        set -euo pipefail
+        os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+        case "$os" in
+          linux|darwin) ;;
+          *) echo "unsupported operating system: $os" >&2; exit 1 ;;
+        esac
+        arch="$(uname -m)"
+        case "$arch" in
+          x86_64|amd64) arch="amd64" ;;
+          arm64|aarch64) arch="arm64" ;;
+          *) echo "unsupported architecture: $arch" >&2; exit 1 ;;
+        esac
+        version="${INPUT_VERSION}"
+        if [ -z "$version" ]; then
+          case "${ACTION_REF:-}" in
+            v*) version="${ACTION_REF}" ;;
+            *) version="latest" ;;
+          esac
+        fi
+        if [ "$version" = "latest" ]; then
+          base="https://github.com/Dvorinka/parcelot/releases/latest/download"
+        else
+          case "$version" in v*) ;; *) version="v${version}" ;; esac
+          base="https://github.com/Dvorinka/parcelot/releases/download/${version}"
+        fi
+        asset="parcelot_${os}_${arch}.tar.gz"
+        mkdir -p "${RUNNER_TEMP}/parcelot-bin"
+        curl -fsSL "${base}/${asset}" -o "${RUNNER_TEMP}/${asset}"
+        curl -fsSL "${base}/SHA256SUMS" -o "${RUNNER_TEMP}/SHA256SUMS"
+        expected="$(awk -v file="$asset" '$2 == file { print $1 }' "${RUNNER_TEMP}/SHA256SUMS")"
+        if [ -z "$expected" ]; then echo "release checksum for ${asset} not found" >&2; exit 1; fi
+        if command -v sha256sum >/dev/null 2>&1; then
+          printf '%s  %s\n' "$expected" "${RUNNER_TEMP}/${asset}" | sha256sum -c -
+        else
+          actual="$(shasum -a 256 "${RUNNER_TEMP}/${asset}" | awk '{ print $1 }')"
+          if [ "$actual" != "$expected" ]; then echo "checksum mismatch for ${asset}" >&2; exit 1; fi
+        fi
+        member="parcelot"
+        if tar -tzf "${RUNNER_TEMP}/${asset}" | grep -x './parcelot' >/dev/null; then
+          member="./parcelot"
+        fi
+        tar -xzf "${RUNNER_TEMP}/${asset}" -C "${RUNNER_TEMP}/parcelot-bin" "$member"
+        chmod 0755 "${RUNNER_TEMP}/parcelot-bin/parcelot"
+
+    - name: Run parcelot shield
+      id: shield
+      shell: bash
+      env:
+        INPUT_MANAGER: ${{ inputs.manager }}
+        INPUT_ARGS: ${{ inputs.args }}
+        INPUT_POLICY: ${{ inputs.policy }}
+        INPUT_FEED: ${{ inputs.feed }}
+        INPUT_OFFLINE: ${{ inputs.offline }}
+        INPUT_FAIL_OPEN: ${{ inputs.fail-open }}
+        INPUT_ALLOW: ${{ inputs.allow }}
+        INPUT_CACHE: ${{ inputs.cache }}
+        INPUT_CACHE_KEY: ${{ inputs.cache-key }}
+        INPUT_AUDIT_FILE: ${{ inputs.audit-file }}
+        PARCELOT_URL: ${{ inputs.api-url }}
+        PARCELOT_TOKEN: ${{ inputs.token }}
+      run: |
+        set -euo pipefail
+        args=()
+        if [ -n "${INPUT_POLICY}" ]; then args+=(--policy "${INPUT_POLICY}"); fi
+        if [ -n "${INPUT_FEED}" ]; then args+=(--feed "${INPUT_FEED}"); fi
+        if [ "${INPUT_OFFLINE}" = "true" ]; then args+=(--offline); fi
+        if [ "${INPUT_FAIL_OPEN}" = "true" ]; then args+=(--fail-open); fi
+        if [ -n "${INPUT_ALLOW}" ]; then args+=(--allow "${INPUT_ALLOW}"); fi
+        if [ -n "${INPUT_CACHE}" ]; then args+=(--cache "${INPUT_CACHE}"); fi
+        if [ -n "${INPUT_CACHE_KEY}" ]; then args+=(--cache-key "${INPUT_CACHE_KEY}"); fi
+        if [ -n "${INPUT_AUDIT_FILE}" ]; then args+=(--audit-file "${INPUT_AUDIT_FILE}"); fi
+        read -ra manager_args <<< "${INPUT_ARGS}"
+        set +e
+        "${RUNNER_TEMP}/parcelot-bin/parcelot" shield "${args[@]}" "${INPUT_MANAGER}" "${manager_args[@]}"
+        rc=$?
+        set -e
+        echo "exit-code=${rc}" >> "${GITHUB_OUTPUT}"
+        exit "${rc}"

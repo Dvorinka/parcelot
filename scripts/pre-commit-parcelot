@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Pre-commit hook entry point. Install parcelot first
+# (curl -fsSL https://github.com/Dvorinka/parcelot/releases/latest/download/install.sh | sh)
+# or set PARCELOT_BIN to the binary path.
+set -euo pipefail
+bin="${PARCELOT_BIN:-}"
+if [ -z "$bin" ]; then
+  if command -v parcelot >/dev/null 2>&1; then
+    bin="$(command -v parcelot)"
+  elif [ -x bin/parcelot ]; then
+    bin="$PWD/bin/parcelot"
+  else
+    echo "parcelot not found on PATH; install it or set PARCELOT_BIN" >&2
+    exit 1
+  fi
+fi
+fail_on="${PARCELOT_PRECOMMIT_FAIL_ON:-high}"
+exec "$bin" ci scan . --offline --fail-on "$fail_on" --step-summary=false --quiet

@@ -65,6 +65,7 @@ const DOC_TITLES: Record<string, string> = {
 	"docs/architecture/update-worker.md": "Isolated update worker runtime (parcelot-update-worker)",
 	"docs/architecture/vulnerability-intelligence.md":
 		"Vulnerability intelligence mirrors and deterministic matching",
+	"docs/integrations/adoption-kit.md": "Adoption kit",
 	"docs/integrations/ci-cd.md": "CI/CD & Dual-Mode parcelot CLI Integration",
 	"docs/integrations/github-automation.md": "GitHub security automation",
 	"docs/integrations/mcp.md": "Parcelot MCP server (parcelot-mcp)",

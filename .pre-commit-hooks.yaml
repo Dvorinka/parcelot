@@ -1,0 +1,7 @@
+- id: parcelot-ci-scan
+  name: Parcelot dependency, secret and misconfiguration scan
+  description: Run an offline Parcelot CI scan before committing; fails on high or critical findings.
+  entry: scripts/pre-commit-parcelot
+  language: script
+  pass_filenames: false
+  always_run: true
