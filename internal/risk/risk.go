@@ -98,6 +98,7 @@ type Signal struct {
 	ExpiresAt     *time.Time     `json:"expires_at,omitempty"`
 	CreatedAt     time.Time      `json:"created_at,omitempty"`
 	UpdatedAt     time.Time      `json:"updated_at,omitempty"`
+	DocsURL       string         `json:"docs_url,omitempty"`
 }
 
 // Normalize trims fields, fills defaults and deduplicates evidence links.

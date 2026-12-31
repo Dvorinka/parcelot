@@ -1970,6 +1970,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/risk-signals/registry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List the deterministic built-in package risk signal registry definitions with versions, explanations, licenses and documentation links. */
+        get: operations["listRiskSignalRegistry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/packages/risk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Explainable package risk page for one PURL with org-scoped stored signals enriched with registry docs, registry definitions and missing signal ids. */
+        get: operations["getPackageRisk"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/automation/items": {
         parameters: {
             query?: never;
@@ -7909,6 +7943,15 @@ export interface components {
             evidence: components["schemas"]["ScanEvidence"];
             findings: components["schemas"]["IngestedFinding"][];
         };
+        PackageRiskSignalDefinition: {
+            id: string;
+            version: string;
+            title: string;
+            explanation: string;
+            license: string;
+            docs_url: string;
+            category: string;
+        };
         RiskSignalEvidence: {
             /** Format: uuid */
             id: string;
@@ -7949,6 +7992,7 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+            docs_url?: string;
         };
         RiskSignalInput: {
             /** @description Lowercase signal id such as pkg.install-script.network. */
@@ -14623,6 +14667,71 @@ export interface operations {
                     "application/json": components["schemas"]["APIError"];
                 };
             };
+        };
+    };
+    listRiskSignalRegistry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Package risk signal registry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        signals: components["schemas"]["PackageRiskSignalDefinition"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getPackageRisk: {
+        parameters: {
+            query?: {
+                subject_key?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Package risk signals and registry coverage */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        subject_key: string;
+                        signals: components["schemas"]["RiskSignal"][];
+                        registry: components["schemas"]["PackageRiskSignalDefinition"][];
+                        missing: string[];
+                        page: {
+                            limit: number;
+                            offset: number;
+                            total: number;
+                        };
+                    };
+                };
+            };
+            /** @description Invalid subject key */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     listAutomationItems: {

@@ -698,6 +698,9 @@ var operations = []Operation{
 		{Name: "warn_unpinned_actions", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "getOverview", Method: "GET", Path: "/overview", Summary: "", Description: "", CLI: "overview get", MCP: "parcelot_overview:get_overview"},
+	{OperationID: "getPackageRisk", Method: "GET", Path: "/packages/risk", Summary: "", Description: "Explainable package risk page for one PURL with org-scoped stored signals enriched with registry docs, registry definitions and missing signal ids.", CLI: "package risk", MCP: "parcelot_search_risk:package_risk", Params: []Param{
+		{Name: "subject_key", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
 	{OperationID: "listProjects", Method: "GET", Path: "/projects", Summary: "", Description: "", CLI: "project list", MCP: "parcelot_search_projects:list"},
 	{OperationID: "queueAgentTask", Method: "POST", Path: "/projects/{id}/agent-tasks", Summary: "", Description: "Queue a credential-free propose-phase remediation agent task (`parcelot.agent.v1` phase=propose). Requires agent:write API scope or interactive session and project maintain ACL.", CLI: "agent-task queue", MCP: "parcelot_remediation_actions:queue_agent_task", BodyType: "application/json", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
@@ -1064,6 +1067,7 @@ var operations = []Operation{
 		{Name: "title", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "getRiskSignalLegend", Method: "GET", Path: "/risk-signals/legend", Summary: "", Description: "Static vocabulary for risk-signal subjects, confidence, evidence types, finding kinds and reachability tiers.", CLI: "risk-signal legend", MCP: "parcelot_search_risk:risk_signal_legend"},
+	{OperationID: "listRiskSignalRegistry", Method: "GET", Path: "/risk-signals/registry", Summary: "", Description: "List the deterministic built-in package risk signal registry definitions with versions, explanations, licenses and documentation links.", CLI: "risk-signal registry", MCP: "excluded:internal_ingestion"},
 	{OperationID: "listSBOMs", Method: "GET", Path: "/sboms", Summary: "", Description: "Exportable SBOM catalog derived from persisted succeeded scan evidence (`sbom-analysis` and `dependency-vulnerabilities`).", CLI: "sbom list", MCP: "parcelot_search_scans:sboms", Params: []Param{
 		{Name: "latest_only", In: "query", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: "false"},
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "50"},

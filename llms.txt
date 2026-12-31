@@ -15,7 +15,7 @@
 
 ## Surface
 
-- API operations: 291 (CLI 216, MCP 196, excluded by design 75)
+- API operations: 293 (CLI 218, MCP 197, excluded by design 75)
 - MCP tools: 20 read-only by default, 27 with opt-in writes; 54 legacy tool names remain callable as aliases
 - MCP transports: stdio (`parcelot-mcp`) and streamable HTTP (`POST /api/v1/mcp`)
 - CLI: `parcelot <noun> <verb>` plus `parcelot ci scan`, `parcelot connect`, `parcelot doctor`, `parcelot completion`, `parcelot mcp install`

@@ -1187,5 +1187,13 @@
   "listProjectIngestedFindings": {
     "cli": "project ingested-finding-list",
     "mcp": "excluded:internal_ingestion"
+  },
+  "listRiskSignalRegistry": {
+    "cli": "risk-signal registry",
+    "mcp": "excluded:internal_ingestion"
+  },
+  "getPackageRisk": {
+    "cli": "package risk",
+    "mcp": "parcelot_search_risk:package_risk"
   }
 }

@@ -667,6 +667,63 @@
       "status": "completed",
       "needs": [],
       "evidence": "GET /.well-known/agents.json + served generated llms.txt landed in PR #101 with tests."
+    },
+    {
+      "id": "P22-01",
+      "title": "Package risk signal registry",
+      "phase": 22,
+      "status": "completed",
+      "needs": [],
+      "evidence": "internal/risk/registry.go defines 10 deterministic package risk signals (pkg.advisory.match, pkg.malware.feed, pkg.install-script.present, pkg.age.version-burst, pkg.maintainer.ownership-change, pkg.typosquat.distance, pkg.dependency-confusion.indicator, pkg.provenance.repository, pkg.payload.obfuscated-or-binary, pkg.license.policy) with id/version/title/explanation/license/docs/category; EvaluatePackageSignals is pure and emits only recorded facts with evidence, registry validation and evidence digests. API GET /risk-signals/registry and GET /packages/risk?subject_key=<purl> (stored signals enriched with docs_url, registry definitions, missing ids); CLI risk-signal registry and package risk; MCP package_risk read action; OpenAPI/client/docs regenerated; docs/architecture/package-risk-signals.md. Tests: internal/risk registry unit tests and API dbtest TestPackageRiskRegistryAndPageDB seeds all ten signals and asserts page evidence/docs/completeness/tenant isolation."
+    },
+    {
+      "id": "P22-02",
+      "title": "Static archive and install-script analyzer",
+      "phase": 22,
+      "status": "pending",
+      "needs": []
+    },
+    {
+      "id": "P22-03",
+      "title": "Sandboxed detonation capability",
+      "phase": 22,
+      "status": "pending",
+      "needs": []
+    },
+    {
+      "id": "P22-04",
+      "title": "Malicious-package feed sync",
+      "phase": 22,
+      "status": "pending",
+      "needs": []
+    },
+    {
+      "id": "P22-05",
+      "title": "parcelot shield install-time gate",
+      "phase": 22,
+      "status": "pending",
+      "needs": []
+    },
+    {
+      "id": "P22-06",
+      "title": "Policy, overrides, exceptions",
+      "phase": 22,
+      "status": "pending",
+      "needs": []
+    },
+    {
+      "id": "P22-07",
+      "title": "Risk surface UI/CLI/MCP",
+      "phase": 22,
+      "status": "pending",
+      "needs": []
+    },
+    {
+      "id": "P22-08",
+      "title": "Adoption kit",
+      "phase": 22,
+      "status": "pending",
+      "needs": []
     }
   ]
 }
