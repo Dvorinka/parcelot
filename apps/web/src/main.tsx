@@ -21,6 +21,8 @@ import {
 	loadPackageRiskPage,
 	loadProjectDetailPage,
 	loadProjectsPage,
+	loadPublicGatePage,
+	loadPublicViewPage,
 	loadSBOMPage,
 	loadScanDetailPage,
 	loadScansPage,
@@ -57,6 +59,8 @@ const AgentsPage = lazy(loadAgentsPage);
 const PackageRiskPage = lazy(loadPackageRiskPage);
 const ShieldPage = lazy(loadShieldPage);
 const WatchtowerPage = lazy(loadWatchtowerPage);
+const PublicGatePage = lazy(loadPublicGatePage);
+const PublicViewPage = lazy(loadPublicViewPage);
 const load = (el: React.ReactNode) => (
 	<Suspense
 		fallback={
@@ -73,6 +77,12 @@ const router = createBrowserRouter([
 	{ path: "/login", element: load(<LoginPage />), errorElement: <RouteErrorBoundary /> },
 	{ path: "/cli-auth", element: load(<CLIAuthPage />), errorElement: <RouteErrorBoundary /> },
 	{ path: "/docs", element: load(<DocsPage />), errorElement: <RouteErrorBoundary /> },
+	{ path: "/gates/:id", element: load(<PublicGatePage />), errorElement: <RouteErrorBoundary /> },
+	{
+		path: "/public/:publicId",
+		element: load(<PublicViewPage />),
+		errorElement: <RouteErrorBoundary />,
+	},
 	{
 		path: "/",
 		element: <Layout />,

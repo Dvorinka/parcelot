@@ -45,6 +45,9 @@ type ChangeRequest struct {
 	State   string
 	Merged  bool
 	HeadRef string
+	BaseRef string
+	HeadSHA string
+	Author  string
 }
 
 // IssueInput describes a tracking issue to create.

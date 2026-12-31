@@ -39,6 +39,10 @@ export const loadShieldPage = () =>
 	import("../routes/shield").then((m) => ({ default: m.ShieldPage }));
 export const loadWatchtowerPage = () =>
 	import("../routes/watchtower").then((m) => ({ default: m.WatchtowerPage }));
+export const loadPublicGatePage = () =>
+	import("../routes/public-gate").then((m) => ({ default: m.PublicGatePage }));
+export const loadPublicViewPage = () =>
+	import("../routes/public-view").then((m) => ({ default: m.PublicViewPage }));
 export const loadCommandPalette = () =>
 	import("../components/command-palette").then((m) => ({ default: m.CommandPalette }));
 
@@ -63,6 +67,8 @@ const ROUTE_LOADERS: Record<string, () => Promise<unknown>> = {
 	"/packages/risk": loadPackageRiskPage,
 	"/shield": loadShieldPage,
 	"/watchtower": loadWatchtowerPage,
+	"/gates": loadPublicGatePage,
+	"/public": loadPublicViewPage,
 };
 
 const preloaded = new Set<string>();
@@ -76,7 +82,11 @@ export function preloadRoute(rawPath: string): void {
 			? loadProjectDetailPage
 			: path.startsWith("/scans/")
 				? loadScanDetailPage
-				: undefined);
+				: path.startsWith("/gates/")
+					? loadPublicGatePage
+					: path.startsWith("/public/")
+						? loadPublicViewPage
+						: undefined);
 	if (!loader) return;
 	preloaded.add(path);
 	void loader().catch(() => {

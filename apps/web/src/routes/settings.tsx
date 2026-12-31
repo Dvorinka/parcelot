@@ -6,6 +6,7 @@ import { AIPanel } from "../components/settings/ai-panel";
 import { AuditPanel } from "../components/settings/audit-panel";
 import { AutonomyPanel } from "../components/settings/autonomy-panel";
 import { PolicyPanel } from "../components/settings/policy-panel";
+import { PublicViewsPanel } from "../components/settings/public-views-panel";
 import { SessionsPanel } from "../components/settings/sessions-panel";
 import { SsoPanel } from "../components/settings/sso-panel";
 import { APIError, api, type ResponseOf } from "../lib/api";
@@ -52,9 +53,10 @@ type SettingsTab =
 	| "mcp"
 	| "ai"
 	| "autonomy"
+	| "public"
 	| "instance";
 
-const ADMIN_ONLY_TABS: SettingsTab[] = ["sso", "policy", "audit", "ai"];
+const ADMIN_ONLY_TABS: SettingsTab[] = ["sso", "policy", "audit", "ai", "public"];
 
 function parseSettingsTab(raw: string | null): SettingsTab {
 	switch (raw) {
@@ -66,6 +68,7 @@ function parseSettingsTab(raw: string | null): SettingsTab {
 		case "mcp":
 		case "ai":
 		case "autonomy":
+		case "public":
 		case "instance":
 			return raw;
 		default:
@@ -400,6 +403,7 @@ export function SettingsPage() {
 							{ id: "audit", label: "Audit", count: undefined, show: isAdmin },
 							{ id: "mcp", label: "MCP & CLI", count: undefined, show: true },
 							{ id: "ai", label: "AI providers", count: undefined, show: isAdmin },
+							{ id: "public", label: "Public views", count: undefined, show: isAdmin },
 							{ id: "autonomy", label: "Autonomy & boundaries", count: undefined, show: true },
 							{ id: "instance", label: "Account & runtime", count: undefined, show: true },
 						] as { id: SettingsTab; label: string; count?: number; show: boolean }[]
@@ -1147,6 +1151,7 @@ export function SettingsPage() {
 					)}
 
 					{activeTab === "sessions" && <SessionsPanel />}
+					{isAdmin && activeTab === "public" && <PublicViewsPanel />}
 					{isAdmin && activeTab === "sso" && <SsoPanel />}
 					{isAdmin && activeTab === "policy" && <PolicyPanel />}
 					{isAdmin && activeTab === "audit" && <AuditPanel />}

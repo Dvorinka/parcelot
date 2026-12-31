@@ -175,6 +175,7 @@ func (s *Server) buildRouter() *gin.Engine {
 	s.registerPublicAuthRoutes(router)
 	s.registerSCIMRoutes(router)
 	s.registerPublicWebhookRoutes(router)
+	s.registerPublicViewRoutes(router)
 	s.registerWorkerRoutes(router)
 	s.registerAuthenticatedRoutes(router)
 	s.registerStaticRoutes(router)
@@ -204,6 +205,11 @@ func (s *Server) registerPublicAuthRoutes(router *gin.Engine) {
 	router.POST("/api/v1/auth/token", s.cliToken)
 	router.POST("/api/v1/auth/device", s.startCLIDeviceAuth)
 	router.POST("/api/v1/auth/device/poll", s.pollCLIDeviceAuth)
+}
+
+func (s *Server) registerPublicViewRoutes(router *gin.Engine) {
+	router.GET("/api/v1/public/views/:public_id", s.getPublicView)
+	router.GET("/api/v1/public/gates/:id", s.getPublicGate)
 }
 
 func (s *Server) registerSCIMRoutes(router *gin.Engine) {
@@ -284,6 +290,7 @@ func (s *Server) registerAuthenticatedRoutes(router *gin.Engine) {
 	authed.GET("/projects/:id/ai-policy", s.requireProjectPermission("read"), s.getProjectAIPolicy)
 	authed.PUT("/projects/:id/ai-policy", s.requireScope("write"), s.requireProjectPermission("maintain"), s.putProjectAIPolicy)
 	authed.GET("/projects/:id/policy/evaluations", s.requireProjectPermission("read"), s.listProjectPolicyEvaluations)
+	authed.GET("/gates/:id", s.getGateDetail)
 	authed.GET("/projects/:id/supply-chain-signals", s.requireProjectPermission("read"), s.getProjectSupplyChainSignals)
 	authed.POST("/projects/:id/supply-chain-signals/refresh", s.requireScope("write"), s.requireProjectPermission("maintain"), s.refreshProjectSupplyChainSignals)
 	authed.POST("/projects/:id/policy/publish-gate", s.requireScope("write"), s.requireProjectPermission("maintain"), s.publishProjectGate)
@@ -432,6 +439,11 @@ func (s *Server) registerAuthenticatedRoutes(router *gin.Engine) {
 	admin.GET("/auth/sso/saml/providers", s.listSAMLProvidersAdmin)
 	admin.POST("/auth/sso/saml/providers", s.requireScope("write"), s.createSAMLProvider)
 	admin.DELETE("/auth/sso/saml/providers/:id", s.requireScope("write"), s.deleteSAMLProvider)
+	admin.GET("/public-views", s.listPublicViews)
+	admin.POST("/public-views", s.requireScope("write"), s.upsertPublicView)
+	admin.PUT("/public-views/:id", s.requireScope("write"), s.updatePublicView)
+	admin.DELETE("/public-views/:id", s.requireScope("write"), s.deletePublicView)
+
 	admin.GET("/scim/tokens", s.listSCIMTokenAdmin)
 	admin.POST("/scim/tokens", s.requireScope("write"), s.createSCIMTokenAdmin)
 	admin.DELETE("/scim/tokens/:id", s.requireScope("write"), s.deleteSCIMTokenAdmin)

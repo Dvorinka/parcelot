@@ -1,6 +1,6 @@
 # Parcelot roadmap
 
-Status: build `2.3.1`, schema `0001`..`0076`, 7 binaries, 53 MCP tools.
+Status: build `2.3.1`, schema `0001`..`0077`, 7 binaries, 53 MCP tools.
 Machine-readable execution history lives in
 [execution-state.json](../development/execution-state.json). Release notes live
 in [CHANGELOG.md](../../CHANGELOG.md).
@@ -494,6 +494,7 @@ Status: in progress (v3.0 Phase 21 foundation):
 - `P22-01` package risk signal registry and package risk page (done on branch `agent/p22-01-risk-registry`; 10 deterministic signals, registry API/CLI/MCP, fixture package page exposes evidence/docs/completeness).
 - `P21-08` low-resource profile measurement (done on branch `agent/p21-08-low-resource-budget`; DB pool default 8, `scripts/bench-low-resource`, checked-in 2-core/2 GiB baseline; 200-project Board residual remains published at 460.11 ms p50).
 - `P23-03` watchtower threat watch (done; per-tenant `/watchtower` API/UI timeline/digests with explicit-ID matching for advisory/KEV/EPSS deltas and news, confidence labels, unverified/unlinked news never creating findings, project/window filters, CLI `watchtower get`, MCP `watchtower`).
+- `P23-08` public policy gate views and specific PR gate pages (done; migration `0077`, opt-in project/repository/GitHub-account public views with customizable sections/title/expiry and confidential evidence redaction; specific `/gates/{evaluation_id}` check/status links with stored PR metadata resolved once from the forge; `/public/{id}` and `/gates/{id}` public/admin UI at 1440/390 ink/paper with axe coverage; CLI `public-view`/`gate get`; docs [public-views.md](../operations/public-views.md) and [baseten.md](../research/baseten.md)).
 - `P23-02` delta event engine (done; migration `0076`, typed advisory/KEV/EPSS/feed/match delta events, staged diff reconciliation, affected-project-only match rebuilds, unchanged-sync debounce, delta runs/events API/CLI/MCP and Prometheus metrics; fixture advisory update re-evaluates only affected project within SLO).
 - `P23-01` source expansion and license registry (done; CISA Vulnrichment parser/source, six additional OSV ecosystem exports, optional licensed CSAF 2.0 provider feeds, endoflife.date/Scorecard registry metadata, source license validation rejecting unlicensed mirroring, synchronized provenance and autonomy freshness stale state; manual sync + fixtures).
 - `P21-03` generic SARIF/CSAF/generic-finding/OpenVEX ingestion (done on branch `agent/p21-03-generic-ingestion`; migration `0073`, raw/normalized artifacts, dedupe keys, engine provenance, scan-linked findings, VEX assessment import).

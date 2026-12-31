@@ -2664,7 +2664,7 @@ paths:
   /projects/{id}/policy/publish-gate:
     post:
       operationId: publishProjectGate
-      description: Publish the latest policy evaluation verdict for a commit as a native GitHub Check Run (or a commit status on GitLab/Gitea/Forgejo), optionally commenting on a pull/merge request. Confidential-disclosure projects (public repositories by default) receive only the neutral verdict plus a link back to Parcelot; violation detail never leaves Parcelot. Read-only providers return 409 provider_write_unsupported; GitHub App installations without Checks write return 409 github_checks_permission with remediation instructions. Set pr_gate_enabled to opt the project into automatic gating on CI ingest.
+      description: Publish the latest policy evaluation verdict for a commit as a native GitHub Check Run (or a commit status on GitLab/Gitea/Forgejo), optionally commenting on a pull/merge request. The check/status target URL is this specific gate evaluation (/gates/{evaluation_id}); PR metadata is resolved once from the forge (by pr_number or commit association) and stored for the gate page. Confidential-disclosure projects (public repositories by default) receive only the neutral verdict plus a link back to Parcelot; violation detail never leaves Parcelot. Read-only providers return 409 provider_write_unsupported; GitHub App installations without Checks write return 409 github_checks_permission with remediation instructions. Set pr_gate_enabled to opt the project into automatic gating on CI ingest.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -3321,6 +3321,81 @@ paths:
       description: Delete organization policy overrides and revert to default scoring thresholds and weights. Requires admin scope.
       responses:
         '200': { description: Reset severity policy, content: { application/json: { schema: { type: object, required: [policy], properties: { policy: { $ref: '#/components/schemas/SeverityPolicy' } } } } } }
+  /gates/{id}:
+    get:
+      operationId: getGateDetail
+      description: Read one policy gate evaluation with its project and pull request reference metadata for an authenticated organization member with project read access.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Gate detail, content: { application/json: { schema: { $ref: '#/components/schemas/PublicGateResponse' } } } }
+        '400': { description: Invalid gate id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing project read permission, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Gate not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /public/views/{public_id}:
+    get:
+      operationId: getPublicView
+      description: Unauthenticated public view of policy gate results. Only succeeds when an administrator explicitly enabled the share and it has not expired. Sections and confidential-disclosure redaction are enforced server side.
+      parameters:
+        - { name: public_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Public view payload, content: { application/json: { schema: { $ref: '#/components/schemas/PublicViewResponse' } } } }
+        '404': { description: View not found, disabled, or expired, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /public/gates/{id}:
+    get:
+      operationId: getPublicGate
+      description: Unauthenticated view of one specific policy gate evaluation. Succeeds only when an active public view covers the evaluation's project; otherwise returns 404 gate_not_public so callers can show a sign-in prompt.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Public gate detail, content: { application/json: { schema: { $ref: '#/components/schemas/PublicGateResponse' } } } }
+        '404': { description: Gate not found or not publicly shared, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /public-views:
+    get:
+      operationId: listPublicViews
+      description: List all configured public gate views for the organization (admin role). Views stay private until enabled and stop serving after expires_at.
+      responses:
+        '200': { description: Public views, content: { application/json: { schema: { type: object, required: [views], properties: { views: { type: array, items: { $ref: '#/components/schemas/PublicView' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Requires admin role, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+    post:
+      operationId: upsertPublicView
+      description: Create or update a public gate view by scope (project, repository, or github_account). Admin role and write scope required. Disabled by default; sections, title, subtitle and optional expiry are customizable.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PublicViewInput' } } }
+      responses:
+        '200': { description: Updated existing view, content: { application/json: { schema: { type: object, required: [view], properties: { view: { $ref: '#/components/schemas/PublicView' } } } } } }
+        '201': { description: Created view, content: { application/json: { schema: { type: object, required: [view], properties: { view: { $ref: '#/components/schemas/PublicView' } } } } } }
+        '400': { description: Invalid scope target, sections, expiry or payload, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Requires admin role and write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /public-views/{id}:
+    put:
+      operationId: updatePublicView
+      description: Toggle or customize an existing public gate view. Admin role and write scope required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PublicViewInput' } } }
+      responses:
+        '200': { description: Updated view, content: { application/json: { schema: { type: object, required: [view], properties: { view: { $ref: '#/components/schemas/PublicView' } } } } } }
+        '400': { description: Invalid sections, expiry or payload, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Requires admin role and write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: View not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+    delete:
+      operationId: deletePublicView
+      description: Delete a public gate view and revoke its public URL. Admin role and write scope required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Public view deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Requires admin role and write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: View not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /watchtower:
     get:
       operationId: getWatchtower
@@ -5143,6 +5218,10 @@ components:
         conclusion: { type: string, enum: [success, action_required, failure] }
         commit_sha: { type: string }
         pr_number: { type: integer }
+        pr_title: { type: string }
+        pr_url: { type: string }
+        evaluation_id: { type: string, format: uuid }
+        target_url: { type: string }
         commented: { type: boolean }
         disclosure: { type: string, enum: [auto, public, confidential] }
         pr_gate_enabled: { type: boolean }
@@ -7353,6 +7432,15 @@ components:
         violation_count: { type: integer }
         warning_count: { type: integer }
         violations: { type: array, items: { type: object, additionalProperties: true } }
+        pr_number: { type: integer }
+        pr_url: { type: string }
+        pr_title: { type: string }
+        pr_state: { type: string }
+        pr_author: { type: string }
+        pr_base_ref: { type: string }
+        pr_head_ref: { type: string }
+        pr_merged: { type: boolean }
+        pr_metadata_at: { type: string, format: date-time, nullable: true }
         evaluated_at: { type: string, format: date-time }
     FleetStatus:
       type: object
@@ -7876,6 +7964,117 @@ components:
         scan_request: { $ref: '#/components/schemas/ScanRequest' }
         evidence: { $ref: '#/components/schemas/ScanEvidence' }
         findings: { type: array, items: { $ref: '#/components/schemas/IngestedFinding' } }
+    PublicViewInput:
+      type: object
+      properties:
+        scope: { type: string, enum: [project, repository, github_account] }
+        project_id: { type: string, format: uuid }
+        repo_full_name: { type: string }
+        account_login: { type: string }
+        enabled: { type: boolean }
+        title: { type: string }
+        subtitle: { type: string }
+        sections:
+          type: array
+          items: { type: string, enum: [verdict, pull_request, evidence, repository, history] }
+        expires_at: { type: string, nullable: true, description: RFC3339 timestamp, or empty string to clear; omitted keeps existing on update. }
+    PublicView:
+      type: object
+      required: [id, org_id, scope, scope_key, public_id, enabled, title, subtitle, sections, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        scope: { type: string, enum: [project, repository, github_account] }
+        scope_key: { type: string }
+        project_id: { type: string, format: uuid, nullable: true }
+        repo_full_name: { type: string }
+        account_login: { type: string }
+        public_id: { type: string }
+        public_url: { type: string }
+        enabled: { type: boolean }
+        title: { type: string }
+        subtitle: { type: string }
+        sections: { type: array, items: { type: string, enum: [verdict, pull_request, evidence, repository, history] } }
+        expires_at: { type: string, format: date-time, nullable: true }
+        created_by: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    PublicViewInfo:
+      type: object
+      required: [public_id, scope, title, subtitle, sections]
+      properties:
+        public_id: { type: string }
+        scope: { type: string, enum: [project, repository, github_account] }
+        title: { type: string }
+        subtitle: { type: string }
+        sections: { type: array, items: { type: string, enum: [verdict, pull_request, evidence, repository, history] } }
+        expires_at: { type: string, format: date-time, nullable: true }
+        repository: { type: string }
+        account_login: { type: string }
+    PublicPRRef:
+      type: object
+      required: [number, url, title, state, author, base_ref, head_ref, merged]
+      properties:
+        number: { type: integer }
+        url: { type: string }
+        title: { type: string }
+        state: { type: string }
+        author: { type: string }
+        base_ref: { type: string }
+        head_ref: { type: string }
+        merged: { type: boolean }
+    PublicGate:
+      type: object
+      required: [id, verdict, policy_revision, violation_count, warning_count, commit_sha, violations, evidence_redacted, evaluated_at]
+      properties:
+        id: { type: string, format: uuid }
+        verdict: { type: string, enum: [pass, warn, fail] }
+        policy_revision: { type: integer }
+        violation_count: { type: integer }
+        warning_count: { type: integer }
+        commit_sha: { type: string }
+        violations: { type: array, items: { type: object, additionalProperties: true } }
+        evidence_redacted: { type: boolean }
+        evidence_reason: { type: string, enum: [section_hidden, confidential] }
+        pr: { $ref: '#/components/schemas/PublicPRRef' }
+        evaluated_at: { type: string, format: date-time }
+    PublicProject:
+      type: object
+      required: [name, repo_full_name, repo_url, provider, default_branch, gates]
+      properties:
+        name: { type: string }
+        repo_full_name: { type: string }
+        repo_url: { type: string }
+        provider: { type: string }
+        default_branch: { type: string }
+        latest_gate: { $ref: '#/components/schemas/PublicGate' }
+        gates: { type: array, items: { $ref: '#/components/schemas/PublicGate' } }
+    PublicViewSummary:
+      type: object
+      required: [projects, gates, passing, warning, failing, latest_verdict]
+      properties:
+        projects: { type: integer }
+        gates: { type: integer }
+        passing: { type: integer }
+        warning: { type: integer }
+        failing: { type: integer }
+        latest_verdict: { type: string }
+        latest_at: { type: string }
+    PublicViewResponse:
+      type: object
+      required: [view, summary, projects, generated_at]
+      properties:
+        view: { $ref: '#/components/schemas/PublicViewInfo' }
+        summary: { $ref: '#/components/schemas/PublicViewSummary' }
+        projects: { type: array, items: { $ref: '#/components/schemas/PublicProject' } }
+        generated_at: { type: string, format: date-time }
+    PublicGateResponse:
+      type: object
+      required: [gate, project]
+      properties:
+        view: { $ref: '#/components/schemas/PublicViewInfo' }
+        gate: { $ref: '#/components/schemas/PublicGate' }
+        project: { $ref: '#/components/schemas/PublicProject' }
     WatchtowerProjectRef:
       type: object
       required: [id, name]

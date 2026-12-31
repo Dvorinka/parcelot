@@ -1263,5 +1263,33 @@
   "revokeShieldException": {
     "cli": "shield-exception revoke",
     "mcp": "excluded:shield_policy_admin"
+  },
+  "listPublicViews": {
+    "cli": "public-view list",
+    "mcp": "excluded:public_share_admin"
+  },
+  "upsertPublicView": {
+    "cli": "public-view upsert",
+    "mcp": "excluded:public_share_admin"
+  },
+  "updatePublicView": {
+    "cli": "public-view update",
+    "mcp": "excluded:public_share_admin"
+  },
+  "deletePublicView": {
+    "cli": "public-view delete",
+    "mcp": "excluded:public_share_admin"
+  },
+  "getGateDetail": {
+    "cli": "gate get",
+    "mcp": "parcelot_get_project:policy_gate"
+  },
+  "getPublicView": {
+    "cli": "excluded:public_share_read",
+    "mcp": "excluded:public_share_read"
+  },
+  "getPublicGate": {
+    "cli": "excluded:public_share_read",
+    "mcp": "excluded:public_share_read"
   }
 }

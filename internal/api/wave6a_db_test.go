@@ -192,11 +192,11 @@ func TestWave6AAlertSweepDigestAndGateDisclosure(t *testing.T) {
 		Package: "kev-pkg", Severity: "CRITICAL", VulnID: "CVE-2026-1111",
 	}})
 	ev := store.PolicyEvaluation{Verdict: "fail", ViolationCount: 1, Violations: violRaw, PolicyRevision: 1}
-	_, confSummary, confText := buildGateTexts(true, ev, proj, "https://parcelot.example")
+	_, confSummary, confText := buildGateTexts(true, ev, proj, "https://parcelot.example", false)
 	if strings.Contains(confText, "CVE-2026-1111") || strings.Contains(confText, "kev-pkg") || strings.Contains(confSummary, "CVE-") {
 		t.Fatalf("confidential gate text leaked detail: %q / %q", confSummary, confText)
 	}
-	_, _, detText := buildGateTexts(false, ev, proj, "https://parcelot.example")
+	_, _, detText := buildGateTexts(false, ev, proj, "https://parcelot.example", false)
 	if !strings.Contains(detText, "CVE-2026-1111") {
 		t.Fatalf("detailed gate text should carry the violation:\n%s", detText)
 	}

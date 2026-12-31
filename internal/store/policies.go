@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -107,14 +108,88 @@ type PolicyEvaluation struct {
 	ViolationCount int             `json:"violation_count"`
 	WarningCount   int             `json:"warning_count"`
 	Violations     json.RawMessage `json:"violations"`
+	PRNumber       int             `json:"pr_number"`
+	PRURL          string          `json:"pr_url"`
+	PRTitle        string          `json:"pr_title"`
+	PRState        string          `json:"pr_state"`
+	PRAuthor       string          `json:"pr_author"`
+	PRBaseRef      string          `json:"pr_base_ref"`
+	PRHeadRef      string          `json:"pr_head_ref"`
+	PRMerged       bool            `json:"pr_merged"`
+	PRMetadataAt   *time.Time      `json:"pr_metadata_at,omitempty"`
 	EvaluatedAt    time.Time       `json:"evaluated_at"`
 }
 
-const policyEvalCols = `id, org_id, project_id, scan_run_id, commit_sha, policy_revision, verdict, violation_count, warning_count, violations, evaluated_at`
+const policyEvalCols = `id, org_id, project_id, scan_run_id, commit_sha, policy_revision, verdict, violation_count, warning_count, violations, pr_number, pr_url, pr_title, pr_state, pr_author, pr_base_ref, pr_head_ref, pr_merged, pr_metadata_at, evaluated_at`
 
 func scanPolicyEvaluation(row interface{ Scan(...any) error }) (PolicyEvaluation, error) {
 	var e PolicyEvaluation
-	err := row.Scan(&e.ID, &e.OrgID, &e.ProjectID, &e.ScanRunID, &e.CommitSHA, &e.PolicyRevision, &e.Verdict, &e.ViolationCount, &e.WarningCount, &e.Violations, &e.EvaluatedAt)
+	err := row.Scan(&e.ID, &e.OrgID, &e.ProjectID, &e.ScanRunID, &e.CommitSHA, &e.PolicyRevision, &e.Verdict, &e.ViolationCount, &e.WarningCount, &e.Violations,
+		&e.PRNumber, &e.PRURL, &e.PRTitle, &e.PRState, &e.PRAuthor, &e.PRBaseRef, &e.PRHeadRef, &e.PRMerged, &e.PRMetadataAt, &e.EvaluatedAt)
+	return e, err
+}
+
+// PolicyEvaluationPR stores pull/merge request metadata on one evaluation.
+type PolicyEvaluationPR struct {
+	Number  int
+	URL     string
+	Title   string
+	State   string
+	Author  string
+	BaseRef string
+	HeadRef string
+	Merged  bool
+}
+
+// UpdatePolicyEvaluationPR records PR reference metadata fetched from the forge.
+func (s *Store) UpdatePolicyEvaluationPR(ctx context.Context, orgID, id uuid.UUID, pr PolicyEvaluationPR) (PolicyEvaluation, error) {
+	out, err := scanPolicyEvaluation(s.pool.QueryRow(ctx, `
+		UPDATE policy_evaluations SET
+			pr_number=$3, pr_url=$4, pr_title=$5, pr_state=$6, pr_author=$7,
+			pr_base_ref=$8, pr_head_ref=$9, pr_merged=$10, pr_metadata_at=now()
+		WHERE org_id=$1 AND id=$2 RETURNING `+policyEvalCols,
+		orgID, id, pr.Number, pr.URL, pr.Title, pr.State, pr.Author, pr.BaseRef, pr.HeadRef, pr.Merged))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return PolicyEvaluation{}, ErrNotFound
+	}
+	return out, err
+}
+
+// PolicyEvaluationForGate loads the newest evaluation for a commit, or the
+// newest evaluation when commitSHA is empty, without scanning the history list.
+func (s *Store) PolicyEvaluationForGate(ctx context.Context, orgID, projectID uuid.UUID, commitSHA string) (PolicyEvaluation, error) {
+	sha := strings.ToLower(strings.TrimSpace(commitSHA))
+	var row pgx.Row
+	if sha == "" {
+		row = s.pool.QueryRow(ctx, `SELECT `+policyEvalCols+` FROM policy_evaluations
+			WHERE org_id=$1 AND project_id=$2 ORDER BY evaluated_at DESC LIMIT 1`, orgID, projectID)
+	} else {
+		row = s.pool.QueryRow(ctx, `SELECT `+policyEvalCols+` FROM policy_evaluations
+			WHERE org_id=$1 AND project_id=$2 AND lower(commit_sha)=$3 ORDER BY evaluated_at DESC LIMIT 1`, orgID, projectID, sha)
+	}
+	e, err := scanPolicyEvaluation(row)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return PolicyEvaluation{}, ErrNotFound
+	}
+	return e, err
+}
+
+// PolicyEvaluationByID loads one org-scoped evaluation.
+func (s *Store) PolicyEvaluationByID(ctx context.Context, orgID, id uuid.UUID) (PolicyEvaluation, error) {
+	e, err := scanPolicyEvaluation(s.pool.QueryRow(ctx, `SELECT `+policyEvalCols+` FROM policy_evaluations WHERE org_id=$1 AND id=$2`, orgID, id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return PolicyEvaluation{}, ErrNotFound
+	}
+	return e, err
+}
+
+// PublicPolicyEvaluationByID loads one evaluation for a public gate page. The
+// caller must verify an enabled public view covers its project.
+func (s *Store) PublicPolicyEvaluationByID(ctx context.Context, id uuid.UUID) (PolicyEvaluation, error) {
+	e, err := scanPolicyEvaluation(s.pool.QueryRow(ctx, `SELECT `+policyEvalCols+` FROM policy_evaluations WHERE id=$1`, id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return PolicyEvaluation{}, ErrNotFound
+	}
 	return e, err
 }
 

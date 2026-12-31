@@ -164,16 +164,20 @@ var (
 )
 
 type gatePublishResult struct {
-	Verdict       string `json:"verdict"`
-	Conclusion    string `json:"conclusion"`
-	CommitSHA     string `json:"commit_sha"`
-	PRNumber      int    `json:"pr_number"`
-	Commented     bool   `json:"commented"`
-	Disclosure    string `json:"disclosure"`
-	PRGateEnabled bool   `json:"pr_gate_enabled"`
-	CheckRunID    int64  `json:"check_run_id,omitempty"`
-	CheckRunURL   string `json:"check_run_url,omitempty"`
-	CommentError  string `json:"comment_error,omitempty"`
+	Verdict       string    `json:"verdict"`
+	Conclusion    string    `json:"conclusion"`
+	CommitSHA     string    `json:"commit_sha"`
+	PRNumber      int       `json:"pr_number"`
+	PRTitle       string    `json:"pr_title,omitempty"`
+	PRURL         string    `json:"pr_url,omitempty"`
+	EvaluationID  uuid.UUID `json:"evaluation_id,omitempty"`
+	TargetURL     string    `json:"target_url,omitempty"`
+	Commented     bool      `json:"commented"`
+	Disclosure    string    `json:"disclosure"`
+	PRGateEnabled bool      `json:"pr_gate_enabled"`
+	CheckRunID    int64     `json:"check_run_id,omitempty"`
+	CheckRunURL   string    `json:"check_run_url,omitempty"`
+	CommentError  string    `json:"comment_error,omitempty"`
 }
 
 func gateConclusion(verdict string) string {
@@ -187,33 +191,90 @@ func gateConclusion(verdict string) string {
 	}
 }
 
+func shortGateSHA(sha string) string {
+	if len(sha) > 7 {
+		return sha[:7]
+	}
+	return sha
+}
+
+func gatePRReference(confidential bool, ev store.PolicyEvaluation) string {
+	if ev.PRNumber <= 0 {
+		if ev.CommitSHA != "" {
+			return "commit " + shortGateSHA(ev.CommitSHA)
+		}
+		return "this commit"
+	}
+	ref := fmt.Sprintf("PR #%d", ev.PRNumber)
+	if !confidential && strings.TrimSpace(ev.PRTitle) != "" {
+		ref += " (" + strings.TrimSpace(ev.PRTitle) + ")"
+	}
+	return ref
+}
+
 // buildGateTexts renders the check-run title/summary/text for one evaluation.
 // Confidential disclosure (effectiveDisclosure == confidential, e.g. public
-// repositories) emits only the neutral verdict plus a link back to Parcelot —
-// never CVE ids, package names, or violation detail.
-func buildGateTexts(confidential bool, ev store.PolicyEvaluation, project store.Project, publicURL string) (title, summary, text string) {
+// repositories) emits only the neutral verdict, commit/PR reference and a link
+// to this specific gate evaluation — never CVE ids, package names, PR titles or
+// violation detail.
+func buildGateTexts(confidential bool, ev store.PolicyEvaluation, project store.Project, publicURL string, publicAvailable bool) (title, summary, text string) {
 	verdict := strings.ToLower(strings.TrimSpace(ev.Verdict))
 	if verdict == "" {
 		verdict = "fail"
 	}
 	title = "Parcelot policy gate: " + verdict
-	link := parcelotProjectLink(publicURL, project)
+	link := parcelotGateLink(publicURL, ev, project)
+	linkNote := " (sign-in required)"
+	if publicAvailable {
+		linkNote = " (public view enabled)"
+	}
+	ref := gatePRReference(confidential, ev)
 	if confidential {
-		summary = "Policy evaluation " + verdict + " for this commit."
+		summary = "Policy evaluation " + verdict + " for " + ref + "."
 		if link != "" {
 			summary += " Details in Parcelot: " + link
 		}
 		text = "Parcelot policy gate verdict: **" + verdict + "**.\n"
+		if ev.PRNumber > 0 {
+			text += fmt.Sprintf("Pull request: #%d", ev.PRNumber)
+			if ev.PRURL != "" {
+				text += " (" + ev.PRURL + ")"
+			}
+			text += "\n"
+		} else if ev.CommitSHA != "" {
+			text += "Commit: " + ev.CommitSHA + "\n"
+		}
 		if link != "" {
-			text += "\nSee Parcelot for details: " + link + " (sign-in required).\n"
+			text += "\nSee Parcelot for details: " + link + linkNote + ".\n"
 		}
 		return title, summary, text
 	}
 	summary = fmt.Sprintf("Verdict %s · %d violation(s), %d warning(s).", verdict, ev.ViolationCount, ev.WarningCount)
+	if ev.PRNumber > 0 {
+		summary = fmt.Sprintf("PR #%d · %s", ev.PRNumber, summary)
+	}
 	if link != "" {
 		summary += " Details: " + link
 	}
 	var b strings.Builder
+	if ev.PRNumber > 0 {
+		fmt.Fprintf(&b, "Pull request: #%d", ev.PRNumber)
+		if ev.PRTitle != "" {
+			b.WriteString(" — " + ev.PRTitle)
+		}
+		if ev.PRAuthor != "" {
+			b.WriteString(" (@ " + ev.PRAuthor + ")")
+		}
+		if ev.PRState != "" {
+			b.WriteString(" · " + ev.PRState)
+		}
+		if ev.PRURL != "" {
+			b.WriteString(" · " + ev.PRURL)
+		}
+		b.WriteString("\n")
+	} else if ev.CommitSHA != "" {
+		fmt.Fprintf(&b, "Commit: %s\n", ev.CommitSHA)
+	}
 	fmt.Fprintf(&b, "Parcelot policy gate verdict: **%s** (policy revision %d, %d violation(s), %d warning(s)).\n",
 		verdict, ev.PolicyRevision, ev.ViolationCount, ev.WarningCount)
 	var violations []policy.Violation
@@ -235,9 +296,23 @@ func buildGateTexts(confidential bool, ev store.PolicyEvaluation, project store.
 		}
 	}
 	if link != "" {
-		b.WriteString("\nFull evidence in Parcelot: " + link + " (sign-in required).\n")
+		b.WriteString("\nFull evidence in Parcelot: " + link + linkNote + ".\n")
 	}
 	return title, summary, b.String()
+}
+
+func applyGatePRMetadata(ev *store.PolicyEvaluation, cr provider.ChangeRequest) {
+	if cr.Number <= 0 {
+		return
+	}
+	ev.PRNumber = cr.Number
+	ev.PRURL = strings.TrimSpace(cr.HTMLURL)
+	ev.PRTitle = strings.TrimSpace(cr.Title)
+	ev.PRState = strings.TrimSpace(cr.State)
+	ev.PRAuthor = strings.TrimSpace(cr.Author)
+	ev.PRBaseRef = strings.TrimSpace(cr.BaseRef)
+	ev.PRHeadRef = strings.TrimSpace(cr.HeadRef)
+	ev.PRMerged = cr.Merged
 }
 
 // publishGateForProject publishes the gate verdict for one commit evaluation
@@ -246,22 +321,15 @@ func buildGateTexts(confidential bool, ev store.PolicyEvaluation, project store.
 // projects with no write-capable connection) return an error the handler
 // maps to 409.
 func (s *Server) publishGateForProject(ctx context.Context, orgID uuid.UUID, project store.Project, commitSHA string, prNumber int) (gatePublishResult, error) {
-	evals, err := s.Store.ListPolicyEvaluations(ctx, orgID, project.ID, 50)
+	evRow, err := s.Store.PolicyEvaluationForGate(ctx, orgID, project.ID, commitSHA)
+	if errors.Is(err, store.ErrNotFound) {
+		return gatePublishResult{}, errGateEvaluationNotFound
+	}
 	if err != nil {
 		return gatePublishResult{}, err
 	}
-	sha := strings.ToLower(strings.TrimSpace(commitSHA))
-	var ev *store.PolicyEvaluation
-	for i := range evals {
-		if sha == "" || strings.EqualFold(evals[i].CommitSHA, sha) {
-			ev = &evals[i]
-			break
-		}
-	}
-	if ev == nil {
-		return gatePublishResult{}, errGateEvaluationNotFound
-	}
-	sha = strings.ToLower(strings.TrimSpace(ev.CommitSHA))
+	ev := &evRow
+	sha := strings.ToLower(strings.TrimSpace(ev.CommitSHA))
 	if !validGitCommitSHA(sha) {
 		return gatePublishResult{}, errGateNoCommit
 	}
@@ -270,22 +338,55 @@ func (s *Server) publishGateForProject(ctx context.Context, orgID uuid.UUID, pro
 		return gatePublishResult{}, err
 	}
 	confidential := automationConfidential(pol, project)
-	title, summary, text := buildGateTexts(confidential, *ev, project, s.Cfg.PublicBaseURL)
-	conclusion := gateConclusion(ev.Verdict)
-	gateEnabled, _ := s.Store.ProjectPRGateEnabled(ctx, orgID, project.ID)
-	result := gatePublishResult{
-		Verdict:       strings.ToLower(strings.TrimSpace(ev.Verdict)),
-		Conclusion:    conclusion,
-		CommitSHA:     sha,
-		PRNumber:      prNumber,
-		Disclosure:    effectiveDisclosure(pol, project),
-		PRGateEnabled: gateEnabled,
-	}
 	forge, err := s.projectForgeAutomation(ctx, orgID, project)
 	if err != nil {
 		return gatePublishResult{}, err
 	}
-	targetURL := parcelotProjectLink(s.Cfg.PublicBaseURL, project)
+	// Attach PR reference metadata once per gate publish; skip the forge call
+	// when the evaluation already carries recent metadata for the same PR.
+	if prNumber > 0 && ev.PRNumber != prNumber {
+		ev.PRNumber = prNumber
+		ev.PRMetadataAt = nil
+	}
+	if ev.PRNumber == 0 {
+		if cr, ok := forge.findChangeRequestForCommit(ctx, sha); ok {
+			applyGatePRMetadata(ev, cr)
+		}
+	}
+	fresh := ev.PRMetadataAt != nil && time.Since(*ev.PRMetadataAt) < 5*time.Minute
+	if ev.PRNumber > 0 && (!fresh || ev.PRURL == "") {
+		if cr, ferr := forge.getChangeRequest(ctx, ev.PRNumber); ferr == nil {
+			applyGatePRMetadata(ev, cr)
+		}
+	}
+	if ev.PRNumber > 0 || ev.PRMetadataAt != nil {
+		if updated, uerr := s.Store.UpdatePolicyEvaluationPR(ctx, orgID, ev.ID, store.PolicyEvaluationPR{
+			Number: ev.PRNumber, URL: ev.PRURL, Title: ev.PRTitle, State: ev.PRState,
+			Author: ev.PRAuthor, BaseRef: ev.PRBaseRef, HeadRef: ev.PRHeadRef, Merged: ev.PRMerged,
+		}); uerr == nil {
+			ev = &updated
+		}
+	}
+	publicAvailable := false
+	if pv, pverr := s.Store.EnabledPublicViewForProject(ctx, orgID, project); pverr == nil && pv.Active(time.Now().UTC()) {
+		publicAvailable = true
+	}
+	title, summary, text := buildGateTexts(confidential, *ev, project, s.Cfg.PublicBaseURL, publicAvailable)
+	conclusion := gateConclusion(ev.Verdict)
+	gateEnabled, _ := s.Store.ProjectPRGateEnabled(ctx, orgID, project.ID)
+	targetURL := parcelotGateLink(s.Cfg.PublicBaseURL, *ev, project)
+	result := gatePublishResult{
+		Verdict:       strings.ToLower(strings.TrimSpace(ev.Verdict)),
+		Conclusion:    conclusion,
+		CommitSHA:     sha,
+		PRNumber:      ev.PRNumber,
+		PRTitle:       ev.PRTitle,
+		PRURL:         ev.PRURL,
+		EvaluationID:  ev.ID,
+		TargetURL:     targetURL,
+		Disclosure:    effectiveDisclosure(pol, project),
+		PRGateEnabled: gateEnabled,
+	}
 	switch {
 	case forge.gh != nil:
 		cr, err := forge.gh.CreateCheckRun(ctx, forge.owner, forge.repo, github.CheckRunInput{
@@ -326,9 +427,9 @@ func (s *Server) publishGateForProject(ctx context.Context, orgID uuid.UUID, pro
 	default:
 		return gatePublishResult{}, provider.ErrWriteUnsupported
 	}
-	if prNumber > 0 {
+	if ev.PRNumber > 0 {
 		comment := "<!-- parcelot:pr-gate:" + sha + " -->\n## " + title + "\n\n" + text
-		if err := forge.createChangeRequestComment(ctx, prNumber, comment); err != nil {
+		if err := forge.createChangeRequestComment(ctx, ev.PRNumber, comment); err != nil {
 			result.CommentError = err.Error()
 		} else {
 			result.Commented = true

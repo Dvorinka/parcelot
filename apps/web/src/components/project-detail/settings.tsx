@@ -1,6 +1,7 @@
 import { shortSHA } from "../../lib/format";
 import { ButtonLink, Card, EmptyState, KV, Time } from "../ui";
 import type { ProjectDetailView } from "./view";
+import { PublicViewsPanel } from "../settings/public-views-panel";
 
 export function ProjectSettingsTab({ view }: { view: ProjectDetailView }) {
 	const { entries, project, snapshot } = view;
@@ -75,6 +76,11 @@ export function ProjectSettingsTab({ view }: { view: ProjectDetailView }) {
 					</div>
 				</Card>
 			</div>
+			{view.canAdmin && (
+				<section className="mt-4" aria-label="Public view">
+					<PublicViewsPanel projectId={project.id} compact />
+				</section>
+			)}
 		</>
 	);
 }

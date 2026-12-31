@@ -187,7 +187,23 @@ export function ProjectFixesTab({ view }: { view: ProjectDetailView }) {
 						</div>
 						{policyEval.commit_sha && (
 							<p className="note">
-								Commit <code>{shortSHA(policyEval.commit_sha)}</code>
+								Commit <code>{shortSHA(policyEval.commit_sha)}</code>{" "}
+								<a className="link" href={`/gates/${policyEval.id}`}>
+									Open gate page
+								</a>
+							</p>
+						)}
+						{(policyEval.pr_number ?? 0) > 0 && (
+							<p className="note">
+								Pull request{" "}
+								{policyEval.pr_url ? (
+									<a className="link" href={policyEval.pr_url} target="_blank" rel="noreferrer">
+										#{policyEval.pr_number}
+									</a>
+								) : (
+									<>#{policyEval.pr_number}</>
+								)}
+								{policyEval.pr_title ? ` — ${policyEval.pr_title}` : ""}
 							</p>
 						)}
 						{canAdmin && (
@@ -240,6 +256,14 @@ export function ProjectFixesTab({ view }: { view: ProjectDetailView }) {
 													rel="noreferrer"
 												>
 													open check run
+												</a>
+											</>
+										)}
+										{gateResult.evaluation_id && (
+											<>
+												{" · "}
+												<a className="link" href={`/gates/${gateResult.evaluation_id}`}>
+													open gate page
 												</a>
 											</>
 										)}

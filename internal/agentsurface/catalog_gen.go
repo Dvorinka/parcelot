@@ -469,6 +469,9 @@ var operations = []Operation{
 		{Name: "unassessed", In: "query", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "getFleetStatus", Method: "GET", Path: "/fleet/status", Summary: "", Description: "", CLI: "system fleet", MCP: "parcelot_overview:get_fleet"},
+	{OperationID: "getGateDetail", Method: "GET", Path: "/gates/{id}", Summary: "", Description: "Read one policy gate evaluation with its project and pull request reference metadata for an authenticated organization member with project read access.", CLI: "gate get", MCP: "parcelot_get_project:policy_gate", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
 	{OperationID: "githubAppCallback", Method: "GET", Path: "/github-app/callback", Summary: "", Description: "", CLI: "excluded:browser_only_stream", MCP: "excluded:browser_only_stream", Params: []Param{
 		{Name: "code", In: "query", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 		{Name: "state", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
@@ -904,7 +907,7 @@ var operations = []Operation{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
-	{OperationID: "publishProjectGate", Method: "POST", Path: "/projects/{id}/policy/publish-gate", Summary: "", Description: "Publish the latest policy evaluation verdict for a commit as a native GitHub Check Run (or a commit status on GitLab/Gitea/Forgejo), optionally commenting on a pull/merge request. Confidential-disclosure projects (public repositories by default) receive only the neutral verdict plus a link back to Parcelot; violation detail never leaves Parcelot. Read-only providers return 409 provider_write_unsupported; GitHub App installations without Checks write return 409 github_checks_permission with remediation instructions. Set pr_gate_enabled to opt the project into automatic gating on CI ingest.", CLI: "project-policy publish-gate", MCP: "parcelot_remediation_actions:publish_gate", ConfirmRequired: true, BodyType: "application/json", Params: []Param{
+	{OperationID: "publishProjectGate", Method: "POST", Path: "/projects/{id}/policy/publish-gate", Summary: "", Description: "Publish the latest policy evaluation verdict for a commit as a native GitHub Check Run (or a commit status on GitLab/Gitea/Forgejo), optionally commenting on a pull/merge request. The check/status target URL is this specific gate evaluation (/gates/{evaluation_id}); PR metadata is resolved once from the forge (by pr_number or commit association) and stored for the gate page. Confidential-disclosure projects (public repositories by default) receive only the neutral verdict plus a link back to Parcelot; violation detail never leaves Parcelot. Read-only providers return 409 provider_write_unsupported; GitHub App installations without Checks write return 409 github_checks_permission with remediation instructions. Set pr_gate_enabled to opt the project into automatic gating on CI ingest.", CLI: "project-policy publish-gate", MCP: "parcelot_remediation_actions:publish_gate", ConfirmRequired: true, BodyType: "application/json", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}, BodyFields: []Param{
 		{Name: "commit_sha", In: "body", Type: "string", Format: "", Required: false, Description: "Commit to gate; defaults to the latest policy evaluation commit for the project.", Enum: nil, Default: ""},
@@ -1013,6 +1016,40 @@ var operations = []Operation{
 	}},
 	{OperationID: "getProjectWorkspaces", Method: "GET", Path: "/projects/{id}/workspaces", Summary: "", Description: "List monorepo workspace directories discovered in the project's latest repository snapshot along with manifest counts, ecosystems, and change state since the last completed update plan.", CLI: "project-workspace list", MCP: "parcelot_get_project:workspaces", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "listPublicViews", Method: "GET", Path: "/public-views", Summary: "", Description: "List all configured public gate views for the organization (admin role). Views stay private until enabled and stop serving after expires_at.", CLI: "public-view list", MCP: "excluded:public_share_admin"},
+	{OperationID: "upsertPublicView", Method: "POST", Path: "/public-views", Summary: "", Description: "Create or update a public gate view by scope (project, repository, or github_account). Admin role and write scope required. Disabled by default; sections, title, subtitle and optional expiry are customizable.", CLI: "public-view upsert", MCP: "excluded:public_share_admin", BodyType: "application/json", BodyFields: []Param{
+		{Name: "account_login", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "enabled", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "expires_at", In: "body", Type: "string", Format: "", Required: false, Description: "RFC3339 timestamp", Enum: nil, Default: ""},
+		{Name: "project_id", In: "body", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "repo_full_name", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "scope", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"project", "repository", "github_account"}, Default: ""},
+		{Name: "sections", In: "body", Type: "array", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "subtitle", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "title", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "updatePublicView", Method: "PUT", Path: "/public-views/{id}", Summary: "", Description: "Toggle or customize an existing public gate view. Admin role and write scope required.", CLI: "public-view update", MCP: "excluded:public_share_admin", BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}, BodyFields: []Param{
+		{Name: "account_login", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "enabled", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "expires_at", In: "body", Type: "string", Format: "", Required: false, Description: "RFC3339 timestamp", Enum: nil, Default: ""},
+		{Name: "project_id", In: "body", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "repo_full_name", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "scope", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"project", "repository", "github_account"}, Default: ""},
+		{Name: "sections", In: "body", Type: "array", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "subtitle", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "title", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "deletePublicView", Method: "DELETE", Path: "/public-views/{id}", Summary: "", Description: "Delete a public gate view and revoke its public URL. Admin role and write scope required.", CLI: "public-view delete", MCP: "excluded:public_share_admin", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "getPublicGate", Method: "GET", Path: "/public/gates/{id}", Summary: "", Description: "Unauthenticated view of one specific policy gate evaluation. Succeeds only when an active public view covers the evaluation's project; otherwise returns 404 gate_not_public so callers can show a sign-in prompt.", CLI: "excluded:public_share_read", MCP: "excluded:public_share_read", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "getPublicView", Method: "GET", Path: "/public/views/{public_id}", Summary: "", Description: "Unauthenticated public view of policy gate results. Only succeeds when an administrator explicitly enabled the share and it has not expired. Sections and confidential-disclosure redaction are enforced server side.", CLI: "excluded:public_share_read", MCP: "excluded:public_share_read", Params: []Param{
+		{Name: "public_id", In: "path", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "listRemediationPlans", Method: "GET", Path: "/remediation-plans", Summary: "", Description: "List organization remediation plans optionally filtered by project or lifecycle status.", CLI: "remediation-plan list", MCP: "parcelot_search_remediation:plans", Params: []Param{
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},

@@ -45,12 +45,16 @@ type PullRequest struct {
 	Title   string `json:"title"`
 	Body    string `json:"body"`
 	HTMLURL string `json:"html_url"`
-	Head    struct {
+	User    struct {
+		Login string `json:"login"`
+	} `json:"user"`
+	Head struct {
 		Ref string `json:"ref"`
 		SHA string `json:"sha"`
 	} `json:"head"`
 	Base struct {
 		Ref string `json:"ref"`
+		SHA string `json:"sha"`
 	} `json:"base"`
 }
 
@@ -256,6 +260,15 @@ func (c *Client) UpdatePullRequest(ctx context.Context, owner, repo string, numb
 func (c *Client) GetPullRequest(ctx context.Context, owner, repo string, number int) (PullRequest, error) {
 	var out PullRequest
 	err := c.api(ctx, http.MethodGet, repoPrefix(owner, repo)+"/pulls/"+strconv.Itoa(number), nil, &out)
+	return out, err
+}
+
+// ListPullRequestsForCommit finds pull requests associated with a commit SHA.
+// It lets gate publishing attach PR metadata even when a CI upload did not
+// include a PR number.
+func (c *Client) ListPullRequestsForCommit(ctx context.Context, owner, repo, sha string) ([]PullRequest, error) {
+	var out []PullRequest
+	err := c.api(ctx, http.MethodGet, repoPrefix(owner, repo)+"/commits/"+url.PathEscape(sha)+"/pulls?per_page=10", nil, &out)
 	return out, err
 }
 

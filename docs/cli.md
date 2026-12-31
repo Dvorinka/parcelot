@@ -173,6 +173,12 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | --- | --- | --- | --- |
 | `parcelot finding list` | GET `/findings` | --assessment_state --ecosystem --environment --exposure --fixable --format --has_pr --include_suppressed --kev --limit --offset --package_name --project_id --q --range_evaluation --reachability --severity --sort --source --source_path --unassessed | Portfolio-wide active latest-scan dependency findings enriched with KEV/EPSS intelligence, active VEX triage, and open GitHub security PR/is... |
 
+### `gate`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot gate get` | GET `/gates/{id}` | --id*; `*` = required | Read one policy gate evaluation with its project and pull request reference metadata for an authenticated organization member with project r... |
+
 ### `github-app`
 
 | Command | Method and path | Flags | Summary |
@@ -396,6 +402,15 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | Command | Method and path | Flags | Summary |
 | --- | --- | --- | --- |
 | `parcelot project-workspace list` | GET `/projects/{id}/workspaces` | --id*; `*` = required | List monorepo workspace directories discovered in the project's latest repository snapshot along with manifest counts, ecosystems, and chang... |
+
+### `public-view`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot public-view list` | GET `/public-views` | - | List all configured public gate views for the organization (admin role). Views stay private until enabled and stop serving after expires_at. |
+| `parcelot public-view upsert` | POST `/public-views` | --account_login --enabled --expires_at --project_id --repo_full_name --scope --sections --subtitle --title | Create or update a public gate view by scope (project, repository, or github_account). Admin role and write scope required. Disabled by defa... |
+| `parcelot public-view update` | PUT `/public-views/{id}` | --id* --account_login --enabled --expires_at --project_id --repo_full_name --scope --sections --subtitle --title; `*` = required | Toggle or customize an existing public gate view. Admin role and write scope required. |
+| `parcelot public-view delete` | DELETE `/public-views/{id}` | --id*; `*` = required | Delete a public gate view and revoke its public URL. Admin role and write scope required. |
 
 ### `registry-connection`
 

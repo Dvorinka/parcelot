@@ -44,7 +44,7 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | `parcelot_get_automation` | read | webhook_delivery |
 | `parcelot_get_job` | read | get |
 | `parcelot_get_policy` | read | org_policy, severity_policy |
-| `parcelot_get_project` | read | ai_analysis, ai_policy, assessments, automation_policy, policy_evaluations, scan_schedules, supply_chain, update_schedule, vex, workspaces |
+| `parcelot_get_project` | read | ai_analysis, ai_policy, assessments, automation_policy, policy_evaluations, policy_gate, scan_schedules, supply_chain, update_schedule, vex, workspaces |
 | `parcelot_get_report` | read | project |
 | `parcelot_get_scan` | read | diff, get, sbom_diff |
 | `parcelot_notification_actions` | write (opt-in, confirm) | create_destination, create_rule, delete_destination, delete_rule, digest, evaluate, test_destination, update_destination, update_rule |
@@ -172,10 +172,11 @@ Read organization policy and the active severity scoring policy.
 
 #### `parcelot_get_project`
 
-Read project workspaces, policy evaluations, supply-chain signals, automation policy, scan and update schedules, assessments, VEX and compliance report context.
+Read project workspaces, policy evaluations, gates, supply-chain signals, automation policy, scan/update schedules, assessments, VEX and compliance context.
 
 | Action | Method and path |
 | --- | --- |
+| `policy_gate` | GET `/gates/{id}` |
 | `ai_analysis` | GET `/projects/{id}/ai-analyses/{job_id}` |
 | `ai_policy` | GET `/projects/{id}/ai-policy` |
 | `automation_policy` | GET `/projects/{id}/automation/policy` |
@@ -223,7 +224,7 @@ Create, update, delete and test notification destinations and rules; evaluate al
 
 #### `parcelot_overview`
 
-Read overview, board bootstrap, saved plan, meta, autonomy, observability and HA fleet status.
+Read overview, board, saved plan, meta, autonomy, observability and HA fleet.
 
 | Action | Method and path |
 | --- | --- |
@@ -390,7 +391,7 @@ Read portfolio, compliance, posture-trend and executive reports over the organiz
 
 #### `parcelot_search_risk`
 
-Search findings, packages, advisories, fixes, risk, shield events and exceptions.
+Search findings, packages, advisories, fixes, risk, shield events, exceptions.
 
 | Action | Method and path |
 | --- | --- |
