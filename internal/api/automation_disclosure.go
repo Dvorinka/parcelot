@@ -128,6 +128,18 @@ func parcelotProjectLink(publicURL string, project store.Project) string {
 	return fmt.Sprintf("%s/projects/%s", strings.TrimRight(publicURL, "/"), project.ID)
 }
 
+// parcelotGateLink points at the specific evaluation when one is persisted,
+// falling back to the project only for synthetic evaluations in tests.
+func parcelotGateLink(publicURL string, ev store.PolicyEvaluation, project store.Project) string {
+	if publicURL == "" {
+		return ""
+	}
+	if ev.ID != uuid.Nil {
+		return fmt.Sprintf("%s/gates/%s", strings.TrimRight(publicURL, "/"), ev.ID)
+	}
+	return parcelotProjectLink(publicURL, project)
+}
+
 func appendConfidentialFooter(b *strings.Builder, publicURL string, project store.Project) {
 	if link := parcelotProjectLink(publicURL, project); link != "" {
 		fmt.Fprintf(b, "\nParcelot records why this update was opened: %s (sign-in required).\n", link)

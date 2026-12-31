@@ -3,7 +3,7 @@
   "updated_at": "2026-12-31",
   "product": "Parcelot",
   "build_version": "2.3.1",
-  "migrations": "0001..0076",
+  "migrations": "0001..0077",
   "statuses": [
     "pending",
     "in_progress",
@@ -784,6 +784,14 @@
       "status": "completed",
       "needs": [],
       "evidence": "SourceDefinition now requires Owner and FreshnessSLOHours for all built-in, research and news sources with internal/intel test TestEverySourceDefinitionHasOwnerAndFreshnessSLO; freshness entries expose owner/freshness_slo/stale_after_seconds and /system/autonomy returns freshness_slo stale_count + alerts for stale required feeds; unit test TestFreshnessEntriesExposeOwnerSLOAndStaleAlerts covers stale alert and optional non-stale; docs updated. Existing Settings autonomy UI consumes the freshness response and displays stale/fresh + stale-after; E2E autonomy tests already assert freshness rows visible."
+    },
+    {
+      "id": "P23-08",
+      "title": "Public policy gate views and specific PR gate links",
+      "phase": 23,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Migration 0077 adds public_views and policy_evaluations PR metadata; explicit opt-in project/repository/github_account public views with customizable title/subtitle/sections/expiry and confidential redaction; specific /gates/{evaluation_id} gate links with PR metadata resolved once from forge; admin API/CLI plus unauthenticated public endpoints; /public/:id and /gates/:id UI at 1440/390 ink/paper with axe coverage; Baseten research and expiring-share takeaway documented."
     }
   ]
 }

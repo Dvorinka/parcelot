@@ -1,6 +1,6 @@
 # Parcelot Production Operations Runbook
 
-Date: 2026-12-24. Authoritative operational guide for running Parcelot in production. Schema `0001`..`0076` (76 migrations); see also [workers.md](workers.md), [enterprise.md](enterprise.md), and [performance.md](performance.md).
+Date: 2026-12-24. Authoritative operational guide for running Parcelot in production. Schema `0001`..`0077` (77 migrations); see also [workers.md](workers.md), [enterprise.md](enterprise.md), and [performance.md](performance.md).
 
 ## 1. Deployment topology
 

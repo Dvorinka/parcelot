@@ -14,13 +14,13 @@ type ToolSpec struct {
 // Read tools are exposed by default; write tools require explicit opt-in.
 var ToolSpecs = []ToolSpec{
 	{Name: "parcelot_overview", Title: "Parcelot overview and platform status",
-		Description: "Read overview, board bootstrap, saved plan, meta, autonomy, observability and HA fleet status."},
+		Description: "Read overview, board, saved plan, meta, autonomy, observability and HA fleet."},
 	{Name: "parcelot_search_risk", Title: "Find what is broken",
-		Description: "Search findings, packages, advisories, fixes, risk, shield events and exceptions."},
+		Description: "Search findings, packages, advisories, fixes, risk, shield events, exceptions."},
 	{Name: "parcelot_search_dependencies", Title: "Search dependency inventory",
 		Description: "Read dependency index and packages, a project's latest inventory, snapshots, dependency diff and dependency graph."},
 	{Name: "parcelot_get_project", Title: "Get project context",
-		Description: "Read project workspaces, policy evaluations, supply-chain signals, automation policy, scan and update schedules, assessments, VEX and compliance report context."},
+		Description: "Read project workspaces, policy evaluations, gates, supply-chain signals, automation policy, scan/update schedules, assessments, VEX and compliance context."},
 	{Name: "parcelot_search_scans", Title: "Search scans and scan workers",
 		Description: "Search scan requests, SBOM exports, scan/update/agent workers and a scan's findings, packages and observations."},
 	{Name: "parcelot_get_scan", Title: "Get one scan",

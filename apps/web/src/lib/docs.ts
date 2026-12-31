@@ -74,6 +74,7 @@ const DOC_TITLES: Record<string, string> = {
 	"docs/integrations/upgrade-confidence.md": "Upgrade confidence facts",
 	"docs/operations/enterprise.md": "Enterprise: SSO, RBAC, policy, audit & compliance",
 	"docs/operations/performance.md": "Performance tuning",
+	"docs/operations/public-views.md": "Public policy gate views and specific gate links",
 	"docs/operations/production-runbook.md": "Parcelot Production Operations Runbook",
 	"docs/operations/ai-providers.md": "Optional AI drafts and spending limits",
 	"docs/operations/trust-center.md": "Trust center and security overview",

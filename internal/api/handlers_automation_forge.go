@@ -162,7 +162,7 @@ func (f *forgeAutomationClient) commitAndOpen(
 ) (provider.ChangeRequest, bool, string, int, string, error) {
 	if f.gh != nil {
 		pr, updated, sha, status, code, err := s.commitAndOpenGitHubPR(ctx, f.gh, f.owner, f.repo, baseBranch, branchName, commitMsg, prTitle, prBody, fileUpdates, labels)
-		return provider.ChangeRequest{Number: pr.Number, Title: pr.Title, HTMLURL: pr.HTMLURL, State: pr.State, Merged: pr.Merged, HeadRef: pr.Head.Ref}, updated, sha, status, code, err
+		return changeRequestFromGitHub(pr), updated, sha, status, code, err
 	}
 	writer, ok := f.client.(provider.ChangeRequestWriter)
 	if !ok {
@@ -249,10 +249,30 @@ func (f *forgeAutomationClient) addLabels(ctx context.Context, number int, label
 	}
 }
 
+func changeRequestFromGitHub(pr github.PullRequest) provider.ChangeRequest {
+	return provider.ChangeRequest{
+		Number: pr.Number, Title: pr.Title, HTMLURL: pr.HTMLURL, State: pr.State,
+		Merged: pr.Merged, HeadRef: pr.Head.Ref, BaseRef: pr.Base.Ref, HeadSHA: pr.Head.SHA, Author: pr.User.Login,
+	}
+}
+
+// findChangeRequestForCommit resolves a PR/MR from a commit SHA when the
+// caller did not provide a PR number, avoiding a manual PR number on CI uploads.
+func (f *forgeAutomationClient) findChangeRequestForCommit(ctx context.Context, sha string) (provider.ChangeRequest, bool) {
+	if f.gh == nil || strings.TrimSpace(sha) == "" {
+		return provider.ChangeRequest{}, false
+	}
+	prs, err := f.gh.ListPullRequestsForCommit(ctx, f.owner, f.repo, sha)
+	if err != nil || len(prs) == 0 {
+		return provider.ChangeRequest{}, false
+	}
+	return changeRequestFromGitHub(prs[0]), true
+}
+
 func (f *forgeAutomationClient) getChangeRequest(ctx context.Context, number int) (provider.ChangeRequest, error) {
 	if f.gh != nil {
 		pr, err := f.gh.GetPullRequest(ctx, f.owner, f.repo, number)
-		return provider.ChangeRequest{Number: pr.Number, Title: pr.Title, HTMLURL: pr.HTMLURL, State: pr.State, Merged: pr.Merged, HeadRef: pr.Head.Ref}, err
+		return changeRequestFromGitHub(pr), err
 	}
 	r, ok := f.client.(provider.ChangeRequestReader)
 	if !ok {
@@ -264,7 +284,7 @@ func (f *forgeAutomationClient) getChangeRequest(ctx context.Context, number int
 func (f *forgeAutomationClient) closeChangeRequest(ctx context.Context, number int) (provider.ChangeRequest, error) {
 	if f.gh != nil {
 		pr, err := f.gh.ClosePullRequest(ctx, f.owner, f.repo, number)
-		return provider.ChangeRequest{Number: pr.Number, Title: pr.Title, HTMLURL: pr.HTMLURL, State: pr.State, Merged: pr.Merged, HeadRef: pr.Head.Ref}, err
+		return changeRequestFromGitHub(pr), err
 	}
 	r, ok := f.client.(provider.ChangeRequestReader)
 	if !ok {

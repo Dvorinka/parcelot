@@ -2700,7 +2700,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Publish the latest policy evaluation verdict for a commit as a native GitHub Check Run (or a commit status on GitLab/Gitea/Forgejo), optionally commenting on a pull/merge request. Confidential-disclosure projects (public repositories by default) receive only the neutral verdict plus a link back to Parcelot; violation detail never leaves Parcelot. Read-only providers return 409 provider_write_unsupported; GitHub App installations without Checks write return 409 github_checks_permission with remediation instructions. Set pr_gate_enabled to opt the project into automatic gating on CI ingest. */
+        /** @description Publish the latest policy evaluation verdict for a commit as a native GitHub Check Run (or a commit status on GitLab/Gitea/Forgejo), optionally commenting on a pull/merge request. The check/status target URL is this specific gate evaluation (/gates/{evaluation_id}); PR metadata is resolved once from the forge (by pr_number or commit association) and stored for the gate page. Confidential-disclosure projects (public repositories by default) receive only the neutral verdict plus a link back to Parcelot; violation detail never leaves Parcelot. Read-only providers return 409 provider_write_unsupported; GitHub App installations without Checks write return 409 github_checks_permission with remediation instructions. Set pr_gate_enabled to opt the project into automatic gating on CI ingest. */
         post: operations["publishProjectGate"];
         delete?: never;
         options?: never;
@@ -3182,6 +3182,93 @@ export interface paths {
         post?: never;
         /** @description Delete organization policy overrides and revert to default scoring thresholds and weights. Requires admin scope. */
         delete: operations["resetSeverityPolicy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read one policy gate evaluation with its project and pull request reference metadata for an authenticated organization member with project read access. */
+        get: operations["getGateDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/views/{public_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Unauthenticated public view of policy gate results. Only succeeds when an administrator explicitly enabled the share and it has not expired. Sections and confidential-disclosure redaction are enforced server side. */
+        get: operations["getPublicView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/gates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Unauthenticated view of one specific policy gate evaluation. Succeeds only when an active public view covers the evaluation's project; otherwise returns 404 gate_not_public so callers can show a sign-in prompt. */
+        get: operations["getPublicGate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public-views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List all configured public gate views for the organization (admin role). Views stay private until enabled and stop serving after expires_at. */
+        get: operations["listPublicViews"];
+        put?: never;
+        /** @description Create or update a public gate view by scope (project, repository, or github_account). Admin role and write scope required. Disabled by default; sections, title, subtitle and optional expiry are customizable. */
+        post: operations["upsertPublicView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public-views/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Toggle or customize an existing public gate view. Admin role and write scope required. */
+        put: operations["updatePublicView"];
+        post?: never;
+        /** @description Delete a public gate view and revoke its public URL. Admin role and write scope required. */
+        delete: operations["deletePublicView"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5152,6 +5239,11 @@ export interface components {
             conclusion: "success" | "action_required" | "failure";
             commit_sha: string;
             pr_number: number;
+            pr_title?: string;
+            pr_url?: string;
+            /** Format: uuid */
+            evaluation_id?: string;
+            target_url?: string;
             commented: boolean;
             /** @enum {string} */
             disclosure: "auto" | "public" | "confidential";
@@ -7614,6 +7706,16 @@ export interface components {
             violations: {
                 [key: string]: unknown;
             }[];
+            pr_number?: number;
+            pr_url?: string;
+            pr_title?: string;
+            pr_state?: string;
+            pr_author?: string;
+            pr_base_ref?: string;
+            pr_head_ref?: string;
+            pr_merged?: boolean;
+            /** Format: date-time */
+            pr_metadata_at?: string | null;
             /** Format: date-time */
             evaluated_at: string;
         };
@@ -8216,6 +8318,118 @@ export interface components {
             scan_request: components["schemas"]["ScanRequest"];
             evidence: components["schemas"]["ScanEvidence"];
             findings: components["schemas"]["IngestedFinding"][];
+        };
+        PublicViewInput: {
+            /** @enum {string} */
+            scope?: "project" | "repository" | "github_account";
+            /** Format: uuid */
+            project_id?: string;
+            repo_full_name?: string;
+            account_login?: string;
+            enabled?: boolean;
+            title?: string;
+            subtitle?: string;
+            sections?: ("verdict" | "pull_request" | "evidence" | "repository" | "history")[];
+            /** @description RFC3339 timestamp */
+            expires_at?: string | null;
+        };
+        PublicView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            org_id: string;
+            /** @enum {string} */
+            scope: "project" | "repository" | "github_account";
+            scope_key: string;
+            /** Format: uuid */
+            project_id?: string | null;
+            repo_full_name?: string;
+            account_login?: string;
+            public_id: string;
+            public_url?: string;
+            enabled: boolean;
+            title: string;
+            subtitle: string;
+            sections: ("verdict" | "pull_request" | "evidence" | "repository" | "history")[];
+            /** Format: date-time */
+            expires_at?: string | null;
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PublicViewInfo: {
+            public_id: string;
+            /** @enum {string} */
+            scope: "project" | "repository" | "github_account";
+            title: string;
+            subtitle: string;
+            sections: ("verdict" | "pull_request" | "evidence" | "repository" | "history")[];
+            /** Format: date-time */
+            expires_at?: string | null;
+            repository?: string;
+            account_login?: string;
+        };
+        PublicPRRef: {
+            number: number;
+            url: string;
+            title: string;
+            state: string;
+            author: string;
+            base_ref: string;
+            head_ref: string;
+            merged: boolean;
+        };
+        PublicGate: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            verdict: "pass" | "warn" | "fail";
+            policy_revision: number;
+            violation_count: number;
+            warning_count: number;
+            commit_sha: string;
+            violations: {
+                [key: string]: unknown;
+            }[];
+            evidence_redacted: boolean;
+            /** @enum {string} */
+            evidence_reason?: "section_hidden" | "confidential";
+            pr?: components["schemas"]["PublicPRRef"];
+            /** Format: date-time */
+            evaluated_at: string;
+        };
+        PublicProject: {
+            name: string;
+            repo_full_name: string;
+            repo_url: string;
+            provider: string;
+            default_branch: string;
+            latest_gate?: components["schemas"]["PublicGate"];
+            gates: components["schemas"]["PublicGate"][];
+        };
+        PublicViewSummary: {
+            projects: number;
+            gates: number;
+            passing: number;
+            warning: number;
+            failing: number;
+            latest_verdict: string;
+            latest_at?: string;
+        };
+        PublicViewResponse: {
+            view: components["schemas"]["PublicViewInfo"];
+            summary: components["schemas"]["PublicViewSummary"];
+            projects: components["schemas"]["PublicProject"][];
+            /** Format: date-time */
+            generated_at: string;
+        };
+        PublicGateResponse: {
+            view?: components["schemas"]["PublicViewInfo"];
+            gate: components["schemas"]["PublicGate"];
+            project: components["schemas"]["PublicProject"];
         };
         WatchtowerProjectRef: {
             /** Format: uuid */
@@ -18895,6 +19109,301 @@ export interface operations {
                     "application/json": {
                         policy: components["schemas"]["SeverityPolicy"];
                     };
+                };
+            };
+        };
+    };
+    getGateDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gate detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicGateResponse"];
+                };
+            };
+            /** @description Invalid gate id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing project read permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Gate not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getPublicView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                public_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Public view payload */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicViewResponse"];
+                };
+            };
+            /** @description View not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getPublicGate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Public gate detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicGateResponse"];
+                };
+            };
+            /** @description Gate not found or not publicly shared */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listPublicViews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Public views */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        views: components["schemas"]["PublicView"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Requires admin role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    upsertPublicView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicViewInput"];
+            };
+        };
+        responses: {
+            /** @description Updated existing view */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        view: components["schemas"]["PublicView"];
+                    };
+                };
+            };
+            /** @description Created view */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        view: components["schemas"]["PublicView"];
+                    };
+                };
+            };
+            /** @description Invalid scope target */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Requires admin role and write scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    updatePublicView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicViewInput"];
+            };
+        };
+        responses: {
+            /** @description Updated view */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        view: components["schemas"]["PublicView"];
+                    };
+                };
+            };
+            /** @description Invalid sections */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Requires admin role and write scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description View not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    deletePublicView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Public view deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Requires admin role and write scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description View not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
                 };
             };
         };

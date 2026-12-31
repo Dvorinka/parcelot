@@ -602,3 +602,29 @@ func TestAutomationGitDataPullRequestsAndIssues(t *testing.T) {
 		t.Fatalf("UpdateIssue close: %+v %v", closedIss, err)
 	}
 }
+
+func TestGetPullRequestAndCommitAssociationMetadata(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/repos/acme/app/pulls/42":
+			_, _ = w.Write([]byte(`{"number":42,"state":"open","title":"Fix deps","html_url":"https://github.com/acme/app/pull/42","user":{"login":"octocat"},"head":{"ref":"fix-deps","sha":"abc123"},"base":{"ref":"main","sha":"def456"}}`))
+		case "/repos/acme/app/commits/abc123/pulls":
+			_, _ = w.Write([]byte(`[{"number":42,"state":"open","title":"Fix deps","html_url":"https://github.com/acme/app/pull/42","user":{"login":"octocat"},"head":{"ref":"fix-deps","sha":"abc123"},"base":{"ref":"main","sha":"def456"}}]`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	client := New(server.URL, "token")
+	pr, err := client.GetPullRequest(context.Background(), "acme", "app", 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pr.User.Login != "octocat" || pr.Base.Ref != "main" || pr.Base.SHA != "def456" || pr.Head.SHA != "abc123" {
+		t.Fatalf("pull request metadata missing: %+v", pr)
+	}
+	prs, err := client.ListPullRequestsForCommit(context.Background(), "acme", "app", "abc123")
+	if err != nil || len(prs) != 1 || prs[0].Number != 42 || prs[0].User.Login != "octocat" {
+		t.Fatalf("ListPullRequestsForCommit = %+v, %v", prs, err)
+	}
+}
