@@ -179,7 +179,7 @@ func terminateProcessGroup(cmd *exec.Cmd) {
 // sandbox inside a transient systemd user scope with MemoryMax, MemorySwapMax=0,
 // TasksMax, and CPUQuota, plus bounded tmpfs workspace disk quota derived from
 // the leased isolation policy.
-func executeSandboxedProcess(ctx context.Context, cfg Config, argv []string, workspaceRoot, outputFile string, outputCap int64, policy scancontract.IsolationPolicy, engineData string, scannerEnv []string) processResult {
+func executeSandboxedProcess(ctx context.Context, cfg Config, argv []string, workspaceRoot, outputFile string, outputCap int64, policy scancontract.IsolationPolicy, engineData string, scannerEnv []string, detonationRuntime bool) processResult {
 	if len(argv) == 0 {
 		return processResult{ExitCode: -1, Err: errors.New("empty process argv")}
 	}
@@ -287,6 +287,9 @@ func executeSandboxedProcess(ctx context.Context, cfg Config, argv []string, wor
 	}
 	if policy.ReadOnlyWorkspace {
 		supervisorArgv = append(supervisorArgv, "--read-only-work")
+	}
+	if detonationRuntime {
+		supervisorArgv = append(supervisorArgv, "--detonation-runtime")
 	}
 	if engineData != "" {
 		resolvedData, err := filepath.Abs(engineData)

@@ -37,8 +37,10 @@ type scanAdapter interface {
 	ScannerEnv(dataPath string) []string
 }
 
-func adapterFor(work scancontract.WorkEnvelope) (scanAdapter, error) {
+func adapterFor(cfg Config, work scancontract.WorkEnvelope) (scanAdapter, error) {
 	switch {
+	case work.ScanType == scancontract.ScanDetonation && work.Engine.Name == "detonation-probe":
+		return newDetonationAdapter(cfg, work)
 	case work.ScanType == scancontract.ScanDependencyVulnerabilities && work.Engine.Name == "osv-scanner":
 		return osvAdapter{}, nil
 	case work.ScanType == scancontract.ScanContainerVulnerabilities && work.Engine.Name == "trivy":

@@ -294,15 +294,23 @@ Authenticated admin/write routes move OSV mirror records into a disconnected
 control plane without direct database access:
 
 - `POST /api/v1/airgap/export` with JSON
-  `{"private_key_pem":"...","ecosystems":["npm"]}` (`ecosystems` optional;
-  defaults to configured/stored mirror ecosystems) returns an
-  `application/gzip` Ed25519-signed bundle attachment plus
-  `X-Parcelot-Airgap-Key-Id` and `X-Parcelot-Airgap-Files` headers. The private
-  key is used only to sign and is never returned or logged.
+  `{"private_key_pem":"...","ecosystems":["npm"]}`
+  (`ecosystems` optional; defaults to configured/stored mirror ecosystems)
+  returns an `application/gzip`
+  Ed25519-signed bundle attachment plus `X-Parcelot-Airgap-Key-Id` and
+  `X-Parcelot-Airgap-Files` headers. The bundle carries `osv_mirror/` records
+  and, when synced, `malicious_feed/sources.json` plus
+  `malicious_feed/<source_key>.jsonl` snapshots with license, normalization
+  version, upstream revision and digest metadata. Large mirrors export only
+  exact `MAL-*` entries as a verified subset. The private key is used only to
+  sign and is never returned or logged.
 - `POST /api/v1/airgap/import` accepts `multipart/form-data` with `bundle`
   (the `.tar.gz`) and `public_key_pem`; it verifies the manifest signature and
-  every payload digest before upserting OSV records into the local mirror and
-  returns per-ecosystem record counts. Bundles are capped at 64 MiB.
+  every payload digest before upserting OSV records and malicious-feed
+  snapshots, rebuilding matches and finding provenance. It returns
+  per-ecosystem record counts and per-source `malicious_feeds` results
+  (`key`, `items`, `subset`, `license`, `normalization_version`,
+  `upstream_revision`, `raw_sha256`). Bundles are capped at 64 MiB.
 
 For local mirror bootstrap without an API bundle, `POST
 /api/v1/intelligence/osv-mirror/bootstrap` accepts optional `ecosystems` and

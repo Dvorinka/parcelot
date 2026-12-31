@@ -81,6 +81,18 @@ type ScanEvidenceInput struct {
 	Packages         []ScanPackage
 	Findings         []ScanFinding
 	Observations     []ScanObservation
+	// Detonation carries the worker-signed behavioral report for
+	// package-detonation runs; nil for every other scan type.
+	Detonation *DetonationEvidence
+}
+
+// DetonationEvidence is the signed normalized detonation report persisted in
+// the same transaction as its scan evidence.
+type DetonationEvidence struct {
+	Report           json.RawMessage
+	ReportSHA256     string
+	Signature        string
+	SigningKeySHA256 string
 }
 
 type ScanPackage struct {

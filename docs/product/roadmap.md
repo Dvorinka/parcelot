@@ -483,13 +483,25 @@ Status: in progress (v3.0 Phase 21 foundation):
 - `P21-01` evidence/risk-signal schema (done on branch `agent/p21-01-evidence-risk-schema`; migration `0070`, typed `risk_signals` + evidence links, per-finding kind/tier/provenance, API/CLI/MCP/UI metadata legend).
 - `P23-07` freshness SLO ownership and stale alerts (done on branch `agent/p23-07-freshness-slo`; owner/SLO per source, autonomy freshness alerts, tests/docs).
 - `P22-06` shield policy, overrides and scoped exceptions (done; migration `0075`, org allow/block/warn lists + signal-to-policy map + dev/CI/prod profiles, dual-control expiring exceptions with approval/revoke/expiry, effective evaluation endpoint, audit export + SIEM delivery of decisions).
+- `P22-05` `parcelot shield` install-time gate (done; CLI wrapper + local proxy shims across 15 managers, local policy/feeds, API risk signals, Ed25519-signed offline decision cache, explicit fail-open/fail-closed, audited overrides, local + API `shield.decision` audit events; decision file-warm p95 125.616 us under 50 ms budget).
+- `P22-04` malicious-package feed sync and air-gap round-trip (done;
+  exact `MAL-*` entries across mirrors, license/version metadata, signed
+  `malicious_feed/` bundle payload with subset verification, full/subset
+  import, rebuilt matches and `source_provenance.malicious_feed` on findings).
 - `P22-02` static archive/install-script analyzer (done on branch `agent/p22-02-archive-analyzer`; bounded pure archive inspection, documented `PARCELOT-ARCHIVE-001`..`006`, benign/malicious cross-ecosystem fixtures and false-positive review).
 - `P22-01` package risk signal registry and package risk page (done on branch `agent/p22-01-risk-registry`; 10 deterministic signals, registry API/CLI/MCP, fixture package page exposes evidence/docs/completeness).
 - `P21-08` low-resource profile measurement (done on branch `agent/p21-08-low-resource-budget`; DB pool default 8, `scripts/bench-low-resource`, checked-in 2-core/2 GiB baseline; 200-project Board residual remains published at 460.11 ms p50).
 - `P21-03` generic SARIF/CSAF/generic-finding/OpenVEX ingestion (done on branch `agent/p21-03-generic-ingestion`; migration `0073`, raw/normalized artifacts, dedupe keys, engine provenance, scan-linked findings, VEX assessment import).
 - `P21-02` signed module protocol and sandbox execution (done on branch `agent/p21-02-module-protocol`; migrations `0071`/`0072`, signed archive install/list/remove, module scan queue, worker-only sandbox execution with capability-derived policy, reference module and fail-closed probes).
 - `P21-05` ecosystem wave 1 parsers + classification/tests (done; pinned
-  real-repo corpus entries still tracked as P21-05B).
+  real-repo corpus entries completed in `P21-05B`: 14 commit-pinned cases for
+  Swift, Hex, Conan, Julia, CRAN, Hackage and Helm, 36 cases across 16
+  ecosystems, OSV canonical mapping and incremental parity proof).
+- `P22-03` sandboxed detonation capability (done; migration `0074`, opt-in
+  `package-detonation` scan-worker capability with Ed25519 worker signing key,
+  sandboxed probe with process/file/network/syscall telemetry, blocked-egress
+  and quota proofs, signed report verification, API/CLI/list-get parity;
+  findings labelled behavioral evidence, never sole block authority).
 - `P21-07` public `/.well-known/agents.json` + served `llms.txt` (done).
 - `P21-04` reproducible benchmark harness + checked-in baseline (done; board
   latency requires a live instance/token).

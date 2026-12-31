@@ -1883,6 +1883,70 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/RiskSignalLegend' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /detonations:
+    get:
+      operationId: listDetonations
+      description: List org-scoped sandboxed package detonation records newest first with optional project and status filters. Reports are signed behavioral evidence and never sole block authority.
+      parameters:
+        - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [queued, running, cancelling, succeeded, failed, cancelled] } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 100 } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200':
+          description: Detonation records
+          content:
+            application/json:
+              schema: { type: object, required: [detonations, page], properties: { detonations: { type: array, items: { $ref: '#/components/schemas/Detonation' } }, page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } } } }
+        '400': { description: Invalid filter or id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing project read permission, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /detonations/{id}:
+    get:
+      operationId: getDetonation
+      description: Get one org-scoped detonation record including its signed behavioral evidence report, digest and worker signature metadata.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Detonation record
+          content:
+            application/json:
+              schema: { type: object, required: [detonation], properties: { detonation: { $ref: '#/components/schemas/Detonation' } } }
+        '400': { description: Invalid id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing project read permission, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Detonation not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /shield/events:
+    get:
+      operationId: listShieldEvents
+      description: List shield.decision audit events for the organization (install-gate CLI decisions). Supports audit query/subject filters and pagination.
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string } }
+        - { name: subject, in: query, required: false, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 100 } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200':
+          description: Shield decision audit events
+          content:
+            application/json:
+              schema: { type: object, required: [events, page], properties: { events: { type: array, items: { type: object, additionalProperties: true } }, page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } } } }
+        '400': { description: Invalid pagination, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: recordShieldEvent
+      description: Record one local parcelot shield install-gate decision as a shield.decision audit event. Used by the CLI; package code never runs in parcelot-api.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '201': { description: Shield decision audit event recorded, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { description: Invalid shield event, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /shield/policy:
     get:
       operationId: getShieldPolicy
@@ -2701,6 +2765,42 @@ paths:
         '400': { description: Invalid filter or id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { description: Missing project read permission, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /projects/{id}/detonations:
+    post:
+      operationId: createDetonation
+      description: Upload a package archive, validate it statically, store immutable bytes and queue one opt-in package-detonation scan. Package install hooks run only inside the isolated scan worker sandbox with the selected network policy and resource limits; the worker-signed behavioral report is never sole block authority. Admin role, write scope and project maintain permission required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [archive, ecosystem, package_name, package_version]
+              properties:
+                archive: { type: string, format: binary }
+                ecosystem: { type: string, enum: [npm, pypi, cargo, golang, gem, composer, nuget, pub] }
+                package_name: { type: string }
+                package_version: { type: string }
+                network_policy: { type: string, enum: [none, controlled-egress], default: none }
+                allowed_egress: { type: string, description: Comma-separated bare hostnames for controlled-egress }
+                idempotency_key: { type: string }
+                priority: { type: integer, minimum: 1, maximum: 1000, default: 100 }
+                max_attempts: { type: integer, minimum: 1, maximum: 10, default: 3 }
+      responses:
+        '201':
+          description: Detonation queued
+          content:
+            application/json:
+              schema: { type: object, required: [detonation, scan_request], properties: { detonation: { $ref: '#/components/schemas/Detonation' }, scan_request: { $ref: '#/components/schemas/ScanRequest' } } }
+        '400': { description: Invalid archive, package identity, network policy or scan request, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing admin role, write scope, or project maintain permission, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '409': { description: Duplicate idempotency key, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '413': { description: Archive exceeds the 64 MiB API limit, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '503': { description: Artifact storage unavailable, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /projects/{id}/module-scans:
     post:
       operationId: createModuleScan
@@ -3051,7 +3151,7 @@ paths:
   /airgap/export:
     post:
       operationId: exportAirgapBundle
-      description: Export factual local OSV mirror records as an Ed25519-signed tar.gz bundle (manifest.json, signature.json, files/osv_mirror/<ecosystem>.jsonl). Admin role and write scope required.
+      description: Export factual local OSV mirror records and malicious-package feed snapshots (OpenSSF/GitHub malware, PyPA, RustSec, GoVulnDB, OSV MAL-* entries) as an Ed25519-signed tar.gz bundle (manifest.json, signature.json, files/osv_mirror/<ecosystem>.jsonl, files/malicious_feed/sources.json and files/malicious_feed/<source_key>.jsonl). Admin role and write scope required.
       requestBody:
         required: true
         content:
@@ -3078,7 +3178,7 @@ paths:
   /airgap/import:
     post:
       operationId: importAirgapBundle
-      description: Verify a signed Ed25519 air-gap OSV mirror bundle and import its records idempotently before trusting any payload. Admin role and write scope required.
+      description: Verify a signed Ed25519 air-gap bundle (OSV mirror records and/or malicious-package feed snapshots) and import its records idempotently before trusting any payload. Malicious feed source license/version metadata is validated and matches are rebuilt with finding source provenance. Admin role and write scope required.
       requestBody:
         required: true
         content:
@@ -3124,6 +3224,19 @@ paths:
                         ecosystem: { type: string }
                         records: { type: integer }
                         last_modified: { type: string, format: date-time, nullable: true }
+                  malicious_feeds:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, items, subset, license, normalization_version, upstream_revision, raw_sha256]
+                      properties:
+                        key: { type: string }
+                        items: { type: integer }
+                        subset: { type: boolean }
+                        license: { type: string }
+                        normalization_version: { type: integer }
+                        upstream_revision: { type: string }
+                        raw_sha256: { type: string }
         '400': { description: Invalid multipart form, keys, or unverified bundle, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '413': { description: Bundle exceeds size limit, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
@@ -7625,6 +7738,28 @@ components:
         license: { type: string }
         provenance: { $ref: '#/components/schemas/ModuleProvenance' }
         signature: { type: string }
+    Detonation:
+      type: object
+      required: [id, org_id, project_id, scan_request_id, package_name, package_version, ecosystem, archive_sha256, network_policy, status, behavioral_evidence, block_authority, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        scan_request_id: { type: string, format: uuid }
+        package_name: { type: string }
+        package_version: { type: string }
+        ecosystem: { type: string, enum: [npm, pypi, cargo, golang, gem, composer, nuget, pub] }
+        archive_sha256: { type: string }
+        network_policy: { type: string, enum: [none, controlled-egress] }
+        status: { type: string, enum: [queued, running, cancelling, succeeded, failed, cancelled] }
+        report: { type: object, additionalProperties: true, description: Signed parcelot.detonation.v1 behavioral evidence report when complete }
+        report_sha256: { type: string }
+        signature: { type: string }
+        signing_key_sha256: { type: string }
+        behavioral_evidence: { type: boolean }
+        block_authority: { type: boolean, enum: [false] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
     InstalledModule:
       type: object
       required: [id, org_id, module_id, version, type, manifest, manifest_sha256, archive_sha256, archive_storage, archive_key, archive_size_bytes, signature, signing_key, license, created_at, updated_at]

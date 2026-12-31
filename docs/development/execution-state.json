@@ -624,9 +624,9 @@
       "id": "P21-05B",
       "title": "Pinned real-repo corpus entries for ecosystem wave 1",
       "phase": 21,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": "P21-05 parsers landed in PR #101; remaining work is pinned real-repo corpus entries and incremental parity coverage."
+      "evidence": "scripts/parser-corpus.json now pins 14 real-repo cases across wave-1 ecosystems (swift: toptal/gitignore.io, ml-explore/mlx-swift-examples; hex: phoenixframework/phoenix_live_dashboard, wintermeyer/vutuv; conan: XRPLF/xrpld, openvinotoolkit/openvino; julia: canarionyc/JuliaProjects, cmichelenstrofer/dotfiles; cran: microsoft/datamations, ClaudioZandonella/trackdown; hackage: hasura/graphql-engine, concrete-utopia/utopia; helm: nixys/nxs-universal-chart, mastodon/chart), bringing the corpus to 36 commit-pinned SHA-256 cases across 16 ecosystems. osv_indexed=false marks ConanCenter and Helm (no OSV advisory database) so min_findings is only required where OSV is indexed; canonical OSV names mapped in internal/ciscan/ecosystems.go (SwiftURL, Hex, Julia, CRAN, Hackage, ConanCenter, Helm, CocoaPods, Carthage) and helm/conan/cocoapods/carthage report OSV unsupported. python3 scripts/verify-parser-corpus --offline passed 36/36 plus incremental monorepo parity (workspaces=44 files=44 unchanged_rescanned=0 changed_workspace=nuget-trivy identical_to_full=true); online run passed 36/36 with live OSV findings (swift 9/3, hex 23/78, julia 546/449, cran 5/3, hackage 14/16; conan/helm 0 as osv_indexed=false). go test ./internal/ciscan ./internal/deps wave1 tests passed."
     },
     {
       "id": "P21-08",
@@ -650,7 +650,7 @@
       "phase": 21,
       "status": "completed",
       "needs": [],
-      "evidence": "Parsers for Swift Package Manager, Elixir mix.lock, Conan, Julia, R, Haskell and Helm landed with classification and tests in PR #101; pinned real-repo corpus entries tracked as P21-05B."
+      "evidence": "Parsers for Swift Package Manager, Elixir mix.lock, Conan, Julia, R, Haskell and Helm landed with classification and tests in PR #101; pinned real-repo corpus entries completed in P21-05B (36 cases across 16 ecosystems)."
     },
     {
       "id": "P21-06",
@@ -688,22 +688,25 @@
       "id": "P22-03",
       "title": "Sandboxed detonation capability",
       "phase": 22,
-      "status": "pending",
-      "needs": []
+      "status": "completed",
+      "needs": [],
+      "evidence": "Migration 0074 adds package-detonation scan type, package-archive artifact kind and detonations table. Opt-in scan-worker capability (PARCELOT_SCAN_WORKER_DETONATION_ENABLED + Ed25519 signing key; worker capabilities.detonation_public_key validated at registration) executes parcelot-scan-worker detonation-probe only inside parcelot-sandbox --detonation-runtime; effective policy forces credential_mode=none/read-only root/NoNewPrivs/disposable writable tmpfs with none or controlled-egress allowlist, cgroup memory/PID/CPU/disk/timeout limits. Probe emits parcelot.detonation.v1 with hook outcomes, shell-trace process events, workspace file diff + outside-workspace attempts, network tool/host policy verdicts and seccomp blocked-syscall posture; report is Ed25519 worker-signed, normalized findings/kinds are rebuilt deterministically by API and must match signed report, and all findings/provenance declare behavioral_evidence=true/block_authority=false. API POST /projects/{id}/detonations, GET /detonations, GET /detonations/{id}, CLI detonation create|list|get, MCP read detonations/detonation. Evidence: go test ./... passed; go test ./internal/detonation ./internal/scanworker detonation tests passed; PARCELOT_TEST_SANDBOX=1 go test -v ./internal/scanworker -run TestSandboxDetonationCapturesBehaviorBlocksEgressAndEnforcesLimit passed (marked 64 MiB quota stopped 96 MiB write, blocked.invalid egress blocked, seccomp PTrace/Mount/Chroot blocked, behavioral labels); TestDetonationQueueSignedOutputAndReportDB passed with tampered normalized output rejected 422 and signed report persisted; ./scripts/verify static passed; just backend-dbtest (race store+api) passed; ./scripts/verify --runtime passed end-to-end on fresh scratch DB parcelot_p2203_rt (sandbox probes including TestSandboxDetonationCapturesBehaviorBlocksEgressAndEnforcesLimit 0.79s, dbtest store 21.030s/api 82.186s, runtime smoke passed on port 59313; a prior shared-dev-DB run failed only at pre-existing extra intelligence source rows in scripts/verify_intelligence.py, not detonation). Docs in docs/architecture/detonation.md."
     },
     {
       "id": "P22-04",
       "title": "Malicious-package feed sync",
       "phase": 22,
-      "status": "pending",
-      "needs": []
+      "status": "completed",
+      "needs": [],
+      "evidence": "Malicious-package mirror coverage now includes exact MAL-* entries across openssf-malicious, pypa, rustsec, govulndb and osv (kind=malware filter and total_malware summary), with per-item license/version/provenance preserved. Air-gap export/import now carries malicious_feed/sources.json (source key/upstream URL/license/attribution/redistribution class/transformer/normalization version/upstream revision/source digest/item counts/subset flag/subset digest) plus per-source JSONL snapshots: small mirrors round-trip fully (subset=false exact digest/revision), large mirrors export only MAL-* entries (subset=true with subset_sha256) and import merges them without dropping non-malicious rows; every source metadata is validated against the supported source definition and signature/digests verified before import. Exact ID/alias matches stamp scan_findings.source_provenance.malicious_feed with source/license/version/revision/evidence URL/digest/match confidence and rebuild matches offline. Evidence: go test ./internal/api -run TestAirgapMaliciousFeedBundleRoundTripAndValidation passed; TestAirgapMaliciousFeedRoundTripAndFindingProvenanceDB (race dbtest) passed with malicious-only bundle export, offline clear+import round-trip, subset merge preservation, cross-mirror kind=malware results, rebuilt matches and finding provenance; go test ./... and just backend-dbtest and ./scripts/verify passed; docs updated in vulnerability-intelligence.md and ci-cd.md."
     },
     {
       "id": "P22-05",
       "title": "parcelot shield install-time gate",
       "phase": 22,
-      "status": "pending",
-      "needs": []
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added `parcelot shield` CLI wrapper and local PATH-shim proxy mode (`parcelot shield proxy --dir`) for npm/pnpm/yarn/bun, pip/pip3/uv/poetry, cargo, go, gem, composer, dotnet/dart/pub with argument parsing (bounded, skips flags/paths/unpinned invented versions). Decision gate internal/shield evaluates local `parcelot.shield.policy.v1` allow/warn/block lists, local malicious feeds (`parcelot.shield.feeds.v1`) with license/source/id, control-plane package risk signals, explicit fail-open/fail-closed modes, audited --allow overrides and clear terminal explanation with override path; blocked installs exit 6 before the manager runs. Offline signed decision cache uses Ed25519-signed payload (base64 exact bytes, tamper rejected) and local JSONL audit; online runs POST to `POST /api/v1/shield/events` recording `shield.decision` rows in audit_events (and `GET /api/v1/shield/events` filters). Added docs/architecture/shield.md and performance note. Evidence: go test ./internal/shield passed (parser, local feed/policy/override, online API+cache+offline+tamper+audit, warm cache p50 280ns/p95 341ns); go test -v ./cmd/parcelot -run TestShield passed (e2e fake npm: malicious blocked before execution with exit 6, risky warns+executes, clean allows+executes, offline cache allow, offline unknown fail-closed/--fail-open, 3 API audit events + local audit rows, 15 proxy shims, file-warm decision p50 96.04us/p95 125.616us under 50ms budget); TestShieldDecisionEventAuditDB race dbtest passed (shield.decision audit rows/GET events/validation); docs in docs/architecture/shield.md; performance in docs/operations/performance.md."
     },
     {
       "id": "P22-06",

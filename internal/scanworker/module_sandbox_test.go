@@ -46,7 +46,7 @@ func TestSandboxModuleCapabilitiesFailClosed(t *testing.T) {
 		MaxOutputBytes: 1 << 20, MaxArtifactBytes: 1 << 20,
 		MaxMemoryMiB: 256, MaxPIDs: 64, MaxCPUMillicores: 1000, MaxDiskMiB: 64,
 	}
-	result := executeSandboxedProcess(context.Background(), Config{EnginePath: probe, SandboxPath: sandbox}, []string{"moduleprobe"}, workspace, "", 1<<20, policy, "", nil)
+	result := executeSandboxedProcess(context.Background(), Config{EnginePath: probe, SandboxPath: sandbox}, []string{"moduleprobe"}, workspace, "", 1<<20, policy, "", nil, false)
 	if result.ExitCode != 3 {
 		t.Fatalf("module probe exit = %d, want 3 (both write and network blocked): stdout=%s stderr=%s err=%v", result.ExitCode, result.Stdout, result.Stderr, result.Err)
 	}

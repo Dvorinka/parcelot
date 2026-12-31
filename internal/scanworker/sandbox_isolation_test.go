@@ -90,7 +90,7 @@ func runProbe(t *testing.T, ctx context.Context, policy scancontract.IsolationPo
 		t.Fatal(err)
 	}
 	argv := append([]string{"probe"}, args...)
-	return executeSandboxedProcess(ctx, Config{EnginePath: probe, SandboxPath: sandbox}, argv, workspace, "", 1<<20, policy, "", nil)
+	return executeSandboxedProcess(ctx, Config{EnginePath: probe, SandboxPath: sandbox}, argv, workspace, "", 1<<20, policy, "", nil, false)
 }
 
 func parseProbe(t *testing.T, stdout string) map[string]probeResult {
