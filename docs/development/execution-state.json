@@ -728,8 +728,9 @@
       "id": "P22-08",
       "title": "Adoption kit",
       "phase": 22,
-      "status": "pending",
-      "needs": []
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added adoption kit: composite GitHub Action integrations/github-actions/shield/action.yml (downloads checksum-verified parcelot release, wraps parcelot shield with policy/feed/offline/fail-open/allow/cache/audit/api-url/token inputs and exit-code output); .pre-commit-hooks.yaml + executable scripts/pre-commit-parcelot offline scan hook (exit 0 on clean fixture, exit 2 on AWS-key secret fixture, shellcheck clean); examples/adoption/shield-demo real parcelot.shield.feeds.v1 malicious feed (evil-fixture@1.0.0 MAL-2026-0001), fail-closed policy and fixture package manifest (postinstall would touch PWNED; never executed); examples/adoption/docker-compose.yml stack with postgres + ghcr.io/dvorinka/parcelot-api and shield-demo service from deployments/ci.Dockerfile (docker compose config valid); docs/integrations/adoption-kit.md with GitHub Actions/GitLab CI/pre-commit/Compose snippets, linked from README/docs.ts/ci-cd; scripts/adoption-quickstart clean-HOME (temp HOME/XDG_CONFIG_HOME) verifies /healthz, /api/v1/meta, clean-HOME login, /packages/risk and /shield/events through CLI JSON parity, blocks evil-fixture@1.0.0 with exit 6 before fake npm runs, and verifies local JSONL + posted block shield.decision event; wired into scripts/verify --runtime. Evidence: clean-HOME quickstart passed against local scratch API (clean fixture repo pre-commit exit 0, secret fixture exit 2); shellcheck scripts/adoption-quickstart + scripts/pre-commit-parcelot passed; docker compose -f examples/adoption/docker-compose.yml config passed; ./scripts/verify static passed (includes generated docs/client freshness, go tests/vet, golangci-lint, web typecheck/lint/build, check-version); no schema change (migrations remain 0001..0075)."
     },
     {
       "id": "P23-01",
