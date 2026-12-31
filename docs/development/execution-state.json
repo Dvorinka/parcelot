@@ -695,8 +695,9 @@
       "id": "P22-04",
       "title": "Malicious-package feed sync",
       "phase": 22,
-      "status": "pending",
-      "needs": []
+      "status": "completed",
+      "needs": [],
+      "evidence": "Malicious-package mirror coverage now includes exact MAL-* entries across openssf-malicious, pypa, rustsec, govulndb and osv (kind=malware filter and total_malware summary), with per-item license/version/provenance preserved. Air-gap export/import now carries malicious_feed/sources.json (source key/upstream URL/license/attribution/redistribution class/transformer/normalization version/upstream revision/source digest/item counts/subset flag/subset digest) plus per-source JSONL snapshots: small mirrors round-trip fully (subset=false exact digest/revision), large mirrors export only MAL-* entries (subset=true with subset_sha256) and import merges them without dropping non-malicious rows; every source metadata is validated against the supported source definition and signature/digests verified before import. Exact ID/alias matches stamp scan_findings.source_provenance.malicious_feed with source/license/version/revision/evidence URL/digest/match confidence and rebuild matches offline. Evidence: go test ./internal/api -run TestAirgapMaliciousFeedBundleRoundTripAndValidation passed; TestAirgapMaliciousFeedRoundTripAndFindingProvenanceDB (race dbtest) passed with malicious-only bundle export, offline clear+import round-trip, subset merge preservation, cross-mirror kind=malware results, rebuilt matches and finding provenance; go test ./... and just backend-dbtest and ./scripts/verify passed; docs updated in vulnerability-intelligence.md and ci-cd.md."
     },
     {
       "id": "P22-05",

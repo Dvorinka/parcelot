@@ -2912,7 +2912,7 @@ paths:
   /airgap/export:
     post:
       operationId: exportAirgapBundle
-      description: Export factual local OSV mirror records as an Ed25519-signed tar.gz bundle (manifest.json, signature.json, files/osv_mirror/<ecosystem>.jsonl). Admin role and write scope required.
+      description: Export factual local OSV mirror records and malicious-package feed snapshots (OpenSSF/GitHub malware, PyPA, RustSec, GoVulnDB, OSV MAL-* entries) as an Ed25519-signed tar.gz bundle (manifest.json, signature.json, files/osv_mirror/<ecosystem>.jsonl, files/malicious_feed/sources.json and files/malicious_feed/<source_key>.jsonl). Admin role and write scope required.
       requestBody:
         required: true
         content:
@@ -2939,7 +2939,7 @@ paths:
   /airgap/import:
     post:
       operationId: importAirgapBundle
-      description: Verify a signed Ed25519 air-gap OSV mirror bundle and import its records idempotently before trusting any payload. Admin role and write scope required.
+      description: Verify a signed Ed25519 air-gap bundle (OSV mirror records and/or malicious-package feed snapshots) and import its records idempotently before trusting any payload. Malicious feed source license/version metadata is validated and matches are rebuilt with finding source provenance. Admin role and write scope required.
       requestBody:
         required: true
         content:
@@ -2985,6 +2985,19 @@ paths:
                         ecosystem: { type: string }
                         records: { type: integer }
                         last_modified: { type: string, format: date-time, nullable: true }
+                  malicious_feeds:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, items, subset, license, normalization_version, upstream_revision, raw_sha256]
+                      properties:
+                        key: { type: string }
+                        items: { type: integer }
+                        subset: { type: boolean }
+                        license: { type: string }
+                        normalization_version: { type: integer }
+                        upstream_revision: { type: string }
+                        raw_sha256: { type: string }
         '400': { description: Invalid multipart form, keys, or unverified bundle, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '413': { description: Bundle exceeds size limit, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }

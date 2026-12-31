@@ -18,6 +18,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/dvorinka/parcelot/internal/airgap"
+	"github.com/dvorinka/parcelot/internal/intel"
 	"github.com/dvorinka/parcelot/internal/osvmirror"
 	"github.com/dvorinka/parcelot/internal/store"
 )
@@ -308,11 +309,7 @@ func (s *Server) exportAirgapBundle(c *gin.Context) {
 	if len(selected) == 0 && s.Cfg != nil {
 		selected = append([]string(nil), s.Cfg.OSVMirrorEcosystems...)
 	}
-	if len(selected) == 0 {
-		if s.Store == nil {
-			fail(c, http.StatusNotFound, "no_mirror_records", "no OSV mirror records are stored for export")
-			return
-		}
+	if len(selected) == 0 && s.Store != nil {
 		rows, lerr := s.Store.ListOSVMirrorEcosystems(ctx)
 		if lerr != nil {
 			s.internalError(c, lerr)
@@ -324,8 +321,8 @@ func (s *Server) exportAirgapBundle(c *gin.Context) {
 			}
 		}
 	}
-	if len(selected) == 0 {
-		fail(c, http.StatusNotFound, "no_mirror_records", "no OSV mirror ecosystems are configured or stored for export")
+	if s.Store == nil && len(selected) == 0 {
+		fail(c, http.StatusNotFound, "no_mirror_records", "no OSV mirror records are stored for export")
 		return
 	}
 	if s.Store == nil {
@@ -345,16 +342,30 @@ func (s *Server) exportAirgapBundle(c *gin.Context) {
 			totalRecords += len(rows)
 		}
 	}
-	if totalRecords == 0 {
-		fail(c, http.StatusNotFound, "no_mirror_records", "no OSV mirror records are stored for the selected ecosystems")
+	var maliciousSnapshot *store.MaliciousFeedSnapshot
+	user, ok := currentUser(c)
+	if !ok {
+		fail(c, http.StatusUnauthorized, "unauthenticated", "authentication required")
 		return
 	}
-	raw, manifest, err := buildAirgapMirrorBundle(recordsByEco, req.PrivateKeyPEM, maxAirgapBundleBytes)
+	snapshot, snapErr := s.Store.MaliciousFeedSnapshot(ctx, user.OrgID, intel.MaliciousSourceKeys(), []string{intel.OpenSSFMaliciousKey}, maxFullMaliciousExportItems)
+	if snapErr != nil {
+		s.internalError(c, snapErr)
+		return
+	}
+	if len(snapshot.Sources) > 0 {
+		maliciousSnapshot = &snapshot
+	}
+	if totalRecords == 0 && maliciousSnapshot == nil {
+		fail(c, http.StatusNotFound, "no_mirror_records", "no OSV mirror records or malicious feed snapshots are stored for export")
+		return
+	}
+	raw, manifest, err := buildAirgapBundle(recordsByEco, maliciousSnapshot, req.PrivateKeyPEM, maxAirgapBundleBytes)
 	if err != nil {
 		writeAirgapError(c, s, err)
 		return
 	}
-	filename := "parcelot-airgap-osv-" + manifest.CreatedAt.UTC().Format("20060102T150405Z") + ".tar.gz"
+	filename := "parcelot-airgap-" + manifest.CreatedAt.UTC().Format("20060102T150405Z") + ".tar.gz"
 	c.Header("Content-Disposition", `attachment; filename="`+filename+`"`)
 	c.Header("X-Parcelot-Airgap-Key-Id", manifest.KeyID)
 	c.Header("X-Parcelot-Airgap-Files", fmt.Sprintf("%d", len(manifest.Files)))
@@ -362,9 +373,10 @@ func (s *Server) exportAirgapBundle(c *gin.Context) {
 }
 
 type airgapImportResponse struct {
-	Status     string                  `json:"status"`
-	Manifest   airgap.Manifest         `json:"manifest"`
-	Ecosystems []airgapEcosystemImport `json:"ecosystems"`
+	Status         string                  `json:"status"`
+	Manifest       airgap.Manifest         `json:"manifest"`
+	Ecosystems     []airgapEcosystemImport `json:"ecosystems"`
+	MaliciousFeeds []airgapMaliciousImport `json:"malicious_feeds,omitempty"`
 }
 
 // importAirgapMirrorRecords upserts verified OSV records idempotently using
@@ -468,22 +480,36 @@ func (s *Server) importAirgapBundle(c *gin.Context) {
 		fail(c, http.StatusRequestEntityTooLarge, "bundle_too_large", "air-gap bundle exceeds the 64 MiB API limit")
 		return
 	}
-	manifest, recordsByEco, err := parseAirgapMirrorBundle(raw, publicKey)
+	parsed, err := parseAirgapBundle(raw, publicKey)
 	if err != nil {
 		writeAirgapError(c, s, err)
 		return
 	}
-	results, err := s.importAirgapMirrorRecords(c.Request.Context(), recordsByEco)
+	results, err := s.importAirgapMirrorRecords(c.Request.Context(), parsed.MirrorRecords)
 	if err != nil {
 		s.internalError(c, err)
 		return
 	}
-	if user, ok := currentUser(c); ok && s.Store != nil {
-		s.Store.Audit(c.Request.Context(), user.OrgID, &user.ID, "airgap.import", manifest.KeyID)
+	maliciousResults := []airgapMaliciousImport{}
+	user, hasUser := currentUser(c)
+	if parsed.Malicious != nil {
+		if !hasUser {
+			fail(c, http.StatusUnauthorized, "unauthenticated", "authentication required")
+			return
+		}
+		maliciousResults, err = s.importAirgapMaliciousFeeds(c.Request.Context(), user.OrgID, parsed.Malicious)
+		if err != nil {
+			s.internalError(c, err)
+			return
+		}
+	}
+	if hasUser && s.Store != nil {
+		s.Store.Audit(c.Request.Context(), user.OrgID, &user.ID, "airgap.import", parsed.Manifest.KeyID)
 	}
 	c.JSON(http.StatusOK, airgapImportResponse{
-		Status:     "imported",
-		Manifest:   manifest,
-		Ecosystems: results,
+		Status:         "imported",
+		Manifest:       parsed.Manifest,
+		Ecosystems:     results,
+		MaliciousFeeds: maliciousResults,
 	})
 }
