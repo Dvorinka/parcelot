@@ -51,6 +51,7 @@ const DOC_TITLES: Record<string, string> = {
 	"docs/architecture/overview.md": "Parcelot architecture overview",
 	"docs/architecture/modules.md": "Signed modules (parcelot.module.v1)",
 	"docs/architecture/ingestion.md": "Generic security document ingestion",
+	"docs/architecture/package-risk-signals.md": "Package risk signal registry",
 	"docs/architecture/renovate-boundary.md":
 		"Renovate isolated-worker boundary design (parcelot.update.v1)",
 	"docs/architecture/risk-signals.md": "Risk signals and finding metadata",

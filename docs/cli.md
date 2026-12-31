@@ -276,6 +276,7 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | Command | Method and path | Flags | Summary |
 | --- | --- | --- | --- |
 | `parcelot package list` | GET `/findings/packages` | --assessment_state --ecosystem --environment --exposure --fixable --has_pr --include_suppressed --kev --limit --offset --package_name --project_id --q --range_evaluation --reachability --severity --sort --source --source_path --unassessed | Server-side grouped active vulnerable packages across active portfolio repositories with facet summaries and safe upgrade recommendations. |
+| `parcelot package risk` | GET `/packages/risk` | --subject_key | Explainable package risk page for one PURL with org-scoped stored signals enriched with registry docs, registry definitions and missing sign... |
 
 ### `project`
 
@@ -440,6 +441,7 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot risk-signal list` | GET `/risk-signals` | --limit --offset --signal_id --subject_key --subject_type | List org-scoped typed risk signals with their evidence links, newest observed first. Every signal explains its confidence, license and prove... |
 | `parcelot risk-signal create` | POST `/risk-signals` | --confidence --detail --evidence* --expires_at --explanation --license* --observed_at --severity --signal_id* --signal_version --subject_key* --subject_type* --title; `*` = required | Upsert one org-scoped typed risk signal and its evidence links. Admin role and write scope required. Signals require at least one evidence l... |
 | `parcelot risk-signal legend` | GET `/risk-signals/legend` | - | Static vocabulary for risk-signal subjects, confidence, evidence types, finding kinds and reachability tiers. |
+| `parcelot risk-signal registry` | GET `/risk-signals/registry` | - | List the deterministic built-in package risk signal registry definitions with versions, explanations, licenses and documentation links. |
 
 ### `sbom`
 
