@@ -98,6 +98,7 @@ def validate_manifest(manifest: dict) -> None:
     seen_ids = set()
     counts = {eco: 0 for eco in ecosystems}
     vulnerable = {eco: 0 for eco in ecosystems}
+    indexed = {eco: False for eco in ecosystems}
     for case in cases:
         cid = case.get("id", "")
         if not cid or cid in seen_ids:
@@ -112,6 +113,8 @@ def validate_manifest(manifest: dict) -> None:
             fail(f"{cid}: expected_packages must be a positive integer")
         if not isinstance(case.get("min_findings"), int) or case["min_findings"] < 0:
             fail(f"{cid}: min_findings must be a non-negative integer")
+        if not isinstance(case.get("osv_indexed", True), bool):
+            fail(f"{cid}: osv_indexed must be a boolean")
         files = case.get("files")
         if not isinstance(files, list) or not files:
             fail(f"{cid}: files must be a non-empty list")
@@ -123,13 +126,17 @@ def validate_manifest(manifest: dict) -> None:
             if feature not in FEATURES:
                 fail(f"{cid}: unknown feature {feature!r}")
         counts[eco] += 1
-        if case["min_findings"] >= 1:
-            vulnerable[eco] += 1
+        if case.get("osv_indexed", True):
+            indexed[eco] = True
+            if case["min_findings"] >= 1:
+                vulnerable[eco] += 1
+        elif case["min_findings"] != 0:
+            fail(f"{cid}: osv_indexed=false requires min_findings 0")
     for eco in ecosystems:
         if counts[eco] < 2:
             fail(f"ecosystem {eco} has {counts[eco]} projects, need at least 2")
-        if vulnerable[eco] < 1:
-            fail(f"ecosystem {eco} has no known-vulnerable fixture (min_findings >= 1)")
+        if indexed[eco] and vulnerable[eco] < 1:
+            fail(f"ecosystem {eco} is OSV-indexed but has no known-vulnerable fixture (min_findings >= 1)")
 
 
 def check_features(case: dict, files: dict[str, bytes], report: dict) -> None:
@@ -423,13 +430,14 @@ def main() -> int:
         if ecosystems_found != {case["ecosystem"]}:
             fail(f"{case['id']}: package ecosystems {sorted(ecosystems_found)} != {case['ecosystem']!r}")
         findings = report.get("findings") or []
-        if not args.offline and len(findings) < case["min_findings"]:
+        if not args.offline and case.get("osv_indexed", True) and len(findings) < case["min_findings"]:
             fail(f"{case['id']}: findings {len(findings)} < required {case['min_findings']}")
         check_features(case, files, report)
         results.append(
             {
                 "id": case["id"],
                 "ecosystem": case["ecosystem"],
+                "osv_indexed": case.get("osv_indexed", True),
                 "packages": package_count,
                 "findings": len(findings),
                 "min_findings": case["min_findings"],
@@ -439,6 +447,7 @@ def main() -> int:
         )
         print(
             f"parser-corpus {case['id']}: ecosystem={case['ecosystem']} "
+            f"osv_indexed={str(case.get('osv_indexed', True)).lower()} "
             f"packages={package_count} findings={len(findings)}"
         )
 
@@ -446,14 +455,15 @@ def main() -> int:
 
     by_ecology = {}
     for row in results:
-        entry = by_ecology.setdefault(row["ecosystem"], {"projects": 0, "vulnerable": 0})
+        entry = by_ecology.setdefault(row["ecosystem"], {"projects": 0, "vulnerable": 0, "osv_indexed": False})
         entry["projects"] += 1
+        entry["osv_indexed"] = entry["osv_indexed"] or row["osv_indexed"]
         if row["findings"] >= 1:
             entry["vulnerable"] += 1
     if not args.case and not args.offline:
         for eco in manifest["ecosystems"]:
-            entry = by_ecology.get(eco, {"projects": 0, "vulnerable": 0})
-            if entry["projects"] < 2 or entry["vulnerable"] < 1:
+            entry = by_ecology.get(eco, {"projects": 0, "vulnerable": 0, "osv_indexed": False})
+            if entry["projects"] < 2 or (entry["osv_indexed"] and entry["vulnerable"] < 1):
                 fail(f"ecosystem {eco} coverage incomplete: {entry}")
     out_path = ROOT / ".cache" / "parser-corpus-report.json"
     out_path.write_text(
