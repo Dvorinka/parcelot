@@ -3321,6 +3321,22 @@ paths:
       description: Delete organization policy overrides and revert to default scoring thresholds and weights. Requires admin scope.
       responses:
         '200': { description: Reset severity policy, content: { application/json: { schema: { type: object, required: [policy], properties: { policy: { $ref: '#/components/schemas/SeverityPolicy' } } } } } }
+  /watchtower:
+    get:
+      operationId: getWatchtower
+      description: Per-tenant Watchtower threat brief with relevant advisory/KEV/EPSS deltas, explicitly identifier-matched news, unverified unlinked news, daily digests and a timeline.
+      parameters:
+        - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 90, default: 30 } }
+      responses:
+        '200':
+          description: Watchtower threat brief
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WatchtowerBrief' }
+        '400': { description: Invalid days or project filter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing project read permission, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /intelligence/delta:
     get:
       operationId: listIntelligenceDelta
@@ -7860,6 +7876,60 @@ components:
         scan_request: { $ref: '#/components/schemas/ScanRequest' }
         evidence: { $ref: '#/components/schemas/ScanEvidence' }
         findings: { type: array, items: { $ref: '#/components/schemas/IngestedFinding' } }
+    WatchtowerProjectRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    WatchtowerTimelineEntry:
+      type: object
+      required: [id, kind, occurred_at, title, summary, source_key, identifiers, projects, confidence, match_basis]
+      properties:
+        id: { type: string }
+        kind: { type: string }
+        occurred_at: { type: string, format: date-time }
+        title: { type: string }
+        summary: { type: string }
+        source_key: { type: string }
+        external_id: { type: string }
+        identifiers: { type: array, items: { type: string } }
+        projects: { type: array, items: { $ref: '#/components/schemas/WatchtowerProjectRef' } }
+        confidence: { type: string }
+        match_basis: { type: string }
+        event_type: { type: string }
+        evidence_url: { type: string }
+        payload: { type: object, additionalProperties: true }
+    WatchtowerDigest:
+      type: object
+      required: [date, headline, summary, counts]
+      properties:
+        date: { type: string }
+        headline: { type: string }
+        summary: { type: string }
+        counts: { type: object, additionalProperties: { type: integer } }
+    WatchtowerSummary:
+      type: object
+      required: [relevant_changes, advisory_changes, kev_changes, epss_changes, matched_news, unverified_news, affected_projects]
+      properties:
+        relevant_changes: { type: integer }
+        advisory_changes: { type: integer }
+        kev_changes: { type: integer }
+        epss_changes: { type: integer }
+        matched_news: { type: integer }
+        unverified_news: { type: integer }
+        affected_projects: { type: integer }
+    WatchtowerBrief:
+      type: object
+      required: [generated_at, window_start, window_end, window_days, summary, digests, timeline]
+      properties:
+        generated_at: { type: string, format: date-time }
+        window_start: { type: string, format: date-time }
+        window_end: { type: string, format: date-time }
+        window_days: { type: integer }
+        summary: { $ref: '#/components/schemas/WatchtowerSummary' }
+        digests: { type: array, items: { $ref: '#/components/schemas/WatchtowerDigest' } }
+        timeline: { type: array, items: { $ref: '#/components/schemas/WatchtowerTimelineEntry' } }
     PackageRiskSignalDefinition:
       type: object
       required: [id, version, title, explanation, license, docs_url, category]

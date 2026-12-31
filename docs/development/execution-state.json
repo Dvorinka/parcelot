@@ -752,8 +752,9 @@
       "id": "P23-03",
       "title": "Watchtower threat watch",
       "phase": 23,
-      "status": "pending",
-      "needs": []
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added per-tenant Watchtower threat watch: store.WatchtowerBrief builds tracked identifiers from latest default-branch scan findings (vulnerability_id + aliases) per visible project, filters intelligence_delta_events advisory/KEV/EPSS changes by explicit external_id overlap, matches news only by explicit CVE/GHSA alias in headline/summary/categories (confidence=medium, match_basis=headline_identifier), marks news without identifiers as unverified/unlinked with no projects/identifiers and never creates findings or matches; daily digests grouped by UTC date plus summary counts and affected projects; optional project_id and days 1-90 filters. API GET /api/v1/watchtower handler+route with 400 validation and project ACL; OpenAPI/client/catalog/CLI (watchtower get)/MCP (parcelot_search_intelligence:watchtower) regenerated; UI route /watchtower with window/repository filters, digest cards, timeline grouped by day, kind/confidence tags, unverified notice, project/evidence links, nav glyph/command palette/accessibility route/CSS. Docs vulnerability-intelligence + CHANGELOG + roadmap updated. Evidence: go test ./... passed; full go test -race -tags=dbtest -p 1 ./internal/store ./internal/api -count=1 passed (store 31.496s, api 107.677s) including TestWatchtowerBriefExplicitIDNewsAndUnverifiedDB (RSS fixture sync, linked CVE news matches 1 and unlinked news matches 0 with scan_findings count unchanged, delta event relevant, summary/timeline/digest/confidence/basis assertions, HTTP shape and filters); ./scripts/verify static passed; Playwright watchtower.spec.ts 4 passed (ink/paper 1440/390 timeline+digests+unverified label no overflow/page errors) and accessibility.spec.ts 13 passed zero serious/critical axe violations including /watchtower at 1440/390."
     },
     {
       "id": "P23-04",

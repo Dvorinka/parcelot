@@ -1504,6 +1504,10 @@ var operations = []Operation{
 		{Name: "package_name", In: "query", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 		{Name: "to_version", In: "query", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "getWatchtower", Method: "GET", Path: "/watchtower", Summary: "", Description: "Per-tenant Watchtower threat brief with relevant advisory/KEV/EPSS deltas, explicitly identifier-matched news, unverified unlinked news, daily digests and a timeline.", CLI: "watchtower get", MCP: "parcelot_search_intelligence:watchtower", Params: []Param{
+		{Name: "days", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "30"},
+		{Name: "project_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
 	{OperationID: "listWebhookDeliveries", Method: "GET", Path: "/webhook-deliveries", Summary: "", Description: "", CLI: "webhook-delivery list", MCP: "parcelot_search_automation:webhook_deliveries", Params: []Param{
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "100"},
 		{Name: "offset", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "0"},

@@ -9,6 +9,7 @@ const AUTHENTICATED_ROUTES = [
 	"/projects",
 	"/vulnerabilities",
 	"/intelligence",
+	"/watchtower",
 	"/dependencies",
 	"/packages/risk",
 	"/shield",

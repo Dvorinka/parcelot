@@ -1137,6 +1137,10 @@
     "cli": "ai analysis",
     "mcp": "parcelot_get_project:ai_analysis"
   },
+  "getWatchtower": {
+    "cli": "watchtower get",
+    "mcp": "parcelot_search_intelligence:watchtower"
+  },
   "listIntelligenceDelta": {
     "cli": "intelligence delta-list",
     "mcp": "parcelot_search_intelligence:delta_events"
