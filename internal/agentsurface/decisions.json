@@ -1196,6 +1196,14 @@
     "cli": "package risk",
     "mcp": "parcelot_search_risk:package_risk"
   },
+  "listShieldEvents": {
+    "cli": "excluded:shield_cli_protocol",
+    "mcp": "excluded:shield_cli_protocol"
+  },
+  "recordShieldEvent": {
+    "cli": "excluded:shield_cli_protocol",
+    "mcp": "excluded:shield_cli_protocol"
+  },
   "createDetonation": {
     "cli": "detonation create",
     "mcp": "excluded:file_upload"

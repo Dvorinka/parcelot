@@ -1296,6 +1296,13 @@ var operations = []Operation{
 	{OperationID: "scimDeleteUser", Method: "DELETE", Path: "/scim/v2/Users/{id}", Summary: "", Description: "", CLI: "excluded:identity_provisioning", MCP: "excluded:identity_provisioning", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "listShieldEvents", Method: "GET", Path: "/shield/events", Summary: "", Description: "List shield.decision audit events for the organization (install-gate CLI decisions). Supports audit query/subject filters and pagination.", CLI: "excluded:shield_cli_protocol", MCP: "excluded:shield_cli_protocol", Params: []Param{
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "100"},
+		{Name: "offset", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "0"},
+		{Name: "q", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "subject", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "recordShieldEvent", Method: "POST", Path: "/shield/events", Summary: "", Description: "Record one local parcelot shield install-gate decision as a shield.decision audit event. Used by the CLI; package code never runs in parcelot-api.", CLI: "excluded:shield_cli_protocol", MCP: "excluded:shield_cli_protocol", BodyType: "application/json"},
 	{OperationID: "listSIEMSinks", Method: "GET", Path: "/siem/sinks", Summary: "", Description: "", CLI: "siem list", MCP: "parcelot_search_siem:list"},
 	{OperationID: "createSIEMSink", Method: "POST", Path: "/siem/sinks", Summary: "", Description: "", CLI: "siem create", MCP: "parcelot_config_actions:create_siem_sink", BodyType: "application/json", BodyFields: []Param{
 		{Name: "enabled", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
