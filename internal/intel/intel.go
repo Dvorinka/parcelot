@@ -45,6 +45,8 @@ type SourceDefinition struct {
 	RedistributionClass  string
 	Transformer          string
 	NormalizationVersion int
+	Owner                string
+	FreshnessSLOHours    int
 }
 
 func Definitions() []SourceDefinition {
@@ -54,30 +56,35 @@ func Definitions() []SourceDefinition {
 			UpstreamURL: "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
 			License:     "CC0-1.0", Attribution: "Cybersecurity and Infrastructure Security Agency (CISA), Known Exploited Vulnerabilities Catalog",
 			RedistributionClass: "green", Transformer: "parcelot-intel-kev", NormalizationVersion: 1,
+			Owner: "CISA / Parcelot maintainers", FreshnessSLOHours: 24,
 		},
 		{
 			Key: EPSSKey, Name: "FIRST Exploit Prediction Scoring System",
 			UpstreamURL: "https://epss.cyentia.com/epss_scores-current.csv.gz",
 			License:     "EPSS free access terms; attribution requested", Attribution: "FIRST.org Exploit Prediction Scoring System (EPSS)",
 			RedistributionClass: "restricted_review", Transformer: "parcelot-intel-epss", NormalizationVersion: 1,
+			Owner: "FIRST / Parcelot maintainers", FreshnessSLOHours: 24,
 		},
 		{
 			Key: OSVKey, Name: "OSV Vulnerability Database",
 			UpstreamURL: "https://osv-vulnerabilities.storage.googleapis.com/all.zip",
 			License:     "CC-BY-4.0 (per-ecosystem upstream licenses preserved per advisory)", Attribution: "Open Source Vulnerabilities (OSV.dev) contributors and upstream advisory databases",
 			RedistributionClass: "attribution", Transformer: "parcelot-intel-osv", NormalizationVersion: 1,
+			Owner: "OSV.dev / Parcelot maintainers", FreshnessSLOHours: 24,
 		},
 		{
 			Key: GHSAKey, Name: "GitHub Advisory Database (GHSA), newest 1,000 reviewed",
 			UpstreamURL: "https://api.github.com/advisories?type=reviewed&per_page=100",
 			License:     "CC-BY-4.0", Attribution: "GitHub Advisory Database (github.com/advisories)",
 			RedistributionClass: "attribution", Transformer: "parcelot-intel-ghsa", NormalizationVersion: 1,
+			Owner: "GitHub Security Advisories / Parcelot maintainers", FreshnessSLOHours: 24,
 		},
 		{
 			Key: NVDKey, Name: "NIST NVD, CVEs modified in the last 119 days",
 			UpstreamURL: "https://services.nvd.nist.gov/rest/json/cves/2.0?resultsPerPage=2000",
 			License:     "U.S. Government Public Domain (17 U.S.C. 105); NIST attribution notice required", Attribution: "This product uses data from the NVD API but is not endorsed or certified by the NVD.",
 			RedistributionClass: "green", Transformer: "parcelot-intel-nvd", NormalizationVersion: 1,
+			Owner: "NIST NVD / Parcelot maintainers", FreshnessSLOHours: 24,
 		},
 		{
 			// The OSV per-ecosystem export aggregates several databases; the
@@ -87,6 +94,7 @@ func Definitions() []SourceDefinition {
 			License:             "Per record: RustSec CC0-1.0, GHSA CC-BY-4.0, OpenSSF malicious-packages Apache-2.0",
 			Attribution:         "OSV.dev crates.io export: RustSec Advisory Database (rustsec.org) and other OSV-aggregated databases",
 			RedistributionClass: "attribution", Transformer: "parcelot-intel-rustsec", NormalizationVersion: 1,
+			Owner: "RustSec / OSV.dev / Parcelot maintainers", FreshnessSLOHours: 24,
 		},
 		{
 			Key: GoVulnDBKey, Name: "OSV Go export (Go vulnerability database and GHSA)",
@@ -94,6 +102,7 @@ func Definitions() []SourceDefinition {
 			License:             "Per record: Go vulnerability database CC-BY-4.0, GHSA CC-BY-4.0",
 			Attribution:         "OSV.dev Go export: Go Vulnerability Database (pkg.go.dev/vuln, The Go Authors) and GitHub Advisory Database records",
 			RedistributionClass: "attribution", Transformer: "parcelot-intel-govulndb", NormalizationVersion: 1,
+			Owner: "Go Vulnerability Database / Parcelot maintainers", FreshnessSLOHours: 24,
 		},
 		{
 			// The default upstream is GitHub's malware advisories, not the
@@ -102,6 +111,7 @@ func Definitions() []SourceDefinition {
 			UpstreamURL: "https://api.github.com/advisories?type=malware&per_page=100",
 			License:     "CC-BY-4.0", Attribution: "GitHub Advisory Database malware advisories (github.com/advisories?type=malware)",
 			RedistributionClass: "attribution", Transformer: "parcelot-intel-openssf-malicious", NormalizationVersion: 1,
+			Owner: "GitHub Advisory Database malware / Parcelot maintainers", FreshnessSLOHours: 24,
 		},
 		{
 			Key: PyPAKey, Name: "OSV PyPI export (PyPA, GHSA, OpenSSF malicious packages)",
@@ -109,6 +119,7 @@ func Definitions() []SourceDefinition {
 			License:             "Per record: PyPA CC-BY-4.0, GHSA CC-BY-4.0, OpenSSF malicious-packages Apache-2.0",
 			Attribution:         "OSV.dev PyPI export: PyPA Advisory Database, GitHub Advisory Database, and OpenSSF Malicious Packages records",
 			RedistributionClass: "attribution", Transformer: "parcelot-intel-pypa", NormalizationVersion: 1,
+			Owner: "PyPA / OSV.dev / Parcelot maintainers", FreshnessSLOHours: 24,
 		},
 	}
 }
@@ -124,6 +135,8 @@ func ResearchDefinition(upstreamURL string) SourceDefinition {
 		RedistributionClass:  "restricted_review",
 		Transformer:          "parcelot-intel-research",
 		NormalizationVersion: 1,
+		Owner:                "Operator-configured feed / Parcelot maintainers",
+		FreshnessSLOHours:    24,
 	}
 }
 

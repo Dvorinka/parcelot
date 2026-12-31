@@ -41,6 +41,7 @@ func NewsDefinitions(raw string) ([]SourceDefinition, error) {
 			Key: NewsPrefix + key, Name: "Security news / " + strings.ReplaceAll(key, "-", " "),
 			UpstreamURL: u.String(), License: "Publisher terms apply", Attribution: u.Hostname(),
 			RedistributionClass: "restricted_review", Transformer: "parcelot-intel-news", NormalizationVersion: 1,
+			Owner: "Publisher / operator-configured feed", FreshnessSLOHours: 24,
 		})
 	}
 	sort.Slice(defs, func(i, j int) bool { return defs[i].Key < defs[j].Key })

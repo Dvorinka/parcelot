@@ -76,3 +76,13 @@ Releases with keyless Sigstore bundles, upstream base images (`node:24-alpine`,
 4. Run Grype and Trivy with pre-provisioned read-only databases (`ensure-grype-db`, `ensure-trivy-db`).
 5. Point `OTEL_EXPORTER_OTLP_ENDPOINT`, `SENTRY_DSN`, and `VITE_SENTRY_DSN` at self-hosted observability backends or leave them unset.
 6. Use self-hosted Git forges (Gitea, Forgejo, GitLab self-managed, Bitbucket DC) and override package registry/EOL base URLs with private mirrors (`PARCELOT_NPM_REGISTRY_URL` and sibling env vars, `PARCELOT_EOL_API_URL`) if egress to public services is restricted.
+
+## Freshness SLO ownership
+
+Every built-in, research, and news intelligence definition carries an explicit
+owner and freshness SLO (`Owner`, `FreshnessSLOHours`), enforced by
+`internal/intel` tests. `/api/v1/system/autonomy` returns each freshness entry
+with `owner`, `freshness_slo`, `stale_after_seconds`, `last_success_at` and
+`stale`, plus `freshness_slo.stale_count` and `alerts` listing every stale
+required feed. The Settings autonomy UI renders stale/fresh badges and the
+stale-after window from the same response.

@@ -223,3 +223,17 @@ func TestFetchPaginatedGitHubAdvisories(t *testing.T) {
 		t.Fatal("expected cross-host pagination Link to be rejected")
 	}
 }
+
+func TestEverySourceDefinitionHasOwnerAndFreshnessSLO(t *testing.T) {
+	defs := append(Definitions(), ResearchDefinition("https://example.invalid/feed.json"))
+	news, err := NewsDefinitions(`{"example":"https://example.invalid/rss.xml"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defs = append(defs, news...)
+	for _, def := range defs {
+		if strings.TrimSpace(def.Owner) == "" || def.FreshnessSLOHours <= 0 {
+			t.Fatalf("source %s missing owner/SLO: %+v", def.Key, def)
+		}
+	}
+}
