@@ -88,6 +88,24 @@ func OSVEcosystemName(ecosystemOrPURL string) string {
 		return "Maven"
 	case "npm":
 		return "npm"
+	case "swift":
+		return "SwiftURL"
+	case "hex":
+		return "Hex"
+	case "conan":
+		return "ConanCenter"
+	case "julia":
+		return "Julia"
+	case "cran":
+		return "CRAN"
+	case "hackage":
+		return "Hackage"
+	case "helm":
+		return "Helm"
+	case "cocoapods":
+		return "CocoaPods"
+	case "carthage":
+		return "Carthage"
 	default:
 		s := strings.TrimSpace(ecosystemOrPURL)
 		if eco := EcosystemFromPURL(s); eco != "" {
@@ -103,11 +121,12 @@ func EcosystemDisplayName(ecosystemOrPURL string) string {
 }
 
 // OSVEcosystemSupported reports whether OSV indexes advisories for the
-// ecosystem. Container images and Terraform providers are discovered and
-// emitted in SBOMs but are not OSV ecosystems.
+// ecosystem. Container images, Terraform providers, Helm charts, ConanCenter,
+// CocoaPods and Carthage are discovered and emitted in SBOMs but have no OSV
+// advisory database to query.
 func OSVEcosystemSupported(ecosystemOrPURL string) bool {
 	switch NormalizeEcosystemName(ecosystemOrPURL) {
-	case "terraform", "docker":
+	case "terraform", "docker", "helm", "conan", "cocoapods", "carthage":
 		return false
 	default:
 		return true

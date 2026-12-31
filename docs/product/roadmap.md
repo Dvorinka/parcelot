@@ -489,7 +489,9 @@ Status: in progress (v3.0 Phase 21 foundation):
 - `P21-03` generic SARIF/CSAF/generic-finding/OpenVEX ingestion (done on branch `agent/p21-03-generic-ingestion`; migration `0073`, raw/normalized artifacts, dedupe keys, engine provenance, scan-linked findings, VEX assessment import).
 - `P21-02` signed module protocol and sandbox execution (done on branch `agent/p21-02-module-protocol`; migrations `0071`/`0072`, signed archive install/list/remove, module scan queue, worker-only sandbox execution with capability-derived policy, reference module and fail-closed probes).
 - `P21-05` ecosystem wave 1 parsers + classification/tests (done; pinned
-  real-repo corpus entries still tracked as P21-05B).
+  real-repo corpus entries completed in `P21-05B`: 14 commit-pinned cases for
+  Swift, Hex, Conan, Julia, CRAN, Hackage and Helm, 36 cases across 16
+  ecosystems, OSV canonical mapping and incremental parity proof).
 - `P21-07` public `/.well-known/agents.json` + served `llms.txt` (done).
 - `P21-04` reproducible benchmark harness + checked-in baseline (done; board
   latency requires a live instance/token).
