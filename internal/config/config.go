@@ -83,6 +83,14 @@ type Config struct {
 	IntelGoVulnDBURL            string
 	IntelOpenSSFMaliciousURL    string
 	IntelPyPAURL                string
+	IntelVulnrichmentURL        string
+	IntelOSVNPMURL              string
+	IntelOSVMavenURL            string
+	IntelOSVRubyGemsURL         string
+	IntelOSVNuGetURL            string
+	IntelOSVComposerURL         string
+	IntelOSVPubURL              string
+	IntelCSAFProviders          []intel.SourceDefinition
 	IntelNewsFeeds              []intel.SourceDefinition
 	IntelResearchURL            string
 	IntelResearchToken          string
@@ -224,6 +232,11 @@ func applyConnectionSettings(cfg *Config) error {
 		return newsErr
 	}
 	cfg.IntelNewsFeeds = news
+	csafProviders, csafErr := intel.CSAFProviderDefinitions(getenv("PARCELOT_INTEL_CSAF_PROVIDERS"))
+	if csafErr != nil {
+		return csafErr
+	}
+	cfg.IntelCSAFProviders = csafProviders
 	for _, item := range []struct {
 		key   string
 		value *string
@@ -239,6 +252,13 @@ func applyConnectionSettings(cfg *Config) error {
 		{"PARCELOT_INTEL_GOVULNDB_URL", &cfg.IntelGoVulnDBURL},
 		{"PARCELOT_INTEL_OPENSSF_MALICIOUS_URL", &cfg.IntelOpenSSFMaliciousURL},
 		{"PARCELOT_INTEL_PYPA_URL", &cfg.IntelPyPAURL},
+		{"PARCELOT_INTEL_VULNRICHMENT_URL", &cfg.IntelVulnrichmentURL},
+		{"PARCELOT_INTEL_OSV_NPM_URL", &cfg.IntelOSVNPMURL},
+		{"PARCELOT_INTEL_OSV_MAVEN_URL", &cfg.IntelOSVMavenURL},
+		{"PARCELOT_INTEL_OSV_RUBYGEMS_URL", &cfg.IntelOSVRubyGemsURL},
+		{"PARCELOT_INTEL_OSV_NUGET_URL", &cfg.IntelOSVNuGetURL},
+		{"PARCELOT_INTEL_OSV_COMPOSER_URL", &cfg.IntelOSVComposerURL},
+		{"PARCELOT_INTEL_OSV_PUB_URL", &cfg.IntelOSVPubURL},
 		{"PARCELOT_INTEL_RESEARCH_URL", &cfg.IntelResearchURL},
 		{"PARCELOT_INTEL_RESEARCH_TOKEN", &cfg.IntelResearchToken},
 	} {

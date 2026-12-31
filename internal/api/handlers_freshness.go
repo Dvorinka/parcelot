@@ -6,20 +6,24 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dvorinka/parcelot/internal/intel"
 	"github.com/dvorinka/parcelot/internal/store"
 )
 
 type externalFreshnessEntry struct {
-	Key            string     `json:"key"`
-	Name           string     `json:"name"`
-	Category       string     `json:"category"`
-	Required       bool       `json:"required"`
-	LastSuccessAt  *time.Time `json:"last_success_at"`
-	Stale          bool       `json:"stale"`
-	StaleAfterSecs int64      `json:"stale_after_seconds"`
-	Owner          string     `json:"owner"`
-	FreshnessSLO   string     `json:"freshness_slo"`
-	Detail         string     `json:"detail"`
+	Key                 string     `json:"key"`
+	Name                string     `json:"name"`
+	Category            string     `json:"category"`
+	Required            bool       `json:"required"`
+	LastSuccessAt       *time.Time `json:"last_success_at"`
+	Stale               bool       `json:"stale"`
+	StaleAfterSecs      int64      `json:"stale_after_seconds"`
+	Owner               string     `json:"owner"`
+	FreshnessSLO        string     `json:"freshness_slo"`
+	License             string     `json:"license"`
+	Attribution         string     `json:"attribution"`
+	RedistributionClass string     `json:"redistribution_class"`
+	Detail              string     `json:"detail"`
 }
 
 func freshnessEntry(key, name, category string, required bool, last *time.Time, staleAfter time.Duration, detail string) externalFreshnessEntry {
@@ -42,6 +46,15 @@ func freshnessEntry(key, name, category string, required bool, last *time.Time, 
 		FreshnessSLO:   staleAfter.String(),
 		Detail:         detail,
 	}
+}
+
+func applySourceDefinition(entry externalFreshnessEntry, def intel.SourceDefinition) externalFreshnessEntry {
+	entry.Owner = def.Owner
+	entry.License = def.License
+	entry.Attribution = def.Attribution
+	entry.RedistributionClass = def.RedistributionClass
+	entry.FreshnessSLO = (time.Duration(def.FreshnessSLOHours) * time.Hour).String()
+	return entry
 }
 
 func freshnessOwner(key string) string {
@@ -86,7 +99,8 @@ func (s *Server) buildExternalFreshness(signals store.FreshnessSignals) []extern
 		if def.FreshnessSLOHours > 0 {
 			slo = time.Duration(def.FreshnessSLOHours) * time.Hour
 		}
-		entries = append(entries, freshnessEntry("feed-"+def.Key, def.Name, "feed", true, last, slo, detail))
+		entry := freshnessEntry("feed-"+def.Key, def.Name, "feed", true, last, slo, detail)
+		entries = append(entries, applySourceDefinition(entry, def))
 	}
 
 	osvLast := signals.OSVMirrorLastSync
@@ -101,12 +115,15 @@ func (s *Server) buildExternalFreshness(signals store.FreshnessSignals) []extern
 	entries = append(entries, freshnessEntry("osv-mirror", "OSV vulnerability data", "feed", true, osvLast, intelFreshnessWindow, osvDetail))
 
 	eolDetail := "EOL checks run on demand per project from the configured EOL source with a built-in offline table"
-	entries = append(entries, freshnessEntry("eol", "endoflife.date", "feed", false, signals.EOLObservedAt, 7*24*time.Hour, eolDetail))
+	eolDef := intel.EOLDefinition(s.Cfg.EOLAPIURL)
+	eolEntry := freshnessEntry("eol", "endoflife.date", "feed", false, signals.EOLObservedAt, 7*24*time.Hour, eolDetail)
+	entries = append(entries, applySourceDefinition(eolEntry, eolDef))
 	scorecardDetail := "OpenSSF Scorecard is fetched only when explicitly requested for a project refresh"
 	if signals.ScorecardObservedAt == nil {
 		scorecardDetail = "OpenSSF Scorecard has not been requested yet (opt-in per project refresh)"
 	}
-	entries = append(entries, freshnessEntry("scorecard", "OpenSSF Scorecard", "feed", false, signals.ScorecardObservedAt, 7*24*time.Hour, scorecardDetail))
+	scorecardEntry := freshnessEntry("scorecard", "OpenSSF Scorecard", "feed", false, signals.ScorecardObservedAt, 7*24*time.Hour, scorecardDetail)
+	entries = append(entries, applySourceDefinition(scorecardEntry, intel.ScorecardDefinition()))
 
 	registryDetail := fmt.Sprintf("%d release timestamps cached in package_release_meta; fetched on demand from configured registry mirrors", signals.ReleaseMetaCount)
 	entries = append(entries, freshnessEntry("registries", "Package registries (npm, PyPI, Go, crates.io, RubyGems, Packagist, NuGet, pub.dev, Maven)", "registry", true, signals.ReleaseMetaLastFetchedAt, 7*24*time.Hour, registryDetail))

@@ -33,7 +33,70 @@ const (
 	OpenSSFMaliciousKey  = "openssf-malicious"
 	PyPAKey              = "pypa"
 	CommunityResearchKey = "community-research"
+	VulnrichmentKey      = "cisa-vulnrichment"
+	OSVNPMKey            = "osv-npm"
+	OSVMavenKey          = "osv-maven"
+	OSVRubyGemsKey       = "osv-rubygems"
+	OSVNuGetKey          = "osv-nuget"
+	OSVComposerKey       = "osv-composer"
+	OSVPubKey            = "osv-pub"
+	CSAFTransformer      = "parcelot-intel-csaf"
 )
+
+// OSVExports lists the additional per-ecosystem OSV dumps beyond the full
+// osv archive and the existing RustSec/GoVulnDB/PyPA definitions.
+func OSVExports() []SourceDefinition {
+	return []SourceDefinition{
+		{
+			Key: OSVNPMKey, Name: "OSV npm export (GHSA, OpenSSF malicious packages and npm advisories)",
+			UpstreamURL:         "https://osv-vulnerabilities.storage.googleapis.com/npm/all.zip",
+			License:             "Per record: GitHub Advisory Database CC-BY-4.0, OpenSSF malicious-packages Apache-2.0 and OSV npm advisories as published",
+			Attribution:         "OSV.dev npm export: GitHub Advisory Database, OpenSSF Malicious Packages and OSV contributors",
+			RedistributionClass: "attribution", Transformer: "parcelot-intel-osv-npm", NormalizationVersion: 1,
+			Owner: "OSV.dev / Parcelot maintainers", FreshnessSLOHours: 24,
+		},
+		{
+			Key: OSVMavenKey, Name: "OSV Maven export (GHSA and OSV Maven advisories)",
+			UpstreamURL:         "https://osv-vulnerabilities.storage.googleapis.com/Maven/all.zip",
+			License:             "Per record: GitHub Advisory Database CC-BY-4.0 and OSV Maven advisories as published",
+			Attribution:         "OSV.dev Maven export: GitHub Advisory Database and OSV contributors",
+			RedistributionClass: "attribution", Transformer: "parcelot-intel-osv-maven", NormalizationVersion: 1,
+			Owner: "OSV.dev / Parcelot maintainers", FreshnessSLOHours: 24,
+		},
+		{
+			Key: OSVRubyGemsKey, Name: "OSV RubyGems export (GHSA and RubyGems advisories)",
+			UpstreamURL:         "https://osv-vulnerabilities.storage.googleapis.com/RubyGems/all.zip",
+			License:             "Per record: GitHub Advisory Database CC-BY-4.0 and RubyGems advisories as published",
+			Attribution:         "OSV.dev RubyGems export: RubySec, GitHub Advisory Database and OSV contributors",
+			RedistributionClass: "attribution", Transformer: "parcelot-intel-osv-rubygems", NormalizationVersion: 1,
+			Owner: "OSV.dev / Parcelot maintainers", FreshnessSLOHours: 24,
+		},
+		{
+			Key: OSVNuGetKey, Name: "OSV NuGet export (GHSA and NuGet advisories)",
+			UpstreamURL:         "https://osv-vulnerabilities.storage.googleapis.com/NuGet/all.zip",
+			License:             "Per record: GitHub Advisory Database CC-BY-4.0 and NuGet advisories as published",
+			Attribution:         "OSV.dev NuGet export: GitHub Advisory Database and OSV contributors",
+			RedistributionClass: "attribution", Transformer: "parcelot-intel-osv-nuget", NormalizationVersion: 1,
+			Owner: "OSV.dev / Parcelot maintainers", FreshnessSLOHours: 24,
+		},
+		{
+			Key: OSVComposerKey, Name: "OSV Packagist export (GHSA and Packagist advisories)",
+			UpstreamURL:         "https://osv-vulnerabilities.storage.googleapis.com/Packagist/all.zip",
+			License:             "Per record: GitHub Advisory Database CC-BY-4.0 and Packagist advisories as published",
+			Attribution:         "OSV.dev Packagist export: FriendsOfPHP, GitHub Advisory Database and OSV contributors",
+			RedistributionClass: "attribution", Transformer: "parcelot-intel-osv-composer", NormalizationVersion: 1,
+			Owner: "OSV.dev / Parcelot maintainers", FreshnessSLOHours: 24,
+		},
+		{
+			Key: OSVPubKey, Name: "OSV Pub export (GitHub Advisory Database and Pub advisories)",
+			UpstreamURL:         "https://osv-vulnerabilities.storage.googleapis.com/Pub/all.zip",
+			License:             "Per record: GitHub Advisory Database CC-BY-4.0 and Pub advisories as published",
+			Attribution:         "OSV.dev Pub export: GitHub Advisory Database, Dart Security Advisories and OSV contributors",
+			RedistributionClass: "attribution", Transformer: "parcelot-intel-osv-pub", NormalizationVersion: 1,
+			Owner: "OSV.dev / Parcelot maintainers", FreshnessSLOHours: 24,
+		},
+	}
+}
 
 // SourceDefinition is license/provenance metadata required before a mirror exists.
 type SourceDefinition struct {
@@ -50,7 +113,7 @@ type SourceDefinition struct {
 }
 
 func Definitions() []SourceDefinition {
-	return []SourceDefinition{
+	defs := []SourceDefinition{
 		{
 			Key: KEVKey, Name: "CISA Known Exploited Vulnerabilities",
 			UpstreamURL: "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
@@ -121,7 +184,15 @@ func Definitions() []SourceDefinition {
 			RedistributionClass: "attribution", Transformer: "parcelot-intel-pypa", NormalizationVersion: 1,
 			Owner: "PyPA / OSV.dev / Parcelot maintainers", FreshnessSLOHours: 24,
 		},
+		{
+			Key: VulnrichmentKey, Name: "CISA Vulnrichment CVE ADP records",
+			UpstreamURL: "https://github.com/cisagov/vulnrichment/archive/refs/heads/develop.zip",
+			License:     "CC0-1.0", Attribution: "Cybersecurity and Infrastructure Security Agency (CISA), Vulnrichment Program",
+			RedistributionClass: "green", Transformer: "parcelot-intel-vulnrichment", NormalizationVersion: 1,
+			Owner: "CISA / Parcelot maintainers", FreshnessSLOHours: 24,
+		},
 	}
+	return append(defs, OSVExports()...)
 }
 
 // ResearchDefinition builds the source metadata for an opt-in customer-configured

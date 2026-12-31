@@ -40,6 +40,13 @@ func (s *Server) activeIntelligenceDefinitions() []intel.SourceDefinition {
 		intel.GoVulnDBKey:         s.Cfg.IntelGoVulnDBURL,
 		intel.OpenSSFMaliciousKey: s.Cfg.IntelOpenSSFMaliciousURL,
 		intel.PyPAKey:             s.Cfg.IntelPyPAURL,
+		intel.VulnrichmentKey:     s.Cfg.IntelVulnrichmentURL,
+		intel.OSVNPMKey:           s.Cfg.IntelOSVNPMURL,
+		intel.OSVMavenKey:         s.Cfg.IntelOSVMavenURL,
+		intel.OSVRubyGemsKey:      s.Cfg.IntelOSVRubyGemsURL,
+		intel.OSVNuGetKey:         s.Cfg.IntelOSVNuGetURL,
+		intel.OSVComposerKey:      s.Cfg.IntelOSVComposerURL,
+		intel.OSVPubKey:           s.Cfg.IntelOSVPubURL,
 	}
 	defs := intel.Definitions()
 	for i := range defs {
@@ -50,7 +57,18 @@ func (s *Server) activeIntelligenceDefinitions() []intel.SourceDefinition {
 	if customResearch := strings.TrimSpace(s.Cfg.IntelResearchURL); customResearch != "" {
 		defs = append(defs, intel.ResearchDefinition(customResearch))
 	}
+	defs = append(defs, s.Cfg.IntelCSAFProviders...)
 	defs = append(defs, s.Cfg.IntelNewsFeeds...)
+	for i := range defs {
+		if defs[i].Transformer == "parcelot-intel-news" {
+			if strings.TrimSpace(defs[i].Owner) == "" {
+				defs[i].Owner = "Publisher / operator-configured feed"
+			}
+			if defs[i].FreshnessSLOHours <= 0 {
+				defs[i].FreshnessSLOHours = 24
+			}
+		}
+	}
 	return defs
 }
 
@@ -82,6 +100,9 @@ func (s *Server) validIntelligenceSourceKey(ctx context.Context, orgID uuid.UUID
 
 func (s *Server) ensureIntelligenceSources(ctx context.Context, orgID uuid.UUID) error {
 	for _, def := range s.activeIntelligenceDefinitions() {
+		if err := intel.ValidateSourceDefinition(def); err != nil {
+			return err
+		}
 		_, err := s.Store.EnsureIntelligenceSource(ctx, store.IntelligenceSource{
 			OrgID: orgID, Key: def.Key, Name: def.Name, UpstreamURL: def.UpstreamURL, License: def.License,
 			Attribution: def.Attribution, RedistributionClass: def.RedistributionClass,
@@ -492,8 +513,11 @@ func (s *Server) performIntelligenceSync(ctx context.Context, orgID uuid.UUID, k
 	var headers map[string]string
 	fetchURL := source.UpstreamURL
 	switch key {
-	case intel.OSVKey, intel.RustSecKey, intel.GoVulnDBKey, intel.PyPAKey:
+	case intel.OSVKey, intel.RustSecKey, intel.GoVulnDBKey, intel.PyPAKey,
+		intel.OSVNPMKey, intel.OSVMavenKey, intel.OSVRubyGemsKey, intel.OSVNuGetKey, intel.OSVComposerKey, intel.OSVPubKey:
 		maxBytes = 256 << 20
+	case intel.VulnrichmentKey:
+		maxBytes = 512 << 20
 	case intel.GHSAKey:
 		headers = map[string]string{
 			"Accept":               "application/vnd.github+json",
@@ -541,6 +565,8 @@ func (s *Server) performIntelligenceSync(ctx context.Context, orgID uuid.UUID, k
 	}
 
 	isZIPSource := key == intel.OSVKey || key == intel.RustSecKey || key == intel.GoVulnDBKey || key == intel.PyPAKey ||
+		key == intel.OSVNPMKey || key == intel.OSVMavenKey || key == intel.OSVRubyGemsKey || key == intel.OSVNuGetKey ||
+		key == intel.OSVComposerKey || key == intel.OSVPubKey || key == intel.VulnrichmentKey ||
 		(key == intel.OpenSSFMaliciousKey && !strings.Contains(strings.ToLower(source.UpstreamURL), "api.github.com"))
 
 	switch {
@@ -630,12 +656,26 @@ func (s *Server) performIntelligenceSync(ctx context.Context, orgID uuid.UUID, k
 				return finishParsed(items, revision, spool.SHA256)
 			}
 		}
-		parser, ok, err := intel.NewArchiveParserForSource(key, file, spool.Size, 500000)
-		if err != nil {
-			return failSync(err)
+		type archiveParser interface {
+			Next() (intel.Item, bool, error)
+			Revision() string
 		}
-		if !ok {
-			return failSync(fmt.Errorf("unknown intelligence source %q", key))
+		var parser archiveParser
+		if key == intel.VulnrichmentKey {
+			vp, err := intel.NewVulnrichmentParser(file, spool.Size, 500000)
+			if err != nil {
+				return failSync(err)
+			}
+			parser = vp
+		} else {
+			osvParser, ok, err := intel.NewArchiveParserForSource(key, file, spool.Size, 500000)
+			if err != nil {
+				return failSync(err)
+			}
+			if !ok {
+				return failSync(fmt.Errorf("unknown intelligence source %q", key))
+			}
+			parser = osvParser
 		}
 		it := &intelItemIterator{next: parser.Next, nonEmpty: "archive contains no active advisories"}
 		count, err := s.Store.ReplaceIntelligenceItemsStream(ctx, orgID, source.ID, it)
@@ -663,17 +703,17 @@ func (s *Server) performIntelligenceSync(ctx context.Context, orgID uuid.UUID, k
 		}
 		var items []intel.Item
 		var revision string
-		switch key {
-		case intel.KEVKey:
+		switch {
+		case key == intel.KEVKey:
 			items, revision, err = intel.ParseKEV(data)
-		case intel.CommunityResearchKey:
+		case key == intel.CommunityResearchKey:
 			items, revision, err = intel.ParseResearchFeed(data, 500000)
+		case source.Transformer == intel.CSAFTransformer || strings.HasPrefix(key, "csaf-"):
+			items, revision, err = intel.ParseCSAFAdvisories(data, 500000)
+		case isNewsIntelligenceKey(key):
+			items, revision, err = intel.ParseNews(data)
 		default:
-			if isNewsIntelligenceKey(key) {
-				items, revision, err = intel.ParseNews(data)
-			} else {
-				err = fmt.Errorf("unknown intelligence source %q", key)
-			}
+			err = fmt.Errorf("unknown intelligence source %q", key)
 		}
 		if err != nil {
 			return failSync(err)

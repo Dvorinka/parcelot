@@ -216,6 +216,14 @@ func NewArchiveParserForSource(key string, ra io.ReaderAt, size int64, maxRows i
 		label, canonical = "OpenSSF Malicious Packages", func(id string) string {
 			return "https://osv.dev/vulnerability/" + url.PathEscape(id)
 		}
+	case OSVNPMKey, OSVMavenKey, OSVRubyGemsKey, OSVNuGetKey, OSVComposerKey, OSVPubKey:
+		label = map[string]string{
+			OSVNPMKey: "OSV npm", OSVMavenKey: "OSV Maven", OSVRubyGemsKey: "OSV RubyGems",
+			OSVNuGetKey: "OSV NuGet", OSVComposerKey: "OSV Packagist", OSVPubKey: "OSV Pub",
+		}[key]
+		canonical = func(id string) string {
+			return "https://osv.dev/vulnerability/" + url.PathEscape(id)
+		}
 	default:
 		return nil, false, nil
 	}
