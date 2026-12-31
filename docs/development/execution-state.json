@@ -3,7 +3,7 @@
   "updated_at": "2026-12-31",
   "product": "Parcelot",
   "build_version": "2.3.1",
-  "migrations": "0001..0072",
+  "migrations": "0001..0073",
   "statuses": [
     "pending",
     "in_progress",
@@ -616,9 +616,9 @@
       "id": "P21-03",
       "title": "Generic SARIF/CSAF/CycloneDX/SPDX ingestion",
       "phase": 21,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "Migration 0073_ingested_findings adds scan-linked normalized ingested findings (dedupe_key, rule/title/severity/location/evidence/properties, engine provenance) and extends scan_requests scan_type with sarif-analysis/generic-findings/csaf-advisory. internal/ingest implements strict SARIF 2.1.0, parcelot.findings.v1 generic JSON, CSAF 2.0 and OpenVEX 0.2.0 parsers with relative-path and bound validation, severity mapping, deterministic dedupe collapse and normalized JSON. API POST /projects/{id}/imports/sarif|findings|csaf|vex and GET /projects/{id}/ingested-findings; raw+normalized artifacts preserved via artifact store; admin/write or triage permissions and audits; CLI commands generated; OpenAPI/client/docs updated. Tests: internal/ingest unit tests; API dbtest TestGenericIngestionAPISARIFVexAndInvalidInputsDB covers SARIF Semgrep fixture finding/location/rule/evidence/scan link/artifacts, duplicate 409, invalid_sarif 400, filters, generic + CSAF + OpenVEX import and unresolved VEX refusal. Verified: ./scripts/verify static passed; just backend-dbtest passed with -race (store 23.573s, api 66.619s); internal/ingest unit fixtures and TestGenericIngestionAPISARIFVexAndInvalidInputsDB passed."
     },
     {
       "id": "P21-05B",

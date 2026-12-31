@@ -2451,6 +2451,88 @@ paths:
         '200': { description: Scan schedule stored, content: { application/json: { schema: { type: object, required: [scan_schedule], properties: { scan_schedule: { $ref: '#/components/schemas/ScanSchedule' } } } } } }
         '400': { description: Invalid scan type or interval, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /projects/{id}/imports/sarif:
+    post:
+      operationId: importProjectSARIF
+      description: Strictly import a SARIF 2.1.0 document into normalized project ingested findings with raw artifact preservation, deterministic dedupe keys and engine provenance. Admin role and write scope required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/sarif+json: { schema: { type: string, format: binary } } }
+      responses:
+        '201': { description: Imported SARIF document, scan link and normalized findings, content: { application/json: { schema: { $ref: '#/components/schemas/ImportedFindingsResponse' } } } }
+        '400': { description: Invalid SARIF document, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing admin role or write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '409': { description: Document already imported, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '413': { description: Document exceeds 16 MiB, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /projects/{id}/imports/findings:
+    post:
+      operationId: importProjectFindings
+      description: Import parcelot.findings.v1 generic finding JSON into normalized project findings with raw artifact preservation, dedupe keys and engine provenance. Admin role and write scope required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: true } } }
+      responses:
+        '201': { description: Imported generic findings, content: { application/json: { schema: { $ref: '#/components/schemas/ImportedFindingsResponse' } } } }
+        '400': { description: Invalid generic finding document, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing admin role or write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '409': { description: Document already imported, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '413': { description: Document exceeds 16 MiB, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /projects/{id}/imports/csaf:
+    post:
+      operationId: importProjectCSAF
+      description: Import a CSAF 2.0 advisory document, normalizing known_affected PURL products into project findings with raw artifact preservation and engine provenance. Admin role and write scope required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: true } } }
+      responses:
+        '201': { description: Imported CSAF advisory findings, content: { application/json: { schema: { $ref: '#/components/schemas/ImportedFindingsResponse' } } } }
+        '400': { description: Invalid CSAF document, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing admin role or write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '409': { description: Document already imported, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '413': { description: Document exceeds 16 MiB, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /projects/{id}/imports/vex:
+    post:
+      operationId: importProjectOpenVEX
+      description: Import OpenVEX 0.2.0 statements as governed finding assessments for recorded project findings. Requires write scope and triage permission.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: true } } }
+      responses:
+        '200': { description: Imported OpenVEX assessments, content: { application/json: { schema: { type: object, required: [imported, assessments], properties: { imported: { type: integer }, assessments: { type: array, items: { $ref: '#/components/schemas/FindingAssessment' } } } } } } }
+        '400': { description: Invalid OpenVEX or unresolved target, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing write scope or triage permission, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '413': { description: Document exceeds 16 MiB, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /projects/{id}/ingested-findings:
+    get:
+      operationId: listProjectIngestedFindings
+      description: List normalized ingested findings for one project with optional scan_request_id and source_format filters.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: scan_request_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: source_format, in: query, required: false, schema: { type: string, enum: [sarif, generic, csaf] } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 1000, default: 100 } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200': { description: Ingested findings page, content: { application/json: { schema: { type: object, required: [findings, page], properties: { findings: { type: array, items: { $ref: '#/components/schemas/IngestedFinding' } }, page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } } } } } } }
+        '400': { description: Invalid filter or id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing project read permission, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /projects/{id}/module-scans:
     post:
       operationId: createModuleScan
@@ -7396,6 +7478,39 @@ components:
         installed_by: { type: string, format: uuid, nullable: true }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    IngestedFinding:
+      type: object
+      required: [id, org_id, project_id, scan_request_id, scan_run_id, source_format, engine_name, engine_version, engine_config_sha256, dedupe_key, rule_id, title, severity, message, source_path, start_line, end_line, start_column, end_column, evidence, properties, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        scan_request_id: { type: string, format: uuid }
+        scan_run_id: { type: string, format: uuid }
+        source_format: { type: string, enum: [sarif, generic, csaf] }
+        engine_name: { type: string }
+        engine_version: { type: string }
+        engine_config_sha256: { type: string }
+        dedupe_key: { type: string }
+        rule_id: { type: string }
+        title: { type: string }
+        severity: { type: string, enum: [CRITICAL, HIGH, MEDIUM, LOW, UNKNOWN] }
+        message: { type: string }
+        source_path: { type: string }
+        start_line: { type: integer }
+        end_line: { type: integer }
+        start_column: { type: integer }
+        end_column: { type: integer }
+        evidence: { type: object, additionalProperties: true }
+        properties: { type: object, additionalProperties: true }
+        created_at: { type: string, format: date-time }
+    ImportedFindingsResponse:
+      type: object
+      required: [scan_request, evidence, findings]
+      properties:
+        scan_request: { $ref: '#/components/schemas/ScanRequest' }
+        evidence: { $ref: '#/components/schemas/ScanEvidence' }
+        findings: { type: array, items: { $ref: '#/components/schemas/IngestedFinding' } }
     RiskSignalEvidence:
       type: object
       required: [id, evidence_type, evidence_ref, description, sha256, created_at]

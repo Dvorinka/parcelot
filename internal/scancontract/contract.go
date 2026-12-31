@@ -32,6 +32,9 @@ const (
 	ScanPackageSupplyChain        ScanType = "package-supply-chain-risks"
 	ScanMaliciousPackage          ScanType = "malicious-package-intelligence"
 	ScanModule                    ScanType = "module"
+	ScanSARIF                     ScanType = "sarif-analysis"
+	ScanGenericFindings           ScanType = "generic-findings"
+	ScanCSAF                      ScanType = "csaf-advisory"
 )
 
 // ValidScanType reports whether a scan type is part of parcelot.scan.v1.
@@ -49,6 +52,9 @@ var scanTypes = map[ScanType]bool{
 	ScanPackageSupplyChain:        true,
 	ScanMaliciousPackage:          true,
 	ScanModule:                    true,
+	ScanSARIF:                     true,
+	ScanGenericFindings:           true,
+	ScanCSAF:                      true,
 }
 
 type TargetKind string
@@ -59,6 +65,7 @@ const (
 	TargetSBOM               TargetKind = "sbom-artifact"
 	TargetContainerImage     TargetKind = "container-image"
 	TargetFilesystemArchive  TargetKind = "filesystem-archive"
+	TargetImportedDocument   TargetKind = "imported-document"
 )
 
 type ArtifactKind string
@@ -175,7 +182,7 @@ func (t ScanTarget) validate() error {
 		if !gitSHAPattern.MatchString(t.Reference) {
 			return fmt.Errorf("repository blob reference must be the git blob sha")
 		}
-	case TargetSBOM, TargetFilesystemArchive:
+	case TargetSBOM, TargetFilesystemArchive, TargetImportedDocument:
 		if !sha256Pattern.MatchString(t.Reference) {
 			return fmt.Errorf("%s reference must be a lowercase sha256 digest", t.Kind)
 		}

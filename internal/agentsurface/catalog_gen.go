@@ -821,6 +821,25 @@ var operations = []Operation{
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "200"},
 		{Name: "offset", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "0"},
 	}},
+	{OperationID: "importProjectCSAF", Method: "POST", Path: "/projects/{id}/imports/csaf", Summary: "", Description: "Import a CSAF 2.0 advisory document, normalizing known_affected PURL products into project findings with raw artifact preservation and engine provenance. Admin role and write scope required.", CLI: "project csaf-import", MCP: "excluded:ingest_endpoint", BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "importProjectFindings", Method: "POST", Path: "/projects/{id}/imports/findings", Summary: "", Description: "Import parcelot.findings.v1 generic finding JSON into normalized project findings with raw artifact preservation, dedupe keys and engine provenance. Admin role and write scope required.", CLI: "project findings-import", MCP: "excluded:ingest_endpoint", BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "importProjectSARIF", Method: "POST", Path: "/projects/{id}/imports/sarif", Summary: "", Description: "Strictly import a SARIF 2.1.0 document into normalized project ingested findings with raw artifact preservation, deterministic dedupe keys and engine provenance. Admin role and write scope required.", CLI: "project sarif-import", MCP: "excluded:ingest_endpoint", BodyType: "application/sarif+json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "importProjectOpenVEX", Method: "POST", Path: "/projects/{id}/imports/vex", Summary: "", Description: "Import OpenVEX 0.2.0 statements as governed finding assessments for recorded project findings. Requires write scope and triage permission.", CLI: "project vex-import", MCP: "excluded:ingest_endpoint", BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "listProjectIngestedFindings", Method: "GET", Path: "/projects/{id}/ingested-findings", Summary: "", Description: "List normalized ingested findings for one project with optional scan_request_id and source_format filters.", CLI: "project ingested-finding-list", MCP: "excluded:internal_ingestion", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "100"},
+		{Name: "offset", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "0"},
+		{Name: "scan_request_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "source_format", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"sarif", "generic", "csaf"}, Default: ""},
+	}},
 	{OperationID: "getProjectInventory", Method: "GET", Path: "/projects/{id}/inventory", Summary: "", Description: "", CLI: "project-inventory get", MCP: "parcelot_search_dependencies:inventory", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 		{Name: "ecosystem", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},

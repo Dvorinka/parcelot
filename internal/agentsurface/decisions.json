@@ -1167,5 +1167,25 @@
     "cli": "project module-scan",
     "mcp": "parcelot_scan_actions:module_scan",
     "confirm_required": true
+  },
+  "importProjectSARIF": {
+    "cli": "project sarif-import",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "importProjectFindings": {
+    "cli": "project findings-import",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "importProjectCSAF": {
+    "cli": "project csaf-import",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "importProjectOpenVEX": {
+    "cli": "project vex-import",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "listProjectIngestedFindings": {
+    "cli": "project ingested-finding-list",
+    "mcp": "excluded:internal_ingestion"
   }
 }
