@@ -187,24 +187,24 @@ func (s *Store) MarkIntelligenceSourceFailed(ctx context.Context, id uuid.UUID, 
 
 // IntelligenceItemInput is the normalized upstream row copied into PostgreSQL.
 type IntelligenceItemInput struct {
-	ExternalID         string
-	Aliases            []string
-	CWEs               []string
-	EPSSScore          *float64
-	EPSSPercentile     *float64
-	KEVExploited       bool
-	VendorProject      string
-	Product            string
-	VulnerabilityName  string
-	RequiredAction     string
-	Notes              string
-	EvidenceURL        string
-	ReferenceURLs      []string
-	DateAdded          *time.Time
-	DueDate            *time.Time
-	Raw                json.RawMessage
-	RawSHA256          string
-	UpstreamModifiedAt *time.Time
+	ExternalID         string          `json:"external_id"`
+	Aliases            []string        `json:"aliases,omitempty"`
+	CWEs               []string        `json:"cwes,omitempty"`
+	EPSSScore          *float64        `json:"epss_score,omitempty"`
+	EPSSPercentile     *float64        `json:"epss_percentile,omitempty"`
+	KEVExploited       bool            `json:"kev_exploited,omitempty"`
+	VendorProject      string          `json:"vendor_project,omitempty"`
+	Product            string          `json:"product,omitempty"`
+	VulnerabilityName  string          `json:"vulnerability_name,omitempty"`
+	RequiredAction     string          `json:"required_action,omitempty"`
+	Notes              string          `json:"notes,omitempty"`
+	EvidenceURL        string          `json:"evidence_url,omitempty"`
+	ReferenceURLs      []string        `json:"reference_urls,omitempty"`
+	DateAdded          *time.Time      `json:"date_added,omitempty"`
+	DueDate            *time.Time      `json:"due_date,omitempty"`
+	Raw                json.RawMessage `json:"raw"`
+	RawSHA256          string          `json:"raw_sha256"`
+	UpstreamModifiedAt *time.Time      `json:"upstream_modified_at,omitempty"`
 }
 
 // IntelligenceItemIterator yields normalized mirror rows one at a time so a
@@ -376,6 +376,9 @@ func (s *Store) rebuildIntelligenceMatchesLocked(ctx context.Context, orgID uuid
 	}
 	if _, err := tx.Exec(ctx, insertSQL, insertArgs...); err != nil {
 		return err
+	}
+	if err := stampMaliciousFindingProvenanceTx(ctx, tx, orgID); err != nil {
+		return fmt.Errorf("stamp malicious finding provenance: %w", err)
 	}
 	return tx.Commit(ctx)
 }
@@ -1058,7 +1061,7 @@ func buildIntelligenceItemConds(orgID uuid.UUID, filter IntelligenceItemsFilter)
 	case "kev":
 		conds = append(conds, "i.kev_exploited = true")
 	case "malware":
-		conds = append(conds, "src.key = 'openssf-malicious'")
+		conds = append(conds, `(src.key = 'openssf-malicious' OR UPPER(i.external_id) LIKE 'MAL-%' OR EXISTS (SELECT 1 FROM unnest(i.aliases) al WHERE UPPER(al) LIKE 'MAL-%'))`)
 	case "scores":
 		conds = append(conds, "src.key = 'first-epss'")
 	case "", "advisories":
@@ -1131,9 +1134,15 @@ func (s *Store) IntelligenceItemsFiltered(ctx context.Context, orgID uuid.UUID, 
 		} else {
 			summary.TotalAdvisories += src.ItemCount
 		}
-		if src.Key == "openssf-malicious" {
-			summary.TotalMalware += src.ItemCount
-		}
+	}
+	if err := s.pool.QueryRow(ctx, `
+		SELECT COUNT(*)::int FROM intelligence_items i
+		JOIN intelligence_sources src ON src.id = i.source_id
+		WHERE i.org_id=$1 AND (
+			src.key = 'openssf-malicious' OR UPPER(i.external_id) LIKE 'MAL-%' OR
+			EXISTS (SELECT 1 FROM unnest(i.aliases) al WHERE UPPER(al) LIKE 'MAL-%')
+		)`, orgID).Scan(&summary.TotalMalware); err != nil {
+		return nil, IntelligenceItemsSummary{}, 0, err
 	}
 	if err := s.pool.QueryRow(ctx, `SELECT COUNT(*)::int FROM intelligence_items WHERE org_id=$1 AND kev_exploited = true`, orgID).Scan(&summary.TotalKEV); err != nil {
 		return nil, IntelligenceItemsSummary{}, 0, err

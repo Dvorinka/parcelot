@@ -2953,7 +2953,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Export factual local OSV mirror records as an Ed25519-signed tar.gz bundle (manifest.json, signature.json, files/osv_mirror/<ecosystem>.jsonl). Admin role and write scope required. */
+        /** @description Export factual local OSV mirror records and malicious-package feed snapshots (OpenSSF/GitHub malware, PyPA, RustSec, GoVulnDB, OSV MAL-* entries) as an Ed25519-signed tar.gz bundle (manifest.json, signature.json, files/osv_mirror/<ecosystem>.jsonl, files/malicious_feed/sources.json and files/malicious_feed/<source_key>.jsonl). Admin role and write scope required. */
         post: operations["exportAirgapBundle"];
         delete?: never;
         options?: never;
@@ -2970,7 +2970,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Verify a signed Ed25519 air-gap OSV mirror bundle and import its records idempotently before trusting any payload. Admin role and write scope required. */
+        /** @description Verify a signed Ed25519 air-gap bundle (OSV mirror records and/or malicious-package feed snapshots) and import its records idempotently before trusting any payload. Malicious feed source license/version metadata is validated and matches are rebuilt with finding source provenance. Admin role and write scope required. */
         post: operations["importAirgapBundle"];
         delete?: never;
         options?: never;
@@ -17846,6 +17846,15 @@ export interface operations {
                             records: number;
                             /** Format: date-time */
                             last_modified?: string | null;
+                        }[];
+                        malicious_feeds?: {
+                            key: string;
+                            items: number;
+                            subset: boolean;
+                            license: string;
+                            normalization_version: number;
+                            upstream_revision: string;
+                            raw_sha256: string;
                         }[];
                     };
                 };
