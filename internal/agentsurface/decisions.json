@@ -1195,5 +1195,41 @@
   "getPackageRisk": {
     "cli": "package risk",
     "mcp": "parcelot_search_risk:package_risk"
+  },
+  "getShieldPolicy": {
+    "cli": "shield-policy get",
+    "mcp": "parcelot_search_risk:shield_policy"
+  },
+  "putShieldPolicy": {
+    "cli": "shield-policy set",
+    "mcp": "excluded:shield_policy_admin"
+  },
+  "evaluateShieldPolicy": {
+    "cli": "shield-policy evaluate",
+    "mcp": "excluded:shield_policy_admin"
+  },
+  "listShieldExceptions": {
+    "cli": "shield-exception list",
+    "mcp": "excluded:shield_policy_admin"
+  },
+  "getShieldException": {
+    "cli": "shield-exception get",
+    "mcp": "excluded:shield_policy_admin"
+  },
+  "createShieldException": {
+    "cli": "shield-exception create",
+    "mcp": "excluded:shield_policy_admin"
+  },
+  "approveShieldException": {
+    "cli": "shield-exception approve",
+    "mcp": "excluded:shield_policy_admin"
+  },
+  "rejectShieldException": {
+    "cli": "shield-exception reject",
+    "mcp": "excluded:shield_policy_admin"
+  },
+  "revokeShieldException": {
+    "cli": "shield-exception revoke",
+    "mcp": "excluded:shield_policy_admin"
   }
 }

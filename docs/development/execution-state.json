@@ -3,7 +3,7 @@
   "updated_at": "2026-12-31",
   "product": "Parcelot",
   "build_version": "2.3.1",
-  "migrations": "0001..0073",
+  "migrations": "0001..0075",
   "statuses": [
     "pending",
     "in_progress",
@@ -709,8 +709,9 @@
       "id": "P22-06",
       "title": "Policy, overrides, exceptions",
       "phase": 22,
-      "status": "pending",
-      "needs": []
+      "status": "completed",
+      "needs": [],
+      "evidence": "Migration 0075 adds org shield_policies (revision + JSON policy) and shield_exceptions (project/ecosystem/package/version/environment/signal scope, effect allow|warn, reason, pending/active/rejected/revoked/expired, requested_by/approved_by dual-control check, expires_at/applied timestamps). internal/shieldpolicy implements validated policy schema, default signal mapping from P22-01 risk registry, dev/CI/prod profiles, explicit allow/block/warn lists, active-exception scope/expiry/approver-distinct evaluation and signal fallback. API: GET/PUT /shield/policy (admin write, revision increment, audit), POST /shield/evaluate (stored risk signals + profile + active exceptions, optional project scope, records shield.decision audit), GET/POST /shield/exceptions, GET /shield/exceptions/:id, POST approve/reject/revoke with self-approval 409 and audit shield.exception.* events. Audit export CSV and existing SIEM cursor feed include shield.decision rows; docs/architecture/shield-policy.md; OpenAPI/CLI regenerated. Evidence: internal/shieldpolicy unit test passed (profiles, signal mapping, same-user/expired/wrong-scope exceptions); TestShieldPolicyProfilesDualControlExpiryAuditAndSIEMFeedDB race dbtest passed (policy revision/validation, dev allow vs prod block, self-approval 409, second admin approve, prod exception allow, expiry blocks/expired status, revoke blocks, audit CSV contains shield.decision+evil-package, AuditEventsAfterCursor contains shield.decision); go test ./..., full just backend-dbtest, ./scripts/verify static passed."
     },
     {
       "id": "P22-07",

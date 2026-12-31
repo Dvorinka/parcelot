@@ -488,6 +488,25 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot session revoke-all` | DELETE `/auth/sessions` | - |  |
 | `parcelot session revoke` | DELETE `/auth/sessions/{id}` | --id*; `*` = required |  |
 
+### `shield-exception`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot shield-exception list` | GET `/shield/exceptions` | --limit --project_id --status | List shield policy exceptions with computed expired status, optional status and project filters. |
+| `parcelot shield-exception create` | POST `/shield/exceptions` | --ecosystem --effect --environment --expires_at* --package_name* --project_id --reason* --signal_id --version; `*` = required | Request a scoped, expiring install-gate exception. It remains pending until a different admin approves it (dual control). Admin role and wri... |
+| `parcelot shield-exception get` | GET `/shield/exceptions/{id}` | --id*; `*` = required | Get one shield exception by id. |
+| `parcelot shield-exception approve` | POST `/shield/exceptions/{id}/approve` | --id* --decision_note; `*` = required | Approve a pending shield exception. Dual control rejects the requester approving their own exception; approval activates it until expires_at... |
+| `parcelot shield-exception reject` | POST `/shield/exceptions/{id}/reject` | --id*; `*` = required | Reject a pending shield exception. Admin role and write scope required. |
+| `parcelot shield-exception revoke` | POST `/shield/exceptions/{id}/revoke` | --id*; `*` = required | Revoke a pending or active shield exception. Admin role and write scope required. |
+
+### `shield-policy`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot shield-policy evaluate` | POST `/shield/evaluate` | --ecosystem* --environment --package_name* --project_id --record --version; `*` = required | Evaluate the effective install-gate decision for one package from org policy, dev/CI/prod profile, active dual-control exceptions and stored... |
+| `parcelot shield-policy get` | GET `/shield/policy` | - | Get the organization install-gate policy (allow/block/warn lists, signal-to-policy mapping, dev/CI/prod profiles, fail mode) with revision. |
+| `parcelot shield-policy set` | PUT `/shield/policy` | --allow --block --fail_open --profiles --schema --signal_policy --warn | Replace the organization install-gate policy after validating signal ids against the package risk registry and environment profile keys. Adm... |
+
 ### `siem`
 
 | Command | Method and path | Flags | Summary |
