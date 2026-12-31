@@ -1,6 +1,6 @@
 # Parcelot roadmap
 
-Status: build `2.3.1`, schema `0001`..`0073`, 7 binaries, 53 MCP tools.
+Status: build `2.3.1`, schema `0001`..`0074`, 7 binaries, 53 MCP tools.
 Machine-readable execution history lives in
 [execution-state.json](../development/execution-state.json). Release notes live
 in [CHANGELOG.md](../../CHANGELOG.md).
@@ -491,6 +491,11 @@ Status: in progress (v3.0 Phase 21 foundation):
   real-repo corpus entries completed in `P21-05B`: 14 commit-pinned cases for
   Swift, Hex, Conan, Julia, CRAN, Hackage and Helm, 36 cases across 16
   ecosystems, OSV canonical mapping and incremental parity proof).
+- `P22-03` sandboxed detonation capability (done; migration `0074`, opt-in
+  `package-detonation` scan-worker capability with Ed25519 worker signing key,
+  sandboxed probe with process/file/network/syscall telemetry, blocked-egress
+  and quota proofs, signed report verification, API/CLI/list-get parity;
+  findings labelled behavioral evidence, never sole block authority).
 - `P21-07` public `/.well-known/agents.json` + served `llms.txt` (done).
 - `P21-04` reproducible benchmark harness + checked-in baseline (done; board
   latency requires a live instance/token).

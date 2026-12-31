@@ -432,6 +432,13 @@ func scanImageTarPath(workspaceRoot string, sandboxed bool) string {
 // download at all (ImageName@sha256:... passed through). Both fail closed
 // without a sha256: reference.
 func (r *Runner) prepareScanInput(ctx context.Context, work scancontract.WorkEnvelope, workspaceRoot, sourceDir string, sandboxed bool) (string, int, string, bool, error) {
+	if work.Target.Kind == scancontract.TargetPackageArchive {
+		inputPath, err := preparePackageArchiveInput(ctx, r.client, work, sourceDir, sandboxed)
+		if err != nil {
+			return "", 0, "input_artifact_download_failed", true, err
+		}
+		return inputPath, 1, "", true, nil
+	}
 	if work.Target.Kind != scancontract.TargetContainerImage {
 		count, errCode, retryable, err := r.acquireAndExtract(ctx, work, sourceDir)
 		if err != nil {
@@ -544,11 +551,21 @@ func (r *Runner) ExecuteWork(parent context.Context, work scancontract.WorkEnvel
 	if work.ScanType == scancontract.ScanModule {
 		adapter, adapterErr = r.prepareModule(runCtx, work, workspaceRoot)
 	} else {
-		adapter, adapterErr = adapterFor(work)
+		adapter, adapterErr = adapterFor(r.cfg, work)
 	}
 	executionPolicy := work.Isolation
+	detonationRuntime := false
 	if moduleAdapter, ok := adapter.(*moduleAdapter); ok && adapterErr == nil {
 		executionPolicy = effectiveModulePolicy(work.Isolation, moduleAdapter.manifest)
+	}
+	if _, ok := adapter.(*detonationAdapter); ok && adapterErr == nil {
+		policy, polErr := effectiveDetonationPolicy(work.Isolation)
+		if polErr != nil {
+			adapterErr = polErr
+		} else {
+			executionPolicy = policy
+			detonationRuntime = true
+		}
 	}
 	if adapterErr != nil {
 		errorsOut = append(errorsOut, scanErrorRetryable("adapter_unsupported", adapterErr, false))
@@ -602,7 +619,9 @@ func (r *Runner) ExecuteWork(parent context.Context, work scancontract.WorkEnvel
 			logf("engine_version_verified=%s version=%s", work.Engine.Name, work.Engine.Version)
 			logf("executing argv=%q", strings.Join(argv, " "))
 			streamCap := executionPolicy.MaxOutputBytes
-			if _, isModule := adapter.(*moduleAdapter); !isModule && streamCap > 1024*1024 {
+			_, isModule := adapter.(*moduleAdapter)
+			_, isDetonation := adapter.(*detonationAdapter)
+			if !isModule && !isDetonation && streamCap > 1024*1024 {
 				streamCap = 1024 * 1024
 			}
 			var process processResult
@@ -610,10 +629,10 @@ func (r *Runner) ExecuteWork(parent context.Context, work scancontract.WorkEnvel
 				executionCfg := r.cfg
 				executionCfg.EnginePath = adapter.EnginePath(r.cfg)
 				rawOutputFile := adapter.RawFilename()
-				if _, isModule := adapter.(*moduleAdapter); isModule {
+				if isModule || isDetonation {
 					rawOutputFile = ""
 				}
-				process = executeSandboxedProcess(runCtx, executionCfg, argv, workspaceRoot, rawOutputFile, streamCap, executionPolicy, engineData, scannerEnv)
+				process = executeSandboxedProcess(runCtx, executionCfg, argv, workspaceRoot, rawOutputFile, streamCap, executionPolicy, engineData, scannerEnv, detonationRuntime)
 			} else {
 				process = executeProcess(runCtx, argv, workspaceRoot, streamCap, scannerEnv)
 			}
@@ -644,11 +663,11 @@ func (r *Runner) ExecuteWork(parent context.Context, work scancontract.WorkEnvel
 				var data []byte
 				var code string
 				var readErr error
-				if _, isModule := adapter.(*moduleAdapter); isModule {
+				if _, isModule := adapter.(*moduleAdapter); isModule || isDetonation {
 					data = []byte(process.Stdout)
 					if int64(len(data)) > executionPolicy.MaxOutputBytes || int64(len(data)) > executionPolicy.MaxArtifactBytes {
 						code = "raw_output_too_large"
-						readErr = fmt.Errorf("module output is %d bytes", len(data))
+						readErr = fmt.Errorf("engine stdout output is %d bytes", len(data))
 					}
 				} else {
 					data, code, readErr = readRawOutput(rawPath, executionPolicy.MaxOutputBytes, executionPolicy.MaxArtifactBytes)

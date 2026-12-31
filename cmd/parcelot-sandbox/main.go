@@ -37,6 +37,7 @@ func run(args []string) error {
 	}
 	var workspace, engine, proxyPortText, maxDiskText, outputFile, maxOutputText, engineData, workMode string
 	readOnlyWork := false
+	detonationRuntime := false
 	scannerEnv := []string{}
 	seen := map[string]bool{}
 	separator := -1
@@ -78,6 +79,8 @@ func run(args []string) error {
 			seen["engine-data"] = true
 		case args[i] == "--read-only-work":
 			readOnlyWork = true
+		case args[i] == "--detonation-runtime":
+			detonationRuntime = true
 		case strings.HasPrefix(args[i], "--setenv="):
 			scannerEnv = append(scannerEnv, strings.TrimPrefix(args[i], "--setenv="))
 		default:
@@ -252,6 +255,9 @@ func run(args []string) error {
 		"--ro-bind", engine, engineMount,
 		"--ro-bind", "/etc/ssl/certs", "/etc/ssl/certs",
 	)
+	if detonationRuntime {
+		argv = append(argv, detonationRuntimeBinds()...)
+	}
 	if readOnlyWork {
 		argv = append(argv, "--ro-bind", stageDir, "/work")
 	} else {
@@ -274,6 +280,9 @@ func run(args []string) error {
 		"--setenv", "HOME", homeDir,
 		"--setenv", "TMPDIR", tmpDir,
 	)
+	if detonationRuntime {
+		argv = append(argv, "--setenv", "PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
+	}
 	if proxyPort != 0 {
 		proxy := "http://10.0.2.2:" + strconv.Itoa(proxyPort)
 		argv = append(argv,
@@ -479,6 +488,37 @@ func copyBoundedOutput(src, dst string, maxBytes int64) error {
 	}
 	cleanupTmp = false
 	return nil
+}
+
+// detonationRuntimeBinds exposes read-only host runtime files (POSIX shell,
+// coreutils, dynamic loader libraries and common package hook runtimes) inside
+// the detonation sandbox. Only public system paths are considered; /etc,
+// /home, /root, /var, /tmp and credential-bearing locations are never bound.
+func detonationRuntimeBinds() []string {
+	args := []string{}
+	seen := map[string]bool{}
+	for _, path := range []string{"/bin", "/sbin", "/lib", "/lib64", "/usr", "/usr/local"} {
+		resolved, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			continue
+		}
+		info, err := os.Stat(resolved)
+		if err != nil || !info.IsDir() {
+			continue
+		}
+		key := resolved + "\x00" + path
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		args = append(args, "--ro-bind", resolved, path)
+	}
+	for _, path := range []string{"/etc/ld.so.cache"} {
+		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+			args = append(args, "--ro-bind", path, path)
+		}
+	}
+	return args
 }
 
 func installEgressRules(proxyPort int) error {

@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/dvorinka/parcelot/internal/detonation"
 )
 
 // Version is the only scan-worker contract version currently accepted.
@@ -35,6 +37,7 @@ const (
 	ScanSARIF                     ScanType = "sarif-analysis"
 	ScanGenericFindings           ScanType = "generic-findings"
 	ScanCSAF                      ScanType = "csaf-advisory"
+	ScanDetonation                ScanType = "package-detonation"
 )
 
 // ValidScanType reports whether a scan type is part of parcelot.scan.v1.
@@ -55,6 +58,7 @@ var scanTypes = map[ScanType]bool{
 	ScanSARIF:                     true,
 	ScanGenericFindings:           true,
 	ScanCSAF:                      true,
+	ScanDetonation:                true,
 }
 
 type TargetKind string
@@ -66,6 +70,7 @@ const (
 	TargetContainerImage     TargetKind = "container-image"
 	TargetFilesystemArchive  TargetKind = "filesystem-archive"
 	TargetImportedDocument   TargetKind = "imported-document"
+	TargetPackageArchive     TargetKind = "package-archive"
 )
 
 type ArtifactKind string
@@ -78,11 +83,12 @@ const (
 	ArtifactLog              ArtifactKind = "execution-log"
 	ArtifactErrorOutput      ArtifactKind = "error-output"
 	ArtifactModule           ArtifactKind = "module"
+	ArtifactPackage          ArtifactKind = "package-archive"
 )
 
 var artifactKinds = map[ArtifactKind]bool{
 	ArtifactInput: true, ArtifactInputSBOM: true, ArtifactRawOutput: true, ArtifactNormalizedOutput: true,
-	ArtifactLog: true, ArtifactErrorOutput: true, ArtifactModule: true,
+	ArtifactLog: true, ArtifactErrorOutput: true, ArtifactModule: true, ArtifactPackage: true,
 }
 
 var (
@@ -164,11 +170,18 @@ type ScanTarget struct {
 	// worker consumes an uploaded OCI tarball ArtifactInput instead of a
 	// digest-pinned remote pull.
 	ImageName string `json:"image_name,omitempty"`
+	// Package metadata is carried only for package-archive detonation targets.
+	Ecosystem      string `json:"ecosystem,omitempty"`
+	PackageName    string `json:"package_name,omitempty"`
+	PackageVersion string `json:"package_version,omitempty"`
 }
 
 func (t ScanTarget) validate() error {
 	if t.ImageName != "" && t.Kind != TargetContainerImage {
 		return fmt.Errorf("image_name is valid only for container-image targets")
+	}
+	if (t.Ecosystem != "" || t.PackageName != "" || t.PackageVersion != "") && t.Kind != TargetPackageArchive {
+		return fmt.Errorf("package metadata is valid only for package-archive targets")
 	}
 	switch t.Kind {
 	case TargetRepositorySnapshot:
@@ -185,6 +198,13 @@ func (t ScanTarget) validate() error {
 	case TargetSBOM, TargetFilesystemArchive, TargetImportedDocument:
 		if !sha256Pattern.MatchString(t.Reference) {
 			return fmt.Errorf("%s reference must be a lowercase sha256 digest", t.Kind)
+		}
+	case TargetPackageArchive:
+		if !sha256Pattern.MatchString(t.Reference) {
+			return fmt.Errorf("package-archive reference must be a lowercase sha256 digest")
+		}
+		if err := detonation.ValidatePackageTarget(t.Ecosystem, t.PackageName, t.PackageVersion); err != nil {
+			return fmt.Errorf("package-archive target: %w", err)
 		}
 	case TargetContainerImage:
 		if !strings.HasPrefix(t.Reference, "sha256:") || !sha256Pattern.MatchString(strings.TrimPrefix(t.Reference, "sha256:")) {

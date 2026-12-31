@@ -29,6 +29,7 @@ func ValidateCoverage(ops []Operation) error {
 		"login_session": true, "identity_provisioning": true, "human_approval_only": true,
 		"ingest_endpoint": true, "webhook_receiver": true, "worker_protocol": true,
 		"internal_ingestion": true, "browser_only_stream": true, "binary_download_stream": true, "mcp_transport": true,
+		"file_upload": true,
 	}
 	for _, op := range ops {
 		cliVal := op.CLI

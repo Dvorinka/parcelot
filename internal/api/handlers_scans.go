@@ -1,6 +1,7 @@
 package api
 
 import (
+	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/dvorinka/parcelot/internal/artifacts"
 	"github.com/dvorinka/parcelot/internal/auth"
+	"github.com/dvorinka/parcelot/internal/detonation"
 	"github.com/dvorinka/parcelot/internal/sbom"
 	"github.com/dvorinka/parcelot/internal/scancontract"
 	"github.com/dvorinka/parcelot/internal/store"
@@ -55,7 +57,8 @@ func (s *Server) createScanWorker(c *gin.Context) {
 		req.Capabilities = json.RawMessage(`{}`)
 	}
 	var capabilities struct {
-		ScanTypes []scancontract.ScanType `json:"scan_types"`
+		ScanTypes           []scancontract.ScanType `json:"scan_types"`
+		DetonationPublicKey string                  `json:"detonation_public_key"`
 	}
 	if len(req.Capabilities) > 8192 || json.Unmarshal(req.Capabilities, &capabilities) != nil {
 		fail(c, http.StatusBadRequest, "invalid_worker", "capabilities must be a bounded json object")
@@ -72,6 +75,16 @@ func (s *Server) createScanWorker(c *gin.Context) {
 			return
 		}
 		seenTypes[scanType] = true
+	}
+	if strings.TrimSpace(capabilities.DetonationPublicKey) != "" {
+		if _, err := detonation.ParsePublicKey(capabilities.DetonationPublicKey); err != nil {
+			fail(c, http.StatusBadRequest, "invalid_worker", err.Error())
+			return
+		}
+	}
+	if seenTypes[scancontract.ScanDetonation] && strings.TrimSpace(capabilities.DetonationPublicKey) == "" {
+		fail(c, http.StatusBadRequest, "invalid_worker", "capabilities.detonation_public_key is required when scan_types includes package-detonation")
+		return
 	}
 	pool, err := validateWorkerPool(req.Pool)
 	if err != nil {
@@ -283,7 +296,7 @@ func (s *Server) listScanRequests(c *gin.Context) {
 	scanType := strings.TrimSpace(c.Query("scan_type"))
 	if scanType != "" {
 		switch scancontract.ScanType(scanType) {
-		case scancontract.ScanDependencyVulnerabilities, scancontract.ScanSBOM, scancontract.ScanSecretDetection, scancontract.ScanMisconfiguration, scancontract.ScanContainerVulnerabilities, scancontract.ScanModule:
+		case scancontract.ScanDependencyVulnerabilities, scancontract.ScanSBOM, scancontract.ScanSecretDetection, scancontract.ScanMisconfiguration, scancontract.ScanContainerVulnerabilities, scancontract.ScanModule, scancontract.ScanDetonation:
 		default:
 			fail(c, http.StatusBadRequest, "invalid_scan_type", "unsupported scan_type")
 			return
@@ -569,7 +582,16 @@ func (s *Server) completeScanRun(c *gin.Context) {
 				completedDepScan = true
 				completedProjectID = run.ProjectID
 			}
-			evidence, err = s.loadResultEvidence(c, runID, work.ScanType, work.Target.Kind, result)
+			var detonationKey ed25519.PublicKey
+			if work.ScanType == scancontract.ScanDetonation {
+				key, keyErr := detonationPublicKeyForWorker(worker)
+				if keyErr != nil {
+					fail(c, http.StatusUnprocessableEntity, "invalid_normalized_output", keyErr.Error())
+					return
+				}
+				detonationKey = key
+			}
+			evidence, err = s.loadResultEvidence(c, runID, work.ScanType, work.Target.Kind, result, detonationKey)
 			if err != nil {
 				if errors.Is(err, errInvalidNormalizedOutput) {
 					fail(c, http.StatusUnprocessableEntity, "invalid_normalized_output", err.Error())

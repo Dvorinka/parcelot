@@ -815,6 +815,24 @@ func (s *Store) CompleteScanRun(ctx context.Context, worker ScanWorker, result s
 			return err
 		}
 	}
+	// Detonation rows mirror scan lifecycle status and receive the signed
+	// report fields atomically with normalized evidence.
+	if _, err := tx.Exec(ctx, `
+		UPDATE detonations SET status=$3, updated_at=now()
+		WHERE org_id=$1 AND scan_request_id=$2`, run.OrgID, run.ScanRequestID, status); err != nil {
+		return err
+	}
+	if evidence != nil && evidence.Detonation != nil {
+		report := []byte(evidence.Detonation.Report)
+		if _, err := tx.Exec(ctx, `
+			UPDATE detonations SET report=$3::jsonb, report_sha256=$4, signature=$5,
+				signing_key_sha256=$6, updated_at=now()
+			WHERE org_id=$1 AND scan_request_id=$2`,
+			run.OrgID, run.ScanRequestID, string(report), evidence.Detonation.ReportSHA256,
+			evidence.Detonation.Signature, evidence.Detonation.SigningKeySHA256); err != nil {
+			return err
+		}
+	}
 	requestStatus := status
 	nextAttemptAt := time.Time{}
 	if retryableScanResult(result) && run.Attempt < maxAttempts {

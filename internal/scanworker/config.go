@@ -1,6 +1,7 @@
 package scanworker
 
 import (
+	"crypto/ed25519"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -8,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/dvorinka/parcelot/internal/detonation"
 )
 
 func lookupEnv(key string) (string, bool) {
@@ -40,6 +43,12 @@ type Config struct {
 	PollInterval     time.Duration
 	Concurrency      int
 	Once             bool
+
+	// Package detonation is opt-in. When disabled, package-detonation work
+	// fails closed instead of falling back to development execution.
+	DetonationEnabled    bool
+	DetonationSigningKey ed25519.PrivateKey
+	DetonationProbePath  string
 }
 
 type fileConfig struct {
@@ -59,20 +68,36 @@ func defaultConfigPath() string {
 func LoadConfig() (Config, error) {
 	home, _ := os.UserHomeDir()
 	cfg := Config{
-		Server:           env("PARCELOT_SCAN_WORKER_SERVER", "http://localhost:18080"),
-		Token:            getenv("PARCELOT_SCAN_WORKER_TOKEN"),
-		EnginePath:       env("PARCELOT_SCAN_WORKER_OSV_SCANNER", "osv-scanner"),
-		SyftPath:         env("PARCELOT_SCAN_WORKER_SYFT", "syft"),
-		GrypePath:        env("PARCELOT_SCAN_WORKER_GRYPE", "grype"),
-		GrypeDBDir:       env("PARCELOT_SCAN_WORKER_GRYPE_DB_DIR", ""),
-		TrivyPath:        env("PARCELOT_SCAN_WORKER_TRIVY", "trivy"),
-		TrivyDBDir:       env("PARCELOT_SCAN_WORKER_TRIVY_DB_DIR", ""),
-		SandboxPath:      getenv("PARCELOT_SCAN_WORKER_SANDBOX"),
-		IsolationBackend: env("PARCELOT_SCAN_WORKER_ISOLATION_BACKEND", "bubblewrap"),
-		WorkDir:          env("PARCELOT_SCAN_WORKER_WORK_DIR", filepath.Join(home, ".cache", "parcelot-scan-worker")),
-		PollInterval:     durationEnv("PARCELOT_SCAN_WORKER_POLL_INTERVAL", 5*time.Second),
-		Concurrency:      1,
-		Once:             boolEnv("PARCELOT_SCAN_WORKER_ONCE"),
+		Server:              env("PARCELOT_SCAN_WORKER_SERVER", "http://localhost:18080"),
+		Token:               getenv("PARCELOT_SCAN_WORKER_TOKEN"),
+		EnginePath:          env("PARCELOT_SCAN_WORKER_OSV_SCANNER", "osv-scanner"),
+		SyftPath:            env("PARCELOT_SCAN_WORKER_SYFT", "syft"),
+		GrypePath:           env("PARCELOT_SCAN_WORKER_GRYPE", "grype"),
+		GrypeDBDir:          env("PARCELOT_SCAN_WORKER_GRYPE_DB_DIR", ""),
+		TrivyPath:           env("PARCELOT_SCAN_WORKER_TRIVY", "trivy"),
+		TrivyDBDir:          env("PARCELOT_SCAN_WORKER_TRIVY_DB_DIR", ""),
+		SandboxPath:         getenv("PARCELOT_SCAN_WORKER_SANDBOX"),
+		IsolationBackend:    env("PARCELOT_SCAN_WORKER_ISOLATION_BACKEND", "bubblewrap"),
+		WorkDir:             env("PARCELOT_SCAN_WORKER_WORK_DIR", filepath.Join(home, ".cache", "parcelot-scan-worker")),
+		PollInterval:        durationEnv("PARCELOT_SCAN_WORKER_POLL_INTERVAL", 5*time.Second),
+		Concurrency:         1,
+		Once:                boolEnv("PARCELOT_SCAN_WORKER_ONCE"),
+		DetonationEnabled:   boolEnv("PARCELOT_SCAN_WORKER_DETONATION_ENABLED"),
+		DetonationProbePath: getenv("PARCELOT_SCAN_WORKER_DETONATION_PROBE"),
+	}
+	if cfg.DetonationEnabled {
+		rawKey := strings.TrimSpace(getenv("PARCELOT_SCAN_WORKER_DETONATION_SIGNING_KEY"))
+		if rawKey == "" {
+			return Config{}, fmt.Errorf("PARCELOT_SCAN_WORKER_DETONATION_SIGNING_KEY is required when parcelot detonation is enabled")
+		}
+		key, err := detonation.ParsePrivateKey(rawKey)
+		if err != nil {
+			return Config{}, fmt.Errorf("PARCELOT_SCAN_WORKER_DETONATION_SIGNING_KEY: %w", err)
+		}
+		cfg.DetonationSigningKey = key
+	}
+	if strings.Contains(cfg.DetonationProbePath, "\x00") {
+		return Config{}, fmt.Errorf("detonation probe path is invalid")
 	}
 	if rawConc := strings.TrimSpace(getenv("PARCELOT_SCAN_WORKER_CONCURRENCY")); rawConc != "" {
 		parsed, parseErr := strconv.Atoi(rawConc)

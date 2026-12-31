@@ -1195,5 +1195,17 @@
   "getPackageRisk": {
     "cli": "package risk",
     "mcp": "parcelot_search_risk:package_risk"
+  },
+  "createDetonation": {
+    "cli": "detonation create",
+    "mcp": "excluded:file_upload"
+  },
+  "listDetonations": {
+    "cli": "detonation list",
+    "mcp": "parcelot_search_scans:detonations"
+  },
+  "getDetonation": {
+    "cli": "detonation get",
+    "mcp": "parcelot_search_scans:detonation"
   }
 }
