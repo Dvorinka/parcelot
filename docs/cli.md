@@ -95,8 +95,8 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 
 | Command | Method and path | Flags | Summary |
 | --- | --- | --- | --- |
-| `parcelot airgap remote-export` | POST `/airgap/export` | --ecosystems --private_key_pem*; `*` = required | Export factual local OSV mirror records as an Ed25519-signed tar.gz bundle (manifest.json, signature.json, files/osv_mirror/<ecosystem>.json... |
-| `parcelot airgap remote-import` | POST `/airgap/import` | --bundle* --public_key_pem*; `*` = required | Verify a signed Ed25519 air-gap OSV mirror bundle and import its records idempotently before trusting any payload. Admin role and write scop... |
+| `parcelot airgap remote-export` | POST `/airgap/export` | --ecosystems --private_key_pem*; `*` = required | Export factual local OSV mirror records and malicious-package feed snapshots (OpenSSF/GitHub malware, PyPA, RustSec, GoVulnDB, OSV MAL-* ent... |
+| `parcelot airgap remote-import` | POST `/airgap/import` | --bundle* --public_key_pem*; `*` = required | Verify a signed Ed25519 air-gap bundle (OSV mirror records and/or malicious-package feed snapshots) and import its records idempotently befo... |
 
 ### `audit`
 
@@ -158,6 +158,14 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot deployment list` | GET `/deployments` | --environment --limit --offset --project_id | List repository deployments and environments extracted from Docker Compose and Kubernetes configuration, production first, with linked regis... |
 | `parcelot deployment cluster-sync` | POST `/deployments/cluster-sync` | --cluster* --prune --source --workloads; `*` = required | Persist one bounded live-cluster workload snapshot (max 500 workloads) atomically, parsing image repository/tag/digest safely. With prune tr... |
 | `parcelot deployment cluster-workloads` | GET `/deployments/cluster-workloads` | --cluster --environment --limit --offset | List org-visible live cluster workloads enriched with their matched registry image digest, linked project, and latest container-vulnerabilit... |
+
+### `detonation`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot detonation list` | GET `/detonations` | --limit --offset --project_id --status | List org-scoped sandboxed package detonation records newest first with optional project and status filters. Reports are signed behavioral ev... |
+| `parcelot detonation get` | GET `/detonations/{id}` | --id*; `*` = required | Get one org-scoped detonation record including its signed behavioral evidence report, digest and worker signature metadata. |
+| `parcelot detonation create` | POST `/projects/{id}/detonations` | --id* --allowed_egress --archive* --ecosystem* --idempotency_key --max_attempts --network_policy --package_name* --package_version* --priority; `*` = required | Upload a package archive, validate it statically, store immutable bytes and queue one opt-in package-detonation scan. Package install hooks ... |
 
 ### `finding`
 

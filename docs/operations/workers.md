@@ -257,3 +257,7 @@ cannot submit results after cancellation.
 ## Module scans
 
 Scan workers that should claim `scan_type=module` requests must be registered with `module` in `capabilities.scan_types`. Module archives are verified and digest-pinned by the control plane; the worker derives sandbox network/write policy from the signed manifest and executes only inside `parcelot-sandbox`. See [modules.md](../architecture/modules.md).
+
+## Package detonation scans
+
+Scan workers that should claim `scan_type=package-detonation` requests opt in with `PARCELOT_SCAN_WORKER_DETONATION_ENABLED=true` and `PARCELOT_SCAN_WORKER_DETONATION_SIGNING_KEY` (base64 Ed25519 private key), and must be registered with `package-detonation` in `capabilities.scan_types` plus the matching base64 `capabilities.detonation_public_key`. Disabled workers fail detonation work closed. The worker extracts the pinned package archive only inside the disposable bubblewrap sandbox (`parcelot-sandbox --detonation-runtime`), runs package-declared install hooks with no egress by default (or the explicit `controlled-egress` allowlist), enforces cgroup/tmpfs quotas, and signs the `parcelot.detonation.v1` behavioral report. Results are labelled behavioral evidence and are never sole block authority. See [detonation.md](../architecture/detonation.md).

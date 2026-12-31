@@ -1935,18 +1935,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/shield/events": {
+    "/detonations": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** @description List shield.decision audit events for the organization (install-gate CLI decisions). Supports audit query/subject filters and pagination. */
-        get: operations["listShieldEvents"];
+        /** @description List org-scoped sandboxed package detonation records newest first with optional project and status filters. Reports are signed behavioral evidence and never sole block authority. */
+        get: operations["listDetonations"];
         put?: never;
-        /** @description Record one local parcelot shield install-gate decision as a shield.decision audit event. Used by the CLI; package code never runs in parcelot-api. */
-        post: operations["recordShieldEvent"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/detonations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Get one org-scoped detonation record including its signed behavioral evidence report, digest and worker signature metadata. */
+        get: operations["getDetonation"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2672,6 +2688,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{id}/detonations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Upload a package archive, validate it statically, store immutable bytes and queue one opt-in package-detonation scan. Package install hooks run only inside the isolated scan worker sandbox with the selected network policy and resource limits; the worker-signed behavioral report is never sole block authority. Admin role, write scope and project maintain permission required. */
+        post: operations["createDetonation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{id}/module-scans": {
         parameters: {
             query?: never;
@@ -2920,7 +2953,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Export factual local OSV mirror records as an Ed25519-signed tar.gz bundle (manifest.json, signature.json, files/osv_mirror/<ecosystem>.jsonl). Admin role and write scope required. */
+        /** @description Export factual local OSV mirror records and malicious-package feed snapshots (OpenSSF/GitHub malware, PyPA, RustSec, GoVulnDB, OSV MAL-* entries) as an Ed25519-signed tar.gz bundle (manifest.json, signature.json, files/osv_mirror/<ecosystem>.jsonl, files/malicious_feed/sources.json and files/malicious_feed/<source_key>.jsonl). Admin role and write scope required. */
         post: operations["exportAirgapBundle"];
         delete?: never;
         options?: never;
@@ -2937,7 +2970,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Verify a signed Ed25519 air-gap OSV mirror bundle and import its records idempotently before trusting any payload. Admin role and write scope required. */
+        /** @description Verify a signed Ed25519 air-gap bundle (OSV mirror records and/or malicious-package feed snapshots) and import its records idempotently before trusting any payload. Malicious feed source license/version metadata is validated and matches are rebuilt with finding source provenance. Admin role and write scope required. */
         post: operations["importAirgapBundle"];
         delete?: never;
         options?: never;
@@ -7893,6 +7926,39 @@ export interface components {
             license: string;
             provenance?: components["schemas"]["ModuleProvenance"];
             signature: string;
+        };
+        Detonation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            org_id: string;
+            /** Format: uuid */
+            project_id: string;
+            /** Format: uuid */
+            scan_request_id: string;
+            package_name: string;
+            package_version: string;
+            /** @enum {string} */
+            ecosystem: "npm" | "pypi" | "cargo" | "golang" | "gem" | "composer" | "nuget" | "pub";
+            archive_sha256: string;
+            /** @enum {string} */
+            network_policy: "none" | "controlled-egress";
+            /** @enum {string} */
+            status: "queued" | "running" | "cancelling" | "succeeded" | "failed" | "cancelled";
+            /** @description Signed parcelot.detonation.v1 behavioral evidence report when complete */
+            report?: {
+                [key: string]: unknown;
+            };
+            report_sha256?: string;
+            signature?: string;
+            signing_key_sha256?: string;
+            behavioral_evidence: boolean;
+            /** @enum {boolean} */
+            block_authority: false;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
         };
         InstalledModule: {
             /** Format: uuid */
@@ -14539,11 +14605,11 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
-    listShieldEvents: {
+    listDetonations: {
         parameters: {
             query?: {
-                q?: string;
-                subject?: string;
+                project_id?: string;
+                status?: "queued" | "running" | "cancelling" | "succeeded" | "failed" | "cancelled";
                 limit?: number;
                 offset?: number;
             };
@@ -14553,16 +14619,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Shield decision audit events */
+            /** @description Detonation records */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        events: {
-                            [key: string]: unknown;
-                        }[];
+                        detonations: components["schemas"]["Detonation"][];
                         page: {
                             limit: number;
                             offset: number;
@@ -14571,7 +14635,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Invalid pagination */
+            /** @description Invalid filter or id */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -14581,35 +14645,40 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-        };
-    };
-    recordShieldEvent: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
+            /** @description Missing project read permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
                 };
             };
         };
+    };
+    getDetonation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
-            /** @description Shield decision audit event recorded */
-            201: {
+            /** @description Detonation record */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        detonation: components["schemas"]["Detonation"];
                     };
                 };
             };
-            /** @description Invalid shield event */
+            /** @description Invalid id */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -14619,8 +14688,17 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description Missing write scope */
+            /** @description Missing project read permission */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Detonation not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -16736,6 +16814,109 @@ export interface operations {
             };
         };
     };
+    createDetonation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    archive: string;
+                    /** @enum {string} */
+                    ecosystem: "npm" | "pypi" | "cargo" | "golang" | "gem" | "composer" | "nuget" | "pub";
+                    package_name: string;
+                    package_version: string;
+                    /**
+                     * @default none
+                     * @enum {string}
+                     */
+                    network_policy?: "none" | "controlled-egress";
+                    /** @description Comma-separated bare hostnames for controlled-egress */
+                    allowed_egress?: string;
+                    idempotency_key?: string;
+                    /** @default 100 */
+                    priority?: number;
+                    /** @default 3 */
+                    max_attempts?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Detonation queued */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detonation: components["schemas"]["Detonation"];
+                        scan_request: components["schemas"]["ScanRequest"];
+                    };
+                };
+            };
+            /** @description Invalid archive */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing admin role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Project not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Duplicate idempotency key */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Archive exceeds the 64 MiB API limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Artifact storage unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     createModuleScan: {
         parameters: {
             query?: never;
@@ -17665,6 +17846,15 @@ export interface operations {
                             records: number;
                             /** Format: date-time */
                             last_modified?: string | null;
+                        }[];
+                        malicious_feeds?: {
+                            key: string;
+                            items: number;
+                            subset: boolean;
+                            license: string;
+                            normalization_version: number;
+                            upstream_revision: string;
+                            raw_sha256: string;
                         }[];
                     };
                 };

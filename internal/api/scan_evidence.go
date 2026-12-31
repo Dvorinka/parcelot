@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -13,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
+	"github.com/dvorinka/parcelot/internal/detonation"
 	"github.com/dvorinka/parcelot/internal/risk"
 	"github.com/dvorinka/parcelot/internal/scancontract"
 	"github.com/dvorinka/parcelot/internal/scanner/evidence"
@@ -63,6 +65,10 @@ func parseNormalizedEvidence(data []byte, sha string, scanType scancontract.Scan
 }
 
 func parseNormalizedEvidenceForTarget(data []byte, sha string, scanType scancontract.ScanType, targetKind scancontract.TargetKind, summary scancontract.ScanSummary) (*store.ScanEvidenceInput, error) {
+	return parseNormalizedEvidenceForTargetWithKey(data, sha, scanType, targetKind, summary, nil)
+}
+
+func parseNormalizedEvidenceForTargetWithKey(data []byte, sha string, scanType scancontract.ScanType, targetKind scancontract.TargetKind, summary scancontract.ScanSummary, detonationKey ed25519.PublicKey) (*store.ScanEvidenceInput, error) {
 	var probe struct {
 		Schema string `json:"schema"`
 	}
@@ -78,9 +84,60 @@ func parseNormalizedEvidenceForTarget(data []byte, sha string, scanType scancont
 		return parsePackageNormalizedEvidence(data, sha, scanType, summary)
 	case evidence.ObservationsSchema:
 		return parseObservationEvidenceForTarget(data, sha, scanType, targetKind, summary)
+	case detonation.OutputSchema:
+		return parseDetonationEvidence(data, sha, scanType, targetKind, summary, detonationKey)
 	default:
 		return nil, invalidEvidence("unsupported schema %q", probe.Schema)
 	}
+}
+
+// parseDetonationEvidence verifies the worker-signed detonation report against
+// the worker's registered Ed25519 public key, enforces explicit behavioral
+// evidence / non-block-authority labeling, and reuses package evidence
+// validation for rows.
+func parseDetonationEvidence(data []byte, sha string, scanType scancontract.ScanType, targetKind scancontract.TargetKind, summary scancontract.ScanSummary, publicKey ed25519.PublicKey) (*store.ScanEvidenceInput, error) {
+	if scanType != scancontract.ScanDetonation || targetKind != scancontract.TargetPackageArchive {
+		return nil, invalidEvidence("detonation evidence is only valid for package-detonation package-archive scans")
+	}
+	out, report, err := detonation.ParseNormalized(data, publicKey)
+	if err != nil {
+		return nil, invalidEvidence("detonation output: %v", err)
+	}
+	if len(out.Packages) != 1 {
+		return nil, invalidEvidence("detonation output must contain exactly one package")
+	}
+	pkg := out.Packages[0]
+	if pkg.Ecosystem != report.Ecosystem || pkg.Name != report.PackageName || pkg.Version != report.PackageVersion {
+		return nil, invalidEvidence("detonation package row does not match the signed report identity")
+	}
+	for i, finding := range out.Findings {
+		if finding.FindingKind != risk.FindingKindPackageRisk {
+			return nil, invalidEvidence("detonation finding %d must use finding_kind %s", i, risk.FindingKindPackageRisk)
+		}
+		if value, ok := finding.SourceProvenance["behavioral_evidence"].(bool); !ok || !value {
+			return nil, invalidEvidence("detonation finding %d must be labeled behavioral_evidence=true", i)
+		}
+		if value, ok := finding.SourceProvenance["block_authority"].(bool); !ok || value {
+			return nil, invalidEvidence("detonation finding %d must declare block_authority=false", i)
+		}
+	}
+	doc := evidence.NormalizedOutput{
+		Schema: evidence.NormalizedSchema, ScanType: string(scanType),
+		Packages: out.Packages, Findings: out.Findings, Warnings: out.Warnings, Truncated: out.Truncated,
+	}
+	encoded, err := json.Marshal(doc)
+	if err != nil {
+		return nil, invalidEvidence("encode detonation package evidence: %v", err)
+	}
+	parsed, err := parsePackageNormalizedEvidence(encoded, sha, scanType, summary)
+	if err != nil {
+		return nil, err
+	}
+	parsed.Detonation = &store.DetonationEvidence{
+		Report: out.Report, ReportSHA256: out.ReportSHA256,
+		Signature: out.Signature, SigningKeySHA256: out.SigningKeySHA256,
+	}
+	return parsed, nil
 }
 
 func parsePackageNormalizedEvidence(data []byte, sha string, scanType scancontract.ScanType, summary scancontract.ScanSummary) (*store.ScanEvidenceInput, error) {
@@ -315,7 +372,7 @@ func parseObservationEvidenceForTarget(data []byte, sha string, scanType scancon
 // loadResultEvidence reads the normalized-output artifact exactly once, proves
 // its SHA-256 against the contract reference, and parses it. It returns a nil
 // evidence pointer for non-succeeded results.
-func (s *Server) loadResultEvidence(c *gin.Context, runID uuid.UUID, scanType scancontract.ScanType, targetKind scancontract.TargetKind, result scancontract.ResultEnvelope) (*store.ScanEvidenceInput, error) {
+func (s *Server) loadResultEvidence(c *gin.Context, runID uuid.UUID, scanType scancontract.ScanType, targetKind scancontract.TargetKind, result scancontract.ResultEnvelope, detonationKey ed25519.PublicKey) (*store.ScanEvidenceInput, error) {
 	if result.Status != scancontract.ResultSucceeded {
 		return nil, nil
 	}
@@ -336,5 +393,5 @@ func (s *Server) loadResultEvidence(c *gin.Context, runID uuid.UUID, scanType sc
 	if int64(len(data)) != ref.SizeBytes || hex.EncodeToString(digest[:]) != ref.SHA256 {
 		return nil, invalidEvidence("normalized output bytes changed after verification")
 	}
-	return parseNormalizedEvidenceForTarget(data, ref.SHA256, scanType, targetKind, result.Summary)
+	return parseNormalizedEvidenceForTargetWithKey(data, ref.SHA256, scanType, targetKind, result.Summary, detonationKey)
 }

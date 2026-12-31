@@ -111,11 +111,11 @@ var operations = []Operation{
 		{Name: "project_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "use_case", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
-	{OperationID: "exportAirgapBundle", Method: "POST", Path: "/airgap/export", Summary: "", Description: "Export factual local OSV mirror records as an Ed25519-signed tar.gz bundle (manifest.json, signature.json, files/osv_mirror/<ecosystem>.jsonl). Admin role and write scope required.", CLI: "airgap remote-export", MCP: "parcelot_config_actions:export_airgap", BodyType: "application/json", BodyFields: []Param{
+	{OperationID: "exportAirgapBundle", Method: "POST", Path: "/airgap/export", Summary: "", Description: "Export factual local OSV mirror records and malicious-package feed snapshots (OpenSSF/GitHub malware, PyPA, RustSec, GoVulnDB, OSV MAL-* entries) as an Ed25519-signed tar.gz bundle (manifest.json, signature.json, files/osv_mirror/<ecosystem>.jsonl, files/malicious_feed/sources.json and files/malicious_feed/<source_key>.jsonl). Admin role and write scope required.", CLI: "airgap remote-export", MCP: "parcelot_config_actions:export_airgap", BodyType: "application/json", BodyFields: []Param{
 		{Name: "ecosystems", In: "body", Type: "array", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "private_key_pem", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
-	{OperationID: "importAirgapBundle", Method: "POST", Path: "/airgap/import", Summary: "", Description: "Verify a signed Ed25519 air-gap OSV mirror bundle and import its records idempotently before trusting any payload. Admin role and write scope required.", CLI: "airgap remote-import", MCP: "parcelot_config_actions:import_airgap", ConfirmRequired: true, BodyType: "multipart/form-data", BodyFields: []Param{
+	{OperationID: "importAirgapBundle", Method: "POST", Path: "/airgap/import", Summary: "", Description: "Verify a signed Ed25519 air-gap bundle (OSV mirror records and/or malicious-package feed snapshots) and import its records idempotently before trusting any payload. Malicious feed source license/version metadata is validated and matches are rebuilt with finding source provenance. Admin role and write scope required.", CLI: "airgap remote-import", MCP: "parcelot_config_actions:import_airgap", ConfirmRequired: true, BodyType: "multipart/form-data", BodyFields: []Param{
 		{Name: "bundle", In: "body", Type: "string", Format: "binary", Required: true, Description: "", Enum: nil, Default: ""},
 		{Name: "public_key_pem", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
@@ -391,6 +391,15 @@ var operations = []Operation{
 		{Name: "environment", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"production", "staging", "development", "unknown"}, Default: ""},
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "100"},
 		{Name: "offset", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "0"},
+	}},
+	{OperationID: "listDetonations", Method: "GET", Path: "/detonations", Summary: "", Description: "List org-scoped sandboxed package detonation records newest first with optional project and status filters. Reports are signed behavioral evidence and never sole block authority.", CLI: "detonation list", MCP: "parcelot_search_scans:detonations", Params: []Param{
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "100"},
+		{Name: "offset", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "0"},
+		{Name: "project_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "status", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"queued", "running", "cancelling", "succeeded", "failed", "cancelled"}, Default: ""},
+	}},
+	{OperationID: "getDetonation", Method: "GET", Path: "/detonations/{id}", Summary: "", Description: "Get one org-scoped detonation record including its signed behavioral evidence report, digest and worker signature metadata.", CLI: "detonation get", MCP: "parcelot_search_scans:detonation", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "listPortfolioFindings", Method: "GET", Path: "/findings", Summary: "", Description: "Portfolio-wide active latest-scan dependency findings enriched with KEV/EPSS intelligence, active VEX triage, and open GitHub security PR/issue links. Findings suppressed by an independent not-affected range verdict or a live not_affected/fixed assessment are excluded from findings and summary counts unless include_suppressed=true; raw evidence remains on the project and scan findings endpoints.", CLI: "finding list", MCP: "parcelot_search_risk:findings", Params: []Param{
 		{Name: "assessment_state", In: "query", Type: "string", Format: "", Required: false, Description: "Comma-separated assessment states to include (unassessed, under_investigation, affected, fixed, not_affected).", Enum: nil, Default: ""},
@@ -802,6 +811,19 @@ var operations = []Operation{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "snapshot_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "createDetonation", Method: "POST", Path: "/projects/{id}/detonations", Summary: "", Description: "Upload a package archive, validate it statically, store immutable bytes and queue one opt-in package-detonation scan. Package install hooks run only inside the isolated scan worker sandbox with the selected network policy and resource limits; the worker-signed behavioral report is never sole block authority. Admin role, write scope and project maintain permission required.", CLI: "detonation create", MCP: "excluded:file_upload", BodyType: "multipart/form-data", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}, BodyFields: []Param{
+		{Name: "allowed_egress", In: "body", Type: "string", Format: "", Required: false, Description: "Comma-separated bare hostnames for controlled-egress", Enum: nil, Default: ""},
+		{Name: "archive", In: "body", Type: "string", Format: "binary", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "ecosystem", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: []string{"npm", "pypi", "cargo", "golang", "gem", "composer", "nuget", "pub"}, Default: ""},
+		{Name: "idempotency_key", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "max_attempts", In: "body", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "3"},
+		{Name: "network_policy", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"none", "controlled-egress"}, Default: "none"},
+		{Name: "package_name", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "package_version", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "priority", In: "body", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "100"},
 	}},
 	{OperationID: "listFindingAssessments", Method: "GET", Path: "/projects/{id}/finding-assessments", Summary: "", Description: "Current non-immutable VEX/triage assessments for one project. Assessments are organization-owned judgments and do not alter scan evidence.", CLI: "project-assessment list", MCP: "parcelot_get_project:assessments", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
@@ -1274,13 +1296,6 @@ var operations = []Operation{
 	{OperationID: "scimDeleteUser", Method: "DELETE", Path: "/scim/v2/Users/{id}", Summary: "", Description: "", CLI: "excluded:identity_provisioning", MCP: "excluded:identity_provisioning", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
-	{OperationID: "listShieldEvents", Method: "GET", Path: "/shield/events", Summary: "", Description: "List shield.decision audit events for the organization (install-gate CLI decisions). Supports audit query/subject filters and pagination.", CLI: "excluded:shield_cli_protocol", MCP: "excluded:shield_cli_protocol", Params: []Param{
-		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "100"},
-		{Name: "offset", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "0"},
-		{Name: "q", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
-		{Name: "subject", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
-	}},
-	{OperationID: "recordShieldEvent", Method: "POST", Path: "/shield/events", Summary: "", Description: "Record one local parcelot shield install-gate decision as a shield.decision audit event. Used by the CLI; package code never runs in parcelot-api.", CLI: "excluded:shield_cli_protocol", MCP: "excluded:shield_cli_protocol", BodyType: "application/json"},
 	{OperationID: "listSIEMSinks", Method: "GET", Path: "/siem/sinks", Summary: "", Description: "", CLI: "siem list", MCP: "parcelot_search_siem:list"},
 	{OperationID: "createSIEMSink", Method: "POST", Path: "/siem/sinks", Summary: "", Description: "", CLI: "siem create", MCP: "parcelot_config_actions:create_siem_sink", BodyType: "application/json", BodyFields: []Param{
 		{Name: "enabled", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},

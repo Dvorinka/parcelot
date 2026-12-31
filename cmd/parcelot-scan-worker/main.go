@@ -13,6 +13,7 @@ import (
 	"syscall"
 
 	"github.com/dvorinka/parcelot/internal/buildinfo"
+	"github.com/dvorinka/parcelot/internal/detonation"
 	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/dvorinka/parcelot/internal/scanworker"
 )
@@ -25,6 +26,9 @@ func main() {
 }
 
 func run() error {
+	if len(os.Args) > 1 && os.Args[1] == "detonation-probe" {
+		return detonation.RunCLI(os.Args[2:])
+	}
 	for _, arg := range os.Args[1:] {
 		switch arg {
 		case "--version", "-version", "version":
