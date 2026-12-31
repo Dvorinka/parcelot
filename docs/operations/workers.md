@@ -253,3 +253,7 @@ Drain a worker (Settings/Jobs UI or
 heartbeats while new claims stop, upgrade binaries, then re-enable.
 Expired leases requeue bounded attempts automatically; cancelled runs
 cannot submit results after cancellation.
+
+## Module scans
+
+Scan workers that should claim `scan_type=module` requests must be registered with `module` in `capabilities.scan_types`. Module archives are verified and digest-pinned by the control plane; the worker derives sandbox network/write policy from the signed manifest and executes only inside `parcelot-sandbox`. See [modules.md](../architecture/modules.md).

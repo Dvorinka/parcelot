@@ -204,6 +204,14 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot job cleanup` | POST `/jobs/cleanup` | --include_recent_completed | Delete completed jobs, terminal webhook deliveries, and aged resolved GitHub automation tracking rows while keeping active and recent diagno... |
 | `parcelot job get` | GET `/jobs/{id}` | --id*; `*` = required |  |
 
+### `module`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot module list` | GET `/modules` | --limit | List org-scoped signed, digest-pinned process-boundary modules with manifest, signature fingerprint, archive digest and license. Module code... |
+| `parcelot module install` | POST `/modules` | --archive*; `*` = required | Verify an Ed25519-signed parcelot.module.v1 archive against PARCELOT_MODULE_TRUSTED_KEYS, pin its manifest and archive digests in artifact s... |
+| `parcelot module remove` | DELETE `/modules/{id}` | --id*; `*` = required | Remove one org-scoped installed module registration. Existing immutable archive bytes remain in artifact storage and no new scan can pin the... |
+
 ### `notification`
 
 | Command | Method and path | Flags | Summary |
@@ -278,6 +286,7 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot project automation-open-issue` | POST `/projects/{id}/automation/open-issue` | --id* --ecosystem --min_severity --mode --package_name --source_path --vulnerability_ids; `*` = required | Create or idempotently update a deduplicated GitHub tracking issue for a package or severity digest of active vulnerabilities. Refused with ... |
 | `parcelot project automation-open-pr` | POST `/projects/{id}/automation/open-pr` | --id* --ecosystem --group_ecosystem --package_name --packages --source_path --target_version --vulnerability_ids; `*` = required | Create or update a remediation branch and GitHub pull request patching one dependency or a grouped set/ecosystem of vulnerable dependencies ... |
 | `parcelot project automation-reconcile` | POST `/projects/{id}/automation/reconcile` | --id*; `*` = required | Synchronize open GitHub PRs/issues and execute the project's GitHub security automation policy on demand. |
+| `parcelot project module-scan` | POST `/projects/{id}/module-scans` | --id* --idempotency_key --max_attempts --module_id* --priority; `*` = required | Queue one installed scanner module against the project's latest complete repository snapshot. Admin role and write scope required. Module ex... |
 | `parcelot project vex` | GET `/projects/{id}/vex` | --id* --include_expired; `*` = required | Export governed finding assessments for a project as a deterministic OpenVEX v0.2.0 JSON document. Only persisted assessments are emitted; n... |
 
 ### `project-assessment`

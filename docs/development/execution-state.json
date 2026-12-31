@@ -3,7 +3,7 @@
   "updated_at": "2026-12-31",
   "product": "Parcelot",
   "build_version": "2.3.1",
-  "migrations": "0001..0070",
+  "migrations": "0001..0072",
   "statuses": [
     "pending",
     "in_progress",
@@ -608,9 +608,9 @@
       "id": "P21-02",
       "title": "Signed module protocol and sandbox execution",
       "phase": 21,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "Migrations 0071_modules/0072_module_scan_type add org-scoped digest-pinned installed modules and allow scan_type=module. internal/module implements strict parcelot.module.v1 manifest validation, Ed25519 signing/verification (PARCELOT_MODULE_TRUSTED_KEYS), bounded tar.gz archive parsing, manifest/archive digest pinning and capability-derived isolation policy (empty network allowlist -> none, empty write_scope -> ReadOnlyWorkspace). API GET/POST/DELETE /modules and POST /projects/{id}/module-scans with admin/write audit; CLI module list|install|remove + project module-scan; MCP read/opt-in write parity; reference module modules/example. Scan worker downloads/unpacks pinned archive, runs entrypoint only under scanworker/sandbox with --read-only-work, parses parcelot.module.output.v1 into normalized findings stamped with module provenance. Verified: ./scripts/verify static passed; just backend-dbtest race passed (store 30.336s, api 76.738s) including TestInstalledModulesRoundTripTenantIsolationAndRemoveDB and TestModuleInstallListRemoveAndModuleScanDB; scanworker TestExecuteWorkRunsReferenceModuleAndIngestsFindings built modules/example, scanned fixture repo and produced finding MOD-EXAMPLE-001 with package_risk/dependency provenance; PARCELOT_TEST_SANDBOX=1 go test -run TestSandboxModuleCapabilitiesFailClosed ./internal/scanworker passed (0.88s, write+network blocked exit 3); PARCELOT_TEST_SANDBOX=1 go test -run TestSandbox ./internal/scanworker passed (25.822s). Also ./scripts/verify --runtime passed end-to-end on isolated scratch DB parcelot_p21_runtime: all sandbox probes (including TestSandboxModuleCapabilitiesFailClosed), race DB tests (store 37.261s, api 70.729s), real-manifest matrix, and all runtime smoke scripts including SBOM import and CI/CD dual-mode CLI. PR #102 (P21-01) is green/mergeable; P21-02 is stacked on it."
     },
     {
       "id": "P21-03",

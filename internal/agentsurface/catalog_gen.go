@@ -595,6 +595,15 @@ var operations = []Operation{
 		{Name: "Mcp-Session-Id", In: "header", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "getMeta", Method: "GET", Path: "/meta", Summary: "", Description: "", CLI: "system meta", MCP: "parcelot_overview:get_meta"},
+	{OperationID: "listModules", Method: "GET", Path: "/modules", Summary: "", Description: "List org-scoped signed, digest-pinned process-boundary modules with manifest, signature fingerprint, archive digest and license. Module code never runs in parcelot-api.", CLI: "module list", MCP: "parcelot_search_scans:modules", Params: []Param{
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "100"},
+	}},
+	{OperationID: "installModule", Method: "POST", Path: "/modules", Summary: "", Description: "Verify an Ed25519-signed parcelot.module.v1 archive against PARCELOT_MODULE_TRUSTED_KEYS, pin its manifest and archive digests in artifact storage, and install the module record. Admin role and write scope required; no module code executes.", CLI: "module install", MCP: "parcelot_config_actions:install_module", ConfirmRequired: true, BodyType: "multipart/form-data", BodyFields: []Param{
+		{Name: "archive", In: "body", Type: "string", Format: "binary", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "removeModule", Method: "DELETE", Path: "/modules/{id}", Summary: "", Description: "Remove one org-scoped installed module registration. Existing immutable archive bytes remain in artifact storage and no new scan can pin the removed module. Admin role and write scope required.", CLI: "module remove", MCP: "parcelot_config_actions:remove_module", ConfirmRequired: true, Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
 	{OperationID: "listNotificationDeliveries", Method: "GET", Path: "/notifications/deliveries", Summary: "", Description: "Recent deliveries with attempt count, last HTTP status and error. Delivery is at-least-once; receivers should deduplicate on X-Parcelot-Delivery.", CLI: "notification-delivery list", MCP: "parcelot_search_notifications:deliveries", Params: []Param{
 		{Name: "destination_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
@@ -824,6 +833,14 @@ var operations = []Operation{
 	{OperationID: "listProjectInventorySnapshots", Method: "GET", Path: "/projects/{id}/inventory/snapshots", Summary: "", Description: "", CLI: "project-snapshot list", MCP: "parcelot_search_dependencies:snapshots", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "50"},
+	}},
+	{OperationID: "createModuleScan", Method: "POST", Path: "/projects/{id}/module-scans", Summary: "", Description: "Queue one installed scanner module against the project's latest complete repository snapshot. Admin role and write scope required. Module execution happens only in parcelot-scan-worker under the sandbox with manifest-derived network and write capabilities.", CLI: "project module-scan", MCP: "parcelot_scan_actions:module_scan", ConfirmRequired: true, BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}, BodyFields: []Param{
+		{Name: "idempotency_key", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "max_attempts", In: "body", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "3"},
+		{Name: "module_id", In: "body", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "priority", In: "body", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "100"},
 	}},
 	{OperationID: "listProjectPolicyEvaluations", Method: "GET", Path: "/projects/{id}/policy/evaluations", Summary: "", Description: "", CLI: "project-policy list", MCP: "parcelot_get_project:policy_evaluations", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},

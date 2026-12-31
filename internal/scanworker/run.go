@@ -539,7 +539,17 @@ func (r *Runner) ExecuteWork(parent context.Context, work scancontract.WorkEnvel
 	var rawBytes, normalizedBytes []byte
 	executed := false
 
-	adapter, adapterErr := adapterFor(work)
+	var adapter scanAdapter
+	var adapterErr error
+	if work.ScanType == scancontract.ScanModule {
+		adapter, adapterErr = r.prepareModule(runCtx, work, workspaceRoot)
+	} else {
+		adapter, adapterErr = adapterFor(work)
+	}
+	executionPolicy := work.Isolation
+	if moduleAdapter, ok := adapter.(*moduleAdapter); ok && adapterErr == nil {
+		executionPolicy = effectiveModulePolicy(work.Isolation, moduleAdapter.manifest)
+	}
 	if adapterErr != nil {
 		errorsOut = append(errorsOut, scanErrorRetryable("adapter_unsupported", adapterErr, false))
 		logf("adapter dispatch failed: %v", adapterErr)
@@ -591,15 +601,19 @@ func (r *Runner) ExecuteWork(parent context.Context, work scancontract.WorkEnvel
 		if executed {
 			logf("engine_version_verified=%s version=%s", work.Engine.Name, work.Engine.Version)
 			logf("executing argv=%q", strings.Join(argv, " "))
-			streamCap := work.Isolation.MaxOutputBytes
-			if streamCap > 1024*1024 {
+			streamCap := executionPolicy.MaxOutputBytes
+			if _, isModule := adapter.(*moduleAdapter); !isModule && streamCap > 1024*1024 {
 				streamCap = 1024 * 1024
 			}
 			var process processResult
 			if sandboxed {
 				executionCfg := r.cfg
 				executionCfg.EnginePath = adapter.EnginePath(r.cfg)
-				process = executeSandboxedProcess(runCtx, executionCfg, argv, workspaceRoot, adapter.RawFilename(), streamCap, work.Isolation, engineData, scannerEnv)
+				rawOutputFile := adapter.RawFilename()
+				if _, isModule := adapter.(*moduleAdapter); isModule {
+					rawOutputFile = ""
+				}
+				process = executeSandboxedProcess(runCtx, executionCfg, argv, workspaceRoot, rawOutputFile, streamCap, executionPolicy, engineData, scannerEnv)
 			} else {
 				process = executeProcess(runCtx, argv, workspaceRoot, streamCap, scannerEnv)
 			}
@@ -616,9 +630,9 @@ func (r *Runner) ExecuteWork(parent context.Context, work scancontract.WorkEnvel
 			} else if process.ContextErr != nil {
 				errorsOut = append(errorsOut, scanError("scanner_deadline", process.ContextErr))
 			} else if process.OOMKilled {
-				errorsOut = append(errorsOut, scanErrorRetryable("scanner_oom_killed", fmt.Errorf("scan cgroup exceeded %d MiB memory limit and was OOM-killed", work.Isolation.MaxMemoryMiB), false))
+				errorsOut = append(errorsOut, scanErrorRetryable("scanner_oom_killed", fmt.Errorf("scan cgroup exceeded %d MiB memory limit and was OOM-killed", executionPolicy.MaxMemoryMiB), false))
 			} else if sandboxed && process.ExitCode == sandboxOutputOversizeExitCode {
-				errorsOut = append(errorsOut, scanError("raw_output_too_large", fmt.Errorf("scanner output exceeded %d bytes", work.Isolation.MaxOutputBytes)))
+				errorsOut = append(errorsOut, scanError("raw_output_too_large", fmt.Errorf("scanner output exceeded %d bytes", executionPolicy.MaxOutputBytes)))
 			} else if sandboxed && (process.ExitCode == sandboxSetupExitCode || process.ExitCode == -1) {
 				errorsOut = append(errorsOut, scanError("sandbox_failed", fmt.Errorf("sandbox backend failed before or around scanner execution (exit %d): %s", process.ExitCode, tail(strings.TrimSpace(process.Stderr), 700))))
 			} else if process.OutputCapped {
@@ -627,8 +641,20 @@ func (r *Runner) ExecuteWork(parent context.Context, work scancontract.WorkEnvel
 				errorsOut = append(errorsOut, adapter.ExitError(process.ExitCode, process.Stderr))
 			} else {
 				rawPath := filepath.Join(workspaceRoot, adapter.RawFilename())
-				if data, code, err := readRawOutput(rawPath, work.Isolation.MaxOutputBytes, work.Isolation.MaxArtifactBytes); err != nil {
-					errorsOut = append(errorsOut, scanError(code, err))
+				var data []byte
+				var code string
+				var readErr error
+				if _, isModule := adapter.(*moduleAdapter); isModule {
+					data = []byte(process.Stdout)
+					if int64(len(data)) > executionPolicy.MaxOutputBytes || int64(len(data)) > executionPolicy.MaxArtifactBytes {
+						code = "raw_output_too_large"
+						readErr = fmt.Errorf("module output is %d bytes", len(data))
+					}
+				} else {
+					data, code, readErr = readRawOutput(rawPath, executionPolicy.MaxOutputBytes, executionPolicy.MaxArtifactBytes)
+				}
+				if readErr != nil {
+					errorsOut = append(errorsOut, scanError(code, readErr))
 				} else if transformed, err := transformRawArtifact(adapter, data); err != nil {
 					errorsOut = append(errorsOut, scanError("raw_redaction_failed", err))
 				} else if normalized, scanSummary, err := adapter.Normalize(work, data, scanInputPath(sourceDir, sandboxed)); err != nil {
