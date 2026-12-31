@@ -1207,5 +1207,13 @@
   "getDetonation": {
     "cli": "detonation get",
     "mcp": "parcelot_search_scans:detonation"
+  },
+  "listShieldEvents": {
+    "cli": "excluded:shield_cli_protocol",
+    "mcp": "excluded:shield_cli_protocol"
+  },
+  "recordShieldEvent": {
+    "cli": "excluded:shield_cli_protocol",
+    "mcp": "excluded:shield_cli_protocol"
   }
 }

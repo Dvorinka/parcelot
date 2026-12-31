@@ -486,6 +486,7 @@ Status: in progress (v3.0 Phase 21 foundation):
   exact `MAL-*` entries across mirrors, license/version metadata, signed
   `malicious_feed/` bundle payload with subset verification, full/subset
   import, rebuilt matches and `source_provenance.malicious_feed` on findings).
+- `P22-05` `parcelot shield` install-time gate (done; CLI wrapper + local proxy shims across 15 managers, local policy/feeds, API risk signals, Ed25519-signed offline decision cache, explicit fail-open/fail-closed, audited overrides, local + API `shield.decision` audit events; decision file-warm p95 125.616 us under 50 ms budget).
 - `P22-02` static archive/install-script analyzer (done on branch `agent/p22-02-archive-analyzer`; bounded pure archive inspection, documented `PARCELOT-ARCHIVE-001`..`006`, benign/malicious cross-ecosystem fixtures and false-positive review).
 - `P22-01` package risk signal registry and package risk page (done on branch `agent/p22-01-risk-registry`; 10 deterministic signals, registry API/CLI/MCP, fixture package page exposes evidence/docs/completeness).
 - `P21-08` low-resource profile measurement (done on branch `agent/p21-08-low-resource-budget`; DB pool default 8, `scripts/bench-low-resource`, checked-in 2-core/2 GiB baseline; 200-project Board residual remains published at 460.11 ms p50).

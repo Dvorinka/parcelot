@@ -704,8 +704,9 @@
       "id": "P22-05",
       "title": "parcelot shield install-time gate",
       "phase": 22,
-      "status": "pending",
-      "needs": []
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added `parcelot shield` CLI wrapper and local PATH-shim proxy mode (`parcelot shield proxy --dir`) for npm/pnpm/yarn/bun, pip/pip3/uv/poetry, cargo, go, gem, composer, dotnet/dart/pub with argument parsing (bounded, skips flags/paths/unpinned invented versions). Decision gate internal/shield evaluates local `parcelot.shield.policy.v1` allow/warn/block lists, local malicious feeds (`parcelot.shield.feeds.v1`) with license/source/id, control-plane package risk signals, explicit fail-open/fail-closed modes, audited --allow overrides and clear terminal explanation with override path; blocked installs exit 6 before the manager runs. Offline signed decision cache uses Ed25519-signed payload (base64 exact bytes, tamper rejected) and local JSONL audit; online runs POST to `POST /api/v1/shield/events` recording `shield.decision` rows in audit_events (and `GET /api/v1/shield/events` filters). Added docs/architecture/shield.md and performance note. Evidence: go test ./internal/shield passed (parser, local feed/policy/override, online API+cache+offline+tamper+audit, warm cache p50 280ns/p95 341ns); go test -v ./cmd/parcelot -run TestShield passed (e2e fake npm: malicious blocked before execution with exit 6, risky warns+executes, clean allows+executes, offline cache allow, offline unknown fail-closed/--fail-open, 3 API audit events + local audit rows, 15 proxy shims, file-warm decision p50 96.04us/p95 125.616us under 50ms budget); TestShieldDecisionEventAuditDB race dbtest passed (shield.decision audit rows/GET events/validation); docs in docs/architecture/shield.md; performance in docs/operations/performance.md."
     },
     {
       "id": "P22-06",

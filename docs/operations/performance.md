@@ -268,3 +268,19 @@ misconfiguration, and reachability walk of all 226 files (~50 ms); dependency
 parsing/OSV work is only ~10 ms of the total for this repository. Caching
 unchanged-file digests for the non-dependency observation passes is the next
 step; until then the measured result and blocker are recorded here.
+
+### Install-gate (`parcelot shield`) decision latency
+
+Budget: decision p95 <= 50 ms with a warm local cache (competitive plan
+§16). Reproducible checks:
+
+```sh
+GOTMPDIR=$PWD/.cache/go-tmp go test -v ./cmd/parcelot -run TestShieldWarmDecisionLatencyBudget -count=1
+GOTMPDIR=$PWD/.cache/go-tmp go test -v ./internal/shield -run TestWarmCacheDecisionLatencyBudget -count=1
+```
+
+Measured on `tdub` (2026-12-31): file-warm signed cache gate setup + decision
+p50 96.04 us / p95 125.616 us over 200 iterations; in-process warm cache p50
+280 ns / p95 341 ns over 500 iterations. Both are far under the 50 ms budget
+for decision evaluation itself; process startup of the CLI/package manager is
+separate and not counted as decision latency.

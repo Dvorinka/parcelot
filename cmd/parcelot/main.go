@@ -81,6 +81,8 @@ func run(args []string) error {
 		return runCI(rest)
 	case "airgap":
 		return runAirgap(rest)
+	case "shield":
+		return runShield(rest)
 	case "github-app", "app":
 		return runGitHubApp(rest)
 	case "version", "-v", "--version":
@@ -155,7 +157,7 @@ func run(args []string) error {
 var specialHelpCommands = map[string]bool{
 	"connect": true, "login": true, "logout": true, "whoami": true,
 	"doctor": true, "profile": true, "completion": true, "mcp": true,
-	"mcp-config": true, "ci": true, "airgap": true, "github-app": true,
+	"mcp-config": true, "ci": true, "airgap": true, "shield": true, "github-app": true,
 	"app": true, "version": true,
 	// Legacy top-level aliases kept for one release.
 	"status": true, "projects": true, "scans": true, "fix-week": true,
@@ -178,6 +180,8 @@ func wantsHelp(args []string) bool {
 
 func specialUsage(command string) string {
 	switch command {
+	case "shield":
+		return shieldUsage()
 	case "connect":
 		return "Usage: parcelot connect [--url URL] [--profile NAME] [--token-stdin]\n\nConnect this workstation with device authorization, PARCELOT_TOKEN or a token read from stdin.\n"
 	case "login":
