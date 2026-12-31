@@ -69,6 +69,7 @@ const DOC_TITLES: Record<string, string> = {
 	"docs/operations/enterprise.md": "Enterprise: SSO, RBAC, policy, audit & compliance",
 	"docs/operations/performance.md": "Performance tuning",
 	"docs/operations/production-runbook.md": "Parcelot Production Operations Runbook",
+	"docs/operations/ai-providers.md": "Optional AI drafts and spending limits",
 	"docs/operations/trust-center.md": "Trust center and security overview",
 	"docs/operations/workers.md": "Workers: deploying & scaling the isolated executors",
 };

@@ -99,7 +99,7 @@ func (s *Store) UpdateAIProvider(ctx context.Context, p AIProvider) (AIProvider,
 	p.APIKeyNonce = nonNilBytes(p.APIKeyNonce)
 	updated, err := scanAIProvider(s.pool.QueryRow(ctx, `
 		UPDATE ai_providers SET name=$3, preset=$4, protocol=$5, base_url=$6, model=$7,
-			api_version=$8, enabled=$9, status=$10, last_error=$11,
+			api_version=$8, consecutive_failures=0, enabled=$9, status=$10, last_error=$11,
 			api_key_ciphertext=$12, api_key_nonce=$13, updated_at=now()
 		WHERE org_id=$1 AND id=$2
 		RETURNING `+aiProviderColumns,
@@ -129,49 +129,47 @@ func (s *Store) DeleteAIProvider(ctx context.Context, orgID, id uuid.UUID) error
 	return nil
 }
 
-// SetAIProviderTestResult updates status/error and last-tested time.
-func (s *Store) SetAIProviderTestResult(ctx context.Context, orgID, id uuid.UUID, status, errText string) (AIProvider, error) {
-	p, err := scanAIProvider(s.pool.QueryRow(ctx, `
-		UPDATE ai_providers SET status=$3, last_error=$4, last_tested_at=now(), updated_at=now()
-		WHERE org_id=$1 AND id=$2
-		RETURNING `+aiProviderColumns, orgID, id, status, errText))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return AIProvider{}, ErrNotFound
-	}
-	return p, err
-}
-
 // AIPolicy is the org default (ProjectID nil) or project override AI policy,
 // including use-case scope and token/cost budgets. Disabled by default.
+type AILimits struct {
+	DayTokens     int64 `json:"daily_token_limit"`
+	MonthTokens   int64 `json:"monthly_token_limit"`
+	DayCost       int64 `json:"daily_cost_micros_limit"`
+	MonthCost     int64 `json:"monthly_cost_micros_limit"`
+	RequestTokens int64 `json:"request_token_limit"`
+	RequestCost   int64 `json:"request_cost_micros_limit"`
+}
+
 type AIPolicy struct {
-	ID                     uuid.UUID       `json:"id"`
-	OrgID                  uuid.UUID       `json:"org_id"`
-	ProjectID              *uuid.UUID      `json:"project_id"`
-	Enabled                bool            `json:"enabled"`
-	AllProjects            bool            `json:"all_projects"`
-	UseCases               []string        `json:"use_cases"`
-	ModelOverrides         json.RawMessage `json:"model_overrides"`
-	DailyTokenLimit        int64           `json:"daily_token_limit"`
-	MonthlyTokenLimit      int64           `json:"monthly_token_limit"`
-	DailyCostMicrosLimit   int64           `json:"daily_cost_micros_limit"`
-	MonthlyCostMicrosLimit int64           `json:"monthly_cost_micros_limit"`
-	HardStop               bool            `json:"hard_stop"`
-	AlertThreshold         float64         `json:"alert_threshold"`
-	UpdatedBy              *uuid.UUID      `json:"updated_by,omitempty"`
-	CreatedAt              time.Time       `json:"created_at"`
-	UpdatedAt              time.Time       `json:"updated_at"`
+	UseCaseLimits          map[string]AILimits `json:"use_case_limits"`
+	ID                     uuid.UUID           `json:"id"`
+	OrgID                  uuid.UUID           `json:"org_id"`
+	ProjectID              *uuid.UUID          `json:"project_id"`
+	Enabled                bool                `json:"enabled"`
+	AllProjects            bool                `json:"all_projects"`
+	UseCases               []string            `json:"use_cases"`
+	ModelOverrides         json.RawMessage     `json:"model_overrides"`
+	DailyTokenLimit        int64               `json:"daily_token_limit"`
+	MonthlyTokenLimit      int64               `json:"monthly_token_limit"`
+	DailyCostMicrosLimit   int64               `json:"daily_cost_micros_limit"`
+	MonthlyCostMicrosLimit int64               `json:"monthly_cost_micros_limit"`
+	HardStop               bool                `json:"hard_stop"`
+	AlertThreshold         float64             `json:"alert_threshold"`
+	UpdatedBy              *uuid.UUID          `json:"updated_by,omitempty"`
+	CreatedAt              time.Time           `json:"created_at"`
+	UpdatedAt              time.Time           `json:"updated_at"`
 }
 
 const aiPolicyColumns = `id, org_id, project_id, enabled, all_projects, use_cases, model_overrides,
 	daily_token_limit, monthly_token_limit, daily_cost_micros_limit, monthly_cost_micros_limit,
-	hard_stop, alert_threshold, updated_by, created_at, updated_at`
+	hard_stop, alert_threshold, updated_by, created_at, updated_at, use_case_limits`
 
 func scanAIPolicy(row interface{ Scan(...any) error }) (AIPolicy, error) {
 	var p AIPolicy
 	var rawOverrides []byte
 	err := row.Scan(&p.ID, &p.OrgID, &p.ProjectID, &p.Enabled, &p.AllProjects, &p.UseCases, &rawOverrides,
 		&p.DailyTokenLimit, &p.MonthlyTokenLimit, &p.DailyCostMicrosLimit, &p.MonthlyCostMicrosLimit,
-		&p.HardStop, &p.AlertThreshold, &p.UpdatedBy, &p.CreatedAt, &p.UpdatedAt)
+		&p.HardStop, &p.AlertThreshold, &p.UpdatedBy, &p.CreatedAt, &p.UpdatedAt, &p.UseCaseLimits)
 	if rawOverrides != nil {
 		p.ModelOverrides = json.RawMessage(rawOverrides)
 	} else {
@@ -192,11 +190,14 @@ func (s *Store) UpsertAIPolicy(ctx context.Context, p AIPolicy) (AIPolicy, error
 	if p.AlertThreshold <= 0 || p.AlertThreshold > 1 {
 		p.AlertThreshold = 0.8
 	}
+	if p.UseCaseLimits == nil {
+		p.UseCaseLimits = map[string]AILimits{}
+	}
 	updated, err := scanAIPolicy(s.pool.QueryRow(ctx, `
 		INSERT INTO ai_policies (org_id, project_id, enabled, all_projects, use_cases,
 			model_overrides, daily_token_limit, monthly_token_limit, daily_cost_micros_limit,
-			monthly_cost_micros_limit, hard_stop, alert_threshold, updated_by)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+			monthly_cost_micros_limit, hard_stop, alert_threshold, updated_by, use_case_limits)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
 		ON CONFLICT (org_id, (COALESCE(project_id, '00000000-0000-0000-0000-000000000000'::uuid)))
 		DO UPDATE SET enabled=EXCLUDED.enabled, all_projects=EXCLUDED.all_projects,
 			use_cases=EXCLUDED.use_cases, model_overrides=EXCLUDED.model_overrides,
@@ -204,11 +205,11 @@ func (s *Store) UpsertAIPolicy(ctx context.Context, p AIPolicy) (AIPolicy, error
 			daily_cost_micros_limit=EXCLUDED.daily_cost_micros_limit,
 			monthly_cost_micros_limit=EXCLUDED.monthly_cost_micros_limit,
 			hard_stop=EXCLUDED.hard_stop, alert_threshold=EXCLUDED.alert_threshold,
-			updated_by=EXCLUDED.updated_by, updated_at=now()
+			use_case_limits=EXCLUDED.use_case_limits, updated_by=EXCLUDED.updated_by, updated_at=now()
 		RETURNING `+aiPolicyColumns,
 		p.OrgID, p.ProjectID, p.Enabled, p.AllProjects, p.UseCases, string(overrides),
 		p.DailyTokenLimit, p.MonthlyTokenLimit, p.DailyCostMicrosLimit, p.MonthlyCostMicrosLimit,
-		p.HardStop, p.AlertThreshold, p.UpdatedBy))
+		p.HardStop, p.AlertThreshold, p.UpdatedBy, p.UseCaseLimits))
 	if err != nil {
 		return AIPolicy{}, err
 	}
@@ -249,8 +250,12 @@ func (s *Store) ListAIPolicies(ctx context.Context, orgID uuid.UUID) ([]AIPolicy
 	return out, rows.Err()
 }
 
-// AIUsage is one append-only AI provider call record.
+// AIUsage is reserved before dispatch and immutable after settlement.
 type AIUsage struct {
+	EstimatedTokens   bool       `json:"estimated_tokens"`
+	PricingSource     string     `json:"pricing_source"`
+	PricingDate       string     `json:"pricing_date"`
+	BudgetWarning     bool       `json:"budget_warning"`
 	ID                uuid.UUID  `json:"id"`
 	OrgID             uuid.UUID  `json:"org_id"`
 	ProviderID        *uuid.UUID `json:"provider_id,omitempty"`
@@ -271,28 +276,6 @@ type AIUsage struct {
 	Error             string     `json:"error"`
 	ProviderRequestID string     `json:"provider_request_id"`
 	CreatedAt         time.Time  `json:"created_at"`
-}
-
-// RecordAIUsage appends one usage ledger row.
-func (s *Store) RecordAIUsage(ctx context.Context, u AIUsage) (AIUsage, error) {
-	var created AIUsage
-	err := s.pool.QueryRow(ctx, `
-		INSERT INTO ai_usage (org_id, provider_id, project_id, use_case, model, protocol,
-			input_tokens, output_tokens, cached_input_tokens, reasoning_tokens, cost_micros,
-			cost_known, pricing_version, status, http_status, latency_ms, error, provider_request_id)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
-		RETURNING id, org_id, provider_id, project_id, use_case, model, protocol,
-			input_tokens, output_tokens, cached_input_tokens, reasoning_tokens, cost_micros,
-			cost_known, pricing_version, status, http_status, latency_ms, error, provider_request_id, created_at`,
-		u.OrgID, u.ProviderID, u.ProjectID, u.UseCase, u.Model, u.Protocol,
-		u.InputTokens, u.OutputTokens, u.CachedInputTokens, u.ReasoningTokens, u.CostMicros,
-		u.CostKnown, u.PricingVersion, u.Status, u.HTTPStatus, u.LatencyMS, u.Error, u.ProviderRequestID,
-	).Scan(&created.ID, &created.OrgID, &created.ProviderID, &created.ProjectID, &created.UseCase,
-		&created.Model, &created.Protocol, &created.InputTokens, &created.OutputTokens,
-		&created.CachedInputTokens, &created.ReasoningTokens, &created.CostMicros,
-		&created.CostKnown, &created.PricingVersion, &created.Status, &created.HTTPStatus,
-		&created.LatencyMS, &created.Error, &created.ProviderRequestID, &created.CreatedAt)
-	return created, err
 }
 
 // AIUsageTotals aggregates usage counters.
@@ -318,6 +301,7 @@ type AIUsageGroup struct {
 
 // AIUsageSummary is the org-scoped usage summary.
 type AIUsageSummary struct {
+	Recent     []AIUsage      `json:"recent"`
 	Totals     AIUsageTotals  `json:"totals"`
 	ByUseCase  []AIUsageGroup `json:"by_use_case"`
 	ByProvider []AIUsageGroup `json:"by_provider"`
@@ -345,7 +329,7 @@ func (s *Store) AIUsageSummary(ctx context.Context, orgID uuid.UUID, projectID *
 			COALESCE(sum(CASE WHEN cost_known THEN cost_micros ELSE 0 END),0),
 			count(*) FILTER (WHERE cost_known),
 			count(*) FILTER (WHERE NOT cost_known),
-			count(*) FILTER (WHERE status <> 'ok')
+			count(*) FILTER (WHERE status IN ('error','blocked'))
 		FROM ai_usage `+filter, args...)
 	if err := row.Scan(&summary.Totals.Requests, &summary.Totals.InputTokens, &summary.Totals.OutputTokens,
 		&summary.Totals.CachedInputTokens, &summary.Totals.ReasoningTokens, &summary.Totals.TotalTokens,
@@ -360,7 +344,7 @@ func (s *Store) AIUsageSummary(ctx context.Context, orgID uuid.UUID, projectID *
 			COALESCE(sum(input_tokens+output_tokens),0),
 			COALESCE(sum(CASE WHEN cost_known THEN cost_micros ELSE 0 END),0),
 			count(*) FILTER (WHERE cost_known), count(*) FILTER (WHERE NOT cost_known),
-			count(*) FILTER (WHERE status <> 'ok')
+			count(*) FILTER (WHERE status IN ('error','blocked'))
 		FROM ai_usage `+filter+` GROUP BY use_case ORDER BY use_case`, args...)
 	if err != nil {
 		return summary, err
@@ -386,7 +370,7 @@ func (s *Store) AIUsageSummary(ctx context.Context, orgID uuid.UUID, projectID *
 			COALESCE(sum(u.input_tokens+u.output_tokens),0),
 			COALESCE(sum(CASE WHEN u.cost_known THEN u.cost_micros ELSE 0 END),0),
 			count(*) FILTER (WHERE u.cost_known), count(*) FILTER (WHERE NOT u.cost_known),
-			count(*) FILTER (WHERE u.status <> 'ok')
+			count(*) FILTER (WHERE u.status IN ('error','blocked'))
 		FROM ai_usage u LEFT JOIN ai_providers p ON p.id=u.provider_id
 		WHERE u.org_id=$1 AND ($2::uuid IS NULL OR u.project_id=$2) AND ($3='' OR u.use_case=$3)
 		GROUP BY u.provider_id, p.name ORDER BY COALESCE(p.name, 'deleted'), COALESCE(u.provider_id::text, '')`, args...)
@@ -403,5 +387,22 @@ func (s *Store) AIUsageSummary(ctx context.Context, orgID uuid.UUID, projectID *
 		}
 		summary.ByProvider = append(summary.ByProvider, g)
 	}
-	return summary, providerRows.Err()
+	if err := providerRows.Err(); err != nil {
+		return summary, err
+	}
+	recent, err := s.pool.Query(ctx, `SELECT id,project_id,provider_id,protocol,created_at,use_case,model,status,pricing_version,pricing_source,pricing_date,estimated_tokens,budget_warning,input_tokens,output_tokens,cost_micros,cost_known,latency_ms FROM ai_usage `+filter+` ORDER BY created_at DESC,id DESC LIMIT 10`, args...)
+	if err != nil {
+		return summary, err
+	}
+	defer recent.Close()
+	summary.Recent = []AIUsage{}
+	for recent.Next() {
+		var u AIUsage
+		u.OrgID = orgID
+		if err := recent.Scan(&u.ID, &u.ProjectID, &u.ProviderID, &u.Protocol, &u.CreatedAt, &u.UseCase, &u.Model, &u.Status, &u.PricingVersion, &u.PricingSource, &u.PricingDate, &u.EstimatedTokens, &u.BudgetWarning, &u.InputTokens, &u.OutputTokens, &u.CostMicros, &u.CostKnown, &u.LatencyMS); err != nil {
+			return summary, err
+		}
+		summary.Recent = append(summary.Recent, u)
+	}
+	return summary, recent.Err()
 }

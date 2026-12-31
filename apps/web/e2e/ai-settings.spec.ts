@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import { once } from "node:events";
 import { expect, test, type Page } from "@playwright/test";
 
 const EMAIL = process.env.E2E_EMAIL ?? "admin@parcelot.local";
@@ -104,4 +106,107 @@ test.describe("optional AI provider settings", () => {
 			).not.toBeChecked();
 		}
 	});
+});
+
+test("queue a cited draft, reuse it and show usage", async ({ page }, testInfo) => {
+	await login(page);
+	const headers = { Origin: process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:18080" };
+	const path = "/api/v1/ai";
+	const before = await page.request.get(path + "/policy");
+	expect(before.ok()).toBeTruthy();
+	const { policy } = await before.json();
+	const name = "draft-" + Date.now();
+	let calls = 0;
+	const provider = createServer((req, res) => {
+		calls++;
+		req.resume();
+		res.setHeader("Content-Type", "application/json");
+		res.end(
+			JSON.stringify({
+				choices: [
+					{
+						message: {
+							content: JSON.stringify({
+								body: "Review F1 before deploying. Check the affected dependency and run its tests.",
+								citations: ["F1"],
+							}),
+						},
+					},
+				],
+				usage: { prompt_tokens: 81, completion_tokens: 21 },
+			}),
+		);
+	});
+	provider.listen(0, "127.0.0.1");
+	await once(provider, "listening");
+	let id = "";
+	try {
+		const address = provider.address();
+		if (!address || typeof address === "string") throw new Error("Missing local provider port");
+		const created = await page.request.post(path + "/providers", {
+			headers,
+			data: {
+				name,
+				protocol: "openai-compatible",
+				base_url: `http://127.0.0.1:${address.port}/v1`,
+				model: "fixture-model",
+			},
+		});
+		expect(created.status()).toBe(201);
+		id = (await created.json()).provider.id;
+		const enabled = await page.request.put(path + "/policy", {
+			headers,
+			data: {
+				enabled: true,
+				all_projects: true,
+				use_cases: ["triage_explanation"],
+				daily_token_limit: 50000,
+				hard_stop: true,
+			},
+		});
+		expect(enabled.ok()).toBeTruthy();
+		const fixture = (await (await page.request.get("/api/v1/projects")).json()).projects.find(
+			(item: { repo_full_name: string }) => item.repo_full_name === "e2e/intel-fixture",
+		);
+		expect(fixture).toBeTruthy();
+		await page.goto("/projects/" + fixture.id, { waitUntil: "networkidle" });
+		await expect(page.getByTestId("ai-analysis")).toBeVisible();
+		for (const theme of ["ink", "paper"]) {
+			for (const width of [1440, 390]) {
+				await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+				await page.evaluate((value) => localStorage.setItem("parcelot-theme", value), theme);
+				await page.goto("/settings?tab=ai", { waitUntil: "networkidle" });
+				await page.getByTestId("ai-project-policy").getByRole("combobox").click();
+				await page
+					.getByRole("option", { name: /intel-fixture/ })
+					.first()
+					.click();
+				const card = page.getByTestId("ai-analysis");
+				await card.getByRole("combobox").first().click();
+				await page.getByRole("option", { name, exact: true }).click();
+				await card.getByRole("combobox").last().click();
+				await page.getByRole("option", { name: "Triage explanation" }).click();
+				await card.getByRole("button", { name: "Generate draft" }).click();
+				await expect(card).toContainText("AI-generated, not evidence", { timeout: 30000 });
+				await expect(card).toContainText("Review F1");
+				await expect(card).toContainText("Finding ");
+				await expect(card).toContainText("intel-fixture");
+				await expect(card.getByRole("link").first()).toHaveAttribute(
+					"href",
+					/vulnerabilities.*project=.*q=/,
+				);
+				await expect(card.getByRole("button", { name: "Copy draft" })).toBeVisible();
+				await expect(page.getByTestId("ai-usage-summary")).toContainText("fixture-model");
+				await assertHealthy(page, `draft ${theme} ${width}`, []);
+				await card.screenshot({ path: testInfo.outputPath(`draft-${theme}-${width}.png`) });
+			}
+		}
+		expect(calls).toBe(1);
+	} finally {
+		provider.close();
+		const restored = await page.request.put(path + "/policy", { headers, data: policy });
+		if (id)
+			expect((await page.request.delete(path + "/providers/" + id, { headers })).ok()).toBeTruthy();
+		expect(restored.ok()).toBeTruthy();
+	}
 });

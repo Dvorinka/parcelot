@@ -372,3 +372,12 @@ func TestNoApprovalSurfaceInMCP(t *testing.T) {
 		}
 	}
 }
+
+func TestAIKeyPreview(t *testing.T) {
+	input := initializeFrame(1, protocolVersion) + initializedFrame() + `{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"parcelot_config_actions","arguments":{"action":"update_ai_provider","id":"` + testUUID + `","api_key":"fixture-value"}}}` + "\n"
+	preview := toolResult(t, serveInput(t, NewServerWithOptions(NewClient("http://127.0.0.1:9", "test"), ServerOptions{EnableWrite: true}), input))
+	raw, _ := json.Marshal(preview)
+	if strings.Contains(string(raw), "fixture-value") || !strings.Contains(string(raw), "[redacted]") {
+		t.Fatal("expected redacted provider preview")
+	}
+}

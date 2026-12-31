@@ -192,6 +192,7 @@ func TestCLIExternalSideEffectOperationsRequireYesAndPreview(t *testing.T) {
 		args []string
 		path string
 	}{
+		{"queue AI project draft", []string{"ai", "explain", id, "--provider_id", id, "--use_case", "pr_draft"}, "/api/v1/projects/" + id + "/ai-analyses"},
 		{"open security PR", []string{"project", "automation-open-pr", id}, "/api/v1/projects/" + id + "/automation/open-pr"},
 		{"open security issue", []string{"project", "automation-open-issue", id}, "/api/v1/projects/" + id + "/automation/open-issue"},
 		{"send notification digest", []string{"notification", "digest"}, "/api/v1/notifications/digest"},
@@ -491,5 +492,14 @@ func TestCLIHasNoTokenValueFlag(t *testing.T) {
 		if strings.Contains(text, `fs.String("token"`) || strings.Contains(text, `fs.StringVar(&opts.token, "token"`) {
 			t.Fatalf("%s still accepts a --token argument", source.name)
 		}
+	}
+}
+
+func TestAIKeyPreview(t *testing.T) {
+	out, err := captureStdout(t, func() error {
+		return run([]string{"ai", "provider-update", "550e8400-e29b-41d4-a716-446655440000", "--body", `{"api_key":"fixture-value"}`, "--dry-run"})
+	})
+	if err != nil || strings.Contains(out, "fixture-value") || !strings.Contains(out, "[redacted]") {
+		t.Fatalf("expected redacted key, err=%v", err)
 	}
 }

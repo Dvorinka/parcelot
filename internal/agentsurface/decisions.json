@@ -1127,5 +1127,14 @@
   "getAIUsageSummary": {
     "cli": "ai usage-summary",
     "mcp": "parcelot_overview:ai_usage_summary"
+  },
+  "queueAIAnalysis": {
+    "cli": "ai explain",
+    "mcp": "parcelot_config_actions:queue_ai_analysis",
+    "confirm_required": true
+  },
+  "getAIAnalysis": {
+    "cli": "ai analysis",
+    "mcp": "parcelot_get_project:ai_analysis"
   }
 }

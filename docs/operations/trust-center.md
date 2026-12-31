@@ -83,13 +83,11 @@ See [architecture overview](../architecture/overview.md) and
 - Dependencies are pinned in `go.mod`/`go.sum` and the web lockfile; CI runs
   static analysis, Go tests/vet, DB-backed race tests, Playwright E2E with axe,
   parser corpus, and runtime sandbox probes.
-- Optional AI provider connections (Phase 32, ADR 0004) are disabled by
-  default. Migration `0068`, the backend API/CLI/MCP, and Settings -> AI
-  providers ship org-scoped provider CRUD with sealed write-only keys, presets,
-  bounded connection tests, org/project policies (use-case allowlist, scope,
-  token/cost budget fields), usage ledger/summary, and the admin UI. Runtime
-  enrichment jobs and budget enforcement during enrichment are not shipped yet;
-  a fresh install makes zero AI calls and no provider is required.
+- [Optional AI drafts](ai-providers.md) are off by default. Admins can test a
+  provider or request a project draft. Migrations 0068 and 0069 store sealed
+  credentials, scoped limits, usage and separate cited drafts. Estimates can
+  differ from vendor bills. See the [API tests](../../internal/api/ai_db_test.go)
+  and [concurrent admission test](../../internal/store/ai_budget_db_test.go).
 - Known gaps tracked by the roadmap (do not claim these as present):
   cryptographic-agility/hybrid post-quantum signing (Phase 31), full media/
   artifact malware scanning, live email/DNS/network monitoring, policy-as-code

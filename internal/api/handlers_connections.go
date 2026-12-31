@@ -99,6 +99,8 @@ func dispatchProjectInventoryJob(ctx context.Context, orgID uuid.UUID, raw []byt
 // ExecuteJob executes the small internal job set implemented in the foundation.
 func (s *Server) ExecuteJob(ctx context.Context, job store.Job) error {
 	switch job.Type {
+	case aiJobType:
+		return s.performAIAnalysis(ctx, job)
 	case "connection.sync":
 		var payload connectionSyncPayload
 		if err := json.Unmarshal(job.Payload, &payload); err != nil {

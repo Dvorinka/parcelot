@@ -74,6 +74,7 @@ var operations = []Operation{
 		{Name: "model_overrides", In: "body", Type: "object", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "monthly_cost_micros_limit", In: "body", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "monthly_token_limit", In: "body", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "use_case_limits", In: "body", Type: "object", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "use_cases", In: "body", Type: "array", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "listAIProviders", Method: "GET", Path: "/ai/providers", Summary: "", Description: "List organization-scoped optional AI provider connections without returning sealed API keys.", CLI: "ai provider-list", MCP: "parcelot_overview:ai_providers"},
@@ -701,6 +702,17 @@ var operations = []Operation{
 		{Name: "target_paths", In: "body", Type: "array", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "title", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "queueAIAnalysis", Method: "POST", Path: "/projects/{id}/ai-analyses", Summary: "", Description: "Queue a cited project draft from active findings. Requires admin and write scope. May incur provider costs.", CLI: "ai explain", MCP: "parcelot_config_actions:queue_ai_analysis", ConfirmRequired: true, BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}, BodyFields: []Param{
+		{Name: "include_packages", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "provider_id", In: "body", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "use_case", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: []string{"triage_explanation", "pr_draft", "issue_draft", "intel_analysis", "codebase_context", "remediation_plan", "release_notes"}, Default: ""},
+	}},
+	{OperationID: "getAIAnalysis", Method: "GET", Path: "/projects/{id}/ai-analyses/{job_id}", Summary: "", Description: "Read draft status and current AI-generated text with finding citations. Requires project read permission.", CLI: "ai analysis", MCP: "parcelot_get_project:ai_analysis", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "job_id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
 	{OperationID: "getProjectAIPolicy", Method: "GET", Path: "/projects/{id}/ai-policy", Summary: "", Description: "Read a project's optional AI policy override (disabled by default when no row exists).", CLI: "ai project-policy-get", MCP: "parcelot_get_project:ai_policy", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
@@ -716,6 +728,7 @@ var operations = []Operation{
 		{Name: "model_overrides", In: "body", Type: "object", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "monthly_cost_micros_limit", In: "body", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "monthly_token_limit", In: "body", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "use_case_limits", In: "body", Type: "object", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "use_cases", In: "body", Type: "array", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "publishCommitStatus", Method: "POST", Path: "/projects/{id}/automation/commit-status", Summary: "", Description: "Publish an external commit status (pending, success, failure, error) for a project commit through its forge connection. Read-only providers return 409 provider_write_unsupported.", CLI: "project automation-commit-status", MCP: "parcelot_automation_actions:publish_commit_status", ConfirmRequired: true, BodyType: "application/json", Params: []Param{

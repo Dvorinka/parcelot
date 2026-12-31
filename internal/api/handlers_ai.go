@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"sort"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
@@ -41,16 +40,17 @@ type updateAIProviderInput struct {
 }
 
 type aiPolicyInput struct {
-	Enabled                bool              `json:"enabled"`
-	AllProjects            bool              `json:"all_projects"`
-	UseCases               []string          `json:"use_cases"`
-	ModelOverrides         map[string]string `json:"model_overrides"`
-	DailyTokenLimit        int64             `json:"daily_token_limit"`
-	MonthlyTokenLimit      int64             `json:"monthly_token_limit"`
-	DailyCostMicrosLimit   int64             `json:"daily_cost_micros_limit"`
-	MonthlyCostMicrosLimit int64             `json:"monthly_cost_micros_limit"`
-	HardStop               *bool             `json:"hard_stop"`
-	AlertThreshold         *float64          `json:"alert_threshold"`
+	UseCaseLimits          map[string]store.AILimits `json:"use_case_limits"`
+	Enabled                bool                      `json:"enabled"`
+	AllProjects            bool                      `json:"all_projects"`
+	UseCases               []string                  `json:"use_cases"`
+	ModelOverrides         map[string]string         `json:"model_overrides"`
+	DailyTokenLimit        int64                     `json:"daily_token_limit"`
+	MonthlyTokenLimit      int64                     `json:"monthly_token_limit"`
+	DailyCostMicrosLimit   int64                     `json:"daily_cost_micros_limit"`
+	MonthlyCostMicrosLimit int64                     `json:"monthly_cost_micros_limit"`
+	HardStop               *bool                     `json:"hard_stop"`
+	AlertThreshold         *float64                  `json:"alert_threshold"`
 }
 
 func (s *Server) listAIProviderPresets(c *gin.Context) {
@@ -225,6 +225,10 @@ func (s *Server) updateAIProvider(c *gin.Context) {
 		}
 		updated.Enabled = *input.Enabled
 	}
+	if existing.HasAPIKey && input.APIKey == nil && (updated.BaseURL != existing.BaseURL || updated.Protocol != existing.Protocol) {
+		fail(c, http.StatusBadRequest, "key_required", "Clear or replace the stored key when changing the endpoint or protocol")
+		return
+	}
 	if input.APIKey != nil {
 		if s.Cipher == nil && *input.APIKey != "" {
 			fail(c, http.StatusServiceUnavailable, "secret_store_unavailable", "secret store is not configured")
@@ -313,60 +317,23 @@ func (s *Server) testAIProvider(c *gin.Context) {
 		s.internalError(c, err)
 		return
 	}
-	key := ""
-	if len(provider.APIKeyCiphertext) > 0 {
-		if s.Cipher == nil {
-			fail(c, http.StatusServiceUnavailable, "secret_store_unavailable", "secret store is not configured")
-			return
-		}
-		key, err = s.Cipher.Decrypt(provider.APIKeyCiphertext, provider.APIKeyNonce)
-		if err != nil {
-			_, _ = s.Store.SetAIProviderTestResult(c.Request.Context(), user.OrgID, id, "error", "provider API key could not be decrypted")
-			fail(c, http.StatusUnprocessableEntity, "provider_key_invalid", "provider API key could not be decrypted")
-			return
-		}
-	}
-	started := time.Now()
-	resp, callErr := ai.Complete(c.Request.Context(), ai.Connection{
-		Preset: provider.Preset, Protocol: ai.Protocol(provider.Protocol), BaseURL: provider.BaseURL,
-		APIKey: key, Model: provider.Model, APIVersion: provider.APIVersion, Timeout: 20 * time.Second,
-	}, ai.Request{
-		System:    "You are a Parcelot AI provider connection test. Reply with OK.",
-		Messages:  []ai.Message{{Role: "user", Content: "Reply with OK."}},
-		MaxTokens: 8,
-	})
-	latencyMS := int(time.Since(started).Milliseconds())
-	status := "ok"
-	errText := ""
-	if callErr != nil {
-		status = "error"
-		errText = callErr.Error()
-		if len(errText) > 500 {
-			errText = errText[:500]
-		}
-	}
-	usage := store.AIUsage{
-		OrgID: user.OrgID, ProviderID: &provider.ID, UseCase: "connection_test",
-		Model: provider.Model, Protocol: provider.Protocol, Status: status,
-		LatencyMS: latencyMS, Error: errText, CostKnown: false, PricingVersion: "",
-		InputTokens: resp.Usage.InputTokens, OutputTokens: resp.Usage.OutputTokens,
-		CachedInputTokens: resp.Usage.CachedInputTokens, ReasoningTokens: resp.Usage.ReasoningTokens,
-		ProviderRequestID: resp.ProviderRequest,
-	}
-	if _, err := s.Store.RecordAIUsage(c.Request.Context(), usage); err != nil {
-		s.internalError(c, err)
+	usage, callErr := s.callAI(c.Request.Context(), provider, nil, "connection_test", ai.Request{
+		Model: provider.Model, System: "You are a Parcelot AI provider connection test. Reply with OK.",
+		Messages: []ai.Message{{Role: "user", Content: "Reply with OK."}}, MaxTokens: 8,
+	}, nil)
+	if callErr != nil && usage.Status != "error" {
+		s.aiError(c, callErr)
 		return
 	}
-	updated, err := s.Store.SetAIProviderTestResult(c.Request.Context(), user.OrgID, id, status, errText)
+	updated, err := s.Store.AIProviderByID(c.Request.Context(), user.OrgID, id)
 	if err != nil {
 		s.internalError(c, err)
 		return
 	}
-	s.Store.AuditWithMeta(c.Request.Context(), user.OrgID, &user.ID, "ai.provider_tested", id.String(),
-		map[string]any{"status": status, "model": provider.Model, "latency_ms": latencyMS})
-	result := gin.H{"model": resp.Model, "latency_ms": latencyMS, "usage": resp.Usage}
+	s.Store.AuditWithMeta(c.Request.Context(), user.OrgID, &user.ID, "ai.provider_tested", id.String(), map[string]any{"status": usage.Status, "model": provider.Model, "latency_ms": usage.LatencyMS})
+	result := gin.H{"model": provider.Model, "latency_ms": usage.LatencyMS, "usage": usage}
 	if callErr != nil {
-		result["error"] = errText
+		result["error"] = usage.Error
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": callErr == nil, "provider": updated, "result": result})
 }
@@ -445,6 +412,12 @@ func parseAIPolicyInput(c *gin.Context, projectScope bool) (aiPolicyInput, bool)
 			return input, false
 		}
 	}
+	for key, limit := range input.UseCaseLimits {
+		if !allowed[key] || min(limit.DayTokens, limit.MonthTokens, limit.DayCost, limit.MonthCost, limit.RequestTokens, limit.RequestCost) < 0 {
+			fail(c, http.StatusBadRequest, "invalid_budget", "Use-case budgets require a supported use case and non-negative limits")
+			return input, false
+		}
+	}
 	if projectScope && input.AllProjects {
 		fail(c, http.StatusBadRequest, "invalid_scope", "project policy cannot set all_projects")
 		return input, false
@@ -488,7 +461,7 @@ func (s *Server) saveAIPolicy(c *gin.Context, projectID *uuid.UUID, projectScope
 	allProjects := input.AllProjects && !projectScope
 	policy, err := s.Store.UpsertAIPolicy(c.Request.Context(), store.AIPolicy{
 		OrgID: user.OrgID, ProjectID: projectID, Enabled: input.Enabled, AllProjects: allProjects,
-		UseCases: input.UseCases, ModelOverrides: rawOverrides,
+		UseCases: input.UseCases, ModelOverrides: rawOverrides, UseCaseLimits: input.UseCaseLimits,
 		DailyTokenLimit: input.DailyTokenLimit, MonthlyTokenLimit: input.MonthlyTokenLimit,
 		DailyCostMicrosLimit: input.DailyCostMicrosLimit, MonthlyCostMicrosLimit: input.MonthlyCostMicrosLimit,
 		HardStop: hardStop, AlertThreshold: threshold, UpdatedBy: &user.ID,
@@ -516,6 +489,11 @@ func (s *Server) putProjectAIPolicy(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "invalid_id", "project id must be a uuid")
 		return
 	}
+	user, _ := currentUser(c)
+	if _, err := s.Store.ProjectByID(c.Request.Context(), user.OrgID, projectID); err != nil {
+		s.aiError(c, err)
+		return
+	}
 	s.saveAIPolicy(c, &projectID, true)
 }
 
@@ -534,6 +512,9 @@ func (s *Server) getAIUsageSummary(c *gin.Context) {
 				return
 			}
 			s.internalError(c, err)
+			return
+		}
+		if !s.ensureProjectPermission(c, user, id, "read") {
 			return
 		}
 		projectID = &id

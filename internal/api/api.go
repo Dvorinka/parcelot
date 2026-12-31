@@ -449,6 +449,8 @@ func (s *Server) registerAuthenticatedRoutes(router *gin.Engine) {
 	admin.PUT("/ai/providers/:id", s.requireScope("write"), s.updateAIProvider)
 	admin.DELETE("/ai/providers/:id", s.requireScope("write"), s.deleteAIProvider)
 	admin.POST("/ai/providers/:id/test", s.requireScope("write"), s.testAIProvider)
+	admin.POST("/projects/:id/ai-analyses", s.requireScope("write"), s.queueAIAnalysis)
+	authed.GET("/projects/:id/ai-analyses/:job_id", s.requireProjectPermission("read"), s.getAIAnalysis)
 	admin.PUT("/ai/policy", s.requireScope("write"), s.putAIPolicy)
 	admin.POST("/scan-workers", s.requireScope("admin"), s.createScanWorker)
 	admin.POST("/scan-workers/:id/drain", s.requireScope("admin"), s.drainScanWorker)

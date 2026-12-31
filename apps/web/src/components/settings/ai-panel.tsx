@@ -1,6 +1,8 @@
+import { AnalysisPanel, useDraftSettings, USE_CASES, type AIPolicy } from "../ai-draft";
 import { Select, confirmDialog } from "../controls";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
+import type { components } from "../../lib/api.gen";
 import { APIError, api } from "../../lib/api";
 import {
 	Button,
@@ -18,24 +20,7 @@ import {
 	Time,
 } from "../ui";
 
-type AIProvider = {
-	id: string;
-	org_id: string;
-	name: string;
-	preset: string;
-	protocol: string;
-	base_url: string;
-	model: string;
-	api_version: string;
-	enabled: boolean;
-	status: string;
-	last_error: string;
-	last_tested_at: string | null;
-	has_api_key: boolean;
-	created_at: string;
-	updated_at: string;
-};
-
+type AIProvider = components["schemas"]["AIProvider"];
 type AIPreset = {
 	id: string;
 	name: string;
@@ -45,65 +30,8 @@ type AIPreset = {
 	notes?: string;
 };
 
-type AIPolicy = {
-	id?: string;
-	org_id?: string;
-	project_id?: string | null;
-	enabled: boolean;
-	all_projects: boolean;
-	use_cases: string[];
-	model_overrides?: Record<string, string>;
-	daily_token_limit: number;
-	monthly_token_limit: number;
-	daily_cost_micros_limit: number;
-	monthly_cost_micros_limit: number;
-	hard_stop: boolean;
-	alert_threshold: number;
-};
-
-type AITotals = {
-	requests: number;
-	input_tokens: number;
-	output_tokens: number;
-	cached_input_tokens: number;
-	reasoning_tokens: number;
-	total_tokens: number;
-	cost_micros: number;
-	cost_known_requests: number;
-	cost_unknown_requests: number;
-	error_requests: number;
-};
-
-type AIUsageGroup = AITotals & { key: string; label?: string };
-
-type AIUsageSummary = {
-	totals: AITotals;
-	by_use_case: AIUsageGroup[];
-	by_provider: AIUsageGroup[];
-};
-
-const USE_CASES: { id: string; label: string; hint: string }[] = [
-	{
-		id: "triage_explanation",
-		label: "Triage explanation",
-		hint: "Plain-language finding help with citations",
-	},
-	{ id: "pr_draft", label: "PR draft", hint: "Draft PR title/body and test plan" },
-	{ id: "issue_draft", label: "Issue draft", hint: "Draft tracking issue text" },
-	{
-		id: "intel_analysis",
-		label: "Threat/news analysis",
-		hint: "Summarize matched advisories and news",
-	},
-	{ id: "codebase_context", label: "Codebase context", hint: "Summarize workspace/build layout" },
-	{
-		id: "remediation_plan",
-		label: "Remediation plan",
-		hint: "Draft upgrade/test/rollback checklist",
-	},
-	{ id: "release_notes", label: "Release notes", hint: "Draft customer-facing release summary" },
-];
-
+type AIUsageGroup = components["schemas"]["AIUsageGroup"];
+type AIUsageSummary = components["schemas"]["AIUsageSummary"];
 function emptyPolicy(projectId: string | null = null): AIPolicy {
 	return {
 		project_id: projectId,
@@ -122,7 +50,7 @@ function emptyPolicy(projectId: string | null = null): AIPolicy {
 
 function microsToUSD(micros: number): string {
 	if (!micros) return "0";
-	return String(Number((micros / 1_000_000).toFixed(4)));
+	return String(Number((micros / 1_000_000).toFixed(6)));
 }
 
 function usdToMicros(value: string): number {
@@ -140,7 +68,7 @@ function formatTokens(value: number): string {
 }
 
 function formatCost(micros: number): string {
-	return `$${(micros / 1_000_000).toFixed(4)}`;
+	return `$${(micros / 1_000_000).toFixed(6)}`;
 }
 
 function statusTone(status: string): "ok" | "err" | "warn" | "outline" {
@@ -180,6 +108,15 @@ function UseCasePicker({
 		</div>
 	);
 }
+
+const limits: [keyof components["schemas"]["AIUseCaseLimits"], string][] = [
+	["request_token_limit", "Tokens per request"],
+	["request_cost_micros_limit", "USD per request"],
+	["daily_token_limit", "Tokens per day"],
+	["daily_cost_micros_limit", "USD per day"],
+	["monthly_token_limit", "Tokens per month"],
+	["monthly_cost_micros_limit", "USD per month"],
+];
 
 function PolicyForm({
 	policy,
@@ -277,6 +214,63 @@ function PolicyForm({
 				selected={draft.use_cases}
 				onChange={(next) => setDraft({ ...draft, use_cases: next })}
 			/>
+			{draft.use_cases.length > 0 && (
+				<details>
+					<summary>Model and limits by use case</summary>
+					<p className="note">
+						Leave the model blank to inherit it. Zero adds no limit. Per-request caps always apply.
+					</p>
+					{USE_CASES.filter((item) => draft.use_cases.includes(item.id)).map(({ id, label }) => (
+						<div key={id} className="stack-sm">
+							<strong>{label}</strong>
+							<Field label={`${label} model`}>
+								<Input
+									value={draft.model_overrides?.[id] ?? ""}
+									maxLength={200}
+									placeholder="Inherit model"
+									onChange={(e) => {
+										const models = { ...draft.model_overrides };
+										if (e.target.value) models[id] = e.target.value;
+										else delete models[id];
+										setDraft({ ...draft, model_overrides: models });
+									}}
+								/>
+							</Field>
+							<FormGrid>
+								{limits.map(([key, title]) => {
+									const cost = key.includes("cost");
+									const value = draft.use_case_limits?.[id]?.[key] ?? 0;
+									return (
+										<Field key={key} label={title}>
+											<Input
+												type="number"
+												min={0}
+												step={cost ? 0.000001 : 1}
+												value={value ? (cost ? microsToUSD(value) : value) : ""}
+												placeholder="0"
+												onChange={(e) =>
+													setDraft({
+														...draft,
+														use_case_limits: {
+															...draft.use_case_limits,
+															[id]: {
+																...draft.use_case_limits?.[id],
+																[key]: cost
+																	? usdToMicros(e.target.value)
+																	: tokensToNumber(e.target.value),
+															},
+														},
+													})
+												}
+											/>
+										</Field>
+									);
+								})}
+							</FormGrid>
+						</div>
+					))}
+				</details>
+			)}
 			{projectScope && draft.use_cases.length === 0 && (
 				<p className="note">
 					No project use cases selected: project override inherits the org use-case allowlist.
@@ -306,7 +300,7 @@ function PolicyForm({
 					<Input
 						type="number"
 						min={0}
-						step="0.01"
+						step="0.000001"
 						value={dailyCost}
 						onChange={(e) => setDailyCost(e.target.value)}
 					/>
@@ -315,7 +309,7 @@ function PolicyForm({
 					<Input
 						type="number"
 						min={0}
-						step="0.01"
+						step="0.000001"
 						value={monthlyCost}
 						onChange={(e) => setMonthlyCost(e.target.value)}
 					/>
@@ -353,18 +347,12 @@ function PolicyForm({
 
 export function AIPanel() {
 	const qc = useQueryClient();
-	const providersQuery = useQuery({
-		queryKey: ["ai-providers"],
-		queryFn: () => api.get<{ providers: AIProvider[] }>("/ai/providers"),
-	});
+
 	const presetsQuery = useQuery({
 		queryKey: ["ai-presets"],
 		queryFn: () => api.get<{ presets: AIPreset[] }>("/ai/providers/presets"),
 	});
-	const orgPolicyQuery = useQuery({
-		queryKey: ["ai-policy"],
-		queryFn: () => api.get<{ policy: AIPolicy }>("/ai/policy"),
-	});
+
 	const projectsQuery = useQuery({
 		queryKey: ["projects"],
 		queryFn: () => api.get<{ projects: { id: string; name: string; slug: string }[] }>("/projects"),
@@ -374,9 +362,17 @@ export function AIPanel() {
 		queryFn: () => api.get<{ summary: AIUsageSummary }>("/ai/usage/summary"),
 	});
 
+	const projects = projectsQuery.data?.projects ?? [];
+	const [projectId, setProjectId] = useState("");
+	const selectedProject = projects.find((p) => p.id === projectId) ?? projects[0];
+	const effectiveProjectId = selectedProject?.id ?? "";
+	const { providersQuery, orgPolicyQuery, projectPolicyQuery } = useDraftSettings(
+		effectiveProjectId,
+		true,
+	);
 	const providers = providersQuery.data?.providers ?? [];
 	const presets = presetsQuery.data?.presets ?? [];
-	const projects = projectsQuery.data?.projects ?? [];
+
 	const orgPolicy = orgPolicyQuery.data?.policy ?? emptyPolicy();
 
 	const [editingId, setEditingId] = useState<string | null>(null);
@@ -477,6 +473,7 @@ export function AIPanel() {
 		onError: (err) => {
 			setProviderNotice(null);
 			setProviderError(err instanceof APIError ? err.message : "Connection test failed.");
+			void qc.invalidateQueries({ queryKey: ["ai-usage"] });
 		},
 	});
 
@@ -507,13 +504,6 @@ export function AIPanel() {
 		onSuccess: () => void qc.invalidateQueries({ queryKey: ["ai-policy"] }),
 	});
 
-	const [projectId, setProjectId] = useState("");
-	const effectiveProjectId = projectId || projects[0]?.id || "";
-	const projectPolicyQuery = useQuery({
-		queryKey: ["ai-project-policy", effectiveProjectId],
-		queryFn: () => api.get<{ policy: AIPolicy }>(`/projects/${effectiveProjectId}/ai-policy`),
-		enabled: effectiveProjectId !== "",
-	});
 	const projectPolicy = projectPolicyQuery.data?.policy ?? emptyPolicy(effectiveProjectId || null);
 	const saveProjectPolicy = useMutation({
 		mutationFn: (next: AIPolicy) => api.put(`/projects/${effectiveProjectId}/ai-policy`, next),
@@ -534,10 +524,9 @@ export function AIPanel() {
 	return (
 		<div className="stack" data-testid="ai-panel">
 			<Notice tone="live">
-				Optional AI enhancement. Parcelot works fully without any provider: no AI calls happen
-				unless a provider is connected and an organization/project policy enables a use case. Model
-				output is stored separately as AI-generated text and never replaces evidence or performs
-				writes.
+				Optional AI enhancement. Parcelot works without a provider. Testing a connection sends a
+				short message. Drafts require a saved policy and a manual request. They never change
+				findings or publish changes.
 			</Notice>
 
 			<Card
@@ -626,7 +615,7 @@ export function AIPanel() {
 											<Button
 												size="sm"
 												onClick={() => testProvider.mutate(p.id)}
-												disabled={testProvider.isPending}
+												disabled={!p.enabled || testProvider.isPending}
 											>
 												Test
 											</Button>
@@ -833,9 +822,19 @@ export function AIPanel() {
 				</div>
 			</Card>
 
+			{effectiveProjectId && projectPolicyQuery.data && orgPolicyQuery.data && (
+				<AnalysisPanel
+					key={effectiveProjectId}
+					projectId={effectiveProjectId}
+					projectName={selectedProject?.name ?? ""}
+					providers={providers}
+					org={orgPolicy}
+					project={projectPolicy}
+				/>
+			)}
 			<Card
 				title="AI usage and estimated cost"
-				sub="Append-only ledger; unknown pricing is never invented"
+				sub="Lifetime totals include pending reservations. Limits reset at midnight UTC each day or month."
 				testId="ai-usage-summary"
 			>
 				<div className="pad stack-sm">
@@ -851,6 +850,36 @@ export function AIPanel() {
 							/>
 						</Stats>
 					)}
+					{usage?.recent?.length ? (
+						<div className="stack-sm" style={{ overflowWrap: "anywhere" }}>
+							<strong>Latest requests</strong>
+							{usage.recent.map((entry) => (
+								<div key={entry.id}>
+									<Tag tone={statusTone(entry.status)}>{entry.status}</Tag> {entry.model} ·{" "}
+									{entry.use_case.replaceAll("_", " ")} · <Time value={entry.created_at} />
+									{entry.budget_warning && (
+										<Tag tone="warn">
+											{entry.status === "blocked" ? "Budget stop" : "Budget warning"}
+										</Tag>
+									)}
+									<div className="note">
+										{entry.status === "blocked" ? (
+											"No provider call"
+										) : (
+											<>
+												{entry.estimated_tokens ? "Reserved estimate" : "Reported"} ·{" "}
+												{formatTokens(entry.input_tokens + entry.output_tokens)} tokens ·{" "}
+												{entry.latency_ms} ms ·{" "}
+												{entry.cost_known
+													? `${formatCost(entry.cost_micros)} estimated from ${entry.pricing_source} (${entry.pricing_version}, ${entry.pricing_date})`
+													: "Price unknown"}
+											</>
+										)}
+									</div>
+								</div>
+							))}
+						</div>
+					) : null}
 					{!usage || usage.by_use_case.length === 0 ? (
 						<EmptyState
 							title="No AI usage yet"
@@ -874,7 +903,18 @@ export function AIPanel() {
 									key: "tokens",
 									label: "Tokens",
 									align: "right",
-									render: (g) => formatTokens(g.total_tokens),
+									render: (g) => (
+										<>
+											{formatTokens(g.total_tokens)}
+											<br />
+											<meter
+												aria-label={g.key + " share of total tokens"}
+												min={0}
+												max={Math.max(1, usage.totals.total_tokens)}
+												value={g.total_tokens}
+											/>
+										</>
+									),
 								},
 								{
 									key: "cost",

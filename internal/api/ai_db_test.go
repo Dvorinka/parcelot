@@ -4,16 +4,21 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
+	"github.com/dvorinka/parcelot/internal/ai"
 	"github.com/dvorinka/parcelot/internal/config"
+	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/dvorinka/parcelot/internal/secrets"
 	"github.com/dvorinka/parcelot/internal/store"
 )
@@ -227,5 +232,143 @@ func TestOptionalAIProviderAndPolicyDB(t *testing.T) {
 	}
 	if rec := doJSONRequest(srv, http.MethodGet, "/api/v1/ai/providers", nil, nil, cookie); strings.Contains(rec.Body.String(), "dbtest-provider") {
 		t.Fatalf("deleted provider still listed: %s", rec.Body.String())
+	}
+}
+
+func TestAIAnalysisDB(t *testing.T) {
+	st, ctx := openAPIDBTestStore(t)
+	password := "parcelot-local-draft-test"
+	owner := seedAuthOrgUser(t, st, ctx, password)
+	var calls atomic.Int32
+	endpoint := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		data, _ := io.ReadAll(r.Body)
+		if strings.Contains(string(data), "lodash") || strings.Contains(string(data), "package-lock") || !strings.Contains(string(data), "CVE-2025-1234") || !strings.Contains(string(data), "override-model") {
+			t.Errorf("unexpected draft context")
+		}
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"{\"body\":\"Review F1 before deployment.\",\"citations\":[\"F1\"]}"}}],"usage":{"prompt_tokens":60,"completion_tokens":12}}`)
+	}))
+	defer endpoint.Close()
+	p, err := st.CreateAIProvider(ctx, store.AIProvider{OrgID: owner.OrgID, Name: "fixture", Model: "default", Protocol: "openai-compatible", BaseURL: endpoint.URL, Enabled: true, Status: "untested"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := &config.Config{Env: "development", SessionTTL: time.Hour, PublicBaseURL: "http://localhost:18080", AIPrices: []ai.Pricing{{Provider: p.ID.String(), Model: "override-model", Known: true, InputUSDPerMillion: 1, OutputUSDPerMillion: 2, Source: "test", Version: "v1", EffectiveDate: "2026-01-01"}}}
+	srv := New(cfg, st, nil, zap.NewNop(), nil)
+	cookie := sessionCookieFromLogin(t, srv, owner.Email, password)
+	project, err := st.UpsertProject(ctx, store.Project{OrgID: owner.OrgID, Slug: "draft-" + uuid.NewString()[:8], Name: "test", Provider: "github", RepoFullName: "acme/draft", DefaultBranch: "main", Status: "active"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seedFixWeekFinding(t, st, ctx, owner.OrgID, owner.ID, project.ID, "CVE-2025-1234", uuid.NewString())
+	path := "/api/v1/projects/" + project.ID.String() + "/ai-analyses"
+	data := map[string]any{"provider_id": p.ID, "use_case": "triage_explanation"}
+	post := func(code int) uuid.UUID {
+		t.Helper()
+		rec := doJSONRequest(srv, http.MethodPost, path, data, nil, cookie)
+		if rec.Code != code {
+			t.Fatalf("queue = %d want %d %s", rec.Code, code, rec.Body.String())
+		}
+		var result struct {
+			JobID uuid.UUID `json:"job_id"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		return result.JobID
+	}
+	post(403)
+	policy := store.AIPolicy{OrgID: owner.OrgID, Enabled: true, UseCases: []string{"triage_explanation"}, HardStop: true, DailyCostMicrosLimit: 20000}
+	if _, err = st.UpsertAIPolicy(ctx, policy); err != nil {
+		t.Fatal(err)
+	}
+	post(403)
+	policy.ProjectID = &project.ID
+	policy.ModelOverrides = json.RawMessage(`{"triage_explanation":"override-model"}`)
+	if _, err = st.UpsertAIPolicy(ctx, policy); err != nil {
+		t.Fatal(err)
+	}
+	data["provider_id"] = uuid.New()
+	post(404)
+	data["provider_id"] = p.ID
+	run := func(id uuid.UUID) error {
+		t.Helper()
+		if _, err := st.Pool().Exec(ctx, `UPDATE jobs SET status='running',lease_owner='test-ai',attempts=1,lease_expires_at=now()+interval '60 seconds' WHERE id=$1`, id); err != nil {
+			t.Fatal(err)
+		}
+		job, err := st.JobByID(ctx, owner.OrgID, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = srv.ExecuteJob(ctx, job); err != nil {
+			return err
+		}
+		return st.FinishJob(ctx, job.ID, job.LeaseOwner, job.Attempts)
+	}
+	var last uuid.UUID
+	for range 2 {
+		last = post(202)
+		if err = run(last); err != nil {
+			t.Fatal(err)
+		}
+		rec := doJSONRequest(srv, http.MethodGet, path+"/"+last.String(), nil, nil, cookie)
+		if rec.Code != 200 || !strings.Contains(rec.Body.String(), "AI-generated, not evidence") || !strings.Contains(rec.Body.String(), "CVE-2025-1234") {
+			t.Fatalf("read: %d %s", rec.Code, rec.Body.String())
+		}
+	}
+	summary, err := st.AIUsageSummary(ctx, owner.OrgID, &project.ID, "")
+	if err != nil || summary.Totals.CostMicros != 84 || calls.Load() != 1 {
+		t.Fatalf("usage %+v calls %d %v", summary, calls.Load(), err)
+	}
+	pending := post(202)
+	policy.Enabled = false
+	if _, err = st.UpsertAIPolicy(ctx, policy); err != nil {
+		t.Fatal(err)
+	}
+	if err = run(pending); err == nil || calls.Load() != 1 {
+		t.Fatal("disabled request should cancel")
+	}
+	rec := doJSONRequest(srv, http.MethodGet, path+"/"+last.String(), nil, nil, cookie)
+	if !strings.Contains(rec.Body.String(), `"stale"`) || strings.Contains(rec.Body.String(), "Review F1") {
+		t.Fatalf("stale draft: %s", rec.Body.String())
+	}
+	if err = st.DeleteAIProvider(ctx, owner.OrgID, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err = st.Pool().QueryRow(ctx, `SELECT count(*) FROM ai_artifacts WHERE org_id=$1`, owner.OrgID).Scan(&count); err != nil || count != 0 {
+		t.Fatal("provider artifacts retained")
+	}
+}
+
+func TestAIBreakerAndOfflineDB(t *testing.T) {
+	st, ctx := openAPIDBTestStore(t)
+	owner := seedAuthOrgUser(t, st, ctx, "parcelot-local-meter-test")
+	srv := New(&config.Config{Env: "development", SessionTTL: time.Hour, PublicBaseURL: "http://localhost:18080"}, st, nil, zap.NewNop(), nil)
+	var calls atomic.Int32
+	endpoint := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		http.Error(w, "sensitive fixture error", http.StatusServiceUnavailable)
+	}))
+	defer endpoint.Close()
+	p, err := st.CreateAIProvider(ctx, store.AIProvider{OrgID: owner.OrgID, Name: "test", Model: "m", Protocol: "openai-compatible", BaseURL: endpoint.URL, Enabled: true, Status: "untested"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := ai.Request{Model: "m", MaxTokens: 8}
+	t.Setenv("PARCELOT_OFFLINE_MODE", "true")
+	public := p
+	public.BaseURL = "https://example.invalid"
+	if _, err = srv.callAI(ctx, public, nil, "connection_test", req, nil); !errors.Is(err, egress.ErrOfflineBlocked) {
+		t.Fatalf("offline test: %v", err)
+	}
+	for range 3 {
+		usage, err := srv.callAI(ctx, p, nil, "connection_test", req, nil)
+		if !errors.Is(err, errProvider) || !usage.EstimatedTokens || strings.Contains(usage.Error, "fixture") {
+			t.Fatalf("unmetered failure or exposed error: %v", err)
+		}
+	}
+	if _, err = srv.callAI(ctx, p, nil, "connection_test", req, nil); !errors.Is(err, store.ErrAIDisabled) || calls.Load() != 3 {
+		t.Fatalf("circuit breaker calls=%d err=%v", calls.Load(), err)
 	}
 }

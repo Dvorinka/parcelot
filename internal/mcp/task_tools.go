@@ -328,30 +328,6 @@ func summarizeTaskResult(op agentsurface.Operation, object map[string]any) strin
 	return summary
 }
 
-func redactPreviewValue(value any) any {
-	switch typed := value.(type) {
-	case map[string]any:
-		out := make(map[string]any, len(typed))
-		for key, item := range typed {
-			lower := strings.ToLower(key)
-			if strings.Contains(lower, "token") || strings.Contains(lower, "password") || strings.Contains(lower, "secret") || strings.Contains(lower, "private_key") || strings.Contains(lower, "pem") {
-				out[key] = "[redacted]"
-				continue
-			}
-			out[key] = redactPreviewValue(item)
-		}
-		return out
-	case []any:
-		out := make([]any, len(typed))
-		for i, item := range typed {
-			out[i] = redactPreviewValue(item)
-		}
-		return out
-	default:
-		return value
-	}
-}
-
 func executeTaskOperation(ctx context.Context, backend Backend, op agentsurface.Operation, args map[string]any) (map[string]any, string, error) {
 	req, err := agentsurface.BuildRequest(op, args)
 	if err != nil {
@@ -371,14 +347,14 @@ func executeTaskOperation(ctx context.Context, backend Backend, op agentsurface.
 				preview["query"] = req.Query
 			}
 			if req.BodyType == "multipart/form-data" {
-				preview["multipart_fields"] = redactPreviewValue(req.Body)
+				preview["multipart_fields"] = agentsurface.RedactPreviewValue(req.Body)
 				files := map[string]any{}
 				for name, file := range req.BinaryFiles {
 					files[name] = map[string]any{"filename": file.Filename, "size_bytes": len(file.Data)}
 				}
 				preview["multipart_files"] = files
 			} else if len(req.Body) > 0 {
-				preview["body"] = redactPreviewValue(req.Body)
+				preview["body"] = agentsurface.RedactPreviewValue(req.Body)
 			}
 			preview["_parcelot"] = untrustedMetadata(backend.BaseURL(), op, args)
 			return preview, "Preview only; this write action was not sent. Re-run with confirm=true after reviewing.", nil

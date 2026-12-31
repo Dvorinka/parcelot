@@ -29,7 +29,7 @@ func GenerateCLIDoc(root string) ([]byte, error) {
 	b.WriteString("- Destructive and external-side-effect operations (DELETE, cancel, revoke, reset, disable, drain, disconnect, delete, remove, cleanup, replay, opening PRs/issues, publishing statuses/gates, sending digests, evaluating alerts, applying automation policies, portfolio consolidation/campaigns, airgap import and OSV mirror bootstrap) refuse to run without `--yes`. Every write accepts `--dry-run` to print the request preview without sending it.\n")
 	b.WriteString("- `--watch` streams status updates for `parcelot scan get <id> --watch` and `parcelot job get <id> --watch` until a terminal state.\n")
 	b.WriteString("- Tokens come from a saved profile, `PARCELOT_TOKEN`, or stdin (`parcelot connect --token-stdin`). Token values are never accepted as CLI arguments. Non-interactive runs never prompt when stdin is not a terminal.\n")
-	b.WriteString("- `--body '<json>'` or `--body-file <path>` merges a JSON object into the request body for nested payloads. Multipart binary flags take a local file path.\n")
+	b.WriteString("- `--body '<json>'` or `--body-file <path>` merges a JSON object into the request body for nested payloads. Use --body-file - to read JSON from stdin, including provider keys. Multipart binary flags take a local file path.\n")
 	b.WriteString("- Profiles: `parcelot profile list|use|show|delete|current`, selected with `--profile` or `PARCELOT_PROFILE`.\n\n")
 	b.WriteString("## Getting started\n\n")
 	b.WriteString("```sh\n")

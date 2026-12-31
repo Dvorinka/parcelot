@@ -3843,6 +3843,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{id}/ai-analyses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Queue a cited project draft from active findings. Requires admin and write scope. May incur provider costs. */
+        post: operations["queueAIAnalysis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/ai-analyses/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read draft status and current AI-generated text with finding citations. Requires project read permission. */
+        get: operations["getAIAnalysis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{id}/ai-policy": {
         parameters: {
             query?: never;
@@ -3875,20 +3909,78 @@ export interface components {
             protocol: string;
             base_url: string;
             model: string;
-            api_version?: string;
+            api_version: string;
             enabled: boolean;
             /** @enum {string} */
             status: "untested" | "ok" | "error" | "disabled";
-            last_error?: string;
+            last_error: string;
             /** Format: date-time */
-            last_tested_at?: string;
-            has_api_key?: boolean;
+            last_tested_at: string | null;
+            has_api_key: boolean;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
             updated_at: string;
         };
+        AIAnalysisInput: {
+            /** Format: uuid */
+            provider_id: string;
+            /** @enum {string} */
+            use_case: "triage_explanation" | "pr_draft" | "issue_draft" | "intel_analysis" | "codebase_context" | "remediation_plan" | "release_notes";
+            include_packages?: boolean;
+        };
+        AIAnalysis: {
+            /** Format: uuid */
+            job_id: string;
+            status: string;
+            /** @enum {string} */
+            use_case: "triage_explanation" | "pr_draft" | "issue_draft" | "intel_analysis" | "codebase_context" | "remediation_plan" | "release_notes";
+            /** Format: uuid */
+            provider_id: string;
+            message?: string;
+            artifact?: {
+                body: string;
+                label: string;
+                model: string;
+                prompt_version: string;
+                citations: {
+                    ref: string;
+                    /** Format: uuid */
+                    finding_id: string;
+                    advisory: string;
+                }[];
+            };
+        };
+        AIUseCaseLimits: {
+            request_token_limit?: number;
+            request_cost_micros_limit?: number;
+            daily_token_limit?: number;
+            monthly_token_limit?: number;
+            daily_cost_micros_limit?: number;
+            monthly_cost_micros_limit?: number;
+        };
+        AIRecentUsage: {
+            /** Format: uuid */
+            id: string;
+            created_at: string;
+            use_case: string;
+            model: string;
+            status: string;
+            pricing_version: string;
+            pricing_source: string;
+            pricing_date: string;
+            estimated_tokens: boolean;
+            budget_warning: boolean;
+            input_tokens: number;
+            output_tokens: number;
+            cost_micros: number;
+            cost_known: boolean;
+            latency_ms: number;
+        };
         AIPolicyInput: {
+            use_case_limits?: {
+                [key: string]: components["schemas"]["AIUseCaseLimits"];
+            };
             enabled?: boolean;
             all_projects?: boolean;
             use_cases?: string[];
@@ -3903,22 +3995,25 @@ export interface components {
             alert_threshold?: number;
         };
         AIPolicy: {
+            use_case_limits?: {
+                [key: string]: components["schemas"]["AIUseCaseLimits"];
+            };
             /** Format: uuid */
             id: string;
             /** Format: uuid */
             org_id: string;
             /** Format: uuid */
-            project_id?: string;
+            project_id: string | null;
             enabled: boolean;
             all_projects: boolean;
             use_cases: string[];
             model_overrides?: {
-                [key: string]: unknown;
+                [key: string]: string;
             };
-            daily_token_limit?: number;
-            monthly_token_limit?: number;
-            daily_cost_micros_limit?: number;
-            monthly_cost_micros_limit?: number;
+            daily_token_limit: number;
+            monthly_token_limit: number;
+            daily_cost_micros_limit: number;
+            monthly_cost_micros_limit: number;
             hard_stop: boolean;
             alert_threshold: number;
             /** Format: date-time */
@@ -3927,32 +4022,33 @@ export interface components {
             updated_at?: string;
         };
         AIUsageTotals: {
-            requests?: number;
-            input_tokens?: number;
-            output_tokens?: number;
-            cached_input_tokens?: number;
-            reasoning_tokens?: number;
-            total_tokens?: number;
-            cost_micros?: number;
-            cost_known_requests?: number;
-            cost_unknown_requests?: number;
-            error_requests?: number;
+            requests: number;
+            input_tokens: number;
+            output_tokens: number;
+            cached_input_tokens: number;
+            reasoning_tokens: number;
+            total_tokens: number;
+            cost_micros: number;
+            cost_known_requests: number;
+            cost_unknown_requests: number;
+            error_requests: number;
         };
         AIUsageGroup: {
-            key?: string;
+            key: string;
             label?: string;
-            requests?: number;
-            input_tokens?: number;
-            output_tokens?: number;
-            cached_input_tokens?: number;
-            reasoning_tokens?: number;
-            total_tokens?: number;
-            cost_micros?: number;
-            cost_known_requests?: number;
-            cost_unknown_requests?: number;
-            error_requests?: number;
+            requests: number;
+            input_tokens: number;
+            output_tokens: number;
+            cached_input_tokens: number;
+            reasoning_tokens: number;
+            total_tokens: number;
+            cost_micros: number;
+            cost_known_requests: number;
+            cost_unknown_requests: number;
+            error_requests: number;
         };
         AIUsageSummary: {
+            recent?: components["schemas"]["AIRecentUsage"][];
             totals: components["schemas"]["AIUsageTotals"];
             by_use_case: components["schemas"]["AIUsageGroup"][];
             by_provider: components["schemas"]["AIUsageGroup"][];
@@ -19603,6 +19699,15 @@ export interface operations {
                     "application/json": components["schemas"]["APIError"];
                 };
             };
+            /** @description Budget exhausted or unknown price */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
             /** @description Secret store unavailable */
             503: {
                 headers: {
@@ -19716,6 +19821,139 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             /** @description Project not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    queueAIAnalysis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIAnalysisInput"];
+            };
+        };
+        responses: {
+            /** @description Analysis queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        job_id: string;
+                    };
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Insufficient permissions or disabled */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description No matching evidence */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getAIAnalysis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Project analysis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIAnalysis"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Insufficient permissions or disabled */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Resource not found */
             404: {
                 headers: {
                     [name: string]: unknown;

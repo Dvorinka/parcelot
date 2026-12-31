@@ -3,7 +3,7 @@
   "updated_at": "2026-12-31",
   "product": "Parcelot",
   "build_version": "2.3.1",
-  "migrations": "0001..0068",
+  "migrations": "0001..0069",
   "statuses": [
     "pending",
     "in_progress",
@@ -587,6 +587,14 @@
       "status": "completed",
       "needs": [],
       "evidence": "Added deterministic evidence quality (L1-L4 grade, verified/corroborated/unverified/contested verification, rationale, counterevidence, gaps; EPSS excluded from advisory corroboration) to PortfolioFinding/ScanFinding/ReportFinding, CSV columns, MCP/OpenAPI, findings tables and advisory inspector/legend; added claim-guarded Markdown project report export with heading-injection neutralization and untrusted inline escaping; added migration 0067_intelligence_item_cwes and embedded MITRE CWE pack (957 entries, provenance/license, build script) with lookup API/CLI/MCP and clickable CWE drawer; wired CWE extraction into KEV/NVD/GHSA/OSV (including GitHub API object cwes), item filtering, match signals and portfolio findings; docs/changelog/ledger updated. Verified: just backend-test (go test ./... + go vet); just backend-dbtest (full race store + API passed); ./scripts/verify static (format/generated docs/OpenAPI/client/lint/build); pnpm typecheck/lint/build; Playwright intelligence + vulnerabilities-environment 16/17 passed (one pre-existing KEV-match test failed because local seed had zero KEV matches); live local console 1440/390 ink/paper verified evidence legend/badges, CWE lookup drawer and no horizontal overflow; GHSA sync succeeded with 84/84 matched CWEs; Markdown report endpoint returned 200."
+    },
+    {
+      "id": "P32-04",
+      "phase": 32,
+      "status": "completed",
+      "title": "Meter provider calls and queue grounded project drafts (P32-04 through P32-12)",
+      "needs": [],
+      "evidence": "Migration 0069_ai_analysis adds use_case_limits, provider failure tracking, usage provenance/warnings and ai_artifacts; internal/ai/draft.go validates cited drafts and redacts sensitive output; callAI reserves before dispatch and settles reported usage through store/ai_budget.go with concurrent admission test (12 requests, 100-token budget, exactly four 25-token reservations); seven templates queue manual metadata-only drafts from active findings with 24h scoped cache and three-failure provider disablement; API/CLI/MCP queue/read/explain surfaces plus shared preview key redaction; Settings and project draft UI with copy and filtered citation links verified at 1440/390 ink/paper. Verified: go test ./..., go vet, static ./scripts/verify, full dbtest -race store+api, Playwright ai-settings (draft creation, cache reuse calls=1, usage), axe route, visual spec (baselines unchanged; 2 environment-only diffs with partial seed)."
     }
   ]
 }

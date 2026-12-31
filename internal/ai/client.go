@@ -70,7 +70,10 @@ func Complete(ctx context.Context, conn Connection, req Request) (Response, erro
 	if req.MaxTokens <= 0 {
 		req.MaxTokens = defaultMaxTokens
 	}
-	client := &http.Client{Timeout: defaultTimeout}
+	if err := CheckOffline(conn.BaseURL); err != nil {
+		return Response{}, err
+	}
+	client := &http.Client{Timeout: defaultTimeout, Transport: &http.Transport{DialContext: providerDial, DisableKeepAlives: true, MaxResponseHeaderBytes: 65536}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	if conn.Timeout > 0 {
 		client.Timeout = conn.Timeout
 	}
@@ -311,7 +314,7 @@ func completeAnthropic(ctx context.Context, client *http.Client, conn Connection
 		FinishReason:    document.StopReason,
 		ProviderRequest: document.ID,
 		Usage: Usage{
-			InputTokens:       document.Usage.InputTokens,
+			InputTokens:       document.Usage.InputTokens + document.Usage.CacheReadInputTokens + document.Usage.CacheCreationInputTokens,
 			OutputTokens:      document.Usage.OutputTokens,
 			CachedInputTokens: document.Usage.CacheReadInputTokens,
 		},
@@ -382,7 +385,7 @@ func completeGemini(ctx context.Context, client *http.Client, conn Connection, r
 		FinishReason: document.Candidates[0].FinishReason,
 		Usage: Usage{
 			InputTokens:       document.UsageMetadata.PromptTokenCount,
-			OutputTokens:      document.UsageMetadata.CandidatesTokenCount,
+			OutputTokens:      document.UsageMetadata.CandidatesTokenCount + document.UsageMetadata.ThoughtsTokenCount,
 			CachedInputTokens: document.UsageMetadata.CachedContentTokenCount,
 			ReasoningTokens:   document.UsageMetadata.ThoughtsTokenCount,
 		},

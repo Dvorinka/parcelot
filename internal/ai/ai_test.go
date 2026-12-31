@@ -152,7 +152,7 @@ func TestCompleteAnthropic(t *testing.T) {
 	if gotBody["system"] != "sys" {
 		t.Fatalf("body=%v", gotBody)
 	}
-	if resp.Text != "hello world" || resp.Usage.InputTokens != 50 || resp.Usage.OutputTokens != 12 || resp.Usage.CachedInputTokens != 7 {
+	if resp.Text != "hello world" || resp.Usage.InputTokens != 57 || resp.Usage.OutputTokens != 12 || resp.Usage.CachedInputTokens != 7 {
 		t.Fatalf("response=%+v", resp)
 	}
 }
@@ -178,7 +178,7 @@ func TestCompleteGemini(t *testing.T) {
 	if gotBody["systemInstruction"] == nil || gotBody["contents"] == nil {
 		t.Fatalf("body=%v", gotBody)
 	}
-	if resp.Text != "gemini ok" || resp.Usage.InputTokens != 30 || resp.Usage.OutputTokens != 4 || resp.Usage.ReasoningTokens != 2 || resp.Usage.CachedInputTokens != 3 {
+	if resp.Text != "gemini ok" || resp.Usage.InputTokens != 30 || resp.Usage.OutputTokens != 6 || resp.Usage.ReasoningTokens != 2 || resp.Usage.CachedInputTokens != 3 {
 		t.Fatalf("response=%+v", resp)
 	}
 }

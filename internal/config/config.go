@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/dvorinka/parcelot/internal/ai"
 	"github.com/dvorinka/parcelot/internal/egress"
 	"github.com/dvorinka/parcelot/internal/intel"
 	"github.com/dvorinka/parcelot/internal/osvmirror"
@@ -30,6 +31,7 @@ var (
 
 // Config is the control-plane configuration.
 type Config struct {
+	AIPrices                    []ai.Pricing
 	Env                         string
 	HTTPAddr                    string
 	DatabaseURL                 string
@@ -122,6 +124,11 @@ type Config struct {
 // and enforces fail-closed production validation.
 func Load() (*Config, error) {
 	cfg := newDefaults()
+	prices, err := ai.ParsePrices(os.Getenv("PARCELOT_AI_PRICES"))
+	if err != nil {
+		return nil, err
+	}
+	cfg.AIPrices = prices
 	if err := applyConnectionSettings(cfg); err != nil {
 		return nil, err
 	}

@@ -33,7 +33,7 @@ Parcelot orchestrates proven tools instead of reimplementing them: OSV-Scanner,
 Syft, Grype, Trivy, and Renovate execute strictly outside `parcelot-api` in
 leased, sandboxed workers with zero PostgreSQL credentials.
 
-Status: build `2.3.1`, schema `0001`..`0068`. The full product roadmap and
+Status: build `2.3.1`, schema `0001`..`0069`. The full product roadmap and
 release history live in [docs/product/roadmap.md](docs/product/roadmap.md) and
 [CHANGELOG.md](CHANGELOG.md).
 
@@ -119,6 +119,7 @@ zero serious or critical axe violations.
 | SBOM & compliance | Deterministic CycloneDX 1.6 and SPDX 2.3 export with NTIA/CRA enrichment, external CycloneDX/SPDX import, cross-scan diff, OpenVEX 0.2.0 lifecycle, and compliance profiles (`cra`, `nis2`, `soc2`, `iso27001`, `ntia`) |
 | Updates & automation | Approval-gated Renovate `parcelot.update.v1` boundary plus MIT `lockfile-regen` covering npm, pnpm, Yarn, Bun, Go, Cargo, uv, Poetry, PDM, Pipenv, Bundler, Composer, NuGet, and Pub (draft PRs, scripts disabled, `ALLOW_APPLY=false` default); factual upgrade confidence (semver distance, registry release age, cross-repo PR outcomes); confidential-by-default PRs/issues and native Check Run/commit-status gating |
 | Remediation & enterprise | Governed remediation plans with verification scans, dual-control bulk risk acceptances, propose-first agent tasks, OIDC PKCE SSO, SAML 2.0 SP, SCIM 2.0 provisioning, org/team/project ACLs, central Org Policy Engine, audit CSV export, HA leader-fenced SIEM streaming (`webhook`/`syslog_tls`/`otlp_logs`), posture trends, and executive reports |
+| Optional AI | [Project drafts and spending limits](docs/operations/ai-providers.md) with provider opt-in, cited suggestions, usage and cost estimates, and a provider-free CLI/MCP path |
 | Operations & access | HA scheduler leases, `LISTEN`/`NOTIFY` job wakeups, worker-pool drain/enable/disable, Prometheus `/metrics`, OTLP/HTTP tracing, opt-in Sentry, 8 notification modes with event alerts and digests, `PARCELOT_OFFLINE_MODE` egress guard, ETag/304 conditional hot reads, streamed CSV/SBOM/SARIF exports, Ed25519 air-gap bundles, Compose/systemd/Helm charts, React 19 console with persisted Board plans, "Fix this week" ranked actions and inline triage, CLI, OpenAPI, Connect page, task-shaped 27-tool MCP server (stdio + streamable HTTP) with 54 legacy aliases |
 
 ## Provider Support
