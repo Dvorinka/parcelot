@@ -51,6 +51,11 @@ bench-compare:
 	TMPDIR=$PWD/.cache/tmp GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -o bin/parcelot ./cmd/parcelot
 	python3 scripts/bench-compare
 
+bench-low-resource:
+	mkdir -p bin .cache/tmp
+	TMPDIR=$PWD/.cache/tmp GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -o bin/parcelot ./cmd/parcelot
+	python3 scripts/bench-low-resource
+
 test: backend-test web-test
 
 compose-up:

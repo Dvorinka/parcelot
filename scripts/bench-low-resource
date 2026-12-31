@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Measure the Parcelot low-resource profile on a 2-core / 2 GiB fixture.
+
+Runs the generated 200-package standalone scan under a systemd user scope with
+MemoryMax=2G and CPUQuota=200% (2 cores) when available, reporting p50/p95 wall
+time, peak RSS and CPU time. The generated fixture and commands are deterministic.
+"""
+import argparse
+import json
+import os
+import re
+import resource
+import shutil
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SCHEMA = "parcelot.low-resource-bench.v1"
+RUNS = 7
+PACKAGE_COUNT = 200
+TIME_RE = re.compile(r"METRICS rss_kb=(\d+) user_s=([\d.]+) sys_s=([\d.]+) wall_s=([\d.]+)")
+
+
+def ensure_binary() -> Path:
+    binary = ROOT / "bin" / "parcelot"
+    if binary.exists():
+        return binary
+    env = dict(os.environ)
+    env.setdefault("GOTMPDIR", str(ROOT / ".cache" / "go-tmp"))
+    env.setdefault("GOCACHE", str(Path.home() / ".cache" / "go-build"))
+    Path(env["GOTMPDIR"]).mkdir(parents=True, exist_ok=True)
+    completed = subprocess.run(["go", "build", "-o", str(binary), "./cmd/parcelot"], cwd=ROOT, env=env, text=True, capture_output=True)
+    if completed.returncode != 0:
+        raise RuntimeError(f"go build failed: {completed.stderr}")
+    return binary
+
+
+def write_fixture(directory: Path) -> None:
+    packages = {"": {"name": "parcelot-low-resource-fixture", "version": "1.0.0", "dependencies": {f"pkg-{i:03d}": f"1.0.{i}" for i in range(PACKAGE_COUNT)}}}
+    for i in range(PACKAGE_COUNT):
+        name, version = f"pkg-{i:03d}", f"1.0.{i}"
+        packages[f"node_modules/{name}"] = {"version": version, "resolved": f"https://registry.npmjs.org/{name}/-/{name}-{version}.tgz", "integrity": "sha512-parcelot-low-resource-fixture"}
+    (directory / "package-lock.json").write_text(json.dumps({"name": "parcelot-low-resource-fixture", "version": "1.0.0", "lockfileVersion": 3, "packages": packages}, indent=2) + "\n")
+
+
+def percentile(values: list[float], pct: float) -> float:
+    ordered = sorted(values)
+    if not ordered:
+        return 0.0
+    return ordered[min(len(ordered) - 1, int(round((pct / 100.0) * (len(ordered) - 1))))]
+
+
+def scope_available() -> bool:
+    if not shutil.which("systemd-run"):
+        return False
+    probe = subprocess.run(["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=64M", "-p", "CPUQuota=10%", "true"], text=True, capture_output=True)
+    return probe.returncode == 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", help="write JSON results")
+    args = ap.parse_args()
+    binary = ensure_binary()
+    wrapper = ["/usr/bin/time", "-f", "METRICS rss_kb=%M user_s=%U sys_s=%S wall_s=%e"]
+    if not Path("/usr/bin/time").exists():
+        raise RuntimeError("/usr/bin/time is required for RSS/CPU measurement")
+    scoped = scope_available()
+    with tempfile.TemporaryDirectory(prefix="parcelot-low-resource-", dir=ROOT / ".cache") as tmp:
+        tmp_path = Path(tmp)
+        fixture = tmp_path / "fixture"
+        fixture.mkdir()
+        write_fixture(fixture)
+        report = tmp_path / "report.json"
+        timings, rss_kb, cpu_ms = [], [], []
+        for run in range(RUNS + 1):
+            if report.exists():
+                report.unlink()
+            command = [str(binary), "ci", "scan", str(fixture), "--offline", "--no-secrets", "--no-misconfig", "--quiet", "--json", str(report)]
+            env = dict(os.environ)
+            env["TMPDIR"] = str(tmp_path)
+            env["PARCELOT_LOW_RESOURCE"] = "true"
+            if scoped:
+                command = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=2G", "-p", "CPUQuota=200%", "--"] + wrapper + command
+            else:
+                command = wrapper + command
+            started = time.perf_counter()
+            completed = subprocess.run(command, cwd=ROOT, env=env, text=True, capture_output=True, timeout=120)
+            elapsed_ms = (time.perf_counter() - started) * 1000.0
+            match = TIME_RE.search(completed.stderr)
+            if completed.returncode != 0 or not match:
+                raise RuntimeError(f"benchmark run failed exit={completed.returncode}: {completed.stderr.strip()}")
+            if run == 0:
+                continue
+            timings.append(elapsed_ms)
+            rss_kb.append(int(match.group(1)))
+            cpu_ms.append((float(match.group(2)) + float(match.group(3))) * 1000.0)
+        data = json.loads(report.read_text())
+        result = {
+            "schema": SCHEMA,
+            "limits": {"memory_mib": 2048, "cpu_cores": 2, "enforced": scoped, "via": "systemd-run --user --scope -p MemoryMax=2G -p CPUQuota=200%" if scoped else "unavailable host cgroup (measured without enforcement)"},
+            "fixture": {"packages": PACKAGE_COUNT, "report_bytes": report.stat().st_size},
+            "samples": RUNS,
+            "scan_wall_ms": {"p50": round(statistics.median(timings), 3), "p95": round(percentile(timings, 95), 3), "min": round(min(timings), 3), "max": round(max(timings), 3)},
+            "peak_rss_mib": {"p50": round(percentile(rss_kb, 50) / 1024.0, 2), "p95": round(percentile(rss_kb, 95) / 1024.0, 2), "max": round(max(rss_kb) / 1024.0, 2)},
+            "cpu_ms": {"p50": round(statistics.median(cpu_ms), 2), "p95": round(percentile(cpu_ms, 95), 2), "max": round(max(cpu_ms), 2)},
+            "parsed_packages": len(data.get("packages") or []),
+            "command": "scripts/bench-low-resource",
+        }
+    encoded = json.dumps(result, indent=2, sort_keys=True) + "\n"
+    if args.out:
+        Path(args.out).write_text(encoded)
+    print(encoded, end="")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as exc:  # noqa: BLE001
+        print(f"bench-low-resource: {exc}", file=sys.stderr)
+        sys.exit(1)

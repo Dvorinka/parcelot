@@ -74,8 +74,8 @@ func TestLoadLowResourceProfile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load low resource: %v", err)
 	}
-	if !cfg.LowResource || cfg.JobConcurrency != 1 {
-		t.Fatalf("low resource config = LowResource %v, JobConcurrency %d; want true, 1", cfg.LowResource, cfg.JobConcurrency)
+	if !cfg.LowResource || cfg.JobConcurrency != 1 || cfg.DBMaxConns != 8 {
+		t.Fatalf("low resource config = LowResource %v, JobConcurrency %d, DBMaxConns %d; want true, 1, 8", cfg.LowResource, cfg.JobConcurrency, cfg.DBMaxConns)
 	}
 
 	clearTestConfigEnv(t)
@@ -86,8 +86,16 @@ func TestLoadLowResourceProfile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load low resource with explicit concurrency: %v", err)
 	}
-	if !cfg.LowResource || cfg.JobConcurrency != 3 {
-		t.Fatalf("explicit concurrency must win: LowResource %v, JobConcurrency %d", cfg.LowResource, cfg.JobConcurrency)
+	if !cfg.LowResource || cfg.JobConcurrency != 3 || cfg.DBMaxConns != 8 {
+		t.Fatalf("explicit concurrency must win: LowResource %v, JobConcurrency %d, DBMaxConns %d", cfg.LowResource, cfg.JobConcurrency, cfg.DBMaxConns)
+	}
+	clearTestConfigEnv(t)
+	t.Setenv("PARCELOT_ENV", "development")
+	t.Setenv("PARCELOT_LOW_RESOURCE", "true")
+	t.Setenv("PARCELOT_DB_MAX_CONNS", "12")
+	cfg, err = Load()
+	if err != nil || cfg.DBMaxConns != 12 {
+		t.Fatalf("explicit DB pool must win: cfg=%+v err=%v", cfg, err)
 	}
 
 	clearTestConfigEnv(t)

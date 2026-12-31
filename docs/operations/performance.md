@@ -42,11 +42,32 @@ per-scan OSV API calls for quick scans and keeps matching local:
 
 Set `PARCELOT_LOW_RESOURCE=true` for single-node, homelab, or 2-core/2 GB
 deployments. It lowers the default in-process orchestration concurrency to 1
-when `PARCELOT_JOB_CONCURRENCY` is not explicitly set; explicit concurrency
-values still win. Pair it with one external worker slot per host, a bounded
-OSV mirror (or no mirror), and `PARCELOT_OFFLINE_MODE=true` where no public
-egress exists. Measure the actual footprint with `scripts/bench-compare` and
-host RSS/CPU before choosing sizing.
+and the default `PARCELOT_DB_MAX_CONNS` pool to 8; explicit `PARCELOT_JOB_CONCURRENCY`
+and `PARCELOT_DB_MAX_CONNS` values still win. Pair it with one external worker
+slot per host, a bounded OSV mirror (or no mirror), and
+`PARCELOT_OFFLINE_MODE=true` where no public egress exists.
+
+### Measured 2-core / 2 GiB fixture
+
+`scripts/bench-low-resource` (also `just bench-low-resource`) generates the
+deterministic 200-package offline fixture and runs 7 measured scans (plus one
+discarded warm-up) inside `systemd-run --user --scope -p MemoryMax=2G
+-p CPUQuota=200%` with `PARCELOT_LOW_RESOURCE=true`. Checked-in baseline in
+[low-resource-baseline.json](low-resource-baseline.json) (2026-12-31, local
+host, limits enforced):
+
+| Metric | p50 | p95 | max |
+| --- | ---: | ---: | ---: |
+| CLI scan wall time (200 packages, offline) | 35.502 ms | 37.726 ms | 37.726 ms |
+| Peak RSS (per scan child) | 15.88 MiB | 16.01 MiB | 16.01 MiB |
+| CPU time (user+sys) | 10.0 ms | 10.0 ms | 10.0 ms |
+
+The scan parsed all 200 packages and wrote a 53,597-byte report under the
+2 GiB / 2-core cgroup. The API's low-resource profile was also verified by
+`internal/config` tests (job concurrency 1, DB pool 8, explicit overrides win);
+the existing board latency fixtures remain in the tables above, including the
+published 200-project/100k-finding residual (460.11 ms p50 Board, 367.27 ms p50
+portfolio report) rather than a hidden cache.
 
 ## Database pool sizing
 
