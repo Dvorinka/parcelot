@@ -1,6 +1,6 @@
 # Parcelot roadmap
 
-Status: build `2.3.1`, schema `0001`..`0074`, 7 binaries, 53 MCP tools.
+Status: build `2.3.1`, schema `0001`..`0075`, 7 binaries, 53 MCP tools.
 Machine-readable execution history lives in
 [execution-state.json](../development/execution-state.json). Release notes live
 in [CHANGELOG.md](../../CHANGELOG.md).
@@ -487,6 +487,7 @@ Status: in progress (v3.0 Phase 21 foundation):
   `malicious_feed/` bundle payload with subset verification, full/subset
   import, rebuilt matches and `source_provenance.malicious_feed` on findings).
 - `P22-05` `parcelot shield` install-time gate (done; CLI wrapper + local proxy shims across 15 managers, local policy/feeds, API risk signals, Ed25519-signed offline decision cache, explicit fail-open/fail-closed, audited overrides, local + API `shield.decision` audit events; decision file-warm p95 125.616 us under 50 ms budget).
+- `P22-06` shield policy, overrides and scoped exceptions (done; migration `0075`, org allow/block/warn lists + signal-to-policy map + dev/CI/prod profiles, dual-control expiring exceptions with approval/revoke/expiry, effective evaluation endpoint, audit export + SIEM delivery of decisions).
 - `P22-02` static archive/install-script analyzer (done on branch `agent/p22-02-archive-analyzer`; bounded pure archive inspection, documented `PARCELOT-ARCHIVE-001`..`006`, benign/malicious cross-ecosystem fixtures and false-positive review).
 - `P22-01` package risk signal registry and package risk page (done on branch `agent/p22-01-risk-registry`; 10 deterministic signals, registry API/CLI/MCP, fixture package page exposes evidence/docs/completeness).
 - `P21-08` low-resource profile measurement (done on branch `agent/p21-08-low-resource-budget`; DB pool default 8, `scripts/bench-low-resource`, checked-in 2-core/2 GiB baseline; 200-project Board residual remains published at 460.11 ms p50).
