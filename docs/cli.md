@@ -159,6 +159,14 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot deployment cluster-sync` | POST `/deployments/cluster-sync` | --cluster* --prune --source --workloads; `*` = required | Persist one bounded live-cluster workload snapshot (max 500 workloads) atomically, parsing image repository/tag/digest safely. With prune tr... |
 | `parcelot deployment cluster-workloads` | GET `/deployments/cluster-workloads` | --cluster --environment --limit --offset | List org-visible live cluster workloads enriched with their matched registry image digest, linked project, and latest container-vulnerabilit... |
 
+### `detonation`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot detonation list` | GET `/detonations` | --limit --offset --project_id --status | List org-scoped sandboxed package detonation records newest first with optional project and status filters. Reports are signed behavioral ev... |
+| `parcelot detonation get` | GET `/detonations/{id}` | --id*; `*` = required | Get one org-scoped detonation record including its signed behavioral evidence report, digest and worker signature metadata. |
+| `parcelot detonation create` | POST `/projects/{id}/detonations` | --id* --allowed_egress --archive* --ecosystem* --idempotency_key --max_attempts --network_policy --package_name* --package_version* --priority; `*` = required | Upload a package archive, validate it statically, store immutable bytes and queue one opt-in package-detonation scan. Package install hooks ... |
+
 ### `finding`
 
 | Command | Method and path | Flags | Summary |

@@ -36,7 +36,7 @@ func adapterTestWork(scanType scancontract.ScanType, engine string) scancontract
 }
 
 func TestAdapterDispatchIsExactAndPreservesArtifactIdentity(t *testing.T) {
-	osv, err := adapterFor(adapterTestWork(scancontract.ScanDependencyVulnerabilities, "osv-scanner"))
+	osv, err := adapterFor(Config{}, adapterTestWork(scancontract.ScanDependencyVulnerabilities, "osv-scanner"))
 	if err != nil {
 		t.Fatalf("osv adapter dispatch failed: %v", err)
 	}
@@ -46,7 +46,7 @@ func TestAdapterDispatchIsExactAndPreservesArtifactIdentity(t *testing.T) {
 	if !osv.SuccessfulExit(1) || osv.SuccessfulExit(2) {
 		t.Fatal("osv exit semantics changed")
 	}
-	syft, err := adapterFor(adapterTestWork(scancontract.ScanSBOM, "syft"))
+	syft, err := adapterFor(Config{}, adapterTestWork(scancontract.ScanSBOM, "syft"))
 	if err != nil {
 		t.Fatalf("syft adapter dispatch failed: %v", err)
 	}
@@ -56,7 +56,7 @@ func TestAdapterDispatchIsExactAndPreservesArtifactIdentity(t *testing.T) {
 	if !syft.SuccessfulExit(0) || syft.SuccessfulExit(1) {
 		t.Fatal("syft exit semantics wrong")
 	}
-	grype, err := adapterFor(adapterTestWork(scancontract.ScanDependencyVulnerabilities, "grype"))
+	grype, err := adapterFor(Config{}, adapterTestWork(scancontract.ScanDependencyVulnerabilities, "grype"))
 	if err != nil {
 		t.Fatalf("grype adapter dispatch failed: %v", err)
 	}
@@ -78,7 +78,7 @@ func TestAdapterDispatchIsExactAndPreservesArtifactIdentity(t *testing.T) {
 		adapterTestWork(scancontract.ScanSBOM, "grype"),
 		adapterTestWork(scancontract.ScanLicenseRisks, "syft"),
 	} {
-		if _, err := adapterFor(work); err == nil {
+		if _, err := adapterFor(Config{}, work); err == nil {
 			t.Fatalf("unsupported adapter combination accepted: %s/%s", work.ScanType, work.Engine.Name)
 		}
 	}
@@ -139,21 +139,21 @@ func containerAdapterWork(scanType scancontract.ScanType, engine string) scancon
 }
 
 func TestAdapterDispatchContainerImages(t *testing.T) {
-	trivyImg, err := adapterFor(containerAdapterWork(scancontract.ScanContainerVulnerabilities, "trivy"))
+	trivyImg, err := adapterFor(Config{}, containerAdapterWork(scancontract.ScanContainerVulnerabilities, "trivy"))
 	if err != nil {
 		t.Fatalf("trivy image dispatch: %v", err)
 	}
 	if _, ok := trivyImg.(trivyImageAdapter); !ok {
 		t.Fatalf("trivy container dispatch = %T, want trivyImageAdapter", trivyImg)
 	}
-	grypeImg, err := adapterFor(containerAdapterWork(scancontract.ScanContainerVulnerabilities, "grype"))
+	grypeImg, err := adapterFor(Config{}, containerAdapterWork(scancontract.ScanContainerVulnerabilities, "grype"))
 	if err != nil {
 		t.Fatalf("grype image dispatch: %v", err)
 	}
 	if _, ok := grypeImg.(grypeImageAdapter); !ok {
 		t.Fatalf("grype container dispatch = %T, want grypeImageAdapter", grypeImg)
 	}
-	syftImg, err := adapterFor(containerAdapterWork(scancontract.ScanSBOM, "syft"))
+	syftImg, err := adapterFor(Config{}, containerAdapterWork(scancontract.ScanSBOM, "syft"))
 	if err != nil {
 		t.Fatalf("syft image dispatch: %v", err)
 	}
@@ -161,7 +161,7 @@ func TestAdapterDispatchContainerImages(t *testing.T) {
 		t.Fatalf("syft container dispatch = %T, want syftImageAdapter", syftImg)
 	}
 	// Repository-snapshot syft still resolves to the plain syft adapter.
-	if plain, err := adapterFor(adapterTestWork(scancontract.ScanSBOM, "syft")); err != nil {
+	if plain, err := adapterFor(Config{}, adapterTestWork(scancontract.ScanSBOM, "syft")); err != nil {
 		t.Fatal(err)
 	} else if _, ok := plain.(syftAdapter); !ok {
 		t.Fatalf("plain syft dispatch changed: %T", plain)
