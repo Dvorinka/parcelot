@@ -60,7 +60,7 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | `parcelot_search_projects` | read | list |
 | `parcelot_search_remediation` | read | agent_task, agent_tasks, credential_grants, plan, plans, risk_acceptance, risk_acceptances |
 | `parcelot_search_reports` | read | compliance, executive, portfolio, trends |
-| `parcelot_search_risk` | read | advisories, findings, fix_this_week, package_risk, packages, project_findings, risk_signal_legend, risk_signals |
+| `parcelot_search_risk` | read | advisories, findings, fix_this_week, package_risk, packages, project_findings, risk_signal_legend, risk_signals, shield_policy |
 | `parcelot_search_scans` | read | agent_workers, detonation, detonations, findings, list, modules, observations, packages, sboms, scan_workers, update_workers |
 | `parcelot_search_siem` | read | list |
 | `parcelot_search_updates` | read | campaigns, confidence, request, requests |
@@ -400,6 +400,7 @@ Search ranked fixes, portfolio findings (with deterministic evidence-quality gra
 | `project_findings` | GET `/projects/{id}/findings` |
 | `risk_signals` | GET `/risk-signals` |
 | `risk_signal_legend` | GET `/risk-signals/legend` |
+| `shield_policy` | GET `/shield/policy` |
 
 #### `parcelot_search_scans`
 

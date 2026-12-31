@@ -1947,6 +1947,145 @@ paths:
         '400': { description: Invalid shield event, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { description: Missing write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /shield/policy:
+    get:
+      operationId: getShieldPolicy
+      description: Get the organization install-gate policy (allow/block/warn lists, signal-to-policy mapping, dev/CI/prod profiles, fail mode) with revision.
+      responses:
+        '200': { description: Shield policy, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: putShieldPolicy
+      description: Replace the organization install-gate policy after validating signal ids against the package risk registry and environment profile keys. Admin role and write scope required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                schema: { type: string }
+                allow: { type: array, items: { type: string } }
+                block: { type: array, items: { type: string } }
+                warn: { type: array, items: { type: string } }
+                signal_policy: { type: object, additionalProperties: { type: string, enum: [allow, warn, block] } }
+                profiles: { type: object, additionalProperties: true }
+                fail_open: { type: boolean }
+      responses:
+        '200': { description: Shield policy stored, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { description: Invalid policy, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing admin role or write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /shield/evaluate:
+    post:
+      operationId: evaluateShieldPolicy
+      description: Evaluate the effective install-gate decision for one package from org policy, dev/CI/prod profile, active dual-control exceptions and stored package risk signals. Records a shield.decision audit event (delivered by audit export and SIEM streams) unless record=false.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ecosystem, package_name]
+              properties:
+                project_id: { type: string, format: uuid }
+                ecosystem: { type: string }
+                package_name: { type: string }
+                version: { type: string }
+                environment: { type: string, enum: [dev, ci, prod, development, production, test] }
+                record: { type: boolean, default: true }
+      responses:
+        '200': { description: Effective shield decision, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { description: Invalid evaluation input, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing write scope or project read permission, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /shield/exceptions:
+    get:
+      operationId: listShieldExceptions
+      description: List shield policy exceptions with computed expired status, optional status and project filters.
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [pending, active, rejected, revoked, expired] } }
+        - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 100 } }
+      responses:
+        '200': { description: Shield exceptions, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { description: Invalid filter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createShieldException
+      description: Request a scoped, expiring install-gate exception. It remains pending until a different admin approves it (dual control). Admin role and write scope required; optional project scope requires maintain permission.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [package_name, reason, expires_at]
+              properties:
+                project_id: { type: string, format: uuid }
+                ecosystem: { type: string }
+                package_name: { type: string }
+                version: { type: string }
+                environment: { type: string, enum: [all, dev, ci, prod] }
+                signal_id: { type: string }
+                effect: { type: string, enum: [allow, warn] }
+                reason: { type: string }
+                expires_at: { type: string, format: date-time }
+      responses:
+        '201': { description: Exception requested, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { description: Invalid exception, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing admin role, write scope, or project maintain permission, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /shield/exceptions/{id}:
+    get:
+      operationId: getShieldException
+      description: Get one shield exception by id.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Shield exception, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Exception not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /shield/exceptions/{id}/approve:
+    post:
+      operationId: approveShieldException
+      description: Approve a pending shield exception. Dual control rejects the requester approving their own exception; approval activates it until expires_at. Admin role and write scope required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, properties: { decision_note: { type: string } } }
+      responses:
+        '200': { description: Exception approved, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing admin role or write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Exception not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '409': { description: Dual-control violation, expired exception or invalid state, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /shield/exceptions/{id}/reject:
+    post:
+      operationId: rejectShieldException
+      description: Reject a pending shield exception. Admin role and write scope required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Exception rejected, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Exception not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '409': { description: Invalid state, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /shield/exceptions/{id}/revoke:
+    post:
+      operationId: revokeShieldException
+      description: Revoke a pending or active shield exception. Admin role and write scope required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Exception revoked, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Exception not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '409': { description: Invalid state, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /modules:
     get:
       operationId: listModules
