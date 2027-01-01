@@ -54,6 +54,7 @@ HA scheduler leadership via `control_plane_leases`).
   (`0064`);
 - generic ingestion: SARIF 2.1.0, generic finding JSON, CSAF 2.0 and OpenVEX 0.2.0 import with immutable raw/normalized artifacts, dedupe keys, engine provenance and scan-link findings (`0073`);
 - license evidence: SPDX obligations/review states (`internal/licenseevidence`); cross-engine ingested-finding correlation (`internal/ingest.Correlate`); signed modules: `parcelot.module.v1` signed archive install/list/remove (`0071`/`0072`), digest-pinned archive + manifest, capability-derived worker sandbox policy, reference module in `modules/example`, worker-only execution;
+- [reachability evidence](reachability.md) from repository analysis, captured govulncheck output and optional expiring CI observations. Findings revert to their static assessment at expiry.
 - risk signals and finding metadata: typed org-scoped `risk_signals` with evidence links, license/confidence/provenance and per-finding `finding_kind`/`reachability_tier`/`source_provenance` (`0070`);
 - remediation: OpenVEX assessments, remediation plans + verification scans,
   bulk risk acceptances (dual-control), agent tasks;

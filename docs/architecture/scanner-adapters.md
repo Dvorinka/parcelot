@@ -108,7 +108,7 @@ Secret findings are not package-version vulnerability findings. They therefore u
 
 Redaction is part of the worker evidence boundary before upload. Trivy masks the causing secret, but its `Code.Lines` context is verbatim file content and can expose a different neighboring secret; even the remainder of a masked match line cannot be trusted to distinguish harmless syntax from another credential. The worker therefore removes all line-content objects, replaces matches with `[redacted]`, and persists the artifact as schema `trivy-json/v2-secret-redacted`. This is no longer byte-identical scanner output; it is the immutable redacted engine-output evidence artifact, while rule/location/engine provenance remain intact. Operators can rotate or revoke a suspected credential from the location evidence without Parcelot retaining the secret.
 
-Ingestion strictly validates the observation schema, scan type, input scope, result-summary counts, unique locations, bounded text, line/offset sanity, and explicit redaction markers. Migration `0018_scan_observations.sql` indexes rows separately in `scan_observations`; they are never forced into `scan_findings` or exposed as vulnerabilities.
+Ingestion strictly validates the observation schema, scan type, input scope, result-summary counts, unique locations, bounded text, line/offset sanity, and explicit redaction markers. Migration [`migrations/0018_scan_observations.sql`](../../migrations/0018_scan_observations.sql) indexes rows separately in `scan_observations`; they are never forced into `scan_findings` or exposed as vulnerabilities.
 
 ## Trivy IaC misconfiguration command plan
 
@@ -120,7 +120,7 @@ Supported slice:
 - engine: `trivy` exactly `0.76.2`; built-in policies ship in the pinned binary, so no engine-data provisioning is needed;
 - network: `artifact-only` or `none`; scanning is offline.
 
-Migration `0020_iac_config_inventory.sql` makes the inventory boundary explicit. `Dockerfile*` and `*.tf`/`*.tf.json` are confirmed by unambiguous paths. Kubernetes and CloudFormation use generic YAML/JSON filenames, so narrow path heuristics create `config-candidate` rows only; immutable blob ingestion then proves `apiVersion`+`kind` or CloudFormation template identity before promoting the row to `config` with `config_type=kubernetes|cloudformation`. Unrecognized candidates become `other` and are never scan input. Materialization includes only rows with a non-empty confirmed `config_type`.
+Migration [`migrations/0020_iac_config_inventory.sql`](../../migrations/0020_iac_config_inventory.sql) makes the inventory boundary explicit. `Dockerfile*` and `*.tf`/`*.tf.json` are confirmed by unambiguous paths. Kubernetes and CloudFormation use generic YAML/JSON filenames, so narrow path heuristics create `config-candidate` rows only; immutable blob ingestion then proves `apiVersion`+`kind` or CloudFormation template identity before promoting the row to `config` with `config_type=kubernetes|cloudformation`. Unrecognized candidates become `other` and are never scan input. Materialization includes only rows with a non-empty confirmed `config_type`.
 
 ```text
 trivy fs --scanners misconfig --offline-scan --skip-db-update --skip-java-db-update --skip-check-update --format json --output <raw-output> --quiet <disposable-input-dir>
@@ -169,4 +169,4 @@ The worker executable verifies exact engine version and default-config digest, m
 - findings ingestion for future scanners beyond OSV-Scanner, Syft, Grype, and Trivy package/container scans plus the Trivy observation lanes;
 - Syft full-repository SBOM beyond the manifest-evidence and container-image slices.
 
-Full-repository secret/misconfiguration archive scanning (`0029_scan_input_scope.sql`, `filesystem-archive` targets), digest-pinned container-image scanning (`0050`, `TargetContainerImage`, brokered registry credentials in `0055`), and opt-in OpenSSF Scorecard repository-health queries (`include_scorecard=true` via supply-chain signals) are shipped. Do not claim unimplemented pieces exist until verified.
+Full-repository secret/misconfiguration archive scanning ([`migrations/0029_scan_input_scope.sql`](../../migrations/0029_scan_input_scope.sql), `filesystem-archive` targets), digest-pinned container-image scanning (`0050`, `TargetContainerImage`, brokered registry credentials in `0055`), and opt-in OpenSSF Scorecard repository-health queries (`include_scorecard=true` via supply-chain signals) are shipped. Do not claim unimplemented pieces exist until verified.

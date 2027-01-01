@@ -6003,10 +6003,26 @@ components:
         source_path: { type: string }
         finding_kind: { type: string, description: Finding class; legacy dependency findings default to dependency_vulnerability. }
         reachability_tier: { $ref: '#/components/schemas/ReachabilityTier' }
-        source_provenance: { type: object, additionalProperties: true, description: Engine, artifact or source metadata recorded with the finding. }
+        source_provenance: { $ref: '#/components/schemas/FindingProvenance' }
         owner: { type: string, description: CODEOWNERS owner for source_path, falling back to the repository namespace. }
         assessment: { $ref: '#/components/schemas/FindingAssessment' }
         evidence_quality: { $ref: '#/components/schemas/EvidenceQuality' }
+    FindingProvenance:
+      type: object
+      additionalProperties: true
+      properties:
+        runtime_observation:
+          type: object
+          description: Client-attested observation. Times are Unix seconds. Effective reachability returns to the static result at expiry.
+          required: [kind, observed_at, expires_at, static_reachability, static_source, static_tier]
+          additionalProperties: false
+          properties:
+            kind: { type: string, enum: [module, function] }
+            observed_at: { type: integer, format: int64 }
+            expires_at: { type: integer, format: int64 }
+            static_reachability: { $ref: '#/components/schemas/Reachability' }
+            static_source: { type: string }
+            static_tier: { type: string, enum: [dependency, symbol, unknown] }
     ReachabilityTier:
       type: string
       enum: [dependency, symbol, runtime, unknown]
@@ -8202,7 +8218,7 @@ components:
         reachability_source: { type: string }
         finding_kind: { type: string, description: Finding class; legacy dependency findings default to dependency_vulnerability. }
         reachability_tier: { $ref: '#/components/schemas/ReachabilityTier' }
-        source_provenance: { type: object, additionalProperties: true, description: Engine, artifact or source metadata recorded with the finding. }
+        source_provenance: { $ref: '#/components/schemas/FindingProvenance' }
         package_purl: { type: string }
         package_name: { type: string }
         package_version: { type: string }
@@ -8794,7 +8810,7 @@ components:
         environment_unknown: { type: integer }
     PortfolioPackageGroup:
       type: object
-      required: [key, project_id, project_name, ecosystem, package_name, package_version, package_purl, source_path, exposure, environments, production, reachability, reachability_source, finding_count, critical, high, medium, low, unknown, fixable_count, unassessed_count, max_severity, effective_severity, kev_exploited, max_epss, vulnerability_ids, suggested_version, can_try_pr, pr_blocker, can_track_issue, can_plan_update, open_pr_url, open_pr_number, open_issue_url, open_issue_number, finished_at]
+      required: [key, project_id, project_name, ecosystem, package_name, package_version, package_purl, source_path, exposure, environments, production, reachability, reachability_source, reachability_tier, finding_count, critical, high, medium, low, unknown, fixable_count, unassessed_count, max_severity, effective_severity, kev_exploited, max_epss, vulnerability_ids, suggested_version, can_try_pr, pr_blocker, can_track_issue, can_plan_update, open_pr_url, open_pr_number, open_issue_url, open_issue_number, finished_at]
       properties:
         key: { type: string }
         project_id: { type: string, format: uuid }
@@ -8809,6 +8825,7 @@ components:
         production: { type: boolean, description: True when the package's project has at least one production deployment. }
         reachability: { $ref: '#/components/schemas/Reachability' }
         reachability_source: { type: string }
+        reachability_tier: { $ref: '#/components/schemas/ReachabilityTier' }
         finding_count: { type: integer }
         critical: { type: integer }
         high: { type: integer }

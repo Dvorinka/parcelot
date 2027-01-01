@@ -38,6 +38,9 @@ web-generate:
 web-test:
 	cd apps/web && pnpm typecheck && pnpm lint && pnpm build
 
+settings-e2e:
+	cd apps/web && node scripts/verify-runtime-settings.mjs
+
 web-e2e:
 	cd apps/web && pnpm exec playwright test
 

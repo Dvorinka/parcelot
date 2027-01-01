@@ -27,3 +27,18 @@ func TestFindingSuppressed(t *testing.T) {
 		}
 	}
 }
+
+func TestRuntimeDependencyRequiresObservation(t *testing.T) {
+	for _, f := range []ScanFinding{
+		{ReachabilityTier: "runtime"},
+		{ReachabilitySource: "runtime"},
+		{ReachabilitySource: "runtime", ReachabilityTier: "runtime"},
+	} {
+		if NormalizeScanFindingMetadata(&f) == nil {
+			t.Errorf("accepted unbounded runtime result: %+v", f)
+		}
+	}
+	if err := NormalizeScanFindingMetadata(&ScanFinding{FindingKind: "artifact_malware", ReachabilityTier: "runtime"}); err != nil {
+		t.Fatal(err)
+	}
+}

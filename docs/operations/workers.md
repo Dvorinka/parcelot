@@ -24,7 +24,7 @@ docker compose -f deployments/docker-compose.yml \
 ```
 
 Each profile starts only its service (`deployments/scan-worker.Dockerfile`,
-`update-worker.Dockerfile`, `agent-worker.Dockerfile`). Required env per
+[`deployments/update-worker.Dockerfile`](../../deployments/update-worker.Dockerfile), [`deployments/agent-worker.Dockerfile`](../../deployments/agent-worker.Dockerfile)). Required env per
 worker (see `deployments/docker-compose*.yml`):
 
 - `PARCELOT_<KIND>_WORKER_SERVER` (default `http://api:8080` in Compose),
@@ -184,7 +184,7 @@ without a secret pull anonymously as before.
   of re-probing before every run — a version mismatch still fails closed on
   first use.
 - Repository/materialization archives stream through bounded on-disk spools
-  (`internal/api/scan_materialization.go`, `handlers_scan_start.go`):
+  (`internal/api/scan_materialization.go`, [`internal/api/handlers_scan_start.go`](../../internal/api/handlers_scan_start.go)):
   deterministic tars are written to a temp spool while hashing, then streamed
   to artifact storage / the worker — large archives never sit fully in memory.
 

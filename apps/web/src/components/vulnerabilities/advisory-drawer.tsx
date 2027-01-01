@@ -202,6 +202,14 @@ export function AdvisoryInspectorDrawer({
 											baseSeverity={f.severity}
 											source={f.severity_source}
 										/>
+										{f.reachability !== "unknown" && (
+											<ReachabilityBadge
+												value={f.reachability}
+												source={f.reachability_source}
+												tier={f.reachability_tier}
+												expiresAt={f.source_provenance.runtime_observation?.expires_at}
+											/>
+										)}
 										<EvidenceQualityBadge quality={f.evidence_quality} compact />
 									</div>
 									<div className="cell-sub">
@@ -476,7 +484,12 @@ export function FindingsTable({
 								{f.package_name} <ExposureTag exposure={f.exposure} />{" "}
 								<EnvironmentTag environments={f.environments} production={f.production} />{" "}
 								{f.reachability && f.reachability !== "unknown" && (
-									<ReachabilityBadge value={f.reachability} source={f.reachability_source} />
+									<ReachabilityBadge
+										value={f.reachability}
+										source={f.reachability_source}
+										tier={f.reachability_tier}
+										expiresAt={f.source_provenance.runtime_observation?.expires_at}
+									/>
 								)}
 							</div>
 							<div className="cell-sub mono" title={f.package_version}>

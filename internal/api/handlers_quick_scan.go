@@ -410,10 +410,16 @@ func carryQuickScanReachability(storeFindings []store.ScanFinding, normFindings 
 		f.Reachability = prev.Reachability
 		f.ReachabilitySource = prev.ReachabilitySource
 		f.Called = prev.Called
+		f.ReachabilityTier = prev.ReachabilityTier
+		if obs, ok := prev.SourceProvenance["runtime_observation"]; ok && prev.ReachabilitySource == "runtime" {
+			f.SourceProvenance = map[string]any{"runtime_observation": obs}
+		}
 		if i < len(normFindings) {
 			normFindings[i].Reachability = prev.Reachability
 			normFindings[i].ReachabilitySource = prev.ReachabilitySource
 			normFindings[i].Called = prev.Called
+			normFindings[i].ReachabilityTier = f.ReachabilityTier
+			normFindings[i].SourceProvenance = f.SourceProvenance
 		}
 	}
 }

@@ -208,7 +208,7 @@ const REACHABILITY_META: Record<
 	string,
 	{ label: string; tone: "err" | "live" | "ok" | "outline"; dot?: boolean }
 > = {
-	reachable: { label: "Reachable", tone: "err", dot: true },
+	reachable: { label: "Reachable", tone: "outline", dot: true },
 	imported: { label: "Imported", tone: "live", dot: true },
 	unreachable: { label: "Unreachable", tone: "ok" },
 };
@@ -216,13 +216,24 @@ const REACHABILITY_META: Record<
 export function ReachabilityBadge({
 	value,
 	source,
+	tier,
+	expiresAt,
 }: {
 	value?: string | null;
 	source?: string | null;
+	tier: string;
+	expiresAt?: number;
 }) {
 	const key = (value ?? "").trim().toLowerCase();
 	const meta = REACHABILITY_META[key];
-	const tip = source ? `${key || "unknown"} (${source})` : key || undefined;
+	const tip = [
+		source,
+		expiresAt && tier === "runtime"
+			? "Client observation expires " + new Date(expiresAt * 1000).toLocaleString()
+			: "",
+	]
+		.filter(Boolean)
+		.join(" · ");
 	if (!meta) {
 		return (
 			<span className="muted" title={tip}>
@@ -232,7 +243,7 @@ export function ReachabilityBadge({
 	}
 	return (
 		<Tag tone={meta.tone} dot={meta.dot} title={tip}>
-			{meta.label}
+			{meta.label} · {tier}
 		</Tag>
 	);
 }
@@ -328,7 +339,12 @@ export function FindingsTable({
 							</div>
 							{f.reachability && f.reachability !== "unknown" ? (
 								<div className="row-actions mt-1">
-									<ReachabilityBadge value={f.reachability} source={f.reachability_source} />
+									<ReachabilityBadge
+										value={f.reachability}
+										source={f.reachability_source}
+										tier={f.reachability_tier}
+										expiresAt={f.source_provenance.runtime_observation?.expires_at}
+									/>
 								</div>
 							) : (
 								f.called !== null &&

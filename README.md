@@ -66,14 +66,14 @@ Connect creates least-privilege tokens (read-only by default), copies stdio or s
 
 ### Dependency and software inventory
 
-- **Broad parser coverage** (`parcelot-dependency-parser/5`): npm, pnpm, Yarn Classic/Berry, Bun, Go, pip, Poetry, uv, Pipenv, PDM, Cargo, Bundler, Composer, Maven, Gradle, NuGet, Dart/Pub, Swift `Package.resolved`, Elixir `mix.lock`, Conan, Julia, R `renv.lock`, Haskell cabal/stack, Helm `Chart.lock`, CocoaPods `Podfile.lock`, Carthage `Cartfile.resolved`, Terraform lock, GitHub Actions, Dockerfile, and Compose.
+- **[Parser coverage](docs/development/parser-coverage.md)** (`parcelot-dependency-parser/5`): npm, pnpm, Yarn Classic/Berry, Bun (text lockfile), Go, pip, Poetry, uv, Pipenv, PDM, Cargo, Bundler, Composer, Maven, Gradle, NuGet, Dart/Pub, Swift `Package.resolved`, Elixir `mix.lock`, Conan, Julia, R `renv.lock`, Haskell cabal/stack, Helm `Chart.lock`, CocoaPods `Podfile.lock`, Carthage `Cartfile.resolved`, Terraform lock, GitHub Actions, Dockerfile, and Compose.
 - **Normalized graph data**: Package URL rows with graph-derived scope and exposure (`runtime`, `development`, `unknown`), monorepo workspaces, per-file evidence, and dependency version sprawl across the fleet.
 - **Repository and registry visibility**: multi-forge sync (GitHub App/PAT, GitLab, Gitea, Forgejo, Bitbucket Cloud/DC, Azure DevOps, generic Git) plus OCI v2 registry digest discovery and pinned `sha256:` image scan queueing.
 
 ### Scanning and isolation
 
 - **Pinned scanners**: OSV-Scanner, Syft, Grype, and Trivy run in external leased workers; server-side OSV quick scans cover fast feedback; manifest-only, sanitized full-repository archive, and digest-pinned container-image scans are supported.
-- **Reachability and coverage**: Go, JavaScript, and Python AST reachability; incremental monorepo rescans; incomplete-scan gating; four-step scan story (what was read, what failed, what was found, what changed).
+- **Reachability and coverage**: Go, JavaScript and Python repository analysis, [govulncheck and expiring runtime observations](docs/architecture/reachability.md), incremental monorepo rescans, incomplete-scan gating, four-step scan story (what was read, what failed, what was found, what changed).
 - **Sandboxed execution**: default rootless Linux `bubblewrap` supervisor with namespaces, cBPF seccomp, zero capabilities, bounded `noexec` tmpfs, cgroup memory/PID/CPU/disk limits, and fail-closed host capability checks.
 - **Signed modules**: Ed25519-verified `parcelot.module.v1` archives execute only in sandboxed scan workers under capability-derived network and write policies.
 - **Behavioral detonation**: opt-in package detonation inside `parcelot-sandbox` captures process, file, network, and blocked-syscall evidence, signed by the worker and explicitly labelled behavioral evidence, never sole block authority.
@@ -252,6 +252,7 @@ The console `/connect` page creates least-privilege tokens, copies per-client co
 ./scripts/verify           # formatting, OpenAPI freshness, version parity, lint, tests, build
 just backend-dbtest        # PostgreSQL -race -tags=dbtest suite
 just web-e2e               # Playwright desktop/mobile and axe accessibility suite
+just settings-e2e          # built API, CLI and MCP + Chromium, disposable Compose database
 ./scripts/verify --runtime # sandbox probes, live API, scanners, workers, CLI, HA scheduling
 ```
 
@@ -285,7 +286,7 @@ Systemd units live in `deployments/systemd/`. Runtime configuration can be manag
 
 Parcelot ships in verified slices and keeps planned capabilities visibly separate from shipped behavior. See the [roadmap](docs/product/roadmap.md), [execution ledger](docs/development/execution-state.json), and [competitive-superiority plan](docs/product/competitive-superiority-plan.md).
 
-Phase 23 is complete: signed intelligence snapshots (migration `0078`), approval-gated mitigation rules (`0079`), and BYO-key connectors (`0080`) shipped on 2026-12-31 / 2027-01-01, and the runtime settings workstream (CFG-01 through CFG-05, migration `0081`) is implemented. Remaining planned phases include:
+Phase 23 is complete: signed intelligence snapshots (migration `0078`), approval-gated mitigation rules (`0079`), and BYO-key connectors (`0080`) shipped on 2026-12-31 / 2027-01-01, and the runtime settings workstream (CFG-01 through CFG-05, migration `0081`) is implemented. Phase 24 has shipped reachability tiers, license evidence and cross-engine correlation. Remaining work includes the following phases.
 
 - **Phase 24 - scanning and security graph:** broader SAST, secret, IaC, container, DAST ingestion, artifact/ClamAV/YARA scanning, and a unified asset/finding graph.
 - **Phase 25 - agentic-era safety:** model and MCP gateway controls, model artifact scanning, and stronger agent action policy boundaries.

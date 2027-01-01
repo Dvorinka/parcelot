@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dvorinka/parcelot/internal/ciscan"
 )
@@ -67,8 +68,42 @@ func TestCIScanAnnotatesReachabilityByDefault(t *testing.T) {
 			if f.Reachability != "reachable" || f.ReachabilitySource != "ast-go" || f.Called == nil || !*f.Called {
 				t.Fatalf("finding reachability = %q/%q called=%v, want reachable/ast-go true", f.Reachability, f.ReachabilitySource, f.Called)
 			}
+			verifyCIEvidenceFlags(t, dir, out, mockOSV.URL, f)
 			return
 		}
 	}
 	t.Fatalf("expected finding for example.com/pkg, got %+v", report.Findings)
+}
+
+func verifyCIEvidenceFlags(t *testing.T, dir, out, url string, f ciscan.Finding) {
+	t.Helper()
+	trace := filepath.Join(dir, "calls.json")
+	if err := os.WriteFile(trace, []byte(`{"finding":{"osv":"CVE-2026-12345","trace":[{"module":"example.com/pkg","version":"v1.0.0","function":"PrivateFunctionName"}]}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	doc, err := json.Marshal(map[string]any{"schema": "parcelot.runtime.v1", "observed_at": now.Add(-time.Hour), "expires_at": now.Add(time.Hour), "observations": []any{map[string]any{"purl": f.PackagePURL, "kind": "function", "vulnerability_id": f.VulnerabilityID}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "observed.json"), doc, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := runCIScan([]string{"--quiet", "--no-secrets", "--no-misconfig", "--osv-url", url, "--json", out, "--govulncheck", "calls.json", "--runtime-evidence", "observed.json", dir}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(out)
+	var report ciscan.Report
+	if err != nil || json.Unmarshal(raw, &report) != nil || strings.Contains(string(raw), "PrivateFunctionName") {
+		t.Fatalf("runtime report: %v", err)
+	}
+	for _, match := range report.Findings {
+		if match.PackagePURL == f.PackagePURL && match.ReachabilityTier == "runtime" {
+			obs, ok := match.SourceProvenance["runtime_observation"].(map[string]any)
+			if ok && obs["static_tier"] == "symbol" {
+				return
+			}
+		}
+	}
+	t.Fatalf("missing runtime and symbol tiers: %+v", report.Findings)
 }

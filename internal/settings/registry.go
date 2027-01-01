@@ -87,7 +87,7 @@ var specs = []spec{
 	// Bootstrap-only values (shown read-only in settings surfaces).
 	{"PARCELOT_ENV", TypeString, "development", []entryOpt{bootstrapEntry()}},
 	{"PARCELOT_HTTP_ADDR", TypeString, ":18080", []entryOpt{bootstrapEntry()}},
-	{"PARCELOT_DATABASE_URL", TypeString, "postgres://parcelot:parcelot@localhost:15432/parcelot?sslmode=disable", []entryOpt{bootstrapEntry()}},
+	{"PARCELOT_DATABASE_URL", TypeString, "postgres://parcelot:parcelot@localhost:15432/parcelot?sslmode=disable", []entryOpt{bootstrapEntry(), secretEntry()}},
 	{"PARCELOT_SECRET_KEY", TypeString, "", []entryOpt{bootstrapEntry(), secretEntry()}},
 	{"PARCELOT_WEB_DIR", TypeString, "", []entryOpt{bootstrapEntry()}},
 	{"PARCELOT_BOOTSTRAP_EMAIL", TypeString, "admin@parcelot.local", []entryOpt{bootstrapEntry()}},
@@ -249,6 +249,11 @@ func init() {
 func Entries() []Entry {
 	out := make([]Entry, len(entries))
 	copy(out, entries)
+	for i := range out {
+		if out[i].Secret {
+			out[i].Default = ""
+		}
+	}
 	return out
 }
 

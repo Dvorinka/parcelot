@@ -30,6 +30,7 @@ func GenerateCLIDoc(root string) ([]byte, error) {
 	b.WriteString("- `--watch` streams status updates for `parcelot scan get <id> --watch` and `parcelot job get <id> --watch` until a terminal state.\n")
 	b.WriteString("- Tokens come from a saved profile, `PARCELOT_TOKEN`, or stdin (`parcelot connect --token-stdin`). Token values are never accepted as CLI arguments. Non-interactive runs never prompt when stdin is not a terminal.\n")
 	b.WriteString("- `--body '<json>'` or `--body-file <path>` merges a JSON object into the request body for nested payloads. Use --body-file - to read JSON from stdin, including provider keys. Multipart binary flags take a local file path.\n")
+	b.WriteString("- For `parcelot settings set`, `--dry-run` prints a redacted local preview without sending anything. Use `--dry_run --yes` for server validation without saving. Pass secret values through `--body-file -` on standard input.\n")
 	b.WriteString("- Profiles: `parcelot profile list|use|show|delete|current`, selected with `--profile` or `PARCELOT_PROFILE`.\n\n")
 	b.WriteString("## Getting started\n\n")
 	b.WriteString("```sh\n")
@@ -57,7 +58,7 @@ func GenerateCLIDoc(root string) ([]byte, error) {
 		{"parcelot completion <bash|zsh|fish>", "Print shell completion for top-level commands, nouns and verbs."},
 		{"parcelot mcp install <client>", "Preview the diff and write MCP config for claude, codex, cursor, opencode or vscode while preserving existing config."},
 		{"parcelot mcp config [--client C] [--http]", "Print the MCP client configuration snippet."},
-		{"parcelot ci scan [path]", "Standalone secret/misconfig/OSV scan or --upload to the control plane via PARCELOT_TOKEN/profile."},
+		{"parcelot ci scan [path]", "Standalone secret/misconfig/OSV scan or --upload to the control plane via PARCELOT_TOKEN/profile. Optional --govulncheck and --runtime-evidence files provide [reachability evidence](architecture/reachability.md)."},
 		{"parcelot airgap keygen|export|verify|import", "Local Ed25519 airgap bundle tooling."},
 	}
 	for _, s := range specials {

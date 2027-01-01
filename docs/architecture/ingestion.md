@@ -1,6 +1,6 @@
 # Generic security document ingestion
 
-Date: 2026-12-31. Status: implemented (migration `0073_ingested_findings.sql`).
+Date: 2026-12-31. Status: implemented (migration [`migrations/0073_ingested_findings.sql`](../../migrations/0073_ingested_findings.sql)).
 
 Parcelot imports external security documents into normalized, deduplicated
 project findings with immutable raw artifact preservation and engine provenance.

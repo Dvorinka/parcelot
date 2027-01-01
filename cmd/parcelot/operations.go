@@ -266,6 +266,14 @@ func reorderOperationArgs(args []string, known map[string]*rawFlag) ([]string, [
 	return flags, positional, nil
 }
 
+func operationFlagName(name string) string {
+	// --dry-run is a local preview. The API's dry_run field requests server validation.
+	if name == "dry_run" {
+		return name
+	}
+	return strings.ReplaceAll(name, "_", "-")
+}
+
 func runOperationCLI(op agentsurface.Operation, args []string) error {
 	fs := flag.NewFlagSet("parcelot "+op.CLI, flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
@@ -278,8 +286,7 @@ func runOperationCLI(op agentsurface.Operation, args []string) error {
 		rf := &rawFlag{isBool: isBool}
 		flags[name] = rf
 		fs.Var(rf, name, usage)
-		if strings.Contains(name, "_") {
-			alias := strings.ReplaceAll(name, "_", "-")
+		if alias := operationFlagName(name); alias != name {
 			aliases[alias] = rf
 			fs.Var(rf, alias, "alias for --"+name)
 		}
@@ -657,7 +664,10 @@ func printOperationHelp(noun, verb string) bool {
 		if p.Format != "" {
 			kind += "," + p.Format
 		}
-		line := fmt.Sprintf("  --%s\t%s%s\t%s", strings.ReplaceAll(p.Name, "_", "-"), kind, required, p.Description)
+		if p.Name == "dry_run" {
+			p.Description = "send for server validation without saving (requires --yes)"
+		}
+		line := fmt.Sprintf("  --%s\t%s%s\t%s", operationFlagName(p.Name), kind, required, p.Description)
 		if len(p.Enum) > 0 {
 			line += " [" + strings.Join(p.Enum, "|") + "]"
 		}

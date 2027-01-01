@@ -162,7 +162,7 @@ export function ConnectorsPanel() {
 								<Button
 									type="submit"
 									variant="primary"
-									disabled={create.isPending || !apiKey.trim()}
+									disabled={create.isPending || !currentProvider || !apiKey.trim()}
 								>
 									{create.isPending ? "Saving…" : "Add connector"}
 								</Button>

@@ -240,7 +240,7 @@ func (s *Server) listPortfolioFindings(c *gin.Context) {
 			"package_name", "package_version", "ecosystem", "source_path",
 			"fixed_versions", "range_evaluation", "assessment_state", "active", "open_pr_url", "summary", "exposure", "reachability", "reachability_source",
 			"evidence_grade", "evidence_verification", "evidence_rationale", "counterevidence",
-			"cwes",
+			"cwes", "reachability_tier",
 		}, func(w csvRowWriter) error {
 			for _, f := range rows {
 				eval := intel.EvaluateMatch(policy, intel.MatchEvaluationInput{
@@ -281,7 +281,7 @@ func (s *Server) listPortfolioFindings(c *gin.Context) {
 					f.EvidenceQuality.Verification,
 					reports.NeutralizeCSVCell(f.EvidenceQuality.Rationale),
 					reports.NeutralizeCSVCell(strings.Join(f.EvidenceQuality.Counterevidence, " | ")),
-					strings.Join(f.CWEs, ";"),
+					strings.Join(f.CWEs, ";"), f.ReachabilityTier,
 				}); err != nil {
 					return err
 				}

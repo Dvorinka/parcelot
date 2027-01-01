@@ -47,7 +47,7 @@ migration `0047`); Slack/email forbid one and `generic` requires one.
 
 ## Destination policy (SSRF)
 
-Enforced in `internal/notifications/notifications.go` and `email.go`
+Enforced in `internal/notifications/notifications.go` and [`internal/notifications/email.go`](../../internal/notifications/email.go)
 before and after DNS resolution:
 
 - Remote webhook endpoints must be HTTPS; HTTP is accepted only for

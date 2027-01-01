@@ -88,6 +88,7 @@ func (s *Server) downloadScanSARIF(c *gin.Context) {
 			Called:             f.Called,
 			Reachability:       f.Reachability,
 			ReachabilitySource: f.ReachabilitySource,
+			ReachabilityTier:   f.ReachabilityTier,
 		})
 	}
 	for _, o := range observations {

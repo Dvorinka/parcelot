@@ -255,6 +255,12 @@ button.pn-row:hover,
 .pn-row.pn-hot .pn-muted {
 	color: #4a1512;
 }
+.pn-row.pn-hot .tag {
+	border: 1px solid currentColor;
+	background: transparent;
+	color: var(--on-coral);
+}
+
 .pn-row.pn-hot .sev,
 .pn-row.pn-hot .status-ind {
 	color: var(--on-coral);

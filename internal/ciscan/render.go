@@ -136,7 +136,8 @@ type Options struct {
 	Reachability bool
 	// GovulncheckPath optionally points at a captured `govulncheck -json`
 	// artifact used for reachable/imported/unreachable classification.
-	GovulncheckPath string
+	GovulncheckPath     string
+	RuntimeEvidencePath string
 	// GovulncheckData optionally supplies govulncheck JSON in memory.
 	GovulncheckData []byte
 	// PriorReport optionally supplies a previous scan report for incremental
@@ -266,6 +267,7 @@ var supportedDependencyFiles = map[string]string{
 	"pnpm-lock.yaml":           "lockfile",
 	"yarn.lock":                "lockfile",
 	"bun.lock":                 "lockfile",
+	"bun.lockb":                "lockfile", // Explicitly skipped until the binary format has a parser.
 	"gemfile.lock":             "lockfile",
 	"composer.lock":            "lockfile",
 	"pom.xml":                  "manifest",
@@ -972,21 +974,37 @@ func ScanDirectory(ctx context.Context, opts Options) (Report, error) {
 		}
 	}
 
-	if opts.Reachability || opts.GovulncheckPath != "" || len(opts.GovulncheckData) > 0 {
+	if opts.Reachability || opts.GovulncheckPath != "" || len(opts.GovulncheckData) > 0 || opts.RuntimeEvidencePath != "" {
+		load := func(path string) ([]byte, error) {
+			if !filepath.IsAbs(path) {
+				path = filepath.Join(absRoot, path)
+			}
+			return loadEvidenceFile(path)
+		}
 		govData := opts.GovulncheckData
 		if opts.GovulncheckPath != "" && len(govData) == 0 {
-			govPath := opts.GovulncheckPath
-			if !filepath.IsAbs(govPath) {
-				govPath = filepath.Join(absRoot, govPath)
+			govData, err = load(opts.GovulncheckPath)
+			if err != nil {
+				return Report{}, fmt.Errorf("read govulncheck evidence: %w", err)
 			}
-			loaded, loadErr := LoadGovulncheckData(govPath)
-			if loadErr != nil {
-				warnings = append(warnings, fmt.Sprintf("govulncheck reachability unavailable: %v", loadErr))
-			} else {
-				govData = loaded
+			if len(bytes.TrimSpace(govData)) == 0 {
+				return Report{}, fmt.Errorf("empty govulncheck evidence")
 			}
 		}
-		report.Findings = AnnotateReachability(absRoot, report.Findings, govData)
+		gov, err := parseGovulncheck(govData)
+		if err != nil {
+			return Report{}, err
+		}
+		report.Findings = annotateStatic(absRoot, report.Findings, gov)
+		if opts.RuntimeEvidencePath != "" {
+			data, err := load(opts.RuntimeEvidencePath)
+			if err != nil {
+				return Report{}, fmt.Errorf("read runtime evidence: %w", err)
+			}
+			if err := annotateRuntime(report.Findings, data, time.Now()); err != nil {
+				return Report{}, err
+			}
+		}
 	}
 
 	for i := range report.Findings {
@@ -1241,6 +1259,9 @@ func buildSARIF(report Report) map[string]any {
 		if f.Reachability != "" {
 			props["reachability"] = f.Reachability
 		}
+		if f.ReachabilityTier != "" {
+			props["reachability_tier"] = f.ReachabilityTier
+		}
 		if f.ReachabilitySource != "" {
 			props["reachability_source"] = f.ReachabilitySource
 		}
@@ -1441,9 +1462,9 @@ func RenderMarkdownSummary(report Report) string {
 		if report.Gate.InstallScriptsBlocked && report.Gate.BlockingCount == 0 && !report.Gate.IncompleteBlocked {
 			gateLabel = fmt.Sprintf("FAIL (%d suspicious install-script findings blocked)", report.Summary.InstallScriptsCount)
 		} else if report.Gate.IncompleteBlocked && report.Gate.BlockingCount == 0 {
-			gateLabel = fmt.Sprintf("FAIL (incomplete scan: %d files could not be read)", report.Coverage.IncompleteFiles())
+			gateLabel = fmt.Sprintf("FAIL (incomplete scan: %d file(s) could not be read or parsed)", report.Coverage.IncompleteFiles())
 		} else if report.Gate.IncompleteBlocked {
-			gateLabel = fmt.Sprintf("FAIL (%d blocking at %s+ and incomplete scan: %d files could not be read)", report.Gate.BlockingCount, strings.ToUpper(report.Gate.FailOn), report.Coverage.IncompleteFiles())
+			gateLabel = fmt.Sprintf("FAIL (%d blocking at %s+ and incomplete scan: %d file(s) could not be read or parsed)", report.Gate.BlockingCount, strings.ToUpper(report.Gate.FailOn), report.Coverage.IncompleteFiles())
 		} else {
 			gateLabel = fmt.Sprintf("FAIL (%d blocking at %s+)", report.Gate.BlockingCount, strings.ToUpper(report.Gate.FailOn))
 		}
@@ -1483,7 +1504,7 @@ func RenderMarkdownSummary(report Report) string {
 	fmt.Fprintf(&b, "| Files Read / Skipped / Failed | %d / %d / %d |\n\n", report.Coverage.FilesRead, report.Coverage.FilesSkipped, report.Coverage.FilesFailed)
 
 	if report.Coverage.IncompleteFiles() > 0 {
-		fmt.Fprintf(&b, "### Incomplete scan: %d files could not be read\n\n", report.Coverage.IncompleteFiles())
+		fmt.Fprintf(&b, "### Incomplete scan: %d file(s) could not be read or parsed\n\n", report.Coverage.IncompleteFiles())
 		b.WriteString("| File | Kind | Status | Reason |\n|---|---|---|---|\n")
 		for _, f := range report.Coverage.Failed {
 			fmt.Fprintf(&b, "| `%s` | %s | failed | %s |\n", f.Path, f.Kind, strings.ReplaceAll(f.Reason, "|", "\\|"))

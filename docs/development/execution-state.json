@@ -778,7 +778,7 @@
       "phase": 23,
       "status": "completed",
       "needs": [],
-      "evidence": "Added internal/connectors BYO-key framework and adapters for Patchstack, Snyk, Socket and Gen with recorded-shaped fixtures (testdata/*.json), bounded fetch/parse (8 MiB, 10k items), auth headers per provider, key redaction, HTTPS/base-URL validation including cloud-metadata refusal, and per-item license/attribution/provenance (tenant_local_no_redistribution). Migration 0080 adds byo_connectors (sealed AES-GCM key columns) and tenant-local byo_connector_items with ON DELETE CASCADE; store/API expose list/get/create/sync/items/delete (admin+write writes, project-scope reads), audit connector.* events, preserve previous items on failed sync, and return deleted_items on disconnect. Integrations console gains a Connectors tab (provider/name/key/base URL form, sync, items view, confirmed disconnect); OpenAPI/CLI/MCP catalog + generated docs refreshed. Evidence: go test ./internal/connectors ./internal/api ./internal/store; dbtest -race TestBYOConnectorSealedKeySyncProvenanceAndDisconnectDeleteDB passed (sealing, no secret leaks, auth header, provenance, failed-sync preservation, cross-tenant isolation, cascade deletion); pnpm typecheck/lint/build passed; docs/architecture/byo-connectors.md added. Visual E2E screenshot check not run in this turn (typecheck/lint/build only)."
+      "evidence": "Added internal/connectors BYO-key framework and adapters for Patchstack, Snyk, Socket and Gen with recorded-shaped fixtures (testdata/*.json), bounded fetch/parse (8 MiB, 10k items), auth headers per provider, key redaction, HTTPS/base-URL validation including cloud-metadata refusal, and per-item license/attribution/provenance (tenant_local_no_redistribution). Migration 0080 adds byo_connectors (sealed AES-GCM key columns) and tenant-local byo_connector_items with ON DELETE CASCADE; store/API expose list/get/create/sync/items/delete (admin+write writes, project-scope reads), audit connector.* events, preserve previous items on failed sync, and return deleted_items on disconnect. Integrations console gains a Connectors tab (provider/name/key/base URL form, sync, items view, confirmed disconnect); OpenAPI/CLI/MCP catalog + generated docs refreshed. Evidence: go test ./internal/connectors ./internal/api ./internal/store; dbtest -race TestBYOConnectorSealedKeySyncProvenanceAndDisconnectDeleteDB passed (sealing, no secret leaks, auth header, provenance, failed-sync preservation, cross-tenant isolation, cascade deletion); pnpm typecheck/lint/build passed; docs/architecture/byo-connectors.md added. Playwright provider selection and managed ENV layout passed at 390 and 1440px in Ink and Paper. CLI and stdio MCP returned patchstack, snyk, socket and gen. No live vendor credentials used."
     },
     {
       "id": "P23-07",
@@ -832,7 +832,7 @@
       "needs": [
         "CFG-03"
       ],
-      "evidence": "Generated CLI nouns settings schema|list|get|set|sync|diff|unset from OpenAPI/decisions; MCP read actions on parcelot_overview (runtime_settings, runtime_setting, runtime_settings_schema, runtime_settings_diff) and write actions on parcelot_config_actions (set_runtime_settings, reset_runtime_setting, sync_runtime_env) with confirm_required and read-only token/write-scope enforcement; generated catalog/llms/CLI/MCP docs fresh; MCP tool-list budget test passes."
+      "evidence": "Generated CLI nouns settings schema|list|get|set|sync|diff|unset from OpenAPI/decisions; MCP read actions on parcelot_overview (runtime_settings, runtime_setting, runtime_settings_schema, runtime_settings_diff) and write actions on parcelot_config_actions (set_runtime_settings, reset_runtime_setting, sync_runtime_env) with confirm_required and read-only token/write-scope enforcement; generated catalog/llms/CLI/MCP docs fresh; MCP tool-list budget test passes. Fixed settings set duplicate flag registration. Local --dry-run and server --dry_run are distinct. Registry-aware redaction checked by TestPreviewRedactsRegistrySecrets, TestRuntimeDatabaseURLIsWriteOnly and TestRuntimeSettingsPreview."
     },
     {
       "id": "CFG-05",
@@ -842,7 +842,7 @@
       "needs": [
         "CFG-04"
       ],
-      "evidence": "Documented implementation in docs/architecture/configuration-contract.md and production runbook managed ENV guidance; bootstrap-only keys remain ENV-only while runtime settings surfaces configure providers/storage/intelligence/registries/observability/offline mode; simulated restart via persisted overrides and config.LoadWithOverrides verified in race dbtest; managed ENV drift/sync/repair and reset verified in dbtest; secret redaction verified across API responses and sealed DB rows. Browser Playwright end-to-end UI flow and live CLI/MCP process E2E were not captured in this turn; remaining risk recorded in CHANGELOG/roadmap."
+      "evidence": "Documented implementation in docs/architecture/configuration-contract.md and production runbook managed ENV guidance; bootstrap-only keys remain ENV-only while runtime settings surfaces configure providers/storage/intelligence/registries/observability/offline mode; simulated restart via persisted overrides and config.LoadWithOverrides verified in race dbtest; managed ENV drift/sync/repair and reset verified in dbtest; secret redaction verified across API responses and sealed DB rows. just settings-e2e passed against a disposable Compose database with an actual API restart, browser secret write, CLI validation/save, MCP preview/confirmed write, 48h cookie lifetime, drift repair, reset and redaction checks."
     },
     {
       "id": "P24-03",
@@ -859,6 +859,94 @@
       "status": "completed",
       "needs": [],
       "evidence": "Added internal/ingest.Correlate grouping engine findings by vulnerability id (CVE/GHSA/MAL), package PURL, source path and location while preserving one EngineEvidence entry per engine with raw evidence map and conflict-safe merge (no overwrite). Groups report single/unanimous/conflicting agreement, explicit severity/location conflicts and highest summary severity; deterministic sorting. GET /api/v1/projects/{id}/ingested-findings now returns correlations and correlation_summary; OpenAPI schema/client updated; unit tests TestCorrelateMergesEngineEvidenceAndFlagsConflicts and TestCorrelateAgreementAndDistinctRootCauses cover two engines reporting one flaw with both evidence links, conflict flags, agreeing engines, and distinct packages not collapsed. Raw artifacts and ingested rows remain unchanged."
+    },
+    {
+      "id": "P24-01",
+      "title": "Tiered reachability adapters",
+      "phase": 24,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Formalized dependency, symbol and runtime reachability tiers across internal/ciscan, internal/scanner/evidence, store, API and console UI; scoped govulncheck matches to exact Go module/version/advisory (stdlib v-prefix fixed) so caller frames cannot promote package-only traces. Pinned 4-advisory corpus TestPinnedReachabilityCorpus measures false call matches (dependency 3, symbol 1, runtime 0; true 1 across all tiers). Playwright reachability badge contrast and 20 seeded page/width/theme checks passed; full ./scripts/verify --runtime passed in .cache/p2406-final.log (sandbox probes all PASS, race store/api dbtest, 17 intel feeds, runtime smoke)."
+    },
+    {
+      "id": "P24-02",
+      "title": "Engine consolidation via SARIF/modules",
+      "phase": 24,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "P24-04",
+      "title": "Sigstore and attestation verification",
+      "phase": 24,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "P24-05",
+      "title": "Unified security graph and attack paths",
+      "phase": 24,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "P24-06",
+      "title": "Runtime evidence ingestion",
+      "phase": 24,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added opt-in --govulncheck and --runtime-evidence (parcelot.runtime.v1, 16 MiB/50k cap, RFC3339 <=30d TTL) CLI flags with privacy-preserving upload (excludes function names/stacks/unmatched events) and prior static fallback persisted under source_provenance.runtime_observation. Expiry evaluated on API read across scan rows, diffs, portfolio filters, counts and package groups (no expiry job); quick rescans preserve original deadline. Verified by TestCIRuntimeEvidenceExpiryDB, CI CLI fixture upload, Playwright 4/4 (including connector catalog JSON keys and mobile ENV wrap fixes), just settings-e2e real restart test, and full ./scripts/verify --runtime (.cache/p2406-final.log)."
+    },
+    {
+      "id": "P24-08",
+      "title": "File, binary, and artifact malware scanning",
+      "phase": 24,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "P24-09",
+      "title": "Threat indicator and feed scanning",
+      "phase": 24,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "P24-10",
+      "title": "Opt-in attack-surface and threat scanner modules",
+      "phase": 24,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "P24-11",
+      "title": "Unified security finding taxonomy, policy actions, quarantine",
+      "phase": 24,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "P24-12",
+      "title": "Security scan surfaces in UI, CLI, MCP",
+      "phase": 24,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
+    },
+    {
+      "id": "P24-13",
+      "title": "Offline rule and signature bundles",
+      "phase": 24,
+      "status": "pending",
+      "needs": [],
+      "evidence": ""
     }
   ]
 }

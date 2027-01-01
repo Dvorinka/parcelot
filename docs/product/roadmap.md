@@ -104,7 +104,9 @@ are complete and verified on `main`:
   0600 managed ENV writeback with drift/sync/backups, Settings -> Runtime UI,
   generated `parcelot settings` CLI verbs and MCP actions, and precedence/
   restart/drift/redaction dbtests.
-- **Phase 24 progress (2027-01-01)**: `P24-03` license evidence upgrade
+- **Phase 24 progress (2027-01-01)**: `P24-01` and `P24-06` add [symbol and
+  expiring runtime evidence](../architecture/reachability.md) to CI and the
+  findings views. Other completed slices include `P24-03` license evidence upgrade
   (`internal/licenseevidence`, SPDX obligations/risk/legal-review states,
   ScanCode/ORT adapters, policy/UI/report evidence) and `P24-07` cross-engine
   correlation dedupe (`internal/ingest.Correlate`, per-engine evidence preserving
@@ -113,8 +115,11 @@ are complete and verified on `main`:
   `internal/mitigation`, `internal/connectors`, `internal/config`),
   race-enabled dbtests for snapshots, mitigation rules, connectors and runtime
   settings, generated OpenAPI client/CLI/MCP docs, `./scripts/verify` static
-  gate. Full Playwright UI screenshots for the new panels were not captured in
-  this update; typecheck/lint/build passed.
+  gate. Four Playwright tests covered provider selection and runtime settings.
+  Seeded browser checks covered settings, connectors, the dependency graph,
+  individual findings and package groups at 390px and 1440px in Ink and Paper.
+  All 20 checks passed with no page overflow or axe violations. The CLI and
+  stdio MCP returned 99 settings and the same four provider keys locally.
 
 ## Phase 17 - Deep Autonomy, Speed, Craft & Sovereignty (Complete)
 
@@ -142,7 +147,7 @@ truthfulness gaps:
   cluster workload digests cannot be synced or correlated with KEVs.
 - The Board plan is component state and disappears on reload; Dependencies only
   computes a consolidation recommendation without a one-click sweep.
-- `index.css` is one 6,208-line file, the Autonomy tab is a static two-column
+- [`apps/web/src/index.css`](../../apps/web/src/index.css) is one 6,208-line file, the Autonomy tab is a static two-column
   list, Triage Deck state is per-mount, there is no global `?` shortcut sheet,
   and `/welcome` screenshots predate the current console.
 - Debt and verification: `lockfile_regen.go:58` sandbox shortcut cannot write
@@ -178,7 +183,7 @@ truthfulness gaps:
   (`PARCELOT_NPM_REGISTRY_URL` and sibling vars, validated http(s) with no
   credential leakage in autonomy output), add malicious install-script
   behavioral gates in `ciscan` (suspicious network/shell/obfuscation hooks),
-  and automate `supplychain/signals.go` EOL/scorecard refresh with truthful
+  and automate [`internal/supplychain/signals.go`](../../internal/supplychain/signals.go) EOL/scorecard refresh with truthful
   fallback evidence.
 - **T-40 Live cluster workload discovery:** Add
   `POST /api/v1/deployments/cluster-sync` (migration `0063`) to record running
@@ -187,7 +192,7 @@ truthfulness gaps:
   API/UI and Board inspector/KEV highlighting, and document the payload.
 - **T-41 Frontend craft elevation:** Replace the static autonomy summary layout
   with an interactive SVG boundary flow diagram, split the 6,208-line
-  `index.css` into maintainable modules, add a Board posture time-travel
+  [`apps/web/src/index.css`](../../apps/web/src/index.css) into maintainable modules, add a Board posture time-travel
   comparison slider driven by posture snapshots, a global keyboard cheat-sheet
   (`?`), persistent Triage Deck state with inline VEX/risk-acceptance actions,
   and refresh `/welcome` screenshots.
@@ -494,8 +499,10 @@ managed ENV file. Only bootstrap values stay ENV-only.
   runbook, workers guide and `.env.example`; acceptance covered by
   `internal/settings` unit tests and race dbtest
   `TestRuntimeSettingsPrecedenceSealedSecretsManagedEnvAndResetDB` (API +
-  simulated restart). Browser Playwright E2E and live CLI/MCP process E2E were
-  not run during the 2027-01-01 update and remain residual verification risk.
+  simulated restart). The [settings process test](../architecture/configuration-contract.md#verify-settings-across-clients)
+  also passed with a real API restart. It verified a UI secret write, CLI
+  validation and save, MCP preview and confirmation, a 48-hour session cookie,
+  managed file permissions, drift detection and repair, reset and redaction.
 
 **CFG implementation evidence (2027-01-01):** `internal/settings` registry
 coverage test maps every non-bootstrap config env exactly once; precedence
@@ -532,10 +539,11 @@ candidates, conceptual data-model and event contracts, deployment topologies,
 threat model, effort/milestone/risk/ADR backlogs, coverage audits, SLO
 targets, testing/research programme, and adoption/governance plans.
 
-Status: Phases 21-23 complete (v3.0 alpha implemented 2026-12-31 - 2027-01-01); phases 24-31 remain planned and Phase 32 is partial:
+Status: Phases 21-23 complete (v3.0 alpha implemented 2026-12-31 - 2027-01-01); Phase 24 is in progress, Phases 25-31 remain planned and Phase 32 is partial:
 - `P23-04` signed intelligence snapshots (done; migration `0078`, signed `parcelot.intel.snapshot.v1` manifests, delta bundles, verify-before-apply, report/finding snapshot ids).
 - `P23-05` mitigation rule generator (done; migration `0079`, SecLang + ingress annotations, log-only default, dual-control approval, expiry/revoke, fixture harness).
 - `P23-06` BYO-key connector framework (done; migration `0080`, Patchstack/Snyk/Socket/Gen adapters, sealed keys, tenant-local items with provenance, UI/CLI/MCP, disconnect deletion).
+- `P24-01` and `P24-06` tiered reachability and runtime evidence (done, opt-in CI files, persisted provenance, expiry on read, tier labels and pinned fixture measurements).
 - `P24-03` license evidence upgrade (done; `internal/licenseevidence` SPDX obligations/risk/legal-review states, ScanCode/ORT adapters, policy violation evidence, dependency graph UI/API and project report JSON/Markdown export).
 - `P24-07` cross-engine correlation dedupe (done; `internal/ingest.Correlate` groups same root cause with per-engine evidence preserved, conflict-safe agreement flags, ingested-findings correlations response, tests).
 - `P21-01` evidence/risk-signal schema (done on branch `agent/p21-01-evidence-risk-schema`; migration `0070`, typed `risk_signals` + evidence links, per-finding kind/tier/provenance, API/CLI/MCP/UI metadata legend).
@@ -559,8 +567,10 @@ Status: Phases 21-23 complete (v3.0 alpha implemented 2026-12-31 - 2027-01-01); 
 - `P21-02` signed module protocol and sandbox execution (done on branch `agent/p21-02-module-protocol`; migrations `0071`/`0072`, signed archive install/list/remove, module scan queue, worker-only sandbox execution with capability-derived policy, reference module and fail-closed probes).
 - `P21-05` ecosystem wave 1 parsers + classification/tests (done; pinned
   real-repo corpus entries completed in `P21-05B`: 14 commit-pinned cases for
-  Swift, Hex, Conan, Julia, CRAN, Hackage and Helm, 36 cases across 16
-  ecosystems, OSV canonical mapping and incremental parity proof).
+  Swift, Hex, Conan, Julia, CRAN, Hackage and Helm, [36 cases across 16
+  ecosystems](../development/parser-coverage.md), OSV canonical mapping and
+  incremental parity proof). The CLI now records unsupported binary Bun
+  lockfiles as skipped and blocks incomplete scans by default.
 - `P22-03` sandboxed detonation capability (done; migration `0074`, opt-in
   `package-detonation` scan-worker capability with Ed25519 worker signing key,
   sandboxed probe with process/file/network/syscall telemetry, blocked-egress

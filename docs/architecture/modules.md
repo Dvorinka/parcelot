@@ -1,7 +1,7 @@
 # Signed modules (`parcelot.module.v1`)
 
-Date: 2026-12-31. Status: implemented and tested (migration `0071_modules.sql`,
-scan type constraint `0072_module_scan_type.sql`).
+Date: 2026-12-31. Status: implemented and tested (migration [`migrations/0071_modules.sql`](../../migrations/0071_modules.sql),
+scan type constraint [`migrations/0072_module_scan_type.sql`](../../migrations/0072_module_scan_type.sql)).
 
 Parcelot modules are signed, digest-pinned process-boundary extensions. The
 control plane verifies and stores manifests only; module binaries execute

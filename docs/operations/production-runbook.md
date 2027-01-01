@@ -148,6 +148,14 @@ Bootstrap values stay ENV-only (`PARCELOT_ENV`, `PARCELOT_DATABASE_URL`,
 setting is in the typed registry and can be managed from Settings -> Runtime,
 `parcelot settings list|get|set|unset|sync|diff|schema`, or MCP actions.
 
+- Run `parcelot settings set --values '{"session.ttl":"48h"}' --dry-run`
+  for a local preview. To validate on the server without saving, replace
+  `--dry-run` with `--dry_run --yes`. To persist, use `--yes` alone.
+  For secrets use the console or pass a JSON body through `--body-file -`
+  on standard input to keep values out of the command history.
+- The database URL is bootstrap-only. Settings reads hide it, including
+  credentials. The managed files and their backups can contain plaintext
+  secrets. Keep them accessible only to the service account.
 - Persisted overrides live in `instance_settings` (migration `0081`) and win
   over ENV; secret values are sealed with `PARCELOT_SECRET_KEY` and never
   returned.
@@ -192,7 +200,7 @@ setting is in the typed registry and can be managed from Settings -> Runtime,
   - Track `last_synced_at` and sync errors across CISA KEV, FIRST EPSS, OSV, GHSA, NVD, RustSec, Go Vulnerability DB, OpenSSF Malicious Packages, optional community research mirrors (`PARCELOT_INTEL_*` URL overrides plus optional `PARCELOT_INTEL_RESEARCH_URL` / `PARCELOT_INTEL_RESEARCH_TOKEN`), and security-news feeds. Manage organization feeds directly in **Intelligence -> News feeds** (one-click recommended presets, publisher homepage or direct RSS/Atom URL discovery with preview, pause/resume, edit, delete; up to 24 custom feeds, hourly refresh). `PARCELOT_INTEL_NEWS_FEEDS` (JSON map of lowercase slugs to public HTTPS RSS/Atom URLs, up to 16) remains available for deployment-managed feeds and appears read-only in the console.
   - A failed refresh preserves the previous mirror. NVD windows that return fewer CVEs than `totalResults` fail closed with `NVD window is incomplete` instead of replacing a complete mirror with partial coverage; set `PARCELOT_INTEL_NVD_API_KEY` to reduce page spacing from 6s to 1s for the full 119-day window. News headlines match packages only through explicit CVE/GHSA IDs in the title, categories, or summary; linked articles are never fetched.
   - If a connected GitHub App reports missing Check Run access (`PR checks need write access` in Integrations or `github_checks_permission` when publishing a gate), set Checks to read and write in the App settings, approve the installation update, then click **Recheck access** (`POST /api/v1/github-app/reconcile`). Reconcile refreshes the stored installation permissions.
-- **Organization, team & repository ACLs (`/settings`, migration `0027_teams_and_acls.sql`)**:
+- **Organization, team & repository ACLs (`/settings`, migration [`migrations/0027_teams_and_acls.sql`](../../migrations/0027_teams_and_acls.sql))**:
   - Organization roles follow `owner > admin > member`; admins/owners retain org-wide authority and can create organization members, manage teams, and grant team permissions (`read`, `triage`, `maintain`), while sole-owner demotion is blocked (`409`).
   - Repositories without rows in `team_project_grants` remain accessible to organization members under default member triage semantics; once one or more team grants exist on a repository, non-admin access requires membership in a team holding the required `read` (view/exports), `triage` (risk-acceptance proposals), or `maintain` (scans/update plans/remediation/VEX overrides) permission across both repository routes and org-wide list/portfolio rollups.
 

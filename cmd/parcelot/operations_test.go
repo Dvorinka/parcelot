@@ -503,3 +503,14 @@ func TestAIKeyPreview(t *testing.T) {
 		t.Fatalf("expected redacted key, err=%v", err)
 	}
 }
+
+func TestRuntimeSettingsPreview(t *testing.T) {
+	t.Setenv("PARCELOT_URL", "http://127.0.0.1:1")
+	t.Setenv("PARCELOT_TOKEN", "test-token")
+	out, err := captureStdout(t, func() error {
+		return run([]string{"settings", "set", "--values", `{"intel.nvd.api.key":"private-fixture","sentry.dsn":"private-fixture","otel.exporter.otlp.headers":"private-fixture","session.ttl":"48h"}`, "--dry-run"})
+	})
+	if err != nil || strings.Contains(out, "private-fixture") || strings.Count(out, "[redacted]") != 3 || !strings.Contains(out, "48h") {
+		t.Fatalf("settings preview should retain public fields and mask all secrets, err=%v", err)
+	}
+}

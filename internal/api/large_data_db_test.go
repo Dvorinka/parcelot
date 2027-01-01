@@ -527,8 +527,8 @@ func TestLargeDataEndpointsFilteringAndCSVExportDB(t *testing.T) {
 	if len(csvRows) != 2 || csvRows[1][0] != "GHSA-shared-9901" || csvRows[1][1] != "HIGH" || csvRows[1][2] != "CRITICAL" || csvRows[1][15] != "'=SUM(1,2) formula test" {
 		t.Fatalf("unexpected CSV rows (expected header + 1 neutralized KEV+PR row with effective_severity): %+v", csvRows)
 	}
-	if len(csvRows[0]) != 24 || csvRows[0][11] != "range_evaluation" || csvRows[0][13] != "active" || csvRows[0][16] != "exposure" || csvRows[0][17] != "reachability" || csvRows[0][18] != "reachability_source" {
-		t.Fatalf("expected range_evaluation, active, exposure, reachability, reachability_source columns, got header %v", csvRows[0])
+	if len(csvRows[0]) != 25 || csvRows[0][11] != "range_evaluation" || csvRows[0][13] != "active" || csvRows[0][16] != "exposure" || csvRows[0][17] != "reachability" || csvRows[0][18] != "reachability_source" || csvRows[0][24] != "reachability_tier" || csvRows[1][24] != "dependency" {
+		t.Fatalf("expected original CSV columns followed by the dependency tier, got %v", csvRows)
 	}
 	headerIndex := map[string]int{}
 	for i, name := range csvRows[0] {

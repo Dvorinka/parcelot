@@ -58,7 +58,7 @@ export function RuntimeSettingsPanel() {
 		mutationFn: () =>
 			api.post<ResponseOf<"/settings/runtime/sync", "post">>("/settings/runtime/sync"),
 		onSuccess: (res) => {
-			const syncStatus = (res as { env_sync?: { status?: string } })?.env_sync?.status ?? "synced";
+			const syncStatus = res.env_sync.status;
 			setFeedback(`Managed ENV: ${syncStatus}.`);
 			void qc.invalidateQueries({ queryKey: ["settings-runtime"] });
 		},
@@ -66,9 +66,7 @@ export function RuntimeSettingsPanel() {
 
 	const settings = runtime.data?.settings ?? [];
 	const envSync = runtime.data?.env_sync;
-	const workersSync = (
-		runtime.data as { workers_env_sync?: RuntimeResponse["env_sync"] } | undefined
-	)?.workers_env_sync;
+	const workersSync = runtime.data?.workers_env_sync;
 	const groups = useMemo(() => {
 		const map = new Map<string, RuntimeSetting[]>();
 		for (const item of settings) {
@@ -115,7 +113,7 @@ export function RuntimeSettingsPanel() {
 					}
 					label={status.status}
 				/>
-				<code className="note">{status.path}</code>
+				<code className="note min-w-0 wrap-anywhere">{status.path}</code>
 				{status.mode && <Tag>{status.mode}</Tag>}
 			</div>
 			{status.error && <Notice tone="err">{status.error}</Notice>}
@@ -185,7 +183,7 @@ export function RuntimeSettingsPanel() {
 				) : (
 					<form className="stack-md" onSubmit={submit}>
 						{groups.map(([group, entries]) => (
-							<fieldset key={group} className="stack-sm">
+							<fieldset key={group} className="stack-sm min-w-0 wrap-anywhere">
 								<legend className="text-[13px] font-medium capitalize">{group}</legend>
 								{entries.map((item) => {
 									const inputValue = values[item.key] ?? (item.secret ? "" : (item.value ?? ""));
@@ -198,7 +196,7 @@ export function RuntimeSettingsPanel() {
 												hint={
 													<span className="flex flex-wrap items-center gap-2">
 														<Tag>{item.type}</Tag>
-														ENV <code>{item.env}</code>
+														ENV <code className="wrap-anywhere">{item.env}</code>
 														{item.default && !item.secret ? ` · default ${item.default}` : ""}
 													</span>
 												}

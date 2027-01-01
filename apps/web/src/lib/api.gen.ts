@@ -6168,14 +6168,28 @@ export interface components {
             /** @description Finding class; legacy dependency findings default to dependency_vulnerability. */
             finding_kind: string;
             reachability_tier: components["schemas"]["ReachabilityTier"];
-            /** @description Engine */
-            source_provenance: {
-                [key: string]: unknown;
-            };
+            source_provenance: components["schemas"]["FindingProvenance"];
             /** @description CODEOWNERS owner for source_path */
             owner?: string;
             assessment?: components["schemas"]["FindingAssessment"];
             evidence_quality: components["schemas"]["EvidenceQuality"];
+        };
+        FindingProvenance: {
+            /** @description Client-attested observation. Times are Unix seconds. Effective reachability returns to the static result at expiry. */
+            runtime_observation?: {
+                /** @enum {string} */
+                kind: "module" | "function";
+                /** Format: int64 */
+                observed_at: number;
+                /** Format: int64 */
+                expires_at: number;
+                static_reachability: components["schemas"]["Reachability"];
+                static_source: string;
+                /** @enum {string} */
+                static_tier: "dependency" | "symbol" | "unknown";
+            };
+        } & {
+            [key: string]: unknown;
         };
         /**
          * @description Evidence tier that established reachability (dependency graph, symbol analysis, runtime observation, or unknown).
@@ -8627,10 +8641,7 @@ export interface components {
             /** @description Finding class; legacy dependency findings default to dependency_vulnerability. */
             finding_kind: string;
             reachability_tier: components["schemas"]["ReachabilityTier"];
-            /** @description Engine */
-            source_provenance: {
-                [key: string]: unknown;
-            };
+            source_provenance: components["schemas"]["FindingProvenance"];
             package_purl: string;
             package_name: string;
             package_version: string;
@@ -9268,6 +9279,7 @@ export interface components {
             production: boolean;
             reachability: components["schemas"]["Reachability"];
             reachability_source: string;
+            reachability_tier: components["schemas"]["ReachabilityTier"];
             finding_count: number;
             critical: number;
             high: number;

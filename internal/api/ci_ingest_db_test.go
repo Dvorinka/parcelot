@@ -669,3 +669,72 @@ func TestCIIngestOffDefaultBranchPostureNoticeDB(t *testing.T) {
 		t.Fatalf("project findings after default-branch upload = evidence %+v posture %+v", pf2Resp.Evidence, pf2Resp.Posture)
 	}
 }
+
+func TestCIRuntimeEvidenceExpiryDB(t *testing.T) {
+	st, ctx := openAPIDBTestStore(t)
+	password := "ci-runtime-test-password"
+	owner := seedAuthOrgUser(t, st, ctx, password)
+	srv := newCIDBTestServer(t, st)
+	cookie := sessionCookieFromLogin(t, srv, owner.Email, password)
+	now := time.Now()
+	obs := map[string]any{"kind": "function", "observed_at": now.Add(-time.Hour).Unix(), "expires_at": now.Add(time.Hour).Unix(),
+		"static_source": "ast-js", "static_tier": "dependency", "static_reachability": "unreachable"}
+	finding := map[string]any{"package_name": "widget", "package_version": "1", "package_purl": "pkg:npm/widget@1", "ecosystem": "npm", "source_path": "package-lock.json",
+		"vulnerability_id": "CVE-2026-1234", "severity": "HIGH", "reachability": "reachable", "called": true, "reachability_source": "runtime", "reachability_tier": "runtime",
+		"source_provenance": map[string]any{"runtime_observation": obs}}
+	body := map[string]any{"provider": "github", "repo_full_name": "e2e/runtime-" + uuid.NewString()[:8], "branch": "main", "default_branch": "main", "fail_on": "high", "findings": []any{finding}}
+	for key, value := range map[string]any{"stack": "private-trace", "expires_at": now.Add(31 * 24 * time.Hour).Unix(), "kind": "unknown", "static_source": "user detail"} {
+		prev := obs[key]
+		obs[key] = value
+		rec := doJSONRequest(srv, http.MethodPost, "/api/v1/ci/ingest", body, nil, cookie)
+		if rec.Code != 400 || apiErrorCode(t, rec) != "invalid_runtime_observation" || strings.Contains(rec.Body.String(), "private-trace") {
+			t.Fatalf("%s: %d %s", key, rec.Code, rec.Body.String())
+		}
+		if prev == nil {
+			delete(obs, key)
+		} else {
+			obs[key] = prev
+		}
+	}
+	rec := doJSONRequest(srv, http.MethodPost, "/api/v1/ci/ingest", body, nil, cookie)
+	var result struct {
+		Project store.Project `json:"project"`
+		Gate    struct {
+			Blocking int `json:"blocking_count"`
+		} `json:"gate"`
+	}
+	if rec.Code != 201 || json.Unmarshal(rec.Body.Bytes(), &result) != nil || result.Gate.Blocking != 1 {
+		t.Fatalf("ingest %d %s", rec.Code, rec.Body.String())
+	}
+	id := result.Project.ID
+	for _, expired := range []bool{false, true} {
+		tier, reach, src := "runtime", "reachable", "runtime"
+		if expired {
+			tier, reach, src = "dependency", "unreachable", "ast-js"
+			cmd, err := st.Pool().Exec(ctx, `UPDATE scan_findings SET source_provenance=jsonb_set(source_provenance,'{runtime_observation,expires_at}',to_jsonb(extract(epoch FROM now())::bigint-5)) WHERE org_id=$1 AND scan_run_id IN (SELECT scan_run_id FROM scan_evidence WHERE project_id=$2)`, owner.OrgID, id)
+			if err != nil || cmd.RowsAffected() != 1 {
+				t.Fatalf("expire fixture: %v %v", cmd, err)
+			}
+		}
+		rec := doJSONRequest(srv, http.MethodGet, "/api/v1/projects/"+id.String()+"/findings", nil, nil, cookie)
+		var read struct {
+			Findings []store.ScanFinding `json:"findings"`
+		}
+		if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &read) != nil || len(read.Findings) != 1 {
+			t.Fatalf("read: %d %s", rec.Code, rec.Body.String())
+		}
+		f := read.Findings[0]
+		if f.ReachabilityTier != tier || f.Reachability != reach || f.ReachabilitySource != src || f.Called == nil || *f.Called == expired || f.EvidenceQuality.ReachabilityTier != tier || f.SourceProvenance["runtime_observation"] == nil {
+			t.Fatalf("expired %v: %+v", expired, f)
+		}
+		filter := store.PortfolioFindingsFilter{ProjectID: &id, Limit: 10, Reachability: reach}
+		rows, _, total, err := st.PortfolioFindings(ctx, owner.OrgID, filter)
+		if err != nil || total != 1 || len(rows) != 1 || rows[0].ReachabilityTier != tier {
+			t.Fatalf("filter: %v %+v", err, rows)
+		}
+		groups, summary, _, err := st.PortfolioPackages(ctx, owner.OrgID, filter)
+		if err != nil || len(groups) != 1 || groups[0].ReachabilityTier != tier || groups[0].ReachabilitySource != src || (summary.ReachabilityReachable == 1) == expired {
+			t.Fatalf("group: %v %+v %+v", err, groups, summary)
+		}
+	}
+}

@@ -308,6 +308,8 @@ func BuildProjectReport(
 			RangeEvaluation:    f.RangeEvaluation,
 			Reachability:       f.Reachability,
 			ReachabilitySource: f.ReachabilitySource,
+			FindingKind:        f.FindingKind,
+			ReachabilityTier:   f.ReachabilityTier,
 			SourceKeys:         sourceKeys,
 			KEVExploited:       kev,
 			MaxEPSS:            maxEPSS,

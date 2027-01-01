@@ -30,6 +30,21 @@ func TestBYOConnectorSealedKeySyncProvenanceAndDisconnectDeleteDB(t *testing.T) 
 	}
 	srv := New(&config.Config{Env: "development", SessionTTL: time.Hour, PublicBaseURL: "http://localhost:18080"}, st, cipher, zap.NewNop(), nil)
 	ownerCookie := sessionCookieFromLogin(t, srv, owner.Email, ownerPassword)
+
+	catalog := doJSONRequest(srv, http.MethodGet, "/api/v1/connectors", nil, nil, ownerCookie)
+	var body struct {
+		Providers []map[string]string `json:"providers"`
+	}
+	if catalog.Code != 200 || json.Unmarshal(catalog.Body.Bytes(), &body) != nil || len(body.Providers) != len(connectors.Providers()) {
+		t.Fatalf("catalog: %d %s", catalog.Code, catalog.Body.String())
+	}
+	for _, p := range body.Providers {
+		for _, key := range []string{"key", "name", "description", "base_url", "path", "auth_style", "license", "attribution"} {
+			if p[key] == "" {
+				t.Fatalf("missing provider field %s: %+v", key, p)
+			}
+		}
+	}
 	other := seedAuthOrgUser(t, st, ctx, ownerPassword)
 	otherCookie := sessionCookieFromLogin(t, srv, other.Email, ownerPassword)
 

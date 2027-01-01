@@ -2,7 +2,7 @@
 
 Date: 2026-12-24. Status: implemented and runtime-verified for dependency-vulnerability, SBOM, secret, and misconfiguration lanes. Raw and normalized artifacts remain the immutable source of truth; the tables below are a queryable index of exactly one run's normalized output.
 
-## Schema (migration `0006_scan_findings.sql`)
+## Schema (migration [`migrations/0006_scan_findings.sql`](../../migrations/0006_scan_findings.sql))
 
 - `scan_evidence` — one row per succeeded scan run: `scan_type`, normalized `schema`, `normalized_sha256` (the artifact digest the rows were derived from), exact `package_count` / `finding_count`, `truncated`, `warnings`, `finished_at`.
 - `scan_packages` — every package row in the normalized output, including zero-vulnerability packages (this is why the adapter uses `--all-packages`). Unique per `(run, purl, source_path)`.
@@ -82,7 +82,7 @@ Lockfiles such as `package-lock.json`, `pnpm-lock.yaml`, `bun.lock`, and `Pipfil
 The class then flows down the lockfile graph, strongest first: a package any runtime root reaches is runtime, even when a dev root also reaches it. When a crate's `Cargo.toml` is missing, its dependencies stay `unknown` and cannot be called development through another path. Packages no root reaches keep the parser's scope, and a lockfile without its root manifest is not refined at all. Both the CI scan (`parcelot ci scan`) and the server-side quick scan apply this; the stored dependency inventory still shows the parser's scope.
 
 
-## Non-package observations (migration `0018_scan_observations.sql`)
+## Non-package observations (migration [`migrations/0018_scan_observations.sql`](../../migrations/0018_scan_observations.sql))
 
 Secret- and misconfiguration-detection evidence is intentionally **not** forced into `scan_findings`: it has rule and location identity but no package version, affected range, fixed version, or vulnerability assessment semantics. `parcelot.scan.observations.v1` therefore carries `input_scope` plus `observations` rows. Secret scans use input scope `dependency-manifest-lockfiles-dockerfiles-terraform-kubernetes-cloudformation`; this is not whole-repository secret scanning. Misconfiguration scans use input scope `dockerfiles-terraform-kubernetes-cloudformation`; this is not arbitrary/full-IaC scanning; only confirmed config rows are materialized. File-level misconfiguration rows use line zero instead of inventing a line.
 
@@ -92,14 +92,18 @@ Redaction is defense in depth. The worker removes Trivy line-context objects and
 
 Read API: `GET /api/v1/scan-requests/:id/observations?limit&offset` returns the evidence record plus a deterministic observation page for the exact run. There is no cross-run aggregation, project-level secret state, suppression/triage, or scan-to-scan observation diff yet.
 
-## Finding metadata and typed risk signals (migration `0070_risk_signals.sql`)
+## Finding metadata and typed risk signals (migration [`migrations/0070_risk_signals.sql`](../../migrations/0070_risk_signals.sql))
 
 `scan_findings` now stores `finding_kind` (legacy default
 `dependency_vulnerability`), `reachability_tier` (legacy default `dependency`)
 and bounded JSON `source_provenance`. Empty legacy values normalize to these
 defaults on read, so existing findings keep their exact evidence-quality
 rationale and gap wording; new finding kinds report their kind and tier
-explicitly. `risk_signals` stores typed, org-scoped, license-bearing signals
+explicitly. The portfolio CSV appends `reachability_tier` after the existing
+24 columns. See [reachability evidence](reachability.md) for input formats,
+matching, privacy and expiry of runtime observations.
+
+`risk_signals` stores typed, org-scoped, license-bearing signals
 with `risk_signal_evidence` links (subject, confidence, severity, explanation,
 bounded detail, expiry). See [risk-signals.md](risk-signals.md) for the
 contract, API/CLI/MCP surfaces and validation rules.
@@ -118,7 +122,7 @@ Pagination follows the inventory API (`limit` 1–500, default 200). Order is de
 
 ## Affected-range evidence
 
-Migration `0013_scan_finding_range_evidence.sql` persists two queryable projections of normalized OSV evidence:
+Migration [`migrations/0013_scan_finding_range_evidence.sql`](../../migrations/0013_scan_finding_range_evidence.sql) persists two queryable projections of normalized OSV evidence:
 
 - `affected_ranges` preserves the compact range events (`introduced`, `fixed`, `last_affected`, `limit`) for affected entries matching the scanned package name and ecosystem. Potentially huge explicit `versions` lists stay in the immutable raw/normalized artifacts rather than being copied wholesale into relational rows.
 - `range_evaluation` is Parcelot's independent verdict. `confirmed_declared_version` means the exact scanned version was explicitly enumerated; `confirmed_semver_range` and `not_affected_semver_range` result from applying the OSV evaluation algorithm to SEMVER events with `golang.org/x/mod/semver` precedence. `confirmed_ecosystem_range` and `not_affected_ecosystem_range` apply the same algorithm to ECOSYSTEM events with the ecosystem's own version ordering: PEP 440 for PyPI, Maven's version order, and the RubyGems, Packagist, NuGet and other orderings implemented by `github.com/google/osv-scalibr/semantic`, the comparators osv-scanner uses. GIT ranges, ecosystems without a known ordering, and versions that ordering rejects produce explicit `unaudited_*` verdicts, never a fabricated clean/vulnerable answer.

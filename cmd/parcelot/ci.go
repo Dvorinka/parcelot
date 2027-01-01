@@ -47,6 +47,9 @@ type ciUploadResponse struct {
 }
 
 func runCI(args []string) error {
+	if len(args) > 0 && args[0] == "scan" && wantsHelp(args[1:]) {
+		return runCIScan([]string{"--help"})
+	}
 	if wantsHelp(args) {
 		fmt.Print(specialUsage("ci"))
 		return nil
@@ -76,6 +79,12 @@ func runCIScan(args []string) error {
 
 	fs := flag.NewFlagSet("ci scan", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
+	if wantsHelp(flagArgs) {
+		fmt.Println("Usage: parcelot ci scan [path] [flags]")
+		fs.SetOutput(os.Stdout)
+	}
+	runtimePath := fs.String("runtime-evidence", "", "parcelot.runtime.v1 observations (relative to scan root)")
+	govPath := fs.String("govulncheck", "", "captured govulncheck -json stream (relative to scan root)")
 	offline := fs.Bool("offline", false, "skip live OSV network queries")
 	osvURL := fs.String("osv-url", "", "custom OSV API base URL (default https://api.osv.dev)")
 	failOn := fs.String("fail-on", "", "fail CI gate at severity (critical|high|medium|low)")
@@ -104,7 +113,9 @@ func runCIScan(args []string) error {
 	commitFlag := fs.String("commit", "", "40-hex git commit SHA override (defaults to the CI commit or git rev-parse HEAD)")
 	quiet := fs.Bool("quiet", false, "suppress stdout Markdown summary")
 
-	if err := fs.Parse(flagArgs); err != nil {
+	if err := fs.Parse(flagArgs); err == flag.ErrHelp {
+		return nil
+	} else if err != nil {
 		return err
 	}
 	if fs.NArg() > 0 && pathArg == "." {
@@ -152,6 +163,8 @@ func runCIScan(args []string) error {
 		ScanMisconfig:       !*noMisconfig,
 		BlockInstallScripts: *blockInstallScripts,
 		Reachability:        true,
+		RuntimeEvidencePath: *runtimePath,
+		GovulncheckPath:     *govPath,
 		Repo:                meta.RepoFullName,
 		Provider:            meta.Provider,
 		Branch:              meta.Branch,
@@ -334,7 +347,7 @@ func runCIScan(args []string) error {
 					files = append(files, f.Path)
 				}
 			}
-			msg = fmt.Sprintf("security gate failed: incomplete scan: %d files could not be read (%s)", report.Gate.IncompleteFiles, strings.Join(files, ", "))
+			msg = fmt.Sprintf("security gate failed: incomplete scan: %d file(s) could not be read or parsed (%s)", report.Gate.IncompleteFiles, strings.Join(files, ", "))
 		}
 		return &exitError{code: report.Gate.ExitCode, msg: msg}
 	}
@@ -343,7 +356,7 @@ func runCIScan(args []string) error {
 
 func takesFlagValue(flagName string) bool {
 	switch flagName {
-	case "--osv-url", "--fail-on", "--config", "--vex", "--baseline", "--incremental", "--sarif", "--sbom", "--sbom-format",
+	case "--runtime-evidence", "--govulncheck", "--osv-url", "--fail-on", "--config", "--vex", "--baseline", "--incremental", "--sarif", "--sbom", "--sbom-format",
 		"--json", "--markdown", "--url", "--profile", "--repo", "--project-id", "--provider",
 		"--branch", "--commit":
 		return true

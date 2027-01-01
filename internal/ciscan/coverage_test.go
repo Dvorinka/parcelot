@@ -60,3 +60,33 @@ func TestRenderMarkdownSummaryIncludesPostureNotice(t *testing.T) {
 		t.Fatalf("json missing posture notice: err=%v body=%s", err, raw)
 	}
 }
+
+func TestBinaryBunLockfileIsIncomplete(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "bun.lockb"), []byte("bun\x00fixture"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	opts := Options{Root: dir, Offline: true, ScanVulns: true}
+	for _, mode := range []string{"full", "incremental", "allowed"} {
+		if mode == "allowed" {
+			if err := os.WriteFile(filepath.Join(dir, ".parcelot.yml"), []byte("allow_incomplete: true\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		report, err := ScanDirectory(t.Context(), opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := report.Coverage
+		if c.FilesSkipped != 1 || len(c.Skipped) != 1 || c.Skipped[0].Path != "bun.lockb" || !c.LockfileIncomplete() || !strings.Contains(c.Skipped[0].Reason, "no high-confidence parser") {
+			t.Fatalf("%s coverage: %+v", mode, c)
+		}
+		if mode == "incremental" && (report.Incremental == nil || report.Incremental.RescannedFiles != 1) {
+			t.Fatalf("unsupported lockfile was not rechecked: %+v", report.Incremental)
+		}
+		if report.Gate.Passed != (mode == "allowed") || report.Gate.IncompleteBlocked != (mode != "allowed") {
+			t.Fatalf("%s gate: %+v", mode, report.Gate)
+		}
+		opts.PriorReport = &report
+	}
+}

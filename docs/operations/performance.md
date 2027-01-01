@@ -76,7 +76,7 @@ portfolio report) rather than a hidden cache.
   must stay below PostgreSQL `max_connections`. Example: 3 API replicas x
   16 = 48; keep `max_connections >= 100` for deploys and `pg_dump` bursts.
 - Ingestion uses bulk `COPY` for dependency occurrences; composite indexes
-  (`0039_large_data_indexes.sql`) back portfolio findings/advisories and
+  ([`migrations/0039_large_data_indexes.sql`](../../migrations/0039_large_data_indexes.sql)) back portfolio findings/advisories and
   intelligence matching - if match rebuilds lag, check index bloat on
   `intelligence_items`/`scan_findings` before raising the pool.
 
@@ -184,7 +184,7 @@ fixture input.
 
 - **Streamed archive/spool handling**: full-repository scan archives and
   materialization tars stream through bounded on-disk spools while hashing
-  (`internal/api/scan_materialization.go`, `handlers_scan_start.go`), and heavy
+  (`internal/api/scan_materialization.go`, [`internal/api/handlers_scan_start.go`](../../internal/api/handlers_scan_start.go)), and heavy
   intelligence mirrors already spool to disk (`internal/intel.FetchToSpool`) —
   memory no longer scales with archive size.
 - **Engine version probe caching**: scan workers cache pinned-engine version

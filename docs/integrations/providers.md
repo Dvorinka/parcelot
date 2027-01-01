@@ -7,7 +7,7 @@ registries through the dedicated OCI v2 client. All provider secrets are
 AES-256-GCM sealed at rest (`PARCELOT_SECRET_KEY`). Webhook receivers verify
 signatures before processing and record durable deliveries
 (`parcelot_list_webhook_deliveries`); replay is admin-only and atomic
-(`handlers_webhook_admin.go`).
+([`internal/api/handlers_webhook_admin.go`](../../internal/api/handlers_webhook_admin.go)).
 
 General flow for every forge: **Integrations -> New connection** (or
 `POST /api/v1/connections/provider`), paste credentials, Parcelot verifies
@@ -135,7 +135,7 @@ Inventory works over the git protocol surface; no forge webhooks
 ## OCI v2 registries
 
 For container-image digest resolution and scan queueing
-(`handlers_registries.go`, `internal/provider/oci.go`):
+([`internal/api/handlers_registries.go`](../../internal/api/handlers_registries.go), `internal/provider/oci.go`):
 
 1. Settings -> Registry connections -> New: registry URL (e.g.
    `https://ghcr.io`), username, secret/password/token (sealed at rest),

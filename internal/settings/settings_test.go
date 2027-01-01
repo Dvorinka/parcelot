@@ -217,3 +217,15 @@ func TestManagedEnvWritebackDriftCommentsModeBackupAndSymlink(t *testing.T) {
 		t.Fatal("symlink target accepted")
 	}
 }
+
+func TestRuntimeDatabaseURLIsWriteOnly(t *testing.T) {
+	for _, item := range Resolve(map[string]string{"PARCELOT_DATABASE_URL": "postgres://user:fixture@localhost/db"}, nil) {
+		if item.Key == "database.url" {
+			if !item.Secret || !item.HasValue || item.Value != "" || item.Default != "" {
+				t.Fatal("database connection URL must be redacted")
+			}
+			return
+		}
+	}
+	t.Fatal("missing database.url")
+}

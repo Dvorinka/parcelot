@@ -51,6 +51,9 @@ func run(args []string) error {
 	// Help must short-circuit special commands before they prompt, call the API
 	// or mutate local profile config.
 	if specialHelpCommands[command] && wantsHelp(rest) {
+		if command == "ci" && rest[0] == "scan" {
+			return runCI(rest)
+		}
 		fmt.Print(specialUsage(command))
 		return nil
 	}

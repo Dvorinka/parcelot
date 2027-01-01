@@ -227,6 +227,29 @@ func NormalizeScanFindingReachability(f ScanFinding) (string, string) {
 	return reach, src
 }
 
+// NormalizeRuntimeObservation enforces the same time and privacy bounds at
+// both upload boundaries. Non-dependency scanners may have their own runtime tier.
+func (f *ScanFinding) NormalizeRuntimeObservation(now time.Time) error {
+	value, hasObservation := f.SourceProvenance["runtime_observation"]
+	runtimeSource := strings.TrimSpace(f.ReachabilitySource) == "runtime"
+	runtimeTier := risk.NormalizeReachabilityTier(f.ReachabilityTier) == risk.ReachabilityTierRuntime
+	kind := risk.NormalizeFindingKind(f.FindingKind)
+	dependency := kind == risk.FindingKindDependencyVulnerability
+	needsWindow := runtimeTier && (dependency || !risk.ValidFindingKind(kind))
+	if !hasObservation && !runtimeSource && !needsWindow {
+		return nil
+	}
+	r, err := evidence.DecodeRuntimeObservation(value, f.PackagePURL, now)
+	if err != nil || !runtimeSource || !runtimeTier || !dependency || r.ExpiresAt <= now.Unix() ||
+		len(f.SourceProvenance) != 1 || strings.TrimSpace(f.VulnerabilityID) == "" ||
+		(r.Kind == "function" && (f.Reachability != "reachable" || f.Called == nil || !*f.Called)) ||
+		(r.Kind == "module" && (f.Reachability != "imported" || f.Called != nil || r.StaticReachability == "reachable")) {
+		return fmt.Errorf("%w: invalid runtime observation", ErrInvalid)
+	}
+	f.SourceProvenance["runtime_observation"] = r
+	return nil
+}
+
 // NormalizeScanFindingMetadata validates and defaults finding kind, reachability
 // evidence tier and source provenance. Malformed metadata fails closed.
 func NormalizeScanFindingMetadata(f *ScanFinding) error {
@@ -246,6 +269,9 @@ func NormalizeScanFindingMetadata(f *ScanFinding) error {
 	if f.SourceProvenance == nil {
 		f.SourceProvenance = map[string]any{}
 	}
+	if err := f.NormalizeRuntimeObservation(time.Now()); err != nil {
+		return err
+	}
 	raw, err := json.Marshal(f.SourceProvenance)
 	if err != nil {
 		return fmt.Errorf("%w: source_provenance is not valid JSON", ErrInvalid)
@@ -256,13 +282,26 @@ func NormalizeScanFindingMetadata(f *ScanFinding) error {
 	return nil
 }
 
-const scanFindingCols = `vulnerability_id, aliases, summary, severity, published, modified, fixed_versions, group_ids, called,
-	affected_ranges, range_evaluation, package_purl, package_name, package_version, ecosystem, source_path, severity_source, reachability, reachability_source,
-	finding_kind, reachability_tier, source_provenance`
+// Use the same as-of time for results, filters, aggregate counts and posture.
+// Compare JSON numbers directly so untrusted provenance cannot cause a cast error.
+const expiredRuntimeSQL = `f.reachability_source='runtime' AND
+	f.source_provenance #> '{runtime_observation,expires_at}' <= to_jsonb(evidence_clock.as_of)`
 
-const prefixedScanFindingCols = `f.vulnerability_id, f.aliases, f.summary, f.severity, f.published, f.modified, f.fixed_versions, f.group_ids, f.called,
-	f.affected_ranges, f.range_evaluation, f.package_purl, f.package_name, f.package_version, f.ecosystem, f.source_path, f.severity_source, f.reachability, f.reachability_source,
-	f.finding_kind, f.reachability_tier, f.source_provenance`
+const scanClockSQL = ` CROSS JOIN (SELECT extract(epoch FROM now()) AS as_of) evidence_clock `
+
+const effectiveReachSQL = `CASE WHEN ` + expiredRuntimeSQL + `
+	THEN f.source_provenance #>> '{runtime_observation,static_reachability}' ELSE f.reachability END`
+
+const reachabilityCols = effectiveReachSQL + ` AS reachability,
+	CASE WHEN ` + expiredRuntimeSQL + ` THEN f.source_provenance #>> '{runtime_observation,static_source}' ELSE f.reachability_source END AS reachability_source,
+	f.finding_kind,
+	CASE WHEN ` + expiredRuntimeSQL + ` THEN f.source_provenance #>> '{runtime_observation,static_tier}' ELSE f.reachability_tier END AS reachability_tier,
+	f.source_provenance`
+
+const scanFindingCols = `f.vulnerability_id, f.aliases, f.summary, f.severity, f.published, f.modified, f.fixed_versions, f.group_ids,
+	CASE WHEN ` + expiredRuntimeSQL + ` THEN CASE f.source_provenance #>> '{runtime_observation,static_reachability}'
+		WHEN 'reachable' THEN true WHEN 'unreachable' THEN false END ELSE f.called END,
+	f.affected_ranges, f.range_evaluation, f.package_purl, f.package_name, f.package_version, f.ecosystem, f.source_path, f.severity_source, ` + reachabilityCols
 
 // DeduplicateScanPackages merges duplicate (purl, source_path) entries so
 // repeated nested lockfile dependencies persist cleanly against the unique key.
@@ -511,7 +550,7 @@ func (s *Store) LatestScanUploadEvidence(ctx context.Context, orgID, projectID u
 func (s *Store) ScanFindings(ctx context.Context, orgID, runID uuid.UUID, limit, offset int) ([]ScanFinding, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT `+scanFindingCols+`
-		FROM scan_findings WHERE org_id=$1 AND scan_run_id=$2
+		FROM scan_findings f `+scanClockSQL+` WHERE org_id=$1 AND scan_run_id=$2
 		ORDER BY vulnerability_id, package_purl, source_path LIMIT $3 OFFSET $4`, orgID, runID, limit, offset)
 	if err != nil {
 		return nil, err
@@ -793,14 +832,14 @@ func (s *Store) PreviousScanEvidence(ctx context.Context, orgID uuid.UUID, head 
 // `notIn`, keyed by (package purl, vulnerability id, source path) — the same
 // uniqueness the persisted rows enforce — plus the exact total.
 func (s *Store) ScanFindingsOnlyIn(ctx context.Context, orgID, in, notIn uuid.UUID, limit int) ([]ScanFinding, int, error) {
-	const from = `FROM scan_findings f WHERE f.org_id=$1 AND f.scan_run_id=$2 AND NOT EXISTS (
+	const from = `FROM scan_findings f ` + scanClockSQL + ` WHERE f.org_id=$1 AND f.scan_run_id=$2 AND NOT EXISTS (
 		SELECT 1 FROM scan_findings b WHERE b.org_id=$1 AND b.scan_run_id=$3
 		AND b.package_purl=f.package_purl AND b.vulnerability_id=f.vulnerability_id AND b.source_path=f.source_path)`
 	var total int
 	if err := s.pool.QueryRow(ctx, `SELECT count(*) `+from, orgID, in, notIn).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	rows, err := s.pool.Query(ctx, `SELECT `+prefixedScanFindingCols+` `+from+`
+	rows, err := s.pool.Query(ctx, `SELECT `+scanFindingCols+` `+from+`
 		ORDER BY f.vulnerability_id, f.package_purl, f.source_path LIMIT $4`, orgID, in, notIn, limit)
 	if err != nil {
 		return nil, 0, err
@@ -958,6 +997,10 @@ type PortfolioPackagesSummary struct {
 	EnvironmentUnknown      int `json:"environment_unknown"`
 }
 
+// Pick the class, source and tier from the same strongest finding.
+const reachOrder = `CASE reachability WHEN 'reachable' THEN 0 WHEN 'imported' THEN 1 WHEN 'unknown' THEN 2 ELSE 3 END,
+	CASE reachability_tier WHEN 'runtime' THEN 0 WHEN 'symbol' THEN 1 ELSE 2 END, id`
+
 // PortfolioPackageGroup represents one vulnerable package instance in a repository manifest,
 // aggregated server-side across all latest-scan advisories so pagination scales cleanly.
 type PortfolioPackageGroup struct {
@@ -974,6 +1017,7 @@ type PortfolioPackageGroup struct {
 	Production         bool      `json:"production"`
 	Reachability       string    `json:"reachability"`
 	ReachabilitySource string    `json:"reachability_source"`
+	ReachabilityTier   string    `json:"reachability_tier"`
 	FindingCount       int       `json:"finding_count"`
 	Critical           int       `json:"critical"`
 	High               int       `json:"high"`
@@ -1093,9 +1137,9 @@ func FindingSuppressed(rangeEvaluation, assessmentState string) bool {
 	}
 }
 
-func (s *Store) buildPortfolioFindingsCTE(ctx context.Context, orgID uuid.UUID, filter PortfolioFindingsFilter, includeEco, includeSev bool) portfolioCTEQuery {
+func (s *Store) buildPortfolioFindingsCTE(ctx context.Context, orgID uuid.UUID, filter PortfolioFindingsFilter, asOf int64, includeEco, includeSev bool) portfolioCTEQuery {
 	where := "f.org_id=$1"
-	args := []any{orgID}
+	args := []any{orgID, asOf}
 	where, args = appendProjectVisibilityFilter(ctx, "$1", "l.project_id", where, args)
 	if filter.ProjectID != nil {
 		args = append(args, *filter.ProjectID)
@@ -1247,8 +1291,7 @@ func (s *Store) buildPortfolioFindingsCTE(ctx context.Context, orgID uuid.UUID, 
 		),
 		base AS (
 			SELECT f.id, l.project_id, p.repo_full_name, f.scan_run_id,
-				f.vulnerability_id, f.aliases, f.summary, upper(f.severity) AS severity, f.severity_source, f.reachability, f.reachability_source,
-				f.finding_kind, f.reachability_tier, f.source_provenance,
+				f.vulnerability_id, f.aliases, f.summary, upper(f.severity) AS severity, f.severity_source, ` + reachabilityCols + `,
 				f.fixed_versions, f.range_evaluation, f.package_purl, f.package_name,
 				f.package_version, ` + normalizedEcosystemSQLExpr("f.ecosystem") + ` AS ecosystem, f.source_path, l.finished_at,
 				(p.provider = 'github' AND NOT p.archived AND p.status = 'active') AS github_automation_available,
@@ -1270,6 +1313,7 @@ func (s *Store) buildPortfolioFindingsCTE(ctx context.Context, orgID uuid.UUID, 
 				COALESCE(iss.external_url, '') AS open_issue_url,
 				COALESCE(iss.external_number, 0) AS open_issue_number
 			FROM scan_findings f
+			CROSS JOIN (SELECT $2::bigint AS as_of) evidence_clock
 			JOIN latest l ON l.scan_run_id = f.scan_run_id
 			JOIN projects p ON p.id = l.project_id
 			LEFT JOIN github_automation_policies gap ON gap.org_id = p.org_id AND gap.project_id = p.id
@@ -1333,10 +1377,10 @@ func flattenUniqueStrings(raw json.RawMessage) []string {
 	return out
 }
 
-func (s *Store) portfolioPackagesSummary(ctx context.Context, orgID uuid.UUID, filter PortfolioFindingsFilter) (PortfolioPackagesSummary, error) {
+func (s *Store) portfolioPackagesSummary(ctx context.Context, orgID uuid.UUID, filter PortfolioFindingsFilter, asOf int64) (PortfolioPackagesSummary, error) {
 	// Single-CTE query computes both ecosystem-filtered summary totals and
 	// severity-filtered ecosystem facet counts in one PostgreSQL round-trip.
-	built := s.buildPortfolioFindingsCTE(ctx, orgID, filter, false, false)
+	built := s.buildPortfolioFindingsCTE(ctx, orgID, filter, asOf, false, false)
 	args := append([]any(nil), built.args...)
 	ecoCond := "true"
 	if eco := normalizePortfolioEcosystemFilter(filter.Ecosystem); eco != "" {
@@ -1458,7 +1502,7 @@ func (s *Store) PortfolioFindings(ctx context.Context, orgID uuid.UUID, filter P
 		return nil, PortfolioFindingsSummary{}, 0, fmt.Errorf("unsupported sort %q", filter.Sort)
 	}
 
-	built := s.buildPortfolioFindingsCTE(ctx, orgID, filter, true, true)
+	built := s.buildPortfolioFindingsCTE(ctx, orgID, filter, time.Now().Unix(), true, true)
 	var (
 		summary  PortfolioFindingsSummary
 		out      = []PortfolioFinding{}
@@ -1618,7 +1662,7 @@ func (s *Store) PortfolioPackages(ctx context.Context, orgID uuid.UUID, filter P
 		return nil, PortfolioPackagesSummary{}, 0, fmt.Errorf("unsupported sort %q", filter.Sort)
 	}
 
-	built := s.buildPortfolioFindingsCTE(ctx, orgID, filter, false, false)
+	built := s.buildPortfolioFindingsCTE(ctx, orgID, filter, time.Now().Unix(), false, false)
 	args := append([]any(nil), built.args...)
 	ecoCond := "true"
 	if eco := normalizePortfolioEcosystemFilter(filter.Ecosystem); eco != "" {
@@ -1732,8 +1776,9 @@ func (s *Store) PortfolioPackages(ctx context.Context, orgID uuid.UUID, filter P
 				max(exposure) AS exposure,
 				environments,
 				production,
-				CASE WHEN bool_or(reachability='reachable') THEN 'reachable' WHEN bool_or(reachability='imported') THEN 'imported' WHEN bool_and(reachability='unreachable') THEN 'unreachable' ELSE 'unknown' END AS reachability,
-				COALESCE(max(reachability_source) FILTER (WHERE reachability_source <> ''), '') AS reachability_source
+				(array_agg(reachability ORDER BY ` + reachOrder + `))[1] AS reachability,
+				(array_agg(reachability_source ORDER BY ` + reachOrder + `))[1] AS reachability_source,
+				(array_agg(reachability_tier ORDER BY ` + reachOrder + `))[1] AS reachability_tier
 			FROM page_filtered
 			GROUP BY project_id, repo_full_name, ecosystem, package_name, package_version, package_purl, source_path, environments, production
 		),
@@ -1786,6 +1831,7 @@ func (s *Store) PortfolioPackages(ctx context.Context, orgID uuid.UUID, filter P
 		Production                bool            `json:"production"`
 		Reachability              string          `json:"reachability"`
 		ReachabilitySource        string          `json:"reachability_source"`
+		ReachabilityTier          string          `json:"reachability_tier"`
 	}
 
 	summary := PortfolioPackagesSummary{Ecosystems: []PortfolioEcosystemStat{}}
@@ -1837,6 +1883,7 @@ func (s *Store) PortfolioPackages(ctx context.Context, orgID uuid.UUID, filter P
 				Production:         rv.Production,
 				Reachability:       rv.Reachability,
 				ReachabilitySource: rv.ReachabilitySource,
+				ReachabilityTier:   rv.ReachabilityTier,
 				FindingCount:       rv.FindingCount,
 				Critical:           rv.Critical,
 				High:               rv.High,
@@ -1914,7 +1961,8 @@ func (s *Store) PortfolioAdvisories(ctx context.Context, orgID uuid.UUID, filter
 		return nil, PortfolioPackagesSummary{}, 0, fmt.Errorf("unsupported sort %q", filter.Sort)
 	}
 
-	built := s.buildPortfolioFindingsCTE(ctx, orgID, filter, true, true)
+	asOf := time.Now().Unix()
+	built := s.buildPortfolioFindingsCTE(ctx, orgID, filter, asOf, true, true)
 	groupedCTE := built.cte + `,
 		adv_groups AS (
 			SELECT
@@ -1954,7 +2002,7 @@ func (s *Store) PortfolioAdvisories(ctx context.Context, orgID uuid.UUID, filter
 
 	go func() {
 		defer wg.Done()
-		summary, sumErr = s.portfolioPackagesSummary(ctx, orgID, filter)
+		summary, sumErr = s.portfolioPackagesSummary(ctx, orgID, filter, asOf)
 	}()
 
 	go func() {

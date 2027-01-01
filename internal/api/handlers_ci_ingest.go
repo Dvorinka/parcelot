@@ -325,6 +325,13 @@ func (s *Server) ingestCIScan(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "unredacted_secret", err.Error())
 		return
 	}
+	now := time.Now().UTC()
+	for i := range req.Findings {
+		if err := req.Findings[i].NormalizeRuntimeObservation(now); err != nil {
+			fail(c, http.StatusBadRequest, "invalid_runtime_observation", "invalid runtime evidence or inconsistent reachability")
+			return
+		}
+	}
 	coverage, err := validateCICoverage(req.Coverage)
 	if err != nil {
 		fail(c, http.StatusBadRequest, "invalid_coverage", err.Error())
@@ -467,7 +474,7 @@ func (s *Server) ingestCIScan(c *gin.Context) {
 		{
 			reach, src := store.NormalizeScanFindingReachability(req.Findings[i])
 			switch src {
-			case "", "govulncheck", "ast-go", "ast-js", "ast-py", "callgraph":
+			case "", "runtime", "govulncheck", "ast-go", "ast-js", "ast-py", "callgraph":
 			default:
 				src = ""
 			}
@@ -510,7 +517,6 @@ func (s *Server) ingestCIScan(c *gin.Context) {
 	if baseIdem == "" {
 		baseIdem = "ci-" + project.ID.String() + "-" + uuid.NewString()
 	}
-	now := time.Now().UTC()
 	var scans []gin.H
 	var depsScanRunID uuid.UUID
 

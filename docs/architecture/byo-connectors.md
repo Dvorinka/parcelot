@@ -28,7 +28,7 @@ deleted immediately when the connector is disconnected.
 
 ## Storage and retention
 
-Migration `0080_byo_connectors.sql` adds `byo_connectors` (one row per
+Migration [`migrations/0080_byo_connectors.sql`](../../migrations/0080_byo_connectors.sql) adds `byo_connectors` (one row per
 organization/provider, sealed `api_key_ciphertext`/`api_key_nonce`) and
 `byo_connector_items` (tenant-local normalized records with raw evidence and
 provenance, `ON DELETE CASCADE` from the connector). Disconnecting a connector

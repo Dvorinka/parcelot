@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "../ui";
-import { Severity } from "../findings";
+import { ReachabilityBadge, Severity } from "../findings";
 import { compactVersion } from "../../lib/format";
 import type { PackageGroup } from "./package-drawer";
 import { sevLevel } from "../parcel";
@@ -131,6 +131,13 @@ export function GroupedParcelList({
 									{g.source_path}
 								</span>
 							</small>
+							{g.reachability && g.reachability !== "unknown" && (
+								<ReachabilityBadge
+									value={g.reachability}
+									tier={g.reachability_tier}
+									source={g.reachability_source}
+								/>
+							)}
 						</span>
 						<span className="pn-ver">
 							<em>{compactVersion(g.package_version)} to</em>{" "}
@@ -433,7 +440,7 @@ export function TriageDeck({
 							<p className="pn-muted">
 								{open.length} {open.length === 1 ? "package" : "packages"} left in this deck.
 								{current.reachability && current.reachability !== "unknown"
-									? ` Reachability: ${current.reachability}.`
+									? ` Reachability: ${current.reachability} (${current.reachability_tier}).`
 									: ""}
 							</p>
 							<div

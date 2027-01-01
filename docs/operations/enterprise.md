@@ -3,8 +3,8 @@
 Enterprise controls shipped in migrations `0027` (teams/ACLs), `0044`
 (security & audit), `0045` (connections), `0046` (SSO & org policies),
 `0051` (SAML/SCIM/SIEM), and `0052` (posture history and trends).
-Handlers: `internal/api/handlers_sso.go`, `handlers_policies.go`,
-`handlers_audit.go`, `handlers_reports.go`, `handlers_teams.go`.
+Handlers: `internal/api/handlers_sso.go`, [`internal/api/handlers_policies.go`](../../internal/api/handlers_policies.go),
+[`internal/api/handlers_audit.go`](../../internal/api/handlers_audit.go), [`internal/api/handlers_reports.go`](../../internal/api/handlers_reports.go), [`internal/api/handlers_teams.go`](../../internal/api/handlers_teams.go).
 
 ## OIDC PKCE SSO
 
@@ -39,7 +39,7 @@ show `last_used_at`; token scopes are enforced server-side on every route.
 
 - Org roles: `owner > admin > member`. Admin/owner manage members, teams,
   providers, policies, and tokens; sole-owner demotion is blocked (`409`).
-- Teams (`0027_teams_and_acls.sql`) hold repository grants:
+- Teams ([`migrations/0027_teams_and_acls.sql`](../../migrations/0027_teams_and_acls.sql)) hold repository grants:
   `read` (view/exports), `triage` (risk-acceptance proposals), `maintain`
   (scans, update plans, remediation, VEX overrides).
 - Repositories with no team grants keep default member access; once any
@@ -52,7 +52,7 @@ show `last_used_at`; token scopes are enforced server-side on every route.
 `internal/policy` evaluates persisted scan evidence against the org policy
 (revision-stamped, persisted in `org_policies`, migration `0046`) and
 returns a deterministic pass/warn/fail verdict per project evaluation
-(`handlers_policies.go`, evaluated automatically after scan completion):
+([`internal/api/handlers_policies.go`](../../internal/api/handlers_policies.go), evaluated automatically after scan completion):
 
 - `allowed_licenses` / `denied_licenses` (SPDX-normalized),
   `warn_unknown_licenses`;
@@ -107,7 +107,7 @@ reports and OpenVEX export remain available from the project pages.
 ## SAML 2.0 service provider
 
 Alongside OIDC, orgs can configure SAML 2.0 SP providers (`0051`,
-`handlers_saml.go`, admin API under `/api/v1/auth/sso/saml/providers`):
+[`internal/api/handlers_saml.go`](../../internal/api/handlers_saml.go), admin API under `/api/v1/auth/sso/saml/providers`):
 
 - Public endpoints: `GET /api/v1/auth/saml/providers` (slug + display name
   only), `GET /api/v1/auth/saml/:slug/metadata` (SP metadata XML),
@@ -135,7 +135,7 @@ to Method/Destination/Recipient matching your IdP's configuration).
 
 ## SCIM 2.0 provisioning
 
-`0051` adds SCIM 2.0 user/group provisioning (`handlers_scim.go`) for IdP-driven
+`0051` adds SCIM 2.0 user/group provisioning ([`internal/api/handlers_scim.go`](../../internal/api/handlers_scim.go)) for IdP-driven
 lifecycle management:
 
 - Base: `/api/v1/scim/v2` with `GET /ServiceProviderConfig`, and full
@@ -150,7 +150,7 @@ lifecycle management:
 
 ## SIEM audit streaming
 
-Audit events stream to external SIEMs (`0051`, `handlers_siem.go`,
+Audit events stream to external SIEMs (`0051`, [`internal/api/handlers_siem.go`](../../internal/api/handlers_siem.go),
 `internal/store/siem.go`; admin API `/api/v1/siem/sinks`):
 
 | Mode | Transport |

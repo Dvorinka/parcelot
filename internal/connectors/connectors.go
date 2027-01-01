@@ -34,14 +34,14 @@ const (
 // documented default endpoints are adapter defaults and can be overridden with
 // a customer-controlled base_url (for regional or self-hosted endpoints).
 type Provider struct {
-	Key         string
-	Name        string
-	Description string
-	BaseURL     string
-	Path        string
-	AuthStyle   string
-	License     string
-	Attribution string
+	Key         string `json:"key"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	BaseURL     string `json:"base_url"`
+	Path        string `json:"path"`
+	AuthStyle   string `json:"auth_style"`
+	License     string `json:"license"`
+	Attribution string `json:"attribution"`
 }
 
 var providers = []Provider{

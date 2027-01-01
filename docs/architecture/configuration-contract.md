@@ -1,6 +1,6 @@
 # Configuration and settings contract
 
-Status: implemented (2026-01-01). Migration `0081_instance_settings.sql`,
+Status: implemented (2026-01-01). Migration [`migrations/0081_instance_settings.sql`](../../migrations/0081_instance_settings.sql),
 `internal/settings`, API routes under `/api/v1/settings/runtime`, generated CLI
 `parcelot settings list|get|set|unset|sync|diff|schema`, MCP actions on the
 `parcelot_overview`/`parcelot_config_actions` task tools, and Settings ->
@@ -165,3 +165,17 @@ Implementation shipped on 2026-01-01:
   use the existing task tools with preview/confirm and read-only token safety.
 - Existing bootstrap, policy, S3, provider, notification and OSV bootstrap
   flows continue to validate through `config.Load` / `config.LoadWithOverrides`.
+
+### Verify settings across clients
+
+With Compose PostgreSQL running, build the binaries and console with
+`just backend-build` and `just web-test`. Install the Playwright Chromium
+browser or set `PLAYWRIGHT_CHROME`, then run `just settings-e2e`. The test
+creates its own database in the local Compose container, starts a loopback API
+with temporary managed files, and removes the database and files on exit.
+
+It saves a generated secret in the browser, validates and changes the session
+lifetime through the CLI and previews and applies a connection limit through
+stdio MCP. After a process restart it checks the new cookie lifetime, checks
+settings output and API logs for disclosure, introduces ENV drift, repairs it
+and resets all three overrides. It needs no provider credentials.

@@ -20,7 +20,7 @@ You can inspect the live status for your deployment at any time:
 | Component | Control | Notes and fallback |
 | --- | --- | --- |
 | React console & static assets | Self-hosted | Embedded/served directly from `parcelot-api`. |
-| Fonts (Instrument Sans, IBM Plex Mono) | Self-hosted | Bundled as local WOFF2 files; `welcome.html` inlines WOFF2. CSP no longer allows Google Fonts CDNs. |
+| Fonts (Instrument Sans, IBM Plex Mono) | Self-hosted | Bundled as local WOFF2 files; [`apps/web/public/welcome.html`](../../apps/web/public/welcome.html) inlines WOFF2. CSP no longer allows Google Fonts CDNs. |
 | Product docs (`/docs`) | Self-hosted | Bundled from repository Markdown with offline client-side search. |
 | Browser error reporting | Opt-in external | Uses `VITE_SENTRY_DSN` only when configured (can point at a self-hosted Sentry-protocol receiver such as Rustrak). |
 | Advisory & forge links | User-initiated navigation | Clickable links to `osv.dev`, GitHub, and configured forges make zero runtime fetches on page load. |
