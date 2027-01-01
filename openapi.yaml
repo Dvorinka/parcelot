@@ -967,6 +967,66 @@ paths:
         '400': { description: Invalid job id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: Job not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /connectors:
+    get:
+      operationId: listBYOConnectors
+      description: List tenant-local bring-your-own-key connector configurations and supported providers. Sealed API keys are never returned.
+      responses:
+        '200': { description: Tenant connectors and provider catalog, content: { application/json: { schema: { type: object, required: [connectors, providers], properties: { connectors: { type: array, items: { $ref: '#/components/schemas/BYOConnector' } }, providers: { type: array, items: { $ref: '#/components/schemas/BYOProvider' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createBYOConnector
+      description: Create a tenant-local BYO-key connector with a sealed API key. The key is write-only and never returned. Admin role and write scope required.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CreateBYOConnector' } } }
+      responses:
+        '201': { description: Connector created, content: { application/json: { schema: { type: object, required: [connector], properties: { connector: { $ref: '#/components/schemas/BYOConnector' } } } } } }
+        '400': { description: Invalid provider, key, name or base URL, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: Connector for this provider exists, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /connectors/{id}:
+    get:
+      operationId: getBYOConnector
+      description: Fetch one tenant-local connector without secret material.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Connector, content: { application/json: { schema: { type: object, required: [connector], properties: { connector: { $ref: '#/components/schemas/BYOConnector' } } } } } }
+        '400': { description: Invalid id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Connector not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+    delete:
+      operationId: deleteBYOConnector
+      description: Disconnect a BYO-key connector and immediately delete all tenant-local stored items. Admin role and write scope required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Connector disconnected and tenant data removed, content: { application/json: { schema: { type: object, required: [status, deleted_items], properties: { status: { type: string, enum: [disconnected] }, deleted_items: { type: integer } } } } } }
+        '400': { description: Invalid id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Connector not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /connectors/{id}/sync:
+    post:
+      operationId: syncBYOConnector
+      description: Fetch one bounded provider response with the sealed tenant API key, normalize tenant-local items with license and provenance metadata, and replace stored items. Admin role and write scope required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Connector synced, content: { application/json: { schema: { type: object, required: [connector, items, license, redistribution_class], properties: { connector: { $ref: '#/components/schemas/BYOConnector' }, items: { type: integer }, license: { type: string }, redistribution_class: { type: string, enum: [tenant_local_no_redistribution] } } } } } }
+        '400': { description: Invalid id or provider, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Connector not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '502': { description: Upstream connector fetch failed, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /connectors/{id}/items:
+    get:
+      operationId: listBYOConnectorItems
+      description: List tenant-local normalized connector items with raw evidence, digest, license and provenance. Disconnecting the connector deletes all items.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 100 } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200': { description: Connector items, content: { application/json: { schema: { type: object, required: [items, page], properties: { items: { type: array, items: { $ref: '#/components/schemas/BYOConnectorItem' } }, page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } } } } } } }
+        '400': { description: Invalid id or pagination, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Connector not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /connections:
     get:
       operationId: listConnections
@@ -2948,7 +3008,7 @@ paths:
         - name: engine
           in: query
           required: false
-          description: Implemented engine for the scan type. dependency-vulnerabilities supports osv-scanner (default), grype, and trivy; sbom-analysis supports syft; secret-detection and misconfiguration-detection support trivy.
+          description: "Scan engine: osv-scanner (default), grype, trivy; syft for sbom-analysis."
           schema: { type: string, enum: [osv-scanner, grype, trivy, syft] }
         - name: scope
           in: query
@@ -6936,6 +6996,65 @@ components:
         intelligence_snapshot: { $ref: '#/components/schemas/IntelligenceSnapshot' }
         checks: { type: array, items: { $ref: '#/components/schemas/ComplianceCheck' } }
         counts: { type: object, additionalProperties: { type: integer } }
+    BYOProvider:
+      type: object
+      required: [key, name, description, base_url, path, auth_style, license, attribution]
+      properties:
+        key: { type: string, enum: [patchstack, snyk, socket, gen] }
+        name: { type: string }
+        description: { type: string }
+        base_url: { type: string }
+        path: { type: string }
+        auth_style: { type: string }
+        license: { type: string }
+        attribution: { type: string }
+    BYOConnector:
+      type: object
+      required: [id, org_id, provider, name, base_url, status, last_error, item_count, has_api_key, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        provider: { type: string, enum: [patchstack, snyk, socket, gen] }
+        name: { type: string }
+        base_url: { type: string }
+        status: { type: string, enum: [connected, error, disabled] }
+        last_error: { type: string }
+        last_sync_at: { type: string, format: date-time, nullable: true }
+        item_count: { type: integer }
+        has_api_key: { type: boolean }
+        created_by: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    BYOConnectorItem:
+      type: object
+      required: [id, connector_id, org_id, external_id, title, summary, severity, package_name, ecosystem, aliases, fixed_versions, evidence_url, license, redistribution_class, provenance, raw, raw_sha256, fetched_at]
+      properties:
+        id: { type: string, format: uuid }
+        connector_id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        external_id: { type: string }
+        title: { type: string }
+        summary: { type: string }
+        severity: { type: string, enum: [critical, high, medium, low, unknown] }
+        package_name: { type: string }
+        ecosystem: { type: string }
+        aliases: { type: array, items: { type: string } }
+        fixed_versions: { type: array, items: { type: string } }
+        evidence_url: { type: string }
+        license: { type: string }
+        redistribution_class: { type: string, enum: [tenant_local_no_redistribution] }
+        provenance: { type: object, additionalProperties: true }
+        raw: { type: object, additionalProperties: true }
+        raw_sha256: { type: string }
+        fetched_at: { type: string, format: date-time }
+    CreateBYOConnector:
+      type: object
+      required: [provider, api_key]
+      properties:
+        provider: { type: string, enum: [patchstack, snyk, socket, gen] }
+        name: { type: string, maxLength: 120 }
+        api_key: { type: string, maxLength: 4096 }
+        base_url: { type: string, maxLength: 300 }
     MitigationRule:
       type: object
       required: [id, org_id, rule_id, rule_name, vulnerability_id, package_name, installed_version, fixed_version, engine, mode, log_only, target, pattern, seclang, ingress_annotations, version_evidence, status, expired, expires_at, created_at, updated_at]

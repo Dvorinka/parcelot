@@ -1,0 +1,15 @@
+{
+  "results": [
+    {
+      "external_id": "GEN-2026-0001",
+      "cve_id": "CVE-2026-4444",
+      "name": "Example Gen threat advisory",
+      "summary": "Recorded-shaped fixture for Gen Digital threat intel feed.",
+      "priority": "low",
+      "product": "gen-example",
+      "ecosystem": "npm",
+      "fix_versions": ["3.0.0"],
+      "permalink": "https://www.gendigital.com/security/GEN-2026-0001"
+    }
+  ]
+}

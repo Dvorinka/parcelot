@@ -1,0 +1,15 @@
+{
+  "issues": [
+    {
+      "issue_id": "SOCKET-2026-0001",
+      "cves": ["CVE-2026-3333"],
+      "headline": "Example package install script fetch",
+      "details": "Recorded-shaped fixture for Socket package issue feed.",
+      "risk": "medium",
+      "module": "learn-and-teach",
+      "ecosystem": "npm",
+      "patched_versions": ["1.0.5"],
+      "link": "https://socket.dev/npm/package/learn-and-teach/issues/SOCKET-2026-0001"
+    }
+  ]
+}

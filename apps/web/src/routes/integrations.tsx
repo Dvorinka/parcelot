@@ -17,6 +17,7 @@ import {
 	Table,
 	Time,
 } from "../components/ui";
+import { ConnectorsPanel } from "../components/integrations/connectors-panel";
 import { RegistriesPanel } from "../components/integrations/registries-panel";
 import { WebhookInspector } from "../components/integrations/webhook-inspector";
 import { APIError, api, type ResponseOf } from "../lib/api";
@@ -146,13 +147,20 @@ const PROVIDER_DEFAULTS: Record<
 	},
 };
 
-type IntegrationsTab = "connections" | "providers" | "cicd" | "registries" | "webhooks";
+type IntegrationsTab =
+	| "connections"
+	| "providers"
+	| "cicd"
+	| "registries"
+	| "connectors"
+	| "webhooks";
 
 function parseIntegrationsTab(raw: string | null): IntegrationsTab {
 	switch (raw) {
 		case "providers":
 		case "cicd":
 		case "registries":
+		case "connectors":
 		case "webhooks":
 			return raw;
 		default:
@@ -780,6 +788,7 @@ export function IntegrationsPage() {
 		{ id: "providers", label: "Providers" },
 		{ id: "cicd", label: "CI/CD & CLI" },
 		{ id: "registries", label: "Registries" },
+		{ id: "connectors", label: "Connectors" },
 		{ id: "webhooks", label: "Webhooks" },
 	];
 
@@ -857,6 +866,7 @@ export function IntegrationsPage() {
 					{activeTab === "providers" && providersGrid}
 					{activeTab === "cicd" && cliCard}
 					{activeTab === "registries" && <RegistriesPanel />}
+					{activeTab === "connectors" && <ConnectorsPanel />}
 					{activeTab === "webhooks" && <WebhookInspector />}
 				</div>
 			</div>

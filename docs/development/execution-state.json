@@ -776,8 +776,9 @@
       "id": "P23-06",
       "title": "BYO-key connector framework",
       "phase": 23,
-      "status": "pending",
-      "needs": []
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added internal/connectors BYO-key framework and adapters for Patchstack, Snyk, Socket and Gen with recorded-shaped fixtures (testdata/*.json), bounded fetch/parse (8 MiB, 10k items), auth headers per provider, key redaction, HTTPS/base-URL validation including cloud-metadata refusal, and per-item license/attribution/provenance (tenant_local_no_redistribution). Migration 0080 adds byo_connectors (sealed AES-GCM key columns) and tenant-local byo_connector_items with ON DELETE CASCADE; store/API expose list/get/create/sync/items/delete (admin+write writes, project-scope reads), audit connector.* events, preserve previous items on failed sync, and return deleted_items on disconnect. Integrations console gains a Connectors tab (provider/name/key/base URL form, sync, items view, confirmed disconnect); OpenAPI/CLI/MCP catalog + generated docs refreshed. Evidence: go test ./internal/connectors ./internal/api ./internal/store; dbtest -race TestBYOConnectorSealedKeySyncProvenanceAndDisconnectDeleteDB passed (sealing, no secret leaks, auth header, provenance, failed-sync preservation, cross-tenant isolation, cascade deletion); pnpm typecheck/lint/build passed; docs/architecture/byo-connectors.md added. Visual E2E screenshot check not run in this turn (typecheck/lint/build only)."
     },
     {
       "id": "P23-07",

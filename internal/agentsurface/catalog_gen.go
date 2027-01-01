@@ -347,6 +347,27 @@ var operations = []Operation{
 	{OperationID: "syncConnection", Method: "POST", Path: "/connections/{id}/sync", Summary: "", Description: "", CLI: "connection sync", MCP: "parcelot_automation_actions:sync_connection", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "listBYOConnectors", Method: "GET", Path: "/connectors", Summary: "", Description: "List tenant-local bring-your-own-key connector configurations and supported providers. Sealed API keys are never returned.", CLI: "connector list", MCP: "parcelot_search_automation:byo_connectors"},
+	{OperationID: "createBYOConnector", Method: "POST", Path: "/connectors", Summary: "", Description: "Create a tenant-local BYO-key connector with a sealed API key. The key is write-only and never returned. Admin role and write scope required.", CLI: "connector create", MCP: "parcelot_config_actions:create_byo_connector", ConfirmRequired: true, BodyType: "application/json", BodyFields: []Param{
+		{Name: "api_key", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "base_url", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "name", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "provider", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: []string{"patchstack", "snyk", "socket", "gen"}, Default: ""},
+	}},
+	{OperationID: "getBYOConnector", Method: "GET", Path: "/connectors/{id}", Summary: "", Description: "Fetch one tenant-local connector without secret material.", CLI: "connector get", MCP: "parcelot_search_automation:byo_connector", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "deleteBYOConnector", Method: "DELETE", Path: "/connectors/{id}", Summary: "", Description: "Disconnect a BYO-key connector and immediately delete all tenant-local stored items. Admin role and write scope required.", CLI: "connector delete", MCP: "parcelot_config_actions:delete_byo_connector", ConfirmRequired: true, Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "listBYOConnectorItems", Method: "GET", Path: "/connectors/{id}/items", Summary: "", Description: "List tenant-local normalized connector items with raw evidence, digest, license and provenance. Disconnecting the connector deletes all items.", CLI: "connector items", MCP: "parcelot_search_automation:byo_connector_items", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "100"},
+		{Name: "offset", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "0"},
+	}},
+	{OperationID: "syncBYOConnector", Method: "POST", Path: "/connectors/{id}/sync", Summary: "", Description: "Fetch one bounded provider response with the sealed tenant API key, normalize tenant-local items with license and provenance metadata, and replace stored items. Admin role and write scope required.", CLI: "connector sync", MCP: "parcelot_config_actions:sync_byo_connector", ConfirmRequired: true, Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
 	{OperationID: "listCredentialGrants", Method: "GET", Path: "/credential-grants", Summary: "", Description: "Secret-free audit log of short-lived brokered repository credential grants issued to isolated workers. Token values and digests are never returned.", CLI: "credential-grant list", MCP: "parcelot_search_remediation:credential_grants", Params: []Param{
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "project_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
@@ -990,7 +1011,7 @@ var operations = []Operation{
 	}},
 	{OperationID: "startProjectScan", Method: "POST", Path: "/projects/{id}/scans", Summary: "", Description: "Queue an implemented pinned scanner over the project's latest complete repository snapshot. Engine, config, and isolation policy are server-owned.", CLI: "scan start", MCP: "parcelot_scan_actions:start", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
-		{Name: "engine", In: "query", Type: "string", Format: "", Required: false, Description: "Implemented engine for the scan type. dependency-vulnerabilities supports osv-scanner (default), grype, and trivy; sbom-analysis supports syft; secret-detection and misconfiguration-detection support trivy.", Enum: []string{"osv-scanner", "grype", "trivy", "syft"}, Default: ""},
+		{Name: "engine", In: "query", Type: "string", Format: "", Required: false, Description: "Scan engine: osv-scanner (default), grype, trivy; syft for sbom-analysis.", Enum: []string{"osv-scanner", "grype", "trivy", "syft"}, Default: ""},
 		{Name: "scan_type", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"dependency-vulnerabilities", "sbom-analysis", "secret-detection", "misconfiguration-detection"}, Default: "dependency-vulnerabilities"},
 		{Name: "scope", In: "query", Type: "string", Format: "", Required: false, Description: "Input scope for observation scans. Defaults to narrow manifest/recognized-config materialization; full-repository downloads and sanitizes the immutable GitHub commit tarball into a filesystem-archive target for secret-detection and misconfiguration-detection.", Enum: []string{"manifest", "full-repository"}, Default: "manifest"},
 		{Name: "worker_pool", In: "query", Type: "string", Format: "", Required: false, Description: "Target scan worker pool for execution routing.", Enum: nil, Default: "default"},

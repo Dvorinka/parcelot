@@ -996,6 +996,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/connectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List tenant-local bring-your-own-key connector configurations and supported providers. Sealed API keys are never returned. */
+        get: operations["listBYOConnectors"];
+        put?: never;
+        /** @description Create a tenant-local BYO-key connector with a sealed API key. The key is write-only and never returned. Admin role and write scope required. */
+        post: operations["createBYOConnector"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connectors/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Fetch one tenant-local connector without secret material. */
+        get: operations["getBYOConnector"];
+        put?: never;
+        post?: never;
+        /** @description Disconnect a BYO-key connector and immediately delete all tenant-local stored items. Admin role and write scope required. */
+        delete: operations["deleteBYOConnector"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connectors/{id}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Fetch one bounded provider response with the sealed tenant API key, normalize tenant-local items with license and provenance metadata, and replace stored items. Admin role and write scope required. */
+        post: operations["syncBYOConnector"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connectors/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List tenant-local normalized connector items with raw evidence, digest, license and provenance. Disconnecting the connector deletes all items. */
+        get: operations["listBYOConnectorItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/connections": {
         parameters: {
             query?: never;
@@ -7132,6 +7202,77 @@ export interface components {
                 [key: string]: number;
             };
         };
+        BYOProvider: {
+            /** @enum {string} */
+            key: "patchstack" | "snyk" | "socket" | "gen";
+            name: string;
+            description: string;
+            base_url: string;
+            path: string;
+            auth_style: string;
+            license: string;
+            attribution: string;
+        };
+        BYOConnector: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            org_id: string;
+            /** @enum {string} */
+            provider: "patchstack" | "snyk" | "socket" | "gen";
+            name: string;
+            base_url: string;
+            /** @enum {string} */
+            status: "connected" | "error" | "disabled";
+            last_error: string;
+            /** Format: date-time */
+            last_sync_at?: string | null;
+            item_count: number;
+            has_api_key: boolean;
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        BYOConnectorItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            connector_id: string;
+            /** Format: uuid */
+            org_id: string;
+            external_id: string;
+            title: string;
+            summary: string;
+            /** @enum {string} */
+            severity: "critical" | "high" | "medium" | "low" | "unknown";
+            package_name: string;
+            ecosystem: string;
+            aliases: string[];
+            fixed_versions: string[];
+            evidence_url: string;
+            license: string;
+            /** @enum {string} */
+            redistribution_class: "tenant_local_no_redistribution";
+            provenance: {
+                [key: string]: unknown;
+            };
+            raw: {
+                [key: string]: unknown;
+            };
+            raw_sha256: string;
+            /** Format: date-time */
+            fetched_at: string;
+        };
+        CreateBYOConnector: {
+            /** @enum {string} */
+            provider: "patchstack" | "snyk" | "socket" | "gen";
+            name?: string;
+            api_key: string;
+            base_url?: string;
+        };
         MitigationRule: {
             /** Format: uuid */
             id: string;
@@ -12551,6 +12692,266 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             /** @description Job not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listBYOConnectors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tenant connectors and provider catalog */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        connectors: components["schemas"]["BYOConnector"][];
+                        providers: components["schemas"]["BYOProvider"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createBYOConnector: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBYOConnector"];
+            };
+        };
+        responses: {
+            /** @description Connector created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        connector: components["schemas"]["BYOConnector"];
+                    };
+                };
+            };
+            /** @description Invalid provider */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Connector for this provider exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getBYOConnector: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connector */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        connector: components["schemas"]["BYOConnector"];
+                    };
+                };
+            };
+            /** @description Invalid id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Connector not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    deleteBYOConnector: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connector disconnected and tenant data removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "disconnected";
+                        deleted_items: number;
+                    };
+                };
+            };
+            /** @description Invalid id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Connector not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    syncBYOConnector: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connector synced */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        connector: components["schemas"]["BYOConnector"];
+                        items: number;
+                        license: string;
+                        /** @enum {string} */
+                        redistribution_class: "tenant_local_no_redistribution";
+                    };
+                };
+            };
+            /** @description Invalid id or provider */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Connector not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Upstream connector fetch failed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listBYOConnectorItems: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connector items */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["BYOConnectorItem"][];
+                        page: {
+                            limit: number;
+                            offset: number;
+                            total: number;
+                        };
+                    };
+                };
+            };
+            /** @description Invalid id or pagination */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Connector not found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -18482,7 +18883,7 @@ export interface operations {
         parameters: {
             query?: {
                 scan_type?: "dependency-vulnerabilities" | "sbom-analysis" | "secret-detection" | "misconfiguration-detection";
-                /** @description Implemented engine for the scan type. dependency-vulnerabilities supports osv-scanner (default), grype, and trivy; sbom-analysis supports syft; secret-detection and misconfiguration-detection support trivy. */
+                /** @description Scan engine: osv-scanner (default), grype, trivy; syft for sbom-analysis. */
                 engine?: "osv-scanner" | "grype" | "trivy" | "syft";
                 /** @description Input scope for observation scans. Defaults to narrow manifest/recognized-config materialization; full-repository downloads and sanitizes the immutable GitHub commit tarball into a filesystem-archive target for secret-detection and misconfiguration-detection. */
                 scope?: "manifest" | "full-repository";

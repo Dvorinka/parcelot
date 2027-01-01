@@ -116,6 +116,11 @@
     "cli": "agent-worker create",
     "mcp": "parcelot_worker_actions:create_agent_worker"
   },
+  "createBYOConnector": {
+    "cli": "connector create",
+    "mcp": "parcelot_config_actions:create_byo_connector",
+    "confirm_required": true
+  },
   "createCliToken": {
     "cli": "login",
     "mcp": "excluded:login_session"
@@ -215,6 +220,11 @@
   "deleteAIProvider": {
     "cli": "ai provider-delete",
     "mcp": "parcelot_config_actions:delete_ai_provider",
+    "confirm_required": true
+  },
+  "deleteBYOConnector": {
+    "cli": "connector delete",
+    "mcp": "parcelot_config_actions:delete_byo_connector",
     "confirm_required": true
   },
   "deleteBoardPlan": {
@@ -354,6 +364,10 @@
   "getAgentTask": {
     "cli": "agent-task get",
     "mcp": "parcelot_search_remediation:agent_task"
+  },
+  "getBYOConnector": {
+    "cli": "connector get",
+    "mcp": "parcelot_search_automation:byo_connector"
   },
   "getBoardBootstrap": {
     "cli": "board bootstrap",
@@ -620,6 +634,14 @@
   "listAutomationPolicies": {
     "cli": "automation policy-list",
     "mcp": "parcelot_search_automation:policies"
+  },
+  "listBYOConnectorItems": {
+    "cli": "connector items",
+    "mcp": "parcelot_search_automation:byo_connector_items"
+  },
+  "listBYOConnectors": {
+    "cli": "connector list",
+    "mcp": "parcelot_search_automation:byo_connectors"
   },
   "listClusterWorkloads": {
     "cli": "deployment cluster-workloads",
@@ -1218,6 +1240,11 @@
   "syncAutomationItems": {
     "cli": "automation sync",
     "mcp": "parcelot_automation_actions:sync"
+  },
+  "syncBYOConnector": {
+    "cli": "connector sync",
+    "mcp": "parcelot_config_actions:sync_byo_connector",
+    "confirm_required": true
   },
   "syncClusterWorkloads": {
     "cli": "deployment cluster-sync",

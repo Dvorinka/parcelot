@@ -1,0 +1,15 @@
+{
+  "vulns": [
+    {
+      "id": "SNYK-JS-EXAMPLE-1",
+      "aliases": ["CVE-2026-2222"],
+      "title": "Example npm package prototype pollution",
+      "description": "Recorded-shaped fixture for Snyk vulnerability feed.",
+      "severity": "high",
+      "package": "example-pkg",
+      "ecosystem": "npm",
+      "fixed_in": ["2.0.0"],
+      "url": "https://security.snyk.io/vuln/SNYK-JS-EXAMPLE-1"
+    }
+  ]
+}

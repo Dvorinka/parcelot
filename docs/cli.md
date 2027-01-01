@@ -138,6 +138,17 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot connection disconnect` | DELETE `/connections/{id}` | --id*; `*` = required |  |
 | `parcelot connection sync` | POST `/connections/{id}/sync` | --id*; `*` = required |  |
 
+### `connector`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot connector list` | GET `/connectors` | - | List tenant-local bring-your-own-key connector configurations and supported providers. Sealed API keys are never returned. |
+| `parcelot connector create` | POST `/connectors` | --api_key* --base_url --name --provider*; `*` = required | Create a tenant-local BYO-key connector with a sealed API key. The key is write-only and never returned. Admin role and write scope required... |
+| `parcelot connector get` | GET `/connectors/{id}` | --id*; `*` = required | Fetch one tenant-local connector without secret material. |
+| `parcelot connector delete` | DELETE `/connectors/{id}` | --id*; `*` = required | Disconnect a BYO-key connector and immediately delete all tenant-local stored items. Admin role and write scope required. |
+| `parcelot connector items` | GET `/connectors/{id}/items` | --id* --limit --offset; `*` = required | List tenant-local normalized connector items with raw evidence, digest, license and provenance. Disconnecting the connector deletes all item... |
+| `parcelot connector sync` | POST `/connectors/{id}/sync` | --id*; `*` = required | Fetch one bounded provider response with the sealed tenant API key, normalize tenant-local items with license and provenance metadata, and r... |
+
 ### `credential-grant`
 
 | Command | Method and path | Flags | Summary |
