@@ -6094,6 +6094,7 @@ export interface components {
             assessment?: components["schemas"]["FindingAssessment"];
             intelligence?: components["schemas"]["FindingIntelligenceSummary"];
             evidence_quality: components["schemas"]["EvidenceQuality"];
+            intelligence_snapshot_id?: string;
         };
         ReportSummary: {
             scanned: boolean;
@@ -6112,6 +6113,7 @@ export interface components {
             latest_snapshot: components["schemas"]["SnapshotSummary"] | null;
             dependency_scan: components["schemas"]["ScanEvidenceSummary"] | null;
             sbom_scan: components["schemas"]["ScanEvidenceSummary"] | null;
+            intelligence_snapshot?: components["schemas"]["IntelligenceSnapshot"];
             summary: components["schemas"]["ReportSummary"];
             findings: components["schemas"]["ReportFinding"][];
         };
@@ -6178,6 +6180,7 @@ export interface components {
             summary: components["schemas"]["PortfolioSummary"];
             fixable_findings: number;
             pr_ready_findings: number;
+            intelligence_snapshot?: components["schemas"]["IntelligenceSnapshot"];
             ecosystems: components["schemas"]["PortfolioEcosystemRow"][];
             projects: components["schemas"]["PortfolioProjectRow"][];
         };
@@ -6232,6 +6235,7 @@ export interface components {
             top_projects: components["schemas"]["PortfolioProjectRow"][];
             top_ecosystems: components["schemas"]["PortfolioEcosystemRow"][];
             policy_compliance_pct: number | null;
+            intelligence_snapshot?: components["schemas"]["IntelligenceSnapshot"];
         };
         UpdateWorker: {
             /** Format: uuid */
@@ -7037,10 +7041,25 @@ export interface components {
             summary: {
                 [key: string]: unknown;
             };
+            intelligence_snapshot?: components["schemas"]["IntelligenceSnapshot"];
             checks: components["schemas"]["ComplianceCheck"][];
             counts: {
                 [key: string]: number;
             };
+        };
+        IntelligenceSnapshot: {
+            /** @description Deterministic signed intelligence snapshot id. */
+            snapshot_id: string;
+            /** @enum {string} */
+            bundle_type: "full" | "delta";
+            base_snapshot_id?: string;
+            /** @description Ed25519 key id that signed the snapshot manifest. */
+            key_id: string;
+            source_count: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            applied_at?: string | null;
         };
         /** @description Secret-free audit record for a per-attempt short-lived brokered repository credential. */
         CredentialGrant: {
@@ -14875,6 +14894,7 @@ export interface operations {
                     "application/json": {
                         findings: components["schemas"]["PortfolioFinding"][];
                         summary: components["schemas"]["PortfolioFindingsSummary"];
+                        intelligence_snapshot?: components["schemas"]["IntelligenceSnapshot"];
                         page: {
                             limit: number;
                             offset: number;
@@ -18835,6 +18855,8 @@ export interface operations {
                 "application/json": {
                     private_key_pem: string;
                     ecosystems?: string[];
+                    /** @description Export only sources changed since this applied/exported snapshot (delta bundle). */
+                    since_snapshot_id?: string;
                 };
             };
         };
@@ -18844,6 +18866,8 @@ export interface operations {
                 headers: {
                     "X-Parcelot-Airgap-Key-Id"?: string;
                     "X-Parcelot-Airgap-Files"?: number;
+                    "X-Parcelot-Intel-Snapshot-Id"?: string;
+                    "X-Parcelot-Intel-Snapshot-Type"?: "full" | "delta";
                     [name: string]: unknown;
                 };
                 content: {
@@ -18932,6 +18956,7 @@ export interface operations {
                             upstream_revision: string;
                             raw_sha256: string;
                         }[];
+                        intelligence_snapshot?: components["schemas"]["IntelligenceSnapshot"];
                     };
                 };
             };
@@ -18945,6 +18970,15 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            /** @description Delta snapshot requires its base snapshot to be applied first */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
             /** @description Bundle exceeds size limit */
             413: {
                 headers: {

@@ -121,15 +121,16 @@ func (s *Server) capturePostureSnapshot(c *gin.Context) {
 }
 
 type executiveReport struct {
-	Schema              string                        `json:"schema"`
-	GeneratedAt         time.Time                     `json:"generated_at"`
-	Snapshot            store.OrgPostureSnapshot      `json:"snapshot"`
-	Summary             trendSummary                  `json:"summary"`
-	Days                int                           `json:"days"`
-	Snapshots30d        []store.OrgPostureSnapshot    `json:"snapshots_30d"`
-	TopProjects         []store.PortfolioProjectRow   `json:"top_projects"`
-	TopEcosystems       []store.PortfolioEcosystemRow `json:"top_ecosystems"`
-	PolicyCompliancePct *float64                      `json:"policy_compliance_pct"`
+	Schema               string                         `json:"schema"`
+	GeneratedAt          time.Time                      `json:"generated_at"`
+	Snapshot             store.OrgPostureSnapshot       `json:"snapshot"`
+	Summary              trendSummary                   `json:"summary"`
+	Days                 int                            `json:"days"`
+	Snapshots30d         []store.OrgPostureSnapshot     `json:"snapshots_30d"`
+	TopProjects          []store.PortfolioProjectRow    `json:"top_projects"`
+	TopEcosystems        []store.PortfolioEcosystemRow  `json:"top_ecosystems"`
+	PolicyCompliancePct  *float64                       `json:"policy_compliance_pct"`
+	IntelligenceSnapshot *store.IntelligenceSnapshotRef `json:"intelligence_snapshot,omitempty"`
 }
 
 func (r executiveReport) HasPolicyCompliance() bool { return r.PolicyCompliancePct != nil }
@@ -153,7 +154,7 @@ const executiveHTML = `<!doctype html>
 <title>Parcelot Executive Security Report</title>
 <style>body{font-family:system-ui,sans-serif;margin:2rem;color:#1c1917;background:#fff}h1{font-size:1.4rem}table{border-collapse:collapse;margin:1rem 0}th,td{border:1px solid #d6d3d1;padding:.4rem .7rem;text-align:left}.kpis{display:flex;gap:1rem;flex-wrap:wrap}.kpi{border:1px solid #d6d3d1;border-radius:.5rem;padding:.7rem 1rem}.kpi strong{display:block;font-size:1.3rem}</style></head>
 <body><h1>Parcelot Executive Security Report</h1>
-<p>Generated {{.GeneratedAt.Format "2006-01-02 15:04 UTC"}} · Snapshot {{.Snapshot.SnapshotDate}}</p>
+<p>Generated {{.GeneratedAt.Format "2006-01-02 15:04 UTC"}} · Snapshot {{.Snapshot.SnapshotDate}}{{if .IntelligenceSnapshot}} · Intelligence snapshot {{.IntelligenceSnapshot.SnapshotID}}{{end}}</p>
 <div class="kpis">
 <div class="kpi"><span>Total findings</span><strong>{{.Snapshot.TotalFindings}}</strong></div>
 <div class="kpi"><span>Critical</span><strong>{{.Snapshot.Critical}}</strong></div>
@@ -215,15 +216,16 @@ func (s *Server) executiveReportHandler(c *gin.Context) {
 		topEco = []store.PortfolioEcosystemRow{}
 	}
 	report := executiveReport{
-		Schema:              "parcelot.report.executive.v1",
-		GeneratedAt:         time.Now().UTC(),
-		Snapshot:            snap,
-		Summary:             summarizeTrends(snapshots),
-		Days:                30,
-		Snapshots30d:        snapshots,
-		TopProjects:         topProjects,
-		TopEcosystems:       topEco,
-		PolicyCompliancePct: snap.PolicyCompliancePct(),
+		Schema:               "parcelot.report.executive.v1",
+		GeneratedAt:          time.Now().UTC(),
+		Snapshot:             snap,
+		Summary:              summarizeTrends(snapshots),
+		Days:                 30,
+		Snapshots30d:         snapshots,
+		TopProjects:          topProjects,
+		TopEcosystems:        topEco,
+		PolicyCompliancePct:  snap.PolicyCompliancePct(),
+		IntelligenceSnapshot: s.latestIntelligenceSnapshotRef(ctx, user.OrgID),
 	}
 	format := strings.ToLower(strings.TrimSpace(c.DefaultQuery("format", "json")))
 	c.Header("Cache-Control", "private, no-store")

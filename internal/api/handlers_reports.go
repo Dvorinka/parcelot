@@ -181,6 +181,12 @@ func (s *Server) projectReport(c *gin.Context) {
 	}
 
 	report := reports.BuildProjectReport(project, snapshotPtr, depEvPtr, depReqPtr, sbomEvPtr, sbomReqPtr, findings, assessments, intel, time.Now().UTC())
+	report.IntelligenceSnapshot = s.latestIntelligenceSnapshotRef(ctx, user.OrgID)
+	if report.IntelligenceSnapshot != nil {
+		for i := range report.Findings {
+			report.Findings[i].IntelligenceSnapshotID = report.IntelligenceSnapshot.SnapshotID
+		}
+	}
 	slug := safeFilenameSlug(project.Slug, project.ID)
 	c.Header("X-Parcelot-Report-Schema", reports.ProjectReportSchema)
 	if format == "markdown" {
@@ -226,6 +232,7 @@ func (s *Server) portfolioReport(c *gin.Context) {
 		s.internalError(c, err)
 		return
 	}
+	report.IntelligenceSnapshot = s.latestIntelligenceSnapshotRef(c.Request.Context(), user.OrgID)
 	c.Header("X-Parcelot-Report-Schema", report.Schema)
 	if download {
 		c.Header("Content-Disposition", `attachment; filename="parcelot-portfolio-report.json"`)
@@ -237,6 +244,9 @@ func (s *Server) complianceReport(c *gin.Context) {
 	user, _ := currentUser(c)
 	profile := strings.ToLower(strings.TrimSpace(c.DefaultQuery("profile", "cra")))
 	report, err := s.Store.ComplianceReport(c.Request.Context(), user.OrgID, profile)
+	if err == nil {
+		report.IntelligenceSnapshot = s.latestIntelligenceSnapshotRef(c.Request.Context(), user.OrgID)
+	}
 	if err != nil {
 		if strings.Contains(err.Error(), "unsupported compliance profile") {
 			fail(c, http.StatusBadRequest, "invalid_profile", "profile must be one of cra, nis2, soc2, iso27001, ntia")

@@ -300,6 +300,7 @@ func (s *Server) listPortfolioFindings(c *gin.Context) {
 		s.internalError(c, err)
 		return
 	}
+	snapshot := s.latestIntelligenceSnapshotRef(c.Request.Context(), user.OrgID)
 	for i := range rows {
 		eval := intel.EvaluateMatch(policy, intel.MatchEvaluationInput{
 			Severity:     rows[i].Severity,
@@ -308,11 +309,15 @@ func (s *Server) listPortfolioFindings(c *gin.Context) {
 			SourceKeys:   rows[i].SourceKeys,
 		})
 		rows[i].EffectiveSeverity = eval.EffectiveSeverity
+		if snapshot != nil {
+			rows[i].IntelligenceSnapshotID = snapshot.SnapshotID
+		}
 	}
 	writeJSONETag(c, gin.H{
-		"findings": rows,
-		"summary":  summary,
-		"page":     gin.H{"limit": limit, "offset": offset, "total": total},
+		"findings":              rows,
+		"summary":               summary,
+		"intelligence_snapshot": snapshot,
+		"page":                  gin.H{"limit": limit, "offset": offset, "total": total},
 	})
 }
 

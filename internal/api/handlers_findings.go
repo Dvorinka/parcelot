@@ -57,6 +57,13 @@ func (s *Server) evidencePageExtra(c *gin.Context, evidence store.ScanEvidence, 
 				store.PopulateScanFindingEvidenceQuality(&rows[i])
 			}
 		}
+		if !packages && len(rows) > 0 {
+			if snap := s.latestIntelligenceSnapshotRef(c.Request.Context(), user.OrgID); snap != nil {
+				for i := range rows {
+					rows[i].IntelligenceSnapshotID = snap.SnapshotID
+				}
+			}
+		}
 		body["findings"], total = rows, evidence.FindingCount
 	}
 	body["page"] = gin.H{"limit": limit, "offset": offset, "total": total}

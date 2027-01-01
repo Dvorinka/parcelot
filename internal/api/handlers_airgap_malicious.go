@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -38,149 +39,17 @@ type airgapParsedBundle struct {
 	Manifest      airgap.Manifest
 	MirrorRecords map[string][]store.OSVRecordRow
 	Malicious     *airgapMaliciousParse
+	Snapshot      *intel.SnapshotManifest
 }
 
 // buildAirgapBundle packs factual OSV mirror records and/or malicious-package
-// feed snapshots into one signed tar.gz bundle. Malicious snapshots preserve
-// source license, normalization version, upstream revision and digest metadata.
+// feed snapshots into one signed tar.gz bundle with a signed snapshot manifest.
 func buildAirgapBundle(recordsByEco map[string][]store.OSVRecordRow, malicious *store.MaliciousFeedSnapshot, privateKeyPEM string, maxBytes int64) ([]byte, airgap.Manifest, error) {
-	if err := airgap.ValidatePrivateKeyPEM(privateKeyPEM); err != nil {
-		return nil, airgap.Manifest{}, fmt.Errorf("%w: %v", errAirgapBadPrivateKey, err)
-	}
-	if maxBytes <= 0 {
-		maxBytes = maxAirgapBundleBytes
-	}
-	tmpRoot, err := os.MkdirTemp("", "parcelot-airgap-export-*")
-	if err != nil {
-		return nil, airgap.Manifest{}, err
-	}
-	defer func() { _ = os.RemoveAll(tmpRoot) }()
-	srcDir := filepath.Join(tmpRoot, "src")
-	if err := os.MkdirAll(srcDir, 0o750); err != nil {
-		return nil, airgap.Manifest{}, err
-	}
-	totalWritten := int64(0)
-	writeFile := func(rel string, data []byte) error {
-		totalWritten += int64(len(data))
-		if totalWritten > maxBytes {
-			return errAirgapBundleTooLarge
-		}
-		target := filepath.Join(srcDir, filepath.FromSlash(rel))
-		if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
-			return err
-		}
-		return os.WriteFile(target, data, 0o600)
-	}
-	ecosystems := make([]string, 0, len(recordsByEco))
-	for eco := range recordsByEco {
-		ecosystems = append(ecosystems, eco)
-	}
-	sort.Strings(ecosystems)
-	for _, eco := range ecosystems {
-		rows := recordsByEco[eco]
-		if len(rows) == 0 {
-			continue
-		}
-		canonical, ok := osvmirror.Ecosystem(eco)
-		if !ok || canonical != eco {
-			return nil, airgap.Manifest{}, fmt.Errorf("%w: unsupported ecosystem %q", errAirgapInvalidPayload, eco)
-		}
-		var buf bytes.Buffer
-		for _, row := range rows {
-			if len(row.Raw) == 0 {
-				return nil, airgap.Manifest{}, fmt.Errorf("%w: record %q has no raw JSON", errAirgapInvalidPayload, row.ID)
-			}
-			var compact bytes.Buffer
-			if err := json.Compact(&compact, row.Raw); err != nil {
-				return nil, airgap.Manifest{}, fmt.Errorf("%w: record %q is not valid JSON", errAirgapInvalidPayload, row.ID)
-			}
-			if compact.Len() > maxAirgapRecordBytes {
-				return nil, airgap.Manifest{}, fmt.Errorf("%w: record exceeds size limit", errAirgapBundleTooLarge)
-			}
-			buf.Write(compact.Bytes())
-			buf.WriteByte('\n')
-		}
-		if err := writeFile("osv_mirror/"+eco+".jsonl", buf.Bytes()); err != nil {
-			return nil, airgap.Manifest{}, err
-		}
-	}
-	if malicious != nil && len(malicious.Sources) > 0 {
-		manifest := intel.MaliciousFeedManifest{Schema: intel.MaliciousFeedSchema}
-		for _, snapshot := range malicious.Sources {
-			meta := intel.MaliciousFeedSource{
-				Key: snapshot.Source.Key, Name: snapshot.Source.Name, UpstreamURL: snapshot.Source.UpstreamURL,
-				License: snapshot.Source.License, Attribution: snapshot.Source.Attribution,
-				RedistributionClass: snapshot.Source.RedistributionClass, Transformer: snapshot.Source.Transformer,
-				NormalizationVersion: snapshot.Source.NormalizationVersion,
-				UpstreamRevision:     snapshot.Source.UpstreamRevision, SourceRawSHA256: snapshot.Source.RawSHA256,
-				SourceItemCount: snapshot.Source.ItemCount, ExportedItemCount: snapshot.ExportedItemCount,
-				Subset: snapshot.Subset,
-			}
-			var buf bytes.Buffer
-			for _, item := range snapshot.Items {
-				encoded, err := json.Marshal(item)
-				if err != nil {
-					return nil, airgap.Manifest{}, fmt.Errorf("%w: encode malicious item: %v", errAirgapInvalidPayload, err)
-				}
-				if len(encoded) > maxMaliciousFeedItemBytes {
-					return nil, airgap.Manifest{}, fmt.Errorf("%w: malicious feed item exceeds size limit", errAirgapBundleTooLarge)
-				}
-				buf.Write(encoded)
-				buf.WriteByte('\n')
-			}
-			if meta.Subset {
-				sum := sha256.Sum256(buf.Bytes())
-				meta.SubsetSHA256 = hex.EncodeToString(sum[:])
-			}
-			if err := intel.ValidateMaliciousFeedSource(meta); err != nil {
-				return nil, airgap.Manifest{}, fmt.Errorf("%w: %v", errAirgapInvalidPayload, err)
-			}
-			if err := writeFile("malicious_feed/"+meta.Key+".jsonl", buf.Bytes()); err != nil {
-				return nil, airgap.Manifest{}, err
-			}
-			manifest.Sources = append(manifest.Sources, meta)
-		}
-		sort.Slice(manifest.Sources, func(i, j int) bool { return manifest.Sources[i].Key < manifest.Sources[j].Key })
-		encoded, err := json.MarshalIndent(manifest, "", "  ")
-		if err != nil {
-			return nil, airgap.Manifest{}, err
-		}
-		encoded = append(encoded, '\n')
-		if err := writeFile("malicious_feed/sources.json", encoded); err != nil {
-			return nil, airgap.Manifest{}, err
-		}
-	}
-	if totalWritten == 0 {
-		return nil, airgap.Manifest{}, errAirgapInvalidPayload
-	}
-	outPath := filepath.Join(tmpRoot, "bundle.tar.gz")
-	manifest, err := airgap.ExportBundle(airgap.ExportOptions{
-		SourceDir:     srcDir,
-		OutputPath:    outPath,
-		PrivateKeyPEM: privateKeyPEM,
-		MaxFiles:      airgapImportLimits.MaxFiles,
-		MaxFileBytes:  airgapImportLimits.MaxFileBytes,
-		MaxTotalBytes: airgapImportLimits.MaxTotalBytes,
-	})
-	if err != nil {
-		return nil, airgap.Manifest{}, err
-	}
-	if len(manifest.Files) == 0 {
-		return nil, airgap.Manifest{}, errAirgapInvalidPayload
-	}
-	f, err := os.Open(outPath)
-	if err != nil {
-		return nil, airgap.Manifest{}, err
-	}
-	defer func() { _ = f.Close() }()
-	raw, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
-	if err != nil {
-		return nil, airgap.Manifest{}, err
-	}
-	if int64(len(raw)) > maxBytes {
-		return nil, airgap.Manifest{}, errAirgapBundleTooLarge
-	}
-	return raw, manifest, nil
+	ts := time.Now().UTC()
+	raw, manifest, _, err := buildAirgapBundleWithMeta(recordsByEco, malicious, airgapBuildMeta{
+		CreatedAt: ts, BundleType: intel.SnapshotBundleFull,
+	}, privateKeyPEM, maxBytes)
+	return raw, manifest, err
 }
 
 func parseAirgapBundle(bundleBytes []byte, publicKeyPEM string) (airgapParsedBundle, error) {
@@ -227,6 +96,8 @@ func parseAirgapBundle(bundleBytes []byte, publicKeyPEM string) (airgapParsedBun
 		case path == "malicious_feed/sources.json" || strings.HasPrefix(path, "malicious_feed/"):
 			// Malicious payload files are processed after every archive path is
 			// validated so no unverified extra file is ignored.
+		case path == "snapshot/manifest.json":
+			// Verified below after every payload path is validated.
 		default:
 			return airgapParsedBundle{}, fmt.Errorf("%w: unexpected payload file %q", errAirgapUnsupportedPayload, path)
 		}
@@ -249,7 +120,72 @@ func parseAirgapBundle(bundleBytes []byte, publicKeyPEM string) (airgapParsedBun
 	if len(parsed.MirrorRecords) == 0 && parsed.Malicious == nil {
 		return airgapParsedBundle{}, fmt.Errorf("%w: bundle has no OSV mirror records or malicious feed snapshots", errAirgapInvalidPayload)
 	}
+	snapshotPath := filepath.Join(destDir, "snapshot", "manifest.json")
+	if rawSnapshot, readErr := os.ReadFile(snapshotPath); readErr == nil {
+		snapshotManifest, decodeErr := intel.DecodeSnapshotManifest(rawSnapshot)
+		if decodeErr != nil {
+			return airgapParsedBundle{}, fmt.Errorf("%w: %v", errAirgapInvalidPayload, decodeErr)
+		}
+		parsedSnapshot, verifyErr := verifyAirgapSnapshotManifest(snapshotManifest, publicKeyPEM, destDir, manifest.Files)
+		if verifyErr != nil {
+			return airgapParsedBundle{}, fmt.Errorf("%w: %v", errAirgapInvalidPayload, verifyErr)
+		}
+		parsed.Snapshot = &parsedSnapshot
+	} else if !errors.Is(readErr, os.ErrNotExist) {
+		return airgapParsedBundle{}, fmt.Errorf("%w: read snapshot manifest: %v", errAirgapInvalidPayload, readErr)
+	} else {
+		for _, mf := range manifest.Files {
+			if mf.Path == "snapshot/manifest.json" {
+				return airgapParsedBundle{}, fmt.Errorf("%w: snapshot manifest could not be read", errAirgapInvalidPayload)
+			}
+		}
+	}
 	return parsed, nil
+}
+
+// verifyAirgapSnapshotManifest validates the signed snapshot manifest and
+// proves every declared payload file exists, matches its declared digest and
+// that no payload file is left unreferenced.
+func verifyAirgapSnapshotManifest(m intel.SnapshotManifest, publicKeyPEM, destDir string, files []airgap.ManifestFile) (intel.SnapshotManifest, error) {
+	if err := intel.ValidateSnapshotManifest(m, publicKeyPEM); err != nil {
+		return intel.SnapshotManifest{}, err
+	}
+	byPath := make(map[string]airgap.ManifestFile, len(files))
+	for _, f := range files {
+		byPath[f.Path] = f
+	}
+	referenced := map[string]bool{}
+	for _, src := range m.Sources {
+		for _, rel := range src.PayloadFiles {
+			if referenced[rel] {
+				return intel.SnapshotManifest{}, fmt.Errorf("snapshot references payload %q more than once", rel)
+			}
+			referenced[rel] = true
+			mf, ok := byPath[rel]
+			if !ok {
+				return intel.SnapshotManifest{}, fmt.Errorf("snapshot source %q payload %q is missing", src.Key, rel)
+			}
+			if mf.SHA256 != src.Digest {
+				return intel.SnapshotManifest{}, fmt.Errorf("snapshot source %q digest does not match payload %q", src.Key, rel)
+			}
+			raw, err := os.ReadFile(filepath.Join(destDir, filepath.FromSlash(rel)))
+			if err != nil {
+				return intel.SnapshotManifest{}, fmt.Errorf("read snapshot payload %q: %v", rel, err)
+			}
+			if sha256Hex(raw) != src.Digest {
+				return intel.SnapshotManifest{}, fmt.Errorf("snapshot source %q payload %q digest mismatch", src.Key, rel)
+			}
+		}
+	}
+	for _, mf := range files {
+		if mf.Path == "snapshot/manifest.json" || mf.Path == "malicious_feed/sources.json" {
+			continue
+		}
+		if !referenced[mf.Path] {
+			return intel.SnapshotManifest{}, fmt.Errorf("payload file %q is not referenced by the snapshot manifest", mf.Path)
+		}
+	}
+	return m, nil
 }
 
 func parseAirgapMaliciousPayload(rawManifest []byte, destDir string) (*airgapMaliciousParse, error) {

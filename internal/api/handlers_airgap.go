@@ -37,6 +37,7 @@ var (
 	errAirgapBundleTooLarge     = errors.New("air-gap bundle exceeds size limit")
 	errAirgapInvalidPayload     = errors.New("invalid air-gap bundle payload")
 	errAirgapUnsupportedPayload = errors.New("unsupported air-gap bundle payload")
+	errAirgapNoChanges          = errors.New("no intelligence sources changed since the base snapshot")
 )
 
 var airgapImportLimits = airgap.Limits{
@@ -46,8 +47,9 @@ var airgapImportLimits = airgap.Limits{
 }
 
 type airgapExportRequest struct {
-	PrivateKeyPEM string   `json:"private_key_pem"`
-	Ecosystems    []string `json:"ecosystems"`
+	PrivateKeyPEM   string   `json:"private_key_pem"`
+	Ecosystems      []string `json:"ecosystems"`
+	SinceSnapshotID string   `json:"since_snapshot_id,omitempty"`
 }
 
 type airgapEcosystemImport struct {
@@ -360,23 +362,72 @@ func (s *Server) exportAirgapBundle(c *gin.Context) {
 		fail(c, http.StatusNotFound, "no_mirror_records", "no OSV mirror records or malicious feed snapshots are stored for export")
 		return
 	}
-	raw, manifest, err := buildAirgapBundle(recordsByEco, maliciousSnapshot, req.PrivateKeyPEM, maxAirgapBundleBytes)
+	meta := airgapBuildMeta{CreatedAt: time.Now().UTC(), BundleType: intel.SnapshotBundleFull, DataAsOf: map[string]time.Time{}}
+	if mirrorRows, mErr := s.Store.ListOSVMirrorEcosystems(ctx); mErr == nil {
+		for _, row := range mirrorRows {
+			if row.LastSyncedAt != nil {
+				meta.DataAsOf[osvSnapshotSourceKey(row.Ecosystem)] = *row.LastSyncedAt
+			}
+		}
+	}
+	if maliciousSnapshot != nil {
+		for _, src := range maliciousSnapshot.Sources {
+			if src.Source.LastSucceededAt != nil {
+				meta.DataAsOf[src.Source.Key] = *src.Source.LastSucceededAt
+			}
+		}
+	}
+	if since := strings.TrimSpace(req.SinceSnapshotID); since != "" {
+		baseSnap, baseErr := s.Store.GetIntelligenceSnapshot(ctx, user.OrgID, since)
+		if errors.Is(baseErr, store.ErrNotFound) {
+			fail(c, http.StatusNotFound, "snapshot_not_found", "base snapshot was not found for this organization")
+			return
+		}
+		if baseErr != nil {
+			s.internalError(c, baseErr)
+			return
+		}
+		var baseManifest intel.SnapshotManifest
+		if uErr := json.Unmarshal(baseSnap.Manifest, &baseManifest); uErr != nil {
+			s.internalError(c, fmt.Errorf("decode base snapshot manifest: %w", uErr))
+			return
+		}
+		baseDigests := map[string]string{}
+		for _, src := range baseManifest.Sources {
+			baseDigests[src.Key] = src.Digest
+		}
+		meta.BundleType = intel.SnapshotBundleDelta
+		meta.BaseSnapshotID = since
+		meta.DeltaBase = baseDigests
+	}
+	raw, manifest, snapshotManifest, err := buildAirgapBundleWithMeta(recordsByEco, maliciousSnapshot, meta, req.PrivateKeyPEM, maxAirgapBundleBytes)
+	if errors.Is(err, errAirgapNoChanges) {
+		fail(c, http.StatusNotFound, "no_snapshot_delta", "no intelligence source changed since the base snapshot")
+		return
+	}
 	if err != nil {
 		writeAirgapError(c, s, err)
+		return
+	}
+	if _, err := s.recordIntelligenceSnapshot(ctx, user.OrgID, &user.ID, "exported", snapshotManifest); err != nil {
+		s.internalError(c, err)
 		return
 	}
 	filename := "parcelot-airgap-" + manifest.CreatedAt.UTC().Format("20060102T150405Z") + ".tar.gz"
 	c.Header("Content-Disposition", `attachment; filename="`+filename+`"`)
 	c.Header("X-Parcelot-Airgap-Key-Id", manifest.KeyID)
 	c.Header("X-Parcelot-Airgap-Files", fmt.Sprintf("%d", len(manifest.Files)))
+	c.Header("X-Parcelot-Intel-Snapshot-Id", snapshotManifest.SnapshotID)
+	c.Header("X-Parcelot-Intel-Snapshot-Type", snapshotManifest.BundleType)
 	c.Data(http.StatusOK, "application/gzip", raw)
 }
 
 type airgapImportResponse struct {
-	Status         string                  `json:"status"`
-	Manifest       airgap.Manifest         `json:"manifest"`
-	Ecosystems     []airgapEcosystemImport `json:"ecosystems"`
-	MaliciousFeeds []airgapMaliciousImport `json:"malicious_feeds,omitempty"`
+	Status               string                         `json:"status"`
+	Manifest             airgap.Manifest                `json:"manifest"`
+	Ecosystems           []airgapEcosystemImport        `json:"ecosystems"`
+	MaliciousFeeds       []airgapMaliciousImport        `json:"malicious_feeds,omitempty"`
+	IntelligenceSnapshot *store.IntelligenceSnapshotRef `json:"intelligence_snapshot,omitempty"`
 }
 
 // importAirgapMirrorRecords upserts verified OSV records idempotently using
@@ -485,13 +536,35 @@ func (s *Server) importAirgapBundle(c *gin.Context) {
 		writeAirgapError(c, s, err)
 		return
 	}
+	user, hasUser := currentUser(c)
+	var snapshotRef *store.IntelligenceSnapshotRef
+	if parsed.Snapshot != nil {
+		if !hasUser {
+			fail(c, http.StatusUnauthorized, "unauthenticated", "authentication required")
+			return
+		}
+		if parsed.Snapshot.BundleType == intel.SnapshotBundleDelta {
+			baseSnap, baseErr := s.Store.GetIntelligenceSnapshot(c.Request.Context(), user.OrgID, parsed.Snapshot.BaseSnapshotID)
+			if errors.Is(baseErr, store.ErrNotFound) {
+				fail(c, http.StatusConflict, "snapshot_base_missing", "delta snapshot requires its base snapshot to be applied first")
+				return
+			}
+			if baseErr != nil {
+				s.internalError(c, baseErr)
+				return
+			}
+			if baseSnap.Status != "applied" {
+				fail(c, http.StatusConflict, "snapshot_base_missing", "delta snapshot base is not applied in this organization")
+				return
+			}
+		}
+	}
 	results, err := s.importAirgapMirrorRecords(c.Request.Context(), parsed.MirrorRecords)
 	if err != nil {
 		s.internalError(c, err)
 		return
 	}
 	maliciousResults := []airgapMaliciousImport{}
-	user, hasUser := currentUser(c)
 	if parsed.Malicious != nil {
 		if !hasUser {
 			fail(c, http.StatusUnauthorized, "unauthenticated", "authentication required")
@@ -505,11 +578,22 @@ func (s *Server) importAirgapBundle(c *gin.Context) {
 	}
 	if hasUser && s.Store != nil {
 		s.Store.Audit(c.Request.Context(), user.OrgID, &user.ID, "airgap.import", parsed.Manifest.KeyID)
+		if parsed.Snapshot != nil {
+			stored, snapErr := s.recordIntelligenceSnapshot(c.Request.Context(), user.OrgID, &user.ID, "applied", *parsed.Snapshot)
+			if snapErr != nil {
+				s.internalError(c, snapErr)
+				return
+			}
+			ref := stored.Ref()
+			snapshotRef = &ref
+			s.Store.Audit(c.Request.Context(), user.OrgID, &user.ID, "airgap.snapshot_import", parsed.Snapshot.SnapshotID)
+		}
 	}
 	c.JSON(http.StatusOK, airgapImportResponse{
-		Status:         "imported",
-		Manifest:       parsed.Manifest,
-		Ecosystems:     results,
-		MaliciousFeeds: maliciousResults,
+		Status:               "imported",
+		Manifest:             parsed.Manifest,
+		Ecosystems:           results,
+		MaliciousFeeds:       maliciousResults,
+		IntelligenceSnapshot: snapshotRef,
 	})
 }

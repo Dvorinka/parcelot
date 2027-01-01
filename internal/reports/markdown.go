@@ -37,6 +37,9 @@ func ProjectReportMarkdown(report ProjectReport) ([]byte, error) {
 		{"Default branch", SafeMarkdownInline(report.Project.DefaultBranch)},
 		{"Repository status", SafeMarkdownInline(report.Project.Status)},
 	}
+	if report.IntelligenceSnapshot != nil {
+		rows = append(rows, [2]string{"Intelligence snapshot", SafeMarkdownInline(report.IntelligenceSnapshot.SnapshotID)})
+	}
 	if report.LatestSnapshot != nil {
 		rows = append(rows,
 			[2]string{"Snapshot commit", SafeMarkdownInline(report.LatestSnapshot.CommitSHA)},

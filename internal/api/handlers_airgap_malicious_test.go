@@ -46,12 +46,16 @@ func TestAirgapMaliciousFeedBundleRoundTripAndValidation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buildAirgapBundle: %v", err)
 	}
-	if len(manifest.Files) != 2 {
+	if len(manifest.Files) != 3 {
 		t.Fatalf("manifest files = %+v", manifest.Files)
 	}
 	parsed, err := parseAirgapBundle(raw, keys.PublicKeyPEM)
 	if err != nil {
 		t.Fatalf("parseAirgapBundle: %v", err)
+	}
+	if parsed.Snapshot == nil || parsed.Snapshot.Schema != intel.SnapshotSchema || len(parsed.Snapshot.Sources) != 1 ||
+		parsed.Snapshot.Sources[0].Key != intel.OpenSSFMaliciousKey || len(parsed.Snapshot.Sources[0].Digest) != 64 {
+		t.Fatalf("parsed snapshot manifest = %+v", parsed.Snapshot)
 	}
 	if parsed.Malicious == nil || len(parsed.Malicious.Sources) != 1 || len(parsed.Malicious.Items[intel.OpenSSFMaliciousKey]) != 1 {
 		t.Fatalf("parsed malicious payload = %+v", parsed.Malicious)
@@ -100,6 +104,40 @@ func TestAirgapMaliciousFeedBundleRoundTripAndValidation(t *testing.T) {
 		}
 		return data
 	}
+	// A validly outer-signed bundle whose inner snapshot manifest signature is
+	// tampered is rejected before any payload is applied.
+	makeSnapshotBundle := func() []byte {
+		t.Helper()
+		itemLine, _ := json.Marshal(maliciousTestSnapshot().Sources[0].Items[0])
+		payload := append(itemLine, '\n')
+		ts := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+		sm, err := intel.BuildSnapshotManifest(ts, intel.SnapshotBundleFull, "", []intel.SnapshotSource{{
+			Key: "malicious-unit", Name: "Unit feed", Digest: sha256Hex(payload), ItemCount: 1,
+			DataAsOf: &ts, License: "CC-BY-4.0", PayloadFiles: []string{"malicious_feed/openssf-malicious.jsonl"},
+		}}, keys.PrivateKeyPEM)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sm.Signature.Signature = "AAAA"
+		rawSnapshot, _ := intel.EncodeSnapshotManifest(sm)
+		def, _ := intel.Definition(intel.OpenSSFMaliciousKey)
+		body := intel.MaliciousFeedSource{
+			Key: def.Key, Name: def.Name, UpstreamURL: def.UpstreamURL, License: def.License,
+			Attribution: def.Attribution, RedistributionClass: def.RedistributionClass,
+			Transformer: def.Transformer, NormalizationVersion: def.NormalizationVersion,
+			UpstreamRevision: "rev", SourceRawSHA256: strings.Repeat("a", 64), SourceItemCount: 1, ExportedItemCount: 1,
+		}
+		sourcesJSON, _ := json.Marshal(intel.MaliciousFeedManifest{Schema: intel.MaliciousFeedSchema, Sources: []intel.MaliciousFeedSource{body}})
+		return makeBundle(map[string]string{
+			"malicious_feed/sources.json":            string(sourcesJSON),
+			"malicious_feed/openssf-malicious.jsonl": string(payload),
+			"snapshot/manifest.json":                 string(rawSnapshot),
+		})
+	}
+	if _, err := parseAirgapBundle(makeSnapshotBundle(), keys.PublicKeyPEM); err == nil || !strings.Contains(err.Error(), "signature") {
+		t.Fatalf("tampered snapshot signature error = %v", err)
+	}
+
 	def, _ := intel.Definition(intel.OpenSSFMaliciousKey)
 	badMeta := intel.MaliciousFeedSource{
 		Key: def.Key, Name: def.Name, UpstreamURL: def.UpstreamURL, License: "WEIRD-LICENSE",

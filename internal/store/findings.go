@@ -119,31 +119,32 @@ type ScanObservation struct {
 }
 
 type ScanFinding struct {
-	VulnerabilityID    string                   `json:"vulnerability_id"`
-	Aliases            []string                 `json:"aliases"`
-	Summary            string                   `json:"summary"`
-	Severity           string                   `json:"severity"`
-	SeveritySource     string                   `json:"severity_source"`
-	Published          string                   `json:"published"`
-	Modified           string                   `json:"modified"`
-	FixedVersions      []string                 `json:"fixed_versions"`
-	GroupIDs           []string                 `json:"group_ids"`
-	Called             *bool                    `json:"called"`
-	Reachability       string                   `json:"reachability"`
-	ReachabilitySource string                   `json:"reachability_source"`
-	AffectedRanges     []evidence.AffectedRange `json:"affected_ranges"`
-	RangeEvaluation    string                   `json:"range_evaluation"`
-	PackagePURL        string                   `json:"package_purl"`
-	PackageName        string                   `json:"package_name"`
-	PackageVersion     string                   `json:"package_version"`
-	Ecosystem          string                   `json:"ecosystem"`
-	SourcePath         string                   `json:"source_path"`
-	FindingKind        string                   `json:"finding_kind"`
-	ReachabilityTier   string                   `json:"reachability_tier"`
-	SourceProvenance   map[string]any           `json:"source_provenance"`
-	Owner              string                   `json:"owner"`
-	Assessment         *FindingAssessment       `json:"assessment,omitempty"`
-	EvidenceQuality    EvidenceQuality          `json:"evidence_quality"`
+	VulnerabilityID        string                   `json:"vulnerability_id"`
+	Aliases                []string                 `json:"aliases"`
+	Summary                string                   `json:"summary"`
+	Severity               string                   `json:"severity"`
+	SeveritySource         string                   `json:"severity_source"`
+	Published              string                   `json:"published"`
+	Modified               string                   `json:"modified"`
+	FixedVersions          []string                 `json:"fixed_versions"`
+	GroupIDs               []string                 `json:"group_ids"`
+	Called                 *bool                    `json:"called"`
+	Reachability           string                   `json:"reachability"`
+	ReachabilitySource     string                   `json:"reachability_source"`
+	AffectedRanges         []evidence.AffectedRange `json:"affected_ranges"`
+	RangeEvaluation        string                   `json:"range_evaluation"`
+	PackagePURL            string                   `json:"package_purl"`
+	PackageName            string                   `json:"package_name"`
+	PackageVersion         string                   `json:"package_version"`
+	Ecosystem              string                   `json:"ecosystem"`
+	SourcePath             string                   `json:"source_path"`
+	FindingKind            string                   `json:"finding_kind"`
+	ReachabilityTier       string                   `json:"reachability_tier"`
+	SourceProvenance       map[string]any           `json:"source_provenance"`
+	Owner                  string                   `json:"owner"`
+	IntelligenceSnapshotID string                   `json:"intelligence_snapshot_id,omitempty"`
+	Assessment             *FindingAssessment       `json:"assessment,omitempty"`
+	EvidenceQuality        EvidenceQuality          `json:"evidence_quality"`
 }
 
 // ScanEvidence is the per-run ingestion record. Counts equal the persisted rows.
@@ -856,12 +857,13 @@ type PortfolioFinding struct {
 	AssessmentState    string         `json:"assessment_state"`
 	// AssessmentExpiresAt is set when the active assessment is time-boxed,
 	// e.g. a `@parcelot ignore` deferral.
-	AssessmentExpiresAt *time.Time      `json:"assessment_expires_at,omitempty"`
-	OpenPRURL           string          `json:"open_pr_url"`
-	OpenPRNumber        int             `json:"open_pr_number"`
-	OpenIssueURL        string          `json:"open_issue_url"`
-	OpenIssueNumber     int             `json:"open_issue_number"`
-	EvidenceQuality     EvidenceQuality `json:"evidence_quality"`
+	AssessmentExpiresAt    *time.Time      `json:"assessment_expires_at,omitempty"`
+	OpenPRURL              string          `json:"open_pr_url"`
+	OpenPRNumber           int             `json:"open_pr_number"`
+	OpenIssueURL           string          `json:"open_issue_url"`
+	OpenIssueNumber        int             `json:"open_issue_number"`
+	EvidenceQuality        EvidenceQuality `json:"evidence_quality"`
+	IntelligenceSnapshotID string          `json:"intelligence_snapshot_id,omitempty"`
 }
 
 // PortfolioFindingsSummary aggregates severity and actionability counts across matched findings.

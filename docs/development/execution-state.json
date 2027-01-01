@@ -760,8 +760,9 @@
       "id": "P23-04",
       "title": "Signed intelligence snapshots",
       "phase": 23,
-      "status": "pending",
-      "needs": []
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added signed intelligence snapshot manifests (parcelot.intel.snapshot.v1) with deterministic snapshot_id, per-source digest/item count/data_as_of/license/attribution/redistribution metadata and Ed25519 signature; air-gap export writes snapshot/manifest.json and supports since_snapshot_id delta bundles (404 no_snapshot_delta when unchanged), import verifies outer+inner signatures and payload digests, rejects tampered/unreferenced payloads and requires applied base snapshots for deltas (409 snapshot_base_missing). Migration 0078 stores exported/applied snapshots per org; project, portfolio, compliance and executive reports plus findings responses attach the latest applied snapshot id. Evidence: go test ./internal/intel ./internal/api ./internal/reports ./internal/airgap; dbtest TestSignedIntelligenceSnapshotsAirgapDeltaAndReportAttachmentDB and TestAirgapMaliciousFeedRoundTripAndFindingProvenanceDB (-race) passed; go test ./... + go vet + pnpm typecheck/lint passed; generated OpenAPI client and agentsurface catalog/docs refreshed. No UI screenshots required (report/findings API fields only; existing markdown report shows snapshot id)."
     },
     {
       "id": "P23-05",
