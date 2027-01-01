@@ -2663,6 +2663,64 @@ paths:
       responses:
         '200': { description: Organization portfolio compliance report, content: { application/json: { schema: { $ref: '#/components/schemas/PortfolioReport' } } } }
         '400': { description: Invalid query parameter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /settings/runtime/schema:
+    get:
+      operationId: getRuntimeSettingsSchema
+      description: Typed runtime settings registry metadata (key, env, type, default, secret, hot/restart, bootstrap-only) without secret values. Admin role required.
+      responses:
+        '200': { description: Runtime settings schema, content: { application/json: { schema: { type: object, required: [schema], properties: { schema: { type: array, items: { $ref: '#/components/schemas/RuntimeSettingSchema' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/runtime:
+    get:
+      operationId: getRuntimeSettings
+      description: Effective runtime settings with app_override > environment > default precedence, redacted secrets, and managed ENV sync state. Admin role required.
+      responses:
+        '200': { description: Effective runtime settings, content: { application/json: { schema: { type: object, required: [settings, env_sync, precedence], properties: { settings: { type: array, items: { $ref: '#/components/schemas/RuntimeSetting' } }, env_sync: { $ref: '#/components/schemas/EnvSyncStatus' }, workers_env_sync: { $ref: '#/components/schemas/EnvSyncStatus' }, precedence: { type: array, items: { type: string } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: putRuntimeSettings
+      description: Validate and persist one or more runtime setting overrides (secrets sealed), audit each key, hot-apply supported keys, and reconcile managed ENV files. Supports dry_run preview. Admin role and write scope required.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RuntimeSettingsUpdate' } } }
+      responses:
+        '200': { description: Runtime settings updated or dry-run preview, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { description: Unknown, bootstrap-only, empty or invalid setting, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { description: Request body too large, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /settings/runtime/value:
+    get:
+      operationId: getRuntimeSetting
+      description: Resolve one runtime setting by key without exposing secret values. Admin role required.
+      parameters:
+        - { name: key, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Effective setting, content: { application/json: { schema: { type: object, required: [setting], properties: { setting: { $ref: '#/components/schemas/RuntimeSetting' } } } } } }
+        '400': { description: Unknown setting key, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /settings/runtime/env-diff:
+    get:
+      operationId: diffRuntimeEnv
+      description: Report drift between managed ENV files and persisted runtime setting overrides. Admin role required.
+      responses:
+        '200': { description: Managed ENV drift status, content: { application/json: { schema: { type: object, required: [env_sync], properties: { env_sync: { $ref: '#/components/schemas/EnvSyncStatus' }, workers_env_sync: { $ref: '#/components/schemas/EnvSyncStatus' } } } } } }
+  /settings/runtime/reset/{key}:
+    delete:
+      operationId: deleteRuntimeSetting
+      description: Remove one persisted runtime setting override and its managed ENV entry so ENV or the default supplies the value again. Admin role and write scope required.
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Setting reset and managed ENV reconciled, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { description: Unknown or bootstrap-only setting, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/runtime/sync:
+    post:
+      operationId: syncRuntimeEnv
+      description: Idempotently reconcile managed ENV files from persisted runtime setting overrides, preserving comments and unmanaged keys with 0600 mode and backups. Admin role and write scope required.
+      responses:
+        '200': { description: Managed ENV synced, content: { application/json: { schema: { type: object, required: [env_sync], properties: { env_sync: { $ref: '#/components/schemas/EnvSyncStatus' }, workers_env_sync: { $ref: '#/components/schemas/EnvSyncStatus' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { description: Managed ENV writeback failed, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
   /reports/trends:
     get:
       operationId: getPostureTrends
@@ -3013,7 +3071,7 @@ paths:
         - name: scope
           in: query
           required: false
-          description: Input scope for observation scans. Defaults to narrow manifest/recognized-config materialization; full-repository downloads and sanitizes the immutable GitHub commit tarball into a filesystem-archive target for secret-detection and misconfiguration-detection.
+          description: "Input scope: manifest (default) or full-repository sanitized commit tarball."
           schema: { type: string, enum: [manifest, full-repository], default: manifest }
         - name: worker_pool
           in: query
@@ -6996,6 +7054,61 @@ components:
         intelligence_snapshot: { $ref: '#/components/schemas/IntelligenceSnapshot' }
         checks: { type: array, items: { $ref: '#/components/schemas/ComplianceCheck' } }
         counts: { type: object, additionalProperties: { type: integer } }
+    RuntimeSettingSchema:
+      type: object
+      required: [key, env, type, default, secret, scope, hot_reloadable, restart_required, bootstrap_only]
+      properties:
+        key: { type: string }
+        env: { type: string }
+        type: { type: string, enum: [string, bool, int, float, duration, json, csv, url] }
+        default: { type: string }
+        secret: { type: boolean }
+        scope: { type: string, enum: [instance] }
+        hot_reloadable: { type: boolean }
+        restart_required: { type: boolean }
+        bootstrap_only: { type: boolean }
+    RuntimeSetting:
+      type: object
+      required: [key, env, type, secret, has_value, source, scope, hot_reloadable, restart_required, bootstrap_only]
+      properties:
+        key: { type: string }
+        env: { type: string }
+        type: { type: string }
+        secret: { type: boolean }
+        has_value: { type: boolean }
+        value: { type: string }
+        source: { type: string, enum: [app_override, environment, default] }
+        scope: { type: string }
+        hot_reloadable: { type: boolean }
+        restart_required: { type: boolean }
+        bootstrap_only: { type: boolean }
+        default: { type: string }
+    EnvSyncStatus:
+      type: object
+      required: [path, exists, status]
+      properties:
+        path: { type: string }
+        exists: { type: boolean }
+        mode: { type: string }
+        status: { type: string, enum: [synced, pending, error] }
+        error: { type: string }
+        drift:
+          type: array
+          items:
+            type: object
+            required: [env, key, state]
+            properties:
+              env: { type: string }
+              key: { type: string }
+              current: { type: string }
+              expected: { type: string }
+              state: { type: string, enum: [missing, mismatch, extra] }
+    RuntimeSettingsUpdate:
+      type: object
+      required: [values]
+      properties:
+        values: { type: object, additionalProperties: { type: string } }
+        dry_run: { type: boolean }
     BYOProvider:
       type: object
       required: [key, name, description, base_url, path, auth_style, license, attribution]

@@ -2672,6 +2672,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/runtime/schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Typed runtime settings registry metadata (key, env, type, default, secret, hot/restart, bootstrap-only) without secret values. Admin role required. */
+        get: operations["getRuntimeSettingsSchema"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Effective runtime settings with app_override > environment > default precedence, redacted secrets, and managed ENV sync state. Admin role required. */
+        get: operations["getRuntimeSettings"];
+        /** @description Validate and persist one or more runtime setting overrides (secrets sealed), audit each key, hot-apply supported keys, and reconcile managed ENV files. Supports dry_run preview. Admin role and write scope required. */
+        put: operations["putRuntimeSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/runtime/value": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Resolve one runtime setting by key without exposing secret values. Admin role required. */
+        get: operations["getRuntimeSetting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/runtime/env-diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Report drift between managed ENV files and persisted runtime setting overrides. Admin role required. */
+        get: operations["diffRuntimeEnv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/runtime/reset/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Remove one persisted runtime setting override and its managed ENV entry so ENV or the default supplies the value again. Admin role and write scope required. */
+        delete: operations["deleteRuntimeSetting"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/runtime/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Idempotently reconcile managed ENV files from persisted runtime setting overrides, preserving comments and unmanaged keys with 0600 mode and backups. Admin role and write scope required. */
+        post: operations["syncRuntimeEnv"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/trends": {
         parameters: {
             query?: never;
@@ -7201,6 +7304,56 @@ export interface components {
             counts: {
                 [key: string]: number;
             };
+        };
+        RuntimeSettingSchema: {
+            key: string;
+            env: string;
+            /** @enum {string} */
+            type: "string" | "bool" | "int" | "float" | "duration" | "json" | "csv" | "url";
+            default: string;
+            secret: boolean;
+            /** @enum {string} */
+            scope: "instance";
+            hot_reloadable: boolean;
+            restart_required: boolean;
+            bootstrap_only: boolean;
+        };
+        RuntimeSetting: {
+            key: string;
+            env: string;
+            type: string;
+            secret: boolean;
+            has_value: boolean;
+            value?: string;
+            /** @enum {string} */
+            source: "app_override" | "environment" | "default";
+            scope: string;
+            hot_reloadable: boolean;
+            restart_required: boolean;
+            bootstrap_only: boolean;
+            default?: string;
+        };
+        EnvSyncStatus: {
+            path: string;
+            exists: boolean;
+            mode?: string;
+            /** @enum {string} */
+            status: "synced" | "pending" | "error";
+            error?: string;
+            drift?: {
+                env: string;
+                key: string;
+                current?: string;
+                expected?: string;
+                /** @enum {string} */
+                state: "missing" | "mismatch" | "extra";
+            }[];
+        };
+        RuntimeSettingsUpdate: {
+            values: {
+                [key: string]: string;
+            };
+            dry_run?: boolean;
         };
         BYOProvider: {
             /** @enum {string} */
@@ -17695,6 +17848,225 @@ export interface operations {
             };
         };
     };
+    getRuntimeSettingsSchema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Runtime settings schema */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        schema: components["schemas"]["RuntimeSettingSchema"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getRuntimeSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective runtime settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        settings: components["schemas"]["RuntimeSetting"][];
+                        env_sync: components["schemas"]["EnvSyncStatus"];
+                        workers_env_sync?: components["schemas"]["EnvSyncStatus"];
+                        precedence: string[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putRuntimeSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuntimeSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Runtime settings updated or dry-run preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Unknown */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Request body too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getRuntimeSetting: {
+        parameters: {
+            query: {
+                key: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective setting */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        setting: components["schemas"]["RuntimeSetting"];
+                    };
+                };
+            };
+            /** @description Unknown setting key */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    diffRuntimeEnv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Managed ENV drift status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        env_sync: components["schemas"]["EnvSyncStatus"];
+                        workers_env_sync?: components["schemas"]["EnvSyncStatus"];
+                    };
+                };
+            };
+        };
+    };
+    deleteRuntimeSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Setting reset and managed ENV reconciled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Unknown or bootstrap-only setting */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    syncRuntimeEnv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Managed ENV synced */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        env_sync: components["schemas"]["EnvSyncStatus"];
+                        workers_env_sync?: components["schemas"]["EnvSyncStatus"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Managed ENV writeback failed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     getPostureTrends: {
         parameters: {
             query?: {
@@ -18885,7 +19257,7 @@ export interface operations {
                 scan_type?: "dependency-vulnerabilities" | "sbom-analysis" | "secret-detection" | "misconfiguration-detection";
                 /** @description Scan engine: osv-scanner (default), grype, trivy; syft for sbom-analysis. */
                 engine?: "osv-scanner" | "grype" | "trivy" | "syft";
-                /** @description Input scope for observation scans. Defaults to narrow manifest/recognized-config materialization; full-repository downloads and sanitizes the immutable GitHub commit tarball into a filesystem-archive target for secret-detection and misconfiguration-detection. */
+                /** @description Input scope: manifest (default) or full-repository sanitized commit tarball. */
                 scope?: "manifest" | "full-repository";
                 /** @description Target scan worker pool for execution routing. */
                 worker_pool?: string;

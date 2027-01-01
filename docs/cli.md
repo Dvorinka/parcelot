@@ -533,6 +533,18 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot session revoke-all` | DELETE `/auth/sessions` | - |  |
 | `parcelot session revoke` | DELETE `/auth/sessions/{id}` | --id*; `*` = required |  |
 
+### `settings`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot settings list` | GET `/settings/runtime` | - | Effective runtime settings with app_override > environment > default precedence, redacted secrets, and managed ENV sync state. Admin role re... |
+| `parcelot settings set` | PUT `/settings/runtime` | --dry_run --values*; `*` = required | Validate and persist one or more runtime setting overrides (secrets sealed), audit each key, hot-apply supported keys, and reconcile managed... |
+| `parcelot settings diff` | GET `/settings/runtime/env-diff` | - | Report drift between managed ENV files and persisted runtime setting overrides. Admin role required. |
+| `parcelot settings unset` | DELETE `/settings/runtime/reset/{key}` | --key*; `*` = required | Remove one persisted runtime setting override and its managed ENV entry so ENV or the default supplies the value again. Admin role and write... |
+| `parcelot settings schema` | GET `/settings/runtime/schema` | - | Typed runtime settings registry metadata (key, env, type, default, secret, hot/restart, bootstrap-only) without secret values. Admin role re... |
+| `parcelot settings sync` | POST `/settings/runtime/sync` | - | Idempotently reconcile managed ENV files from persisted runtime setting overrides, preserving comments and unmanaged keys with 0600 mode and... |
+| `parcelot settings get` | GET `/settings/runtime/value` | --key*; `*` = required | Resolve one runtime setting by key without exposing secret values. Admin role required. |
+
 ### `shield-exception`
 
 | Command | Method and path | Flags | Summary |

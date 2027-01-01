@@ -1,7 +1,12 @@
 # Configuration and settings contract
 
-Status: planned cross-cutting workstream (2026-12-27). This document defines the
-shared contract; the implementation slices are listed in [docs/product/roadmap.md](../product/roadmap.md).
+Status: implemented (2026-01-01). Migration `0081_instance_settings.sql`,
+`internal/settings`, API routes under `/api/v1/settings/runtime`, generated CLI
+`parcelot settings list|get|set|unset|sync|diff|schema`, MCP actions on the
+`parcelot_overview`/`parcelot_config_actions` task tools, and Settings ->
+Runtime in the web console implement this contract. Bootstrap values remain
+ENV-only. The implementation notes at the bottom describe the shipped
+surface.
 
 ## Goal
 
@@ -125,14 +130,38 @@ setting and can be managed from Settings, CLI, and MCP.
 
 ## Current gap and target surfaces
 
-`internal/config/config.go` currently reads raw environment fields directly;
-`apps/web/src/routes/settings.tsx` and `apps/web/src/components/settings/*`
-manage org policy, SSO, sessions, audit, and autonomy, while runtime settings
-such as providers, storage, intelligence endpoints, quotas, scheduling,
-observability, and offline mode are env-only. `internal/agentsurface/tools.go`
-and the catalog drive the 54 MCP tools; `cmd/parcelot` drives the CLI.
-Implement a typed runtime-settings registry and DB-backed overrides (next
-migration after `0064`), refactor `config.Load` to resolve effective values,
-add runtime settings routes, Settings UI tab, CLI settings noun, and MCP
-read/write tools with preview/confirm. Existing bootstrap, policy, S3,
-provider, notification, and OSV/bootstrap flows must use the same API.
+Implementation shipped on 2026-01-01:
+
+- `internal/settings` declares one typed registry (`Entries()`) covering every
+  non-bootstrap `PARCELOT_*`, `OTEL_*` and `SENTRY_DSN` env key referenced by
+  `internal/config/config.go`; `internal/settings` tests fail if any config env
+  key is unmapped, duplicated, or mapped outside the bootstrap set. The registry
+  drives `GET /api/v1/settings/runtime/schema`, validation, effective
+  resolution, managed ENV sync, CLI/MCP catalog bindings and the Settings UI.
+- Persisted overrides live in `instance_settings` (migration `0081`) with
+  `value`, sealed `encrypted_value`/`nonce`, `is_secret`, `revision`,
+  `updated_by`, `updated_at`. Secrets use `PARCELOT_SECRET_KEY` AES-GCM and
+  never appear in API, CLI, MCP, audit or logs.
+- `config.LoadWithOverrides(envOverrides)` resolves effective values with
+  precedence persisted override > ENV > default; `cmd/parcelot-api` loads
+  persisted overrides after opening the database and before constructing the
+  server, artifacts, tracer and workers, and repairs the managed ENV file on
+  startup. Hot-reloadable keys (`offline.mode`, `auto.sync.intelligence`) apply
+  immediately; all other non-bootstrap keys return `restart_required`.
+- Runtime routes: `GET /settings/runtime/schema`, `GET /settings/runtime`,
+  `GET /settings/runtime/value?key=`, `GET /settings/runtime/env-diff`,
+  `PUT /settings/runtime` (batch, `dry_run`, admin+write scope, per-key audit),
+  `DELETE /settings/runtime/reset/{key}`, `POST /settings/runtime/sync` (admin
+  role required; mutations require write scope).
+- Managed ENV writeback (`internal/settings/envfile.go`) supports
+  `PARCELOT_ENV_FILE` (default `/etc/parcelot/api.env`) and optional
+  `PARCELOT_WORKERS_ENV_FILE`: per-file flock, symlink refusal, comment/order/
+  unmanaged-key preservation, temp+fsync+rename atomic write mode `0600`,
+  bounded timestamped backups, drift detection (`missing`/`mismatch`/`extra`)
+  and honest `env_sync` `synced`/`pending`/`error` status.
+- UI: Settings -> Runtime (admin-only) renders the schema-driven form with
+  source badges, write-only secret fields, reset, save, managed ENV sync and
+  drift status. CLI commands are generated from OpenAPI; MCP read/write actions
+  use the existing task tools with preview/confirm and read-only token safety.
+- Existing bootstrap, policy, S3, provider, notification and OSV bootstrap
+  flows continue to validate through `config.Load` / `config.LoadWithOverrides`.

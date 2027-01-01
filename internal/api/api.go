@@ -449,6 +449,13 @@ func (s *Server) registerAuthenticatedRoutes(router *gin.Engine) {
 	admin.POST("/public-views", s.requireScope("write"), s.upsertPublicView)
 	admin.PUT("/public-views/:id", s.requireScope("write"), s.updatePublicView)
 	admin.DELETE("/public-views/:id", s.requireScope("write"), s.deletePublicView)
+	admin.GET("/settings/runtime/schema", s.getRuntimeSettingsSchema)
+	admin.GET("/settings/runtime", s.getRuntimeSettings)
+	admin.GET("/settings/runtime/value", s.getRuntimeSetting)
+	admin.GET("/settings/runtime/env-diff", s.diffRuntimeEnv)
+	admin.PUT("/settings/runtime", s.requireScope("write"), s.putRuntimeSettings)
+	admin.DELETE("/settings/runtime/reset/:key", s.requireScope("write"), s.deleteRuntimeSetting)
+	admin.POST("/settings/runtime/sync", s.requireScope("write"), s.syncRuntimeEnv)
 
 	admin.GET("/scim/tokens", s.listSCIMTokenAdmin)
 	admin.POST("/scim/tokens", s.requireScope("write"), s.createSCIMTokenAdmin)

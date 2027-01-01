@@ -1013,7 +1013,7 @@ var operations = []Operation{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 		{Name: "engine", In: "query", Type: "string", Format: "", Required: false, Description: "Scan engine: osv-scanner (default), grype, trivy; syft for sbom-analysis.", Enum: []string{"osv-scanner", "grype", "trivy", "syft"}, Default: ""},
 		{Name: "scan_type", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"dependency-vulnerabilities", "sbom-analysis", "secret-detection", "misconfiguration-detection"}, Default: "dependency-vulnerabilities"},
-		{Name: "scope", In: "query", Type: "string", Format: "", Required: false, Description: "Input scope for observation scans. Defaults to narrow manifest/recognized-config materialization; full-repository downloads and sanitizes the immutable GitHub commit tarball into a filesystem-archive target for secret-detection and misconfiguration-detection.", Enum: []string{"manifest", "full-repository"}, Default: "manifest"},
+		{Name: "scope", In: "query", Type: "string", Format: "", Required: false, Description: "Input scope: manifest (default) or full-repository sanitized commit tarball.", Enum: []string{"manifest", "full-repository"}, Default: "manifest"},
 		{Name: "worker_pool", In: "query", Type: "string", Format: "", Required: false, Description: "Target scan worker pool for execution routing.", Enum: nil, Default: "default"},
 	}},
 	{OperationID: "startProjectArchiveScan", Method: "POST", Path: "/projects/{id}/scans/archive", Summary: "", Description: "Upload and sanitize a .tar or .tar.gz repository archive into content-addressed regular-file-only tar input storage and queue an isolated full-repository Trivy secret or misconfiguration scan.", CLI: "scan archive", MCP: "parcelot_scan_actions:archive", BodyType: "application/octet-stream", Params: []Param{
@@ -1400,6 +1400,20 @@ var operations = []Operation{
 	}},
 	{OperationID: "scimDeleteUser", Method: "DELETE", Path: "/scim/v2/Users/{id}", Summary: "", Description: "", CLI: "excluded:identity_provisioning", MCP: "excluded:identity_provisioning", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "getRuntimeSettings", Method: "GET", Path: "/settings/runtime", Summary: "", Description: "Effective runtime settings with app_override > environment > default precedence, redacted secrets, and managed ENV sync state. Admin role required.", CLI: "settings list", MCP: "parcelot_overview:runtime_settings"},
+	{OperationID: "putRuntimeSettings", Method: "PUT", Path: "/settings/runtime", Summary: "", Description: "Validate and persist one or more runtime setting overrides (secrets sealed), audit each key, hot-apply supported keys, and reconcile managed ENV files. Supports dry_run preview. Admin role and write scope required.", CLI: "settings set", MCP: "parcelot_config_actions:set_runtime_settings", ConfirmRequired: true, BodyType: "application/json", BodyFields: []Param{
+		{Name: "dry_run", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "values", In: "body", Type: "object", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "diffRuntimeEnv", Method: "GET", Path: "/settings/runtime/env-diff", Summary: "", Description: "Report drift between managed ENV files and persisted runtime setting overrides. Admin role required.", CLI: "settings diff", MCP: "parcelot_overview:runtime_settings_diff"},
+	{OperationID: "deleteRuntimeSetting", Method: "DELETE", Path: "/settings/runtime/reset/{key}", Summary: "", Description: "Remove one persisted runtime setting override and its managed ENV entry so ENV or the default supplies the value again. Admin role and write scope required.", CLI: "settings unset", MCP: "parcelot_config_actions:reset_runtime_setting", ConfirmRequired: true, Params: []Param{
+		{Name: "key", In: "path", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "getRuntimeSettingsSchema", Method: "GET", Path: "/settings/runtime/schema", Summary: "", Description: "Typed runtime settings registry metadata (key, env, type, default, secret, hot/restart, bootstrap-only) without secret values. Admin role required.", CLI: "settings schema", MCP: "parcelot_overview:runtime_settings_schema"},
+	{OperationID: "syncRuntimeEnv", Method: "POST", Path: "/settings/runtime/sync", Summary: "", Description: "Idempotently reconcile managed ENV files from persisted runtime setting overrides, preserving comments and unmanaged keys with 0600 mode and backups. Admin role and write scope required.", CLI: "settings sync", MCP: "parcelot_config_actions:sync_runtime_env", ConfirmRequired: true},
+	{OperationID: "getRuntimeSetting", Method: "GET", Path: "/settings/runtime/value", Summary: "", Description: "Resolve one runtime setting by key without exposing secret values. Admin role required.", CLI: "settings get", MCP: "parcelot_overview:runtime_setting", Params: []Param{
+		{Name: "key", In: "query", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "evaluateShieldPolicy", Method: "POST", Path: "/shield/evaluate", Summary: "", Description: "Evaluate the effective install-gate decision for one package from org policy, dev/CI/prod profile, active dual-control exceptions and stored package risk signals. Records a shield.decision audit event (delivered by audit export and SIEM streams) unless record=false.", CLI: "shield-policy evaluate", MCP: "excluded:shield_policy_admin", BodyType: "application/json", BodyFields: []Param{
 		{Name: "ecosystem", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},

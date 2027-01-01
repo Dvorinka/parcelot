@@ -256,6 +256,11 @@
     "cli": "registry-connection delete",
     "mcp": "parcelot_automation_actions:delete_registry_connection"
   },
+  "deleteRuntimeSetting": {
+    "cli": "settings unset",
+    "mcp": "parcelot_config_actions:reset_runtime_setting",
+    "confirm_required": true
+  },
   "deleteSAMLProvider": {
     "cli": "excluded:login_session",
     "mcp": "excluded:login_session"
@@ -283,6 +288,10 @@
   "dependencyPackages": {
     "cli": "dependency packages",
     "mcp": "parcelot_search_dependencies:packages"
+  },
+  "diffRuntimeEnv": {
+    "cli": "settings diff",
+    "mcp": "parcelot_overview:runtime_settings_diff"
   },
   "disableAgentWorker": {
     "cli": "agent-worker disable",
@@ -480,6 +489,18 @@
   "getRiskSignalLegend": {
     "cli": "risk-signal legend",
     "mcp": "parcelot_search_risk:risk_signal_legend"
+  },
+  "getRuntimeSetting": {
+    "cli": "settings get",
+    "mcp": "parcelot_overview:runtime_setting"
+  },
+  "getRuntimeSettings": {
+    "cli": "settings list",
+    "mcp": "parcelot_overview:runtime_settings"
+  },
+  "getRuntimeSettingsSchema": {
+    "cli": "settings schema",
+    "mcp": "parcelot_overview:runtime_settings_schema"
   },
   "getSAMLMetadata": {
     "cli": "excluded:login_session",
@@ -969,6 +990,11 @@
     "mcp": "parcelot_config_actions:put_project_ai_policy",
     "confirm_required": true
   },
+  "putRuntimeSettings": {
+    "cli": "settings set",
+    "mcp": "parcelot_config_actions:set_runtime_settings",
+    "confirm_required": true
+  },
   "putShieldPolicy": {
     "cli": "shield-policy set",
     "mcp": "excluded:shield_policy_admin"
@@ -1257,6 +1283,11 @@
   "syncIntelligenceSource": {
     "cli": "intelligence sync-source",
     "mcp": "parcelot_config_actions:sync_source"
+  },
+  "syncRuntimeEnv": {
+    "cli": "settings sync",
+    "mcp": "parcelot_config_actions:sync_runtime_env",
+    "confirm_required": true
   },
   "testAIProvider": {
     "cli": "ai provider-test",

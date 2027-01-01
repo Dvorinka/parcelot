@@ -7,6 +7,7 @@ import { AuditPanel } from "../components/settings/audit-panel";
 import { AutonomyPanel } from "../components/settings/autonomy-panel";
 import { PolicyPanel } from "../components/settings/policy-panel";
 import { PublicViewsPanel } from "../components/settings/public-views-panel";
+import { RuntimeSettingsPanel } from "../components/settings/runtime-settings-panel";
 import { SessionsPanel } from "../components/settings/sessions-panel";
 import { SsoPanel } from "../components/settings/sso-panel";
 import { APIError, api, type ResponseOf } from "../lib/api";
@@ -54,9 +55,10 @@ type SettingsTab =
 	| "ai"
 	| "autonomy"
 	| "public"
+	| "runtime"
 	| "instance";
 
-const ADMIN_ONLY_TABS: SettingsTab[] = ["sso", "policy", "audit", "ai", "public"];
+const ADMIN_ONLY_TABS: SettingsTab[] = ["sso", "policy", "audit", "ai", "public", "runtime"];
 
 function parseSettingsTab(raw: string | null): SettingsTab {
 	switch (raw) {
@@ -69,6 +71,7 @@ function parseSettingsTab(raw: string | null): SettingsTab {
 		case "ai":
 		case "autonomy":
 		case "public":
+		case "runtime":
 		case "instance":
 			return raw;
 		default:
@@ -404,6 +407,7 @@ export function SettingsPage() {
 							{ id: "mcp", label: "MCP & CLI", count: undefined, show: true },
 							{ id: "ai", label: "AI providers", count: undefined, show: isAdmin },
 							{ id: "public", label: "Public views", count: undefined, show: isAdmin },
+							{ id: "runtime", label: "Runtime", count: undefined, show: isAdmin },
 							{ id: "autonomy", label: "Autonomy & boundaries", count: undefined, show: true },
 							{ id: "instance", label: "Account & runtime", count: undefined, show: true },
 						] as { id: SettingsTab; label: string; count?: number; show: boolean }[]
@@ -1210,6 +1214,7 @@ export function SettingsPage() {
 						</div>
 					)}
 
+					{isAdmin && activeTab === "runtime" && <RuntimeSettingsPanel />}
 					{activeTab === "autonomy" && <AutonomyPanel />}
 					{activeTab === "instance" && (
 						<div className="grid-2">
