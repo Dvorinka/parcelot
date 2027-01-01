@@ -5,8 +5,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/dvorinka/parcelot/internal/malware"
 	"github.com/dvorinka/parcelot/internal/module"
 	"github.com/dvorinka/parcelot/internal/scancontract"
 )
@@ -120,5 +122,84 @@ func TestSandboxOptionalEngineSARIFAdapter(t *testing.T) {
 		if !engines[want] {
 			t.Fatalf("missing driver %q from sandboxed output", want)
 		}
+	}
+}
+
+// TestSandboxMalwareScanIsolation runs parcelot-scan-worker malware-probe inside
+// the real bubblewrap sandbox with no network and a read-only workspace against
+// both an EICAR/YARA dirty fixture and a clean fixture.
+func TestSandboxMalwareScanIsolation(t *testing.T) {
+	if os.Getenv("PARCELOT_TEST_SANDBOX") != "1" {
+		t.Skip("set PARCELOT_TEST_SANDBOX=1 after building bin/parcelot-sandbox to run malware sandbox proof")
+	}
+	sandbox, err := filepath.Abs("../../bin/parcelot-sandbox")
+	if err != nil {
+		t.Fatal(err)
+	}
+	workerBin := filepath.Join(t.TempDir(), "parcelot-scan-worker")
+	build := exec.Command("go", "build", "-o", workerBin, "../../cmd/parcelot-scan-worker")
+	build.Env = append(os.Environ(), "CGO_ENABLED=0")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build scan worker: %v: %s", err, out)
+	}
+	policy := scancontract.IsolationPolicy{
+		DisposableWorkspace: true, NetworkPolicy: "none", CredentialMode: "none",
+		ReadOnlyRootFilesystem: true, NoNewPrivileges: true, ReadOnlyWorkspace: true,
+		MaxOutputBytes: 4 << 20, MaxArtifactBytes: 4 << 20,
+		MaxMemoryMiB: 256, MaxPIDs: 64, MaxCPUMillicores: 1000, MaxDiskMiB: 64,
+	}
+
+	// Dirty fixture with benign EICAR marker + YARA rule.
+	dirtyWS, err := os.MkdirTemp(filepath.Join("..", "..", ".cache"), "malware-dirty-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dirtyWS, _ = filepath.Abs(dirtyWS)
+	t.Cleanup(func() { _ = os.RemoveAll(dirtyWS) })
+	dirtyIn := filepath.Join(dirtyWS, "input")
+	if err := os.MkdirAll(dirtyIn, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dirtyIn, "eicar.txt"), []byte(malware.EICARTestString()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dirtyIn, "marker.txt"), []byte("PARCELOT_BENIGN_YARA_HIT"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dirtyIn, "fixture.yar"), []byte("rule BenignHit {\n\tmeta:\n\t\tid = \"YARA-FIX-1\"\n\t\tseverity = \"MEDIUM\"\n\tstrings:\n\t\t$a = \"PARCELOT_BENIGN_YARA_HIT\"\n\tcondition:\n\t\t$a\n}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	resDirty := executeSandboxedProcess(context.Background(), Config{EnginePath: workerBin, SandboxPath: sandbox},
+		[]string{"parcelot-scan-worker", "malware-probe", "--input", "/work/input", "--rules", "/work/input/fixture.yar", "--rule-version", "sandbox-1"},
+		dirtyWS, "", 4<<20, policy, "", nil, false)
+	if resDirty.ExitCode != 0 || resDirty.Err != nil {
+		t.Fatalf("dirty malware probe failed: exit=%d err=%v stderr=%s", resDirty.ExitCode, resDirty.Err, resDirty.Stderr)
+	}
+	if !strings.Contains(resDirty.Stdout, "PARCELOT-MALWARE-EICAR") || !strings.Contains(resDirty.Stdout, "YARA-FIX-1") || !strings.Contains(resDirty.Stdout, "sandbox-1") {
+		t.Fatalf("expected EICAR + YARA hits in sandbox stdout, got:\n%s", resDirty.Stdout)
+	}
+
+	// Clean fixture yields zero findings.
+	cleanWS, err := os.MkdirTemp(filepath.Join("..", "..", ".cache"), "malware-clean-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanWS, _ = filepath.Abs(cleanWS)
+	t.Cleanup(func() { _ = os.RemoveAll(cleanWS) })
+	cleanIn := filepath.Join(cleanWS, "input")
+	if err := os.MkdirAll(cleanIn, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cleanIn, "hello.txt"), []byte("clean content\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	resClean := executeSandboxedProcess(context.Background(), Config{EnginePath: workerBin, SandboxPath: sandbox},
+		[]string{"parcelot-scan-worker", "malware-probe", "--input", "/work/input"},
+		cleanWS, "", 4<<20, policy, "", nil, false)
+	if resClean.ExitCode != 0 || resClean.Err != nil {
+		t.Fatalf("clean malware probe failed: exit=%d err=%v stderr=%s", resClean.ExitCode, resClean.Err, resClean.Stderr)
+	}
+	if !strings.Contains(resClean.Stdout, `"findings": []`) {
+		t.Fatalf("expected zero findings on clean fixture, got:\n%s", resClean.Stdout)
 	}
 }

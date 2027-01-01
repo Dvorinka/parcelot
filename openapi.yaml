@@ -2258,6 +2258,83 @@ paths:
         '403': { description: Missing admin role or write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '409': { description: Module already installed or no trusted signing keys configured, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '503': { description: Artifact storage unavailable, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /malware/rule-sets:
+    get:
+      operationId: listMalwareRuleSets
+      description: List org YARA and ClamAV rule sets with freshness and license.
+      responses:
+        '200':
+          description: Malware rule sets
+          content:
+            application/json:
+              schema: { type: object, required: [rule_sets], properties: { rule_sets: { type: array, items: { type: object } } } }
+    post:
+      operationId: upsertMalwareRuleSet
+      description: Store or update a licensed YARA or ClamAV rule set.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, kind, version, license]
+              properties:
+                name: { type: string }
+                kind: { type: string, enum: [yara, clamav] }
+                version: { type: string }
+                license: { type: string }
+                attribution: { type: string }
+                content: { type: string }
+                expires_at: { type: string, format: date-time }
+      responses:
+        '200': { description: Rule set saved, content: { application/json: { schema: { type: object } } } }
+  /malware/findings:
+    get:
+      operationId: listOrgMalwareFindings
+      description: List ACL-scoped malware findings across the organization.
+      parameters:
+        - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        '200':
+          description: Malware findings
+          content:
+            application/json:
+              schema: { type: object, required: [findings], properties: { findings: { type: array, items: { type: object } } } }
+  /projects/{id}/malware-findings:
+    get:
+      operationId: listProjectMalwareFindings
+      description: List malware findings for one project.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        '200':
+          description: Project malware findings
+          content:
+            application/json:
+              schema: { type: object, required: [findings], properties: { findings: { type: array, items: { type: object } } } }
+  /projects/{id}/malware-scans:
+    post:
+      operationId: createProjectMalwareScan
+      description: Queue an isolated worker malware scan against a project snapshot.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: Scan queued, content: { application/json: { schema: { type: object } } } }
+  /projects/{id}/malware-findings/ingest:
+    post:
+      operationId: ingestProjectMalwareFindings
+      description: Ingest parcelot.malware.output.v1 findings and flag quarantine per policy.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201': { description: Findings ingested, content: { application/json: { schema: { type: object } } } }
   /security/taxonomy:
     get:
       operationId: getSecurityTaxonomy

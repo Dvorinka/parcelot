@@ -638,6 +638,20 @@ var operations = []Operation{
 	{OperationID: "getJob", Method: "GET", Path: "/jobs/{id}", Summary: "", Description: "", CLI: "job get", MCP: "parcelot_get_job:get", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "listOrgMalwareFindings", Method: "GET", Path: "/malware/findings", Summary: "", Description: "List ACL-scoped malware findings across the organization.", CLI: "malware findings", MCP: "parcelot_search_scans:malware_findings", Params: []Param{
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "project_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "listMalwareRuleSets", Method: "GET", Path: "/malware/rule-sets", Summary: "", Description: "List org YARA and ClamAV rule sets with freshness and license.", CLI: "malware rules-list", MCP: "parcelot_search_scans:malware_rule_sets"},
+	{OperationID: "upsertMalwareRuleSet", Method: "POST", Path: "/malware/rule-sets", Summary: "", Description: "Store or update a licensed YARA or ClamAV rule set.", CLI: "malware rules-set", MCP: "parcelot_config_actions:upsert_malware_rule_set", BodyType: "application/json", BodyFields: []Param{
+		{Name: "attribution", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "content", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "expires_at", In: "body", Type: "string", Format: "date-time", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "kind", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: []string{"yara", "clamav"}, Default: ""},
+		{Name: "license", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "name", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "version", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
 	{OperationID: "mcpStreamableHTTPGet", Method: "GET", Path: "/mcp", Summary: "", Description: "Streamable HTTP MCP GET is answered with 405 because Parcelot delivers server messages on POST responses and exposes large documents as resources.", CLI: "excluded:mcp_transport", MCP: "excluded:mcp_transport"},
 	{OperationID: "mcpStreamableHTTP", Method: "POST", Path: "/mcp", Summary: "", Description: "Streamable HTTP MCP transport (JSON-RPC 2.0). Initialize without a session header to receive Mcp-Session-Id, then send notifications and calls with that header. Large documents are exposed as resources.", CLI: "excluded:mcp_transport", MCP: "excluded:mcp_transport", BodyType: "application/json"},
 	{OperationID: "mcpStreamableHTTPSessionDelete", Method: "DELETE", Path: "/mcp", Summary: "", Description: "Terminate a streamable HTTP MCP session.", CLI: "excluded:mcp_transport", MCP: "excluded:mcp_transport", Params: []Param{
@@ -962,6 +976,16 @@ var operations = []Operation{
 	{OperationID: "listProjectInventorySnapshots", Method: "GET", Path: "/projects/{id}/inventory/snapshots", Summary: "", Description: "", CLI: "project-snapshot list", MCP: "parcelot_search_dependencies:snapshots", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "50"},
+	}},
+	{OperationID: "listProjectMalwareFindings", Method: "GET", Path: "/projects/{id}/malware-findings", Summary: "", Description: "List malware findings for one project.", CLI: "malware project-findings", MCP: "parcelot_get_project:malware_findings", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "ingestProjectMalwareFindings", Method: "POST", Path: "/projects/{id}/malware-findings/ingest", Summary: "", Description: "Ingest parcelot.malware.output.v1 findings and flag quarantine per policy.", CLI: "malware ingest", MCP: "excluded:ingest_endpoint", BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "createProjectMalwareScan", Method: "POST", Path: "/projects/{id}/malware-scans", Summary: "", Description: "Queue an isolated worker malware scan against a project snapshot.", CLI: "malware scan", MCP: "parcelot_scan_actions:malware_scan", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "createMitigationRule", Method: "POST", Path: "/projects/{id}/mitigation-rules", Summary: "", Description: "Generate a virtual patch SecLang rule and ingress annotations from advisory version evidence and a request signature. New rules are always draft and log-only by default; a separate admin approval activates them.", CLI: "mitigation-rule create", MCP: "excluded:mitigation_rule_admin", ConfirmRequired: true, BodyType: "application/json", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},

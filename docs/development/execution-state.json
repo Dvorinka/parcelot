@@ -3,7 +3,7 @@
   "updated_at": "2027-01-01",
   "product": "Parcelot",
   "build_version": "2.4.0",
-  "migrations": "0001..0083",
+  "migrations": "0001..0084",
   "statuses": [
     "pending",
     "in_progress",
@@ -904,9 +904,9 @@
       "id": "P24-08",
       "title": "File, binary, and artifact malware scanning",
       "phase": 24,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "Added internal/malware (portable YARA-subset matcher, dynamic EICAR marker, bounded archive inspection, ClamAV/YARA output parsers), scancontract ScanMalware, scanworker malwareAdapter + malware-probe CLI, migration 0084 (malware_rule_sets, malware_findings), API/CLI/MCP parity and docs/research/licensing.md entries. Verified by TestScanDirEICARAndYARAAndCleanFixture, TestExternalClamAVAndYARAParsers, TestMalwareRuleSetIngestAndAutoQuarantineDB, and TestSandboxMalwareScanIsolation."
     },
     {
       "id": "P24-09",

@@ -780,6 +780,30 @@
     "cli": "security quarantine-release",
     "mcp": "parcelot_remediation_actions:release_quarantine"
   },
+  "listMalwareRuleSets": {
+    "cli": "malware rules-list",
+    "mcp": "parcelot_search_scans:malware_rule_sets"
+  },
+  "upsertMalwareRuleSet": {
+    "cli": "malware rules-set",
+    "mcp": "parcelot_config_actions:upsert_malware_rule_set"
+  },
+  "listOrgMalwareFindings": {
+    "cli": "malware findings",
+    "mcp": "parcelot_search_scans:malware_findings"
+  },
+  "listProjectMalwareFindings": {
+    "cli": "malware project-findings",
+    "mcp": "parcelot_get_project:malware_findings"
+  },
+  "createProjectMalwareScan": {
+    "cli": "malware scan",
+    "mcp": "parcelot_scan_actions:malware_scan"
+  },
+  "ingestProjectMalwareFindings": {
+    "cli": "malware ingest",
+    "mcp": "excluded:ingest_endpoint"
+  },
   "listNotificationDeliveries": {
     "cli": "notification-delivery list",
     "mcp": "parcelot_search_notifications:deliveries"

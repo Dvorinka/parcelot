@@ -245,6 +245,17 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot job cleanup` | POST `/jobs/cleanup` | --include_recent_completed | Delete completed jobs, terminal webhook deliveries, and aged resolved GitHub automation tracking rows while keeping active and recent diagno... |
 | `parcelot job get` | GET `/jobs/{id}` | --id*; `*` = required |  |
 
+### `malware`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot malware findings` | GET `/malware/findings` | --limit --project_id | List ACL-scoped malware findings across the organization. |
+| `parcelot malware rules-list` | GET `/malware/rule-sets` | - | List org YARA and ClamAV rule sets with freshness and license. |
+| `parcelot malware rules-set` | POST `/malware/rule-sets` | --attribution --content --expires_at --kind* --license* --name* --version*; `*` = required | Store or update a licensed YARA or ClamAV rule set. |
+| `parcelot malware project-findings` | GET `/projects/{id}/malware-findings` | --id* --limit; `*` = required | List malware findings for one project. |
+| `parcelot malware ingest` | POST `/projects/{id}/malware-findings/ingest` | --id*; `*` = required | Ingest parcelot.malware.output.v1 findings and flag quarantine per policy. |
+| `parcelot malware scan` | POST `/projects/{id}/malware-scans` | --id*; `*` = required | Queue an isolated worker malware scan against a project snapshot. |
+
 ### `mitigation-rule`
 
 | Command | Method and path | Flags | Summary |
