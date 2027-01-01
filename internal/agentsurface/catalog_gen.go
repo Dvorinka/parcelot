@@ -1450,6 +1450,40 @@ var operations = []Operation{
 		{Name: "reachable_only", In: "query", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "severity", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"CRITICAL", "HIGH", "MEDIUM", "LOW"}, Default: ""},
 	}},
+	{OperationID: "listSecurityPolicyRules", Method: "GET", Path: "/security/policy-rules", Summary: "", Description: "List org security policy action rules.", CLI: "security policy-list", MCP: "parcelot_get_policy:security_policy_rules"},
+	{OperationID: "upsertSecurityPolicyRule", Method: "POST", Path: "/security/policy-rules", Summary: "", Description: "Create or update one org security policy action rule.", CLI: "security policy-set", MCP: "parcelot_access_actions:upsert_security_policy_rule", BodyType: "application/json", BodyFields: []Param{
+		{Name: "action", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: []string{"notify", "warn", "block_install", "fail_gate", "quarantine_flag"}, Default: ""},
+		{Name: "category", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "enabled", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "environment", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"all", "dev", "ci", "staging", "production"}, Default: ""},
+		{Name: "min_severity", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"}, Default: ""},
+	}},
+	{OperationID: "evaluateSecurityPolicy", Method: "POST", Path: "/security/policy-rules/evaluate", Summary: "", Description: "Evaluate findings against org policy action rules with secret redaction.", CLI: "security policy-evaluate", MCP: "parcelot_get_policy:evaluate_security_policy", BodyType: "application/json", BodyFields: []Param{
+		{Name: "environment", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "findings", In: "body", Type: "array", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "deleteSecurityPolicyRule", Method: "DELETE", Path: "/security/policy-rules/{id}", Summary: "", Description: "Delete one org security policy rule.", CLI: "security policy-delete", MCP: "parcelot_access_actions:delete_security_policy_rule", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "listFindingQuarantines", Method: "GET", Path: "/security/quarantines", Summary: "", Description: "List ACL-scoped reversible finding quarantines.", CLI: "security quarantines", MCP: "parcelot_search_risk:security_quarantines", Params: []Param{
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "project_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "status", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"active", "released"}, Default: ""},
+	}},
+	{OperationID: "createFindingQuarantine", Method: "POST", Path: "/security/quarantines", Summary: "", Description: "Flag a finding as quarantined without deleting raw artifacts.", CLI: "security quarantine", MCP: "parcelot_remediation_actions:quarantine_finding", BodyType: "application/json", BodyFields: []Param{
+		{Name: "category", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "finding_ref_id", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "finding_ref_type", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: []string{"scan_finding", "ingested_finding", "malware_finding", "threat_indicator", "attack_surface"}, Default: ""},
+		{Name: "project_id", In: "body", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "reason", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "subject", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "releaseFindingQuarantine", Method: "POST", Path: "/security/quarantines/{id}/release", Summary: "", Description: "Release an active quarantine flag with audit trail.", CLI: "security quarantine-release", MCP: "parcelot_remediation_actions:release_quarantine", BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}, BodyFields: []Param{
+		{Name: "release_reason", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "getSecurityTaxonomy", Method: "GET", Path: "/security/taxonomy", Summary: "", Description: "Canonical finding categories, policy actions and untrusted-data notice.", CLI: "security taxonomy", MCP: "parcelot_get_policy:security_taxonomy"},
 	{OperationID: "getRuntimeSettings", Method: "GET", Path: "/settings/runtime", Summary: "", Description: "Effective runtime settings with app_override > environment > default precedence, redacted secrets, and managed ENV sync state. Admin role required.", CLI: "settings list", MCP: "parcelot_overview:runtime_settings"},
 	{OperationID: "putRuntimeSettings", Method: "PUT", Path: "/settings/runtime", Summary: "", Description: "Validate and persist one or more runtime setting overrides (secrets sealed), audit each key, hot-apply supported keys, and reconcile managed ENV files. Supports dry_run preview. Admin role and write scope required.", CLI: "settings set", MCP: "parcelot_config_actions:set_runtime_settings", ConfirmRequired: true, BodyType: "application/json", BodyFields: []Param{
 		{Name: "dry_run", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},

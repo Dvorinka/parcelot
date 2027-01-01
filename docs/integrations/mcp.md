@@ -38,18 +38,18 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 
 | Tool | Access | Actions |
 | --- | --- | --- |
-| `parcelot_access_actions` | write (opt-in, confirm) | create_member, create_team, delete_team, delete_team_project, remove_team_member, set_org_policy, set_team_member, set_team_project, update_member_role |
+| `parcelot_access_actions` | write (opt-in, confirm) | create_member, create_team, delete_security_policy_rule, delete_team, delete_team_project, remove_team_member, set_org_policy, set_team_member, set_team_project, update_member_role, upsert_security_policy_rule |
 | `parcelot_automation_actions` | write (opt-in, confirm) | apply_all_policies, cluster_sync, connect_provider, create_registry_connection, delete_github_app, delete_registry_connection, disconnect, open_issue, open_pr, publish_commit_status, reconcile_all, reconcile_github_app, reconcile_project, register_github_app, replay_webhook, resolve_registry_image, scan_registry_image, set_policy, sync, sync_connection, update_github_app |
 | `parcelot_config_actions` | write (opt-in, confirm) | add_news_feed, apply_news_presets, bootstrap_osv_mirror, create_ai_provider, create_byo_connector, create_siem_sink, delete_ai_provider, delete_board_plan, delete_byo_connector, delete_siem_sink, discover_news_feed, export_airgap, flush_siem_sink, import_airgap, install_module, put_ai_policy, put_project_ai_policy, queue_ai_analysis, remove_module, remove_news_feed, reset_runtime_setting, reset_severity_policy, set_board_plan, set_runtime_settings, set_severity_policy, set_update_schedule, sync_byo_connector, sync_runtime_env, sync_source, test_ai_provider, update_ai_provider, update_news_feed |
 | `parcelot_get_automation` | read | webhook_delivery |
 | `parcelot_get_job` | read | get |
-| `parcelot_get_policy` | read | org_policy, severity_policy |
+| `parcelot_get_policy` | read | evaluate_security_policy, org_policy, security_policy_rules, security_taxonomy, severity_policy |
 | `parcelot_get_project` | read | ai_analysis, ai_policy, assessments, attestations, automation_policy, policy_evaluations, policy_gate, scan_schedules, security_graph, supply_chain, update_schedule, vex, workspaces |
 | `parcelot_get_report` | read | project |
 | `parcelot_get_scan` | read | diff, get, sbom_diff |
 | `parcelot_notification_actions` | write (opt-in, confirm) | create_destination, create_rule, delete_destination, delete_rule, digest, evaluate, test_destination, update_destination, update_rule |
 | `parcelot_overview` | read | ai_policy, ai_provider_presets, ai_providers, ai_usage_summary, bootstrap_board, get_autonomy, get_board_plan, get_fleet, get_meta, get_observability, get_overview, runtime_setting, runtime_settings, runtime_settings_diff, runtime_settings_schema |
-| `parcelot_remediation_actions` | write (opt-in, confirm) | cancel_agent_task, cancel_plan, cancel_risk_acceptance, cancel_update_request, capture_snapshot, consolidate, create_campaign, create_plan, create_risk_acceptance, import_sbom, publish_gate, queue_agent_task, queue_plan_update, queue_security_fix, queue_update_plan, refresh_supply_chain, revoke_risk_acceptance, set_assessment, verify_plan |
+| `parcelot_remediation_actions` | write (opt-in, confirm) | cancel_agent_task, cancel_plan, cancel_risk_acceptance, cancel_update_request, capture_snapshot, consolidate, create_campaign, create_plan, create_risk_acceptance, import_sbom, publish_gate, quarantine_finding, queue_agent_task, queue_plan_update, queue_security_fix, queue_update_plan, refresh_supply_chain, release_quarantine, revoke_risk_acceptance, set_assessment, verify_plan |
 | `parcelot_scan_actions` | write (opt-in, confirm) | archive, cancel, create, module_scan, quick, quick_all, set_schedule, start, verify_attestation |
 | `parcelot_search_access` | read | audit_events, members, team, teams |
 | `parcelot_search_automation` | read | byo_connector, byo_connector_items, byo_connectors, cluster_workloads, connections, deployments, github_app_status, items, oauth_providers, policies, registry_connections, registry_images, webhook_deliveries |
@@ -60,7 +60,7 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | `parcelot_search_projects` | read | list |
 | `parcelot_search_remediation` | read | agent_task, agent_tasks, credential_grants, plan, plans, risk_acceptance, risk_acceptances |
 | `parcelot_search_reports` | read | compliance, executive, portfolio, trends |
-| `parcelot_search_risk` | read | advisories, findings, fix_this_week, package_risk, packages, project_findings, risk_signal_legend, risk_signals, risky_packages, security_graph, shield_events, shield_exception, shield_exceptions, shield_policy |
+| `parcelot_search_risk` | read | advisories, findings, fix_this_week, package_risk, packages, project_findings, risk_signal_legend, risk_signals, risky_packages, security_graph, security_quarantines, shield_events, shield_exception, shield_exceptions, shield_policy |
 | `parcelot_search_scans` | read | agent_workers, attestations, detonation, detonations, findings, list, module_adapters, modules, observations, packages, sboms, scan_workers, update_workers |
 | `parcelot_search_siem` | read | list |
 | `parcelot_search_updates` | read | campaigns, confidence, request, requests |
@@ -77,6 +77,8 @@ Create or update organization members and roles, create/delete teams, manage tea
 | `create_member` | POST `/org/members` |
 | `update_member_role` | PATCH `/org/members/{user_id}` |
 | `set_org_policy` | PUT `/org/policy` |
+| `upsert_security_policy_rule` | POST `/security/policy-rules` |
+| `delete_security_policy_rule` | DELETE `/security/policy-rules/{id}` |
 | `create_team` | POST `/teams` |
 | `delete_team` | DELETE `/teams/{id}` |
 | `set_team_member` | PUT `/teams/{id}/members/{user_id}` |
@@ -175,6 +177,9 @@ Read organization policy and the active severity scoring policy.
 | --- | --- |
 | `severity_policy` | GET `/intelligence/policy` |
 | `org_policy` | GET `/org/policy` |
+| `security_policy_rules` | GET `/security/policy-rules` |
+| `evaluate_security_policy` | POST `/security/policy-rules/evaluate` |
+| `security_taxonomy` | GET `/security/taxonomy` |
 
 #### `parcelot_get_project`
 
@@ -274,6 +279,8 @@ Queue or cancel propose-only agent tasks, remediation plans, risk acceptances an
 | `capture_snapshot` | POST `/reports/trends/snapshot` |
 | `cancel_risk_acceptance` | POST `/risk-acceptances/{id}/cancel` |
 | `revoke_risk_acceptance` | POST `/risk-acceptances/{id}/revoke` |
+| `quarantine_finding` | POST `/security/quarantines` |
+| `release_quarantine` | POST `/security/quarantines/{id}/release` |
 | `cancel_update_request` | POST `/update-requests/{id}/cancel` |
 | `consolidate` | POST `/updates/portfolio/consolidate` |
 | `create_campaign` | POST `/updates/portfolio/plan` |
@@ -421,6 +428,7 @@ Search findings, packages, advisories, fixes, risk, shield events, exceptions.
 | `risk_signals` | GET `/risk-signals` |
 | `risk_signal_legend` | GET `/risk-signals/legend` |
 | `security_graph` | GET `/security-graph` |
+| `security_quarantines` | GET `/security/quarantines` |
 | `shield_events` | GET `/shield/events` |
 | `shield_exceptions` | GET `/shield/exceptions` |
 | `shield_exception` | GET `/shield/exceptions/{id}` |

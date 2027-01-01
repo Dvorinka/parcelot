@@ -748,6 +748,38 @@
     "cli": "project graph",
     "mcp": "parcelot_get_project:security_graph"
   },
+  "getSecurityTaxonomy": {
+    "cli": "security taxonomy",
+    "mcp": "parcelot_get_policy:security_taxonomy"
+  },
+  "listSecurityPolicyRules": {
+    "cli": "security policy-list",
+    "mcp": "parcelot_get_policy:security_policy_rules"
+  },
+  "upsertSecurityPolicyRule": {
+    "cli": "security policy-set",
+    "mcp": "parcelot_access_actions:upsert_security_policy_rule"
+  },
+  "deleteSecurityPolicyRule": {
+    "cli": "security policy-delete",
+    "mcp": "parcelot_access_actions:delete_security_policy_rule"
+  },
+  "evaluateSecurityPolicy": {
+    "cli": "security policy-evaluate",
+    "mcp": "parcelot_get_policy:evaluate_security_policy"
+  },
+  "listFindingQuarantines": {
+    "cli": "security quarantines",
+    "mcp": "parcelot_search_risk:security_quarantines"
+  },
+  "createFindingQuarantine": {
+    "cli": "security quarantine",
+    "mcp": "parcelot_remediation_actions:quarantine_finding"
+  },
+  "releaseFindingQuarantine": {
+    "cli": "security quarantine-release",
+    "mcp": "parcelot_remediation_actions:release_quarantine"
+  },
   "listNotificationDeliveries": {
     "cli": "notification-delivery list",
     "mcp": "parcelot_search_notifications:deliveries"

@@ -3,7 +3,7 @@
   "updated_at": "2027-01-01",
   "product": "Parcelot",
   "build_version": "2.4.0",
-  "migrations": "0001..0082",
+  "migrations": "0001..0083",
   "statuses": [
     "pending",
     "in_progress",
@@ -928,9 +928,9 @@
       "id": "P24-11",
       "title": "Unified security finding taxonomy, policy actions, quarantine",
       "phase": 24,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "Added internal/secfinding (12 categories, 5 actions, untrusted-data notice, RedactSecrets/RedactMap), migration 0083 (security_policy_rules, reversible finding_quarantines), store/API/CLI/MCP parity. Verified by TestTaxonomyNormalizeAndEvaluateAllActions, TestRedactSecretsPEMAndKeys and TestSecurityTaxonomyPolicyRulesQuarantineAndRedactionDB."
     },
     {
       "id": "P24-12",

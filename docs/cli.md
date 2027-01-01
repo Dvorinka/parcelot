@@ -542,6 +542,19 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot scan-worker drain` | POST `/scan-workers/{id}/drain` | --id*; `*` = required |  |
 | `parcelot scan-worker enable` | POST `/scan-workers/{id}/enable` | --id*; `*` = required |  |
 
+### `security`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot security policy-list` | GET `/security/policy-rules` | - | List org security policy action rules. |
+| `parcelot security policy-set` | POST `/security/policy-rules` | --action* --category* --enabled --environment --min_severity; `*` = required | Create or update one org security policy action rule. |
+| `parcelot security policy-evaluate` | POST `/security/policy-rules/evaluate` | --environment --findings | Evaluate findings against org policy action rules with secret redaction. |
+| `parcelot security policy-delete` | DELETE `/security/policy-rules/{id}` | --id*; `*` = required | Delete one org security policy rule. |
+| `parcelot security quarantines` | GET `/security/quarantines` | --limit --project_id --status | List ACL-scoped reversible finding quarantines. |
+| `parcelot security quarantine` | POST `/security/quarantines` | --category* --finding_ref_id* --finding_ref_type* --project_id* --reason --subject; `*` = required | Flag a finding as quarantined without deleting raw artifacts. |
+| `parcelot security quarantine-release` | POST `/security/quarantines/{id}/release` | --id* --release_reason; `*` = required | Release an active quarantine flag with audit trail. |
+| `parcelot security taxonomy` | GET `/security/taxonomy` | - | Canonical finding categories, policy actions and untrusted-data notice. |
+
 ### `session`
 
 | Command | Method and path | Flags | Summary |

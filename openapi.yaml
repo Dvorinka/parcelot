@@ -2258,6 +2258,120 @@ paths:
         '403': { description: Missing admin role or write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '409': { description: Module already installed or no trusted signing keys configured, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '503': { description: Artifact storage unavailable, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /security/taxonomy:
+    get:
+      operationId: getSecurityTaxonomy
+      description: Canonical finding categories, policy actions and untrusted-data notice.
+      responses:
+        '200':
+          description: Security taxonomy
+          content:
+            application/json:
+              schema: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /security/policy-rules:
+    get:
+      operationId: listSecurityPolicyRules
+      description: List org security policy action rules.
+      responses:
+        '200':
+          description: Security policy rules
+          content:
+            application/json:
+              schema: { type: object, required: [rules], properties: { rules: { type: array, items: { type: object } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: upsertSecurityPolicyRule
+      description: Create or update one org security policy action rule.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category, action]
+              properties:
+                category: { type: string }
+                environment: { type: string, enum: [all, dev, ci, staging, production] }
+                min_severity: { type: string, enum: [CRITICAL, HIGH, MEDIUM, LOW, UNKNOWN] }
+                action: { type: string, enum: [notify, warn, block_install, fail_gate, quarantine_flag] }
+                enabled: { type: boolean }
+      responses:
+        '200': { description: Rule saved, content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /security/policy-rules/{id}:
+    delete:
+      operationId: deleteSecurityPolicyRule
+      description: Delete one org security policy rule.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Rule deleted }
+        '404': { description: Not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /security/policy-rules/evaluate:
+    post:
+      operationId: evaluateSecurityPolicy
+      description: Evaluate findings against org policy action rules with secret redaction.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                environment: { type: string }
+                findings: { type: array, items: { type: object } }
+      responses:
+        '200': { description: Evaluation result, content: { application/json: { schema: { type: object } } } }
+  /security/quarantines:
+    get:
+      operationId: listFindingQuarantines
+      description: List ACL-scoped reversible finding quarantines.
+      parameters:
+        - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [active, released] } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        '200':
+          description: Quarantines
+          content:
+            application/json:
+              schema: { type: object, required: [quarantines], properties: { quarantines: { type: array, items: { type: object } } } }
+    post:
+      operationId: createFindingQuarantine
+      description: Flag a finding as quarantined without deleting raw artifacts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [project_id, finding_ref_type, finding_ref_id, category]
+              properties:
+                project_id: { type: string, format: uuid }
+                finding_ref_type: { type: string, enum: [scan_finding, ingested_finding, malware_finding, threat_indicator, attack_surface] }
+                finding_ref_id: { type: string }
+                category: { type: string }
+                subject: { type: string }
+                reason: { type: string }
+      responses:
+        '201': { description: Quarantine flagged, content: { application/json: { schema: { type: object } } } }
+  /security/quarantines/{id}/release:
+    post:
+      operationId: releaseFindingQuarantine
+      description: Release an active quarantine flag with audit trail.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                release_reason: { type: string }
+      responses:
+        '200': { description: Quarantine released, content: { application/json: { schema: { type: object } } } }
   /security-graph:
     get:
       operationId: getSecurityGraph
