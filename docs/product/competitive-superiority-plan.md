@@ -842,7 +842,10 @@ adding breadth.
 Implemented slices include [tiered reachability and runtime observations](../architecture/reachability.md)
 (P24-01 and P24-06), [license evidence](../architecture/license-evidence.md)
 (P24-03) and [cross-engine correlation](../architecture/ingestion.md) (P24-07).
-The execution ledger tracks the remaining nine items.
+The execution ledger tracks eight open items. P24-02 is complete with the
+[verified six-driver import path](../architecture/ingestion.md#import-a-multi-engine-report),
+`GET /api/v1/modules/adapters` license-bounded catalog, and
+`modules/sarif-adapter` isolated sandbox execution proof.
 
 - **P24-01 Tiered reachability adapters (L).** Formalize tiers: dependency-level
   (existing), symbol-level via module/engine adapters (e.g., open call-analysis

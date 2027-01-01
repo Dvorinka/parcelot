@@ -61,7 +61,7 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | `parcelot_search_remediation` | read | agent_task, agent_tasks, credential_grants, plan, plans, risk_acceptance, risk_acceptances |
 | `parcelot_search_reports` | read | compliance, executive, portfolio, trends |
 | `parcelot_search_risk` | read | advisories, findings, fix_this_week, package_risk, packages, project_findings, risk_signal_legend, risk_signals, risky_packages, shield_events, shield_exception, shield_exceptions, shield_policy |
-| `parcelot_search_scans` | read | agent_workers, detonation, detonations, findings, list, modules, observations, packages, sboms, scan_workers, update_workers |
+| `parcelot_search_scans` | read | agent_workers, detonation, detonations, findings, list, module_adapters, modules, observations, packages, sboms, scan_workers, update_workers |
 | `parcelot_search_siem` | read | list |
 | `parcelot_search_updates` | read | campaigns, confidence, request, requests |
 | `parcelot_worker_actions` | write (opt-in, confirm) | cleanup_jobs, create_agent_worker, create_scan_worker, create_update_worker, disable_agent_worker, disable_scan_worker, disable_update_worker, drain_scan_worker, enable_scan_worker |
@@ -432,6 +432,7 @@ Search scan requests, SBOM exports, scan/update/agent workers and a scan's findi
 | `detonations` | GET `/detonations` |
 | `detonation` | GET `/detonations/{id}` |
 | `modules` | GET `/modules` |
+| `module_adapters` | GET `/modules/adapters` |
 | `sboms` | GET `/sboms` |
 | `list` | GET `/scan-requests` |
 | `findings` | GET `/scan-requests/{id}/findings` |

@@ -1,6 +1,9 @@
 package ingest
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestCorrelateMergesEngineEvidenceAndFlagsConflicts(t *testing.T) {
 	findings := []EngineFinding{
@@ -84,5 +87,27 @@ func TestCorrelateAgreementAndDistinctRootCauses(t *testing.T) {
 	})
 	if len(distinct) != 2 {
 		t.Fatalf("distinct packages collapsed: %+v", distinct)
+	}
+}
+
+func TestCorrelationIdentityAndIndependentEngines(t *testing.T) {
+	a := EngineFinding{EngineName: "first", RuleID: "A", SourcePath: "file", StartLine: 1, Severity: "medium"}
+	b := a
+	b.EngineName, b.RuleID = "second", "B"
+	if groups := Correlate([]EngineFinding{a, b}); len(groups) != 2 {
+		t.Fatalf("unrelated rules combined: %+v", groups)
+	}
+	b.RuleID = a.RuleID
+	if groups := Correlate([]EngineFinding{a, b}); len(groups) != 1 || groups[0].Agreement != "unanimous" {
+		t.Fatalf("same rule failed: %+v", groups)
+	}
+	b.EngineName = a.EngineName
+	if groups := Correlate([]EngineFinding{a, b}); len(groups) != 1 || groups[0].Agreement != "single" || len(groups[0].Evidence) != 2 {
+		t.Fatalf("same engine counted twice: %+v", groups)
+	}
+	a.Properties = map[string]any{"image_digest": "sha256:" + strings.Repeat("a", 64)}
+	b.Properties = map[string]any{"image_digest": "sha256:" + strings.Repeat("b", 64)}
+	if groups := Correlate([]EngineFinding{a, b}); len(groups) != 2 {
+		t.Fatalf("different images merged: %+v", groups)
 	}
 }

@@ -1,16 +1,16 @@
 package ingest
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
 // EngineFinding is the minimal normalized evidence from one imported engine
 // used for cross-engine correlation. Raw document artifacts remain untouched.
 type EngineFinding struct {
+	ScanRequestID string         `json:"scan_request_id,omitempty"`
 	SourceFormat  string         `json:"source_format"`
 	EngineName    string         `json:"engine_name"`
 	EngineVersion string         `json:"engine_version,omitempty"`
@@ -27,6 +27,7 @@ type EngineFinding struct {
 
 // EngineEvidence preserves one engine's contribution to a logical finding.
 type EngineEvidence struct {
+	ScanRequestID string         `json:"scan_request_id,omitempty"`
 	SourceFormat  string         `json:"source_format"`
 	EngineName    string         `json:"engine_name"`
 	EngineVersion string         `json:"engine_version,omitempty"`
@@ -43,6 +44,7 @@ type EngineEvidence struct {
 // CorrelationGroup is one logical root-cause finding with every engine's
 // evidence preserved and explicit agreement/conflict flags.
 type CorrelationGroup struct {
+	ImageDigest     string           `json:"image_digest,omitempty"`
 	CorrelationKey  string           `json:"correlation_key"`
 	VulnerabilityID string           `json:"vulnerability_id,omitempty"`
 	PackagePURL     string           `json:"package_purl,omitempty"`
@@ -106,40 +108,13 @@ func extractPURL(f EngineFinding) string {
 	return ""
 }
 
-func correlationKey(vulnID, purl, path string, line int, f EngineFinding) string {
-	if vulnID != "" || purl != "" || path != "" || line > 0 {
-		parts := []string{vulnID, purl, path}
-		if line > 0 {
-			parts = append(parts, string(rune(0))+itoa(line))
-		}
-		// When only a vulnerability id or package is present, path/line empty
-		// still groups the same logical issue across engines.
-		return strings.Join(parts, "|")
+func correlationKey(vulnID, purl, image, path string, f EngineFinding) string {
+	// A shared file or package alone does not identify a rule.
+	rule := ""
+	if vulnID == "" {
+		rule = strings.TrimSpace(f.RuleID)
 	}
-	sum := sha256.Sum256([]byte(strings.ToLower(f.SourceFormat + "|" + f.EngineName + "|" + f.RuleID + "|" + f.Title)))
-	return "rule:" + hex.EncodeToString(sum[:8])
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	neg := n < 0
-	if neg {
-		n = -n
-	}
-	var buf [24]byte
-	i := len(buf)
-	for n > 0 {
-		i--
-		buf[i] = byte('0' + n%10)
-		n /= 10
-	}
-	if neg {
-		i--
-		buf[i] = '-'
-	}
-	return string(buf[i:])
+	return identityDigest(vulnID, purl, image, path, strconv.Itoa(f.StartLine), rule)
 }
 
 func normalizedSeverity(sev string) string {
@@ -165,18 +140,22 @@ func Correlate(findings []EngineFinding) []CorrelationGroup {
 		purl := extractPURL(f)
 		path := strings.TrimSpace(f.SourcePath)
 		line := f.StartLine
-		key := correlationKey(vulnID, purl, path, line, f)
+		image := mapString(f.Properties, "image_digest")
+		if image == "" {
+			image = mapString(f.Evidence, "image_digest")
+		}
+		key := correlationKey(vulnID, purl, image, path, f)
 		group, ok := groups[key]
 		if !ok {
 			group = &CorrelationGroup{
-				CorrelationKey: key, VulnerabilityID: vulnID, PackagePURL: purl,
+				CorrelationKey: key, ImageDigest: image, VulnerabilityID: vulnID, PackagePURL: purl,
 				SourcePath: path, StartLine: line, Conflicts: []string{}, Evidence: []EngineEvidence{},
 			}
 			groups[key] = group
 			order = append(order, key)
 		}
 		group.Evidence = append(group.Evidence, EngineEvidence{
-			SourceFormat: f.SourceFormat, EngineName: f.EngineName, EngineVersion: f.EngineVersion,
+			ScanRequestID: f.ScanRequestID, SourceFormat: f.SourceFormat, EngineName: f.EngineName, EngineVersion: f.EngineVersion,
 			RuleID: f.RuleID, Title: f.Title, Severity: f.Severity, Message: f.Message,
 			SourcePath: f.SourcePath, StartLine: f.StartLine, EndLine: f.EndLine, Evidence: f.Evidence,
 		})
@@ -193,13 +172,22 @@ func Correlate(findings []EngineFinding) []CorrelationGroup {
 			if a.SourceFormat != b.SourceFormat {
 				return a.SourceFormat < b.SourceFormat
 			}
-			return a.RuleID < b.RuleID
+			if a.RuleID != b.RuleID {
+				return a.RuleID < b.RuleID
+			}
+			return a.ScanRequestID < b.ScanRequestID
 		})
 		severities := map[string]bool{}
+		engines := map[string]bool{}
 		locations := map[string]bool{}
 		for _, ev := range g.Evidence {
+			engines[strings.ToLower(strings.TrimSpace(ev.EngineName))] = true
 			severities[normalizedSeverity(ev.Severity)] = true
-			locations[ev.SourcePath+"\x00"+itoa(ev.StartLine)] = true
+			location := ev.SourcePath + "\x00" + strconv.Itoa(ev.StartLine)
+			if ev.EndLine > ev.StartLine {
+				location += "-" + strconv.Itoa(ev.EndLine)
+			}
+			locations[location] = true
 		}
 		sevList := sortedKeys(severities)
 		locList := sortedKeys(locations)
@@ -226,7 +214,7 @@ func Correlate(findings []EngineFinding) []CorrelationGroup {
 		switch {
 		case len(g.Conflicts) > 0:
 			g.Agreement = "conflicting"
-		case len(g.Evidence) > 1:
+		case len(engines) > 1:
 			g.Agreement = "unanimous"
 		default:
 			g.Agreement = "single"

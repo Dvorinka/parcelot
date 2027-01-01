@@ -2258,6 +2258,17 @@ paths:
         '403': { description: Missing admin role or write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '409': { description: Module already installed or no trusted signing keys configured, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '503': { description: Artifact storage unavailable, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /modules/adapters:
+    get:
+      operationId: listEngineAdapters
+      description: List curated optional external engine adapters across SAST, secrets, IaC, DAST, container and license categories with pinned coordinates, license/redistribution boundaries, correlation links and fixture references.
+      responses:
+        '200':
+          description: Optional engine adapter catalog
+          content:
+            application/json:
+              schema: { type: object, required: [adapters], properties: { adapters: { type: array, items: { $ref: '#/components/schemas/EngineAdapterSpec' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /modules/{id}:
     delete:
       operationId: removeModule
@@ -8321,6 +8332,21 @@ components:
         block_authority: { type: boolean, enum: [false] }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    EngineAdapterSpec:
+      type: object
+      required: [id, display_name, category, integration_mode, pinned_version, license, redistribution_posture, license_notes, links_to]
+      properties:
+        id: { type: string }
+        display_name: { type: string }
+        category: { type: string, enum: [sast, secrets, iac, dast, container, license] }
+        integration_mode: { type: string, enum: [ci_sarif_import, module_sandbox, license_adapter] }
+        pinned_image: { type: string }
+        pinned_version: { type: string }
+        license: { type: string }
+        redistribution_posture: { type: string, enum: [permissive_optional, external_only, rules_non_osi_forbidden] }
+        license_notes: { type: string }
+        links_to: { type: array, items: { type: string } }
+        fixture_path: { type: string }
     InstalledModule:
       type: object
       required: [id, org_id, module_id, version, type, manifest, manifest_sha256, archive_sha256, archive_storage, archive_key, archive_size_bytes, signature, signing_key, license, created_at, updated_at]
@@ -8349,6 +8375,7 @@ components:
         correlation_key: { type: string }
         vulnerability_id: { type: string }
         package_purl: { type: string }
+        image_digest: { type: string, description: Image identity supplied by the importing engine. }
         source_path: { type: string }
         start_line: { type: integer }
         severity: { type: string }
@@ -8361,6 +8388,7 @@ components:
             required: [source_format, engine_name, rule_id, title, severity, source_path]
             properties:
               source_format: { type: string }
+              scan_request_id: { type: string, format: uuid, description: Scan request that owns the imported artifacts. }
               engine_name: { type: string }
               engine_version: { type: string }
               rule_id: { type: string }

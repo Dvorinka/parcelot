@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/dvorinka/parcelot/internal/artifacts"
 	"github.com/dvorinka/parcelot/internal/config"
+	"github.com/dvorinka/parcelot/internal/ingest"
 	"github.com/dvorinka/parcelot/internal/scancontract"
 	"github.com/dvorinka/parcelot/internal/scanner/evidence"
 	"github.com/dvorinka/parcelot/internal/store"
@@ -122,6 +124,48 @@ func TestGenericIngestionAPISARIFVexAndInvalidInputsDB(t *testing.T) {
 	}
 	if page.Page.Total != 1 || len(page.Findings) != 1 || page.Findings[0].ScanRequestID != imported.ScanRequest.ID {
 		t.Fatalf("ingested page = %+v", page)
+	}
+
+	// One SARIF export may contain independent drivers and unrelated findings at the same location.
+	multi, err := os.ReadFile("../ingest/testdata/multi-engine.sarif")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec = doJSONRequest(srv, http.MethodPost, "/api/v1/projects/"+project.ID.String()+"/imports/sarif", json.RawMessage(multi), nil, cookie)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("multi-engine import: %d %s", rec.Code, rec.Body.String())
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &imported); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"Semgrep OSS": "1.95.0", "Gitleaks": "8.22.0", "Checkov": "3.2.0", "ZAP": "2.15.0", "Trivy": "0.59.0", "Grype": "0.87.0"}
+	for _, row := range imported.Findings {
+		if version, ok := want[row.EngineName]; !ok || version != row.EngineVersion {
+			t.Fatalf("incorrect driver %q %q", row.EngineName, row.EngineVersion)
+		}
+		delete(want, row.EngineName)
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing engines: %v", want)
+	}
+	rec = doJSONRequest(srv, http.MethodGet, "/api/v1/projects/"+project.ID.String()+"/ingested-findings?scan_request_id="+imported.ScanRequest.ID.String(), nil, nil, cookie)
+	var groups struct {
+		Correlations []ingest.CorrelationGroup `json:"correlations"`
+		Summary      map[string]int            `json:"correlation_summary"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &groups); err != nil || len(groups.Correlations) != 5 || groups.Summary["groups"] != 5 || groups.Summary["single"] != 4 || groups.Summary["unanimous"] != 1 {
+		t.Fatalf("unexpected multi-engine groups: %v %+v", err, groups)
+	}
+
+	for _, group := range groups.Correlations {
+		if group.Agreement == "unanimous" && (group.ImageDigest != "sha256:"+strings.Repeat("1", 64) || group.PackagePURL != "pkg:golang/example.org/lib@v1.0.0" || group.VulnerabilityID != "CVE-2026-12345") {
+			t.Fatalf("image advisory not linked: %+v", group)
+		}
+		for _, evidence := range group.Evidence {
+			if evidence.ScanRequestID != imported.ScanRequest.ID.String() {
+				t.Fatal("missing scan request link")
+			}
+		}
 	}
 
 	// Generic finding JSON import.

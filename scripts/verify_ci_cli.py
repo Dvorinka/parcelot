@@ -468,5 +468,18 @@ obs_rows = obs_resp.get("observations", [])
 assert len(obs_rows) == 1 and obs_rows[0]["redacted_match"] == "[redacted]", obs_rows
 assert RAW_SECRET not in json.dumps(obs_resp), "persisted API observations leaked raw secret!"
 
+# All drivers in one import retain their own attribution and link to that scan.
+fixture = os.path.join(os.path.dirname(__file__), "../internal/ingest/testdata/multi-engine.sarif")
+imported = json.loads(run_cli(
+    ["project", "sarif-import", proj_id, "--body-file", fixture, "--json"], env=cli_env,
+).stdout)
+request_id = imported["scan_request"]["id"]
+page = json.loads(run_cli(
+    ["project", "ingested-finding-list", proj_id, "--scan-request-id", request_id, "--json"], env=cli_env,
+).stdout)
+assert {f["engine_name"] for f in page["findings"]} == {"Semgrep OSS", "Gitleaks", "Checkov", "ZAP", "Trivy", "Grype"}
+assert page["correlation_summary"] == {"groups": 5, "single": 4, "unanimous": 1, "conflicting": 0}
+assert all(e["scan_request_id"] == request_id for group in page["correlations"] for e in group["evidence"])
+
 osv_srv.shutdown()
 print("ci/cd dual-mode cli verification passed")

@@ -872,9 +872,9 @@
       "id": "P24-02",
       "title": "Engine consolidation via SARIF/modules",
       "phase": 24,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "Six-driver SARIF import preserves independent driver/version/image attribution, scan_request_id correlation links, and opaque keys (internal/ingest/testdata/multi-engine.sarif, scripts/verify_ci_cli.py). Added internal/ingest.EngineAdapters() catalog across sast/secrets/iac/dast/container/license exposed at GET /api/v1/modules/adapters (CLI module adapters, MCP parcelot_search_scans:module_adapters), license/redistribution boundaries in docs/research/licensing.md, and stdlib modules/sarif-adapter executed strictly inside bin/parcelot-sandbox with no network and read-only workspace. Verified by TestEngineAdaptersCatalogAndFixtures, TestScanDirNormalizesMultiEngineSARIF, TestSandboxOptionalEngineSARIFAdapter (0.82s), TestSandboxModuleCapabilitiesFailClosed (7.33s), agentsurface/mcp/api tests."
     },
     {
       "id": "P24-04",

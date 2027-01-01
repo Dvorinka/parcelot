@@ -2281,6 +2281,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/modules/adapters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List curated optional external engine adapters across SAST, secrets, IaC, DAST, container and license categories with pinned coordinates, license/redistribution boundaries, correlation links and fixture references. */
+        get: operations["listEngineAdapters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/modules/{id}": {
         parameters: {
             query?: never;
@@ -8761,6 +8778,22 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
+        EngineAdapterSpec: {
+            id: string;
+            display_name: string;
+            /** @enum {string} */
+            category: "sast" | "secrets" | "iac" | "dast" | "container" | "license";
+            /** @enum {string} */
+            integration_mode: "ci_sarif_import" | "module_sandbox" | "license_adapter";
+            pinned_image?: string;
+            pinned_version: string;
+            license: string;
+            /** @enum {string} */
+            redistribution_posture: "permissive_optional" | "external_only" | "rules_non_osi_forbidden";
+            license_notes: string;
+            links_to: string[];
+            fixture_path?: string;
+        };
         InstalledModule: {
             /** Format: uuid */
             id: string;
@@ -8791,6 +8824,8 @@ export interface components {
             correlation_key: string;
             vulnerability_id?: string;
             package_purl?: string;
+            /** @description Image identity supplied by the importing engine. */
+            image_digest?: string;
             source_path?: string;
             start_line?: number;
             severity: string;
@@ -8799,6 +8834,11 @@ export interface components {
             conflicts: string[];
             evidence: {
                 source_format: string;
+                /**
+                 * Format: uuid
+                 * @description Scan request that owns the imported artifacts.
+                 */
+                scan_request_id?: string;
                 engine_name: string;
                 engine_version?: string;
                 rule_id: string;
@@ -16855,6 +16895,29 @@ export interface operations {
                     "application/json": components["schemas"]["APIError"];
                 };
             };
+        };
+    };
+    listEngineAdapters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Optional engine adapter catalog */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        adapters: components["schemas"]["EngineAdapterSpec"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     removeModule: {

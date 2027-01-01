@@ -246,6 +246,7 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | --- | --- | --- | --- |
 | `parcelot module list` | GET `/modules` | --limit | List org-scoped signed, digest-pinned process-boundary modules with manifest, signature fingerprint, archive digest and license. Module code... |
 | `parcelot module install` | POST `/modules` | --archive*; `*` = required | Verify an Ed25519-signed parcelot.module.v1 archive against PARCELOT_MODULE_TRUSTED_KEYS, pin its manifest and archive digests in artifact s... |
+| `parcelot module adapters` | GET `/modules/adapters` | - | List curated optional external engine adapters across SAST, secrets, IaC, DAST, container and license categories with pinned coordinates, li... |
 | `parcelot module remove` | DELETE `/modules/{id}` | --id*; `*` = required | Remove one org-scoped installed module registration. Existing immutable archive bytes remain in artifact storage and no new scan can pin the... |
 
 ### `notification`

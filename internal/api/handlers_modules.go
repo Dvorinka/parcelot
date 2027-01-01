@@ -16,6 +16,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
+	"github.com/dvorinka/parcelot/internal/ingest"
 	"github.com/dvorinka/parcelot/internal/module"
 	"github.com/dvorinka/parcelot/internal/scancontract"
 	"github.com/dvorinka/parcelot/internal/store"
@@ -40,6 +41,10 @@ func (s *Server) listModules(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"modules": rows})
+}
+
+func (s *Server) listEngineAdapters(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"adapters": ingest.EngineAdapters()})
 }
 
 // installModule verifies a signed parcelot.module.v1 archive, pins its archive

@@ -660,6 +660,7 @@ var operations = []Operation{
 	{OperationID: "installModule", Method: "POST", Path: "/modules", Summary: "", Description: "Verify an Ed25519-signed parcelot.module.v1 archive against PARCELOT_MODULE_TRUSTED_KEYS, pin its manifest and archive digests in artifact storage, and install the module record. Admin role and write scope required; no module code executes.", CLI: "module install", MCP: "parcelot_config_actions:install_module", ConfirmRequired: true, BodyType: "multipart/form-data", BodyFields: []Param{
 		{Name: "archive", In: "body", Type: "string", Format: "binary", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "listEngineAdapters", Method: "GET", Path: "/modules/adapters", Summary: "", Description: "List curated optional external engine adapters across SAST, secrets, IaC, DAST, container and license categories with pinned coordinates, license/redistribution boundaries, correlation links and fixture references.", CLI: "module adapters", MCP: "parcelot_search_scans:module_adapters"},
 	{OperationID: "removeModule", Method: "DELETE", Path: "/modules/{id}", Summary: "", Description: "Remove one org-scoped installed module registration. Existing immutable archive bytes remain in artifact storage and no new scan can pin the removed module. Admin role and write scope required.", CLI: "module remove", MCP: "parcelot_config_actions:remove_module", ConfirmRequired: true, Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}},

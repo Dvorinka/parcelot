@@ -724,6 +724,10 @@
     "cli": "module list",
     "mcp": "parcelot_search_scans:modules"
   },
+  "listEngineAdapters": {
+    "cli": "module adapters",
+    "mcp": "parcelot_search_scans:module_adapters"
+  },
   "listNotificationDeliveries": {
     "cli": "notification-delivery list",
     "mcp": "parcelot_search_notifications:deliveries"

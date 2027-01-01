@@ -168,9 +168,13 @@ func (s *Store) PersistImportedFindings(ctx context.Context, p struct {
 		if err != nil {
 			return ScanRequest{}, ScanEvidence{}, nil, err
 		}
+		name, version := engineDisplayName, p.Engine.Version
+		if f.EngineName != "" {
+			name, version = f.EngineName, f.EngineVersion
+		}
 		rows = append(rows, []any{
 			run.OrgID, req.ProjectID, req.ID, run.ID, p.Document.SourceFormat,
-			engineDisplayName, p.Engine.Version, p.Engine.ConfigSHA256, f.DedupeKey,
+			name, version, p.Engine.ConfigSHA256, f.DedupeKey,
 			f.RuleID, f.Title, f.Severity, f.Message, f.SourcePath,
 			f.StartLine, f.EndLine, f.StartColumn, f.EndColumn, string(evidenceRaw), string(propertiesRaw),
 		})

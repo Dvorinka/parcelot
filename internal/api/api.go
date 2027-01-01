@@ -370,6 +370,7 @@ func (s *Server) registerAuthenticatedRoutes(router *gin.Engine) {
 	authed.GET("/packages/risk", s.getPackageRisk)
 	authed.GET("/packages/risky", s.listRiskyPackages)
 	authed.GET("/modules", s.listModules)
+	authed.GET("/modules/adapters", s.listEngineAdapters)
 	authed.GET("/detonations", s.listDetonations)
 	authed.GET("/detonations/:id", s.getDetonation)
 	authed.GET("/shield/events", s.listShieldEvents)

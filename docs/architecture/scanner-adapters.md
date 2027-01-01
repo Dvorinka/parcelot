@@ -163,6 +163,24 @@ The worker executable verifies exact engine version and default-config digest, m
   become posture, PR/topic-branch uploads are gated but not posture
   (`0042`).
 
+## Optional engine adapter catalog (`P24-02`)
+
+`GET /api/v1/modules/adapters` (`parcelot module adapters`, MCP
+`parcelot_search_scans:module_adapters`) returns the curated catalog defined in
+`internal/ingest/adapters.go` across `sast` (Semgrep OSS, Opengrep), `secrets`
+(Gitleaks), `iac` (Checkov, Trivy IaC), `dast` (OWASP ZAP, Nuclei), `container`
+(Trivy, Grype), and `license` (ScanCode, ORT). Every entry records pinned
+coordinates, license, redistribution posture, correlation links, and a
+checked-in fixture path.
+
+`modules/sarif-adapter` provides a stdlib-only `parcelot.module.v1` scanner
+module executed strictly inside `parcelot-scan-worker` + `parcelot-sandbox`
+with zero network access and a read-only workspace. It normalizes
+`internal/ingest/testdata/multi-engine.sarif` into `parcelot.module.output.v1`
+with per-engine provenance (`engine_name`, `engine_version`, `rule_id`,
+`package_purl`, `vulnerability_id`, `image_digest`), verified by
+`TestSandboxOptionalEngineSARIFAdapter` under `PARCELOT_TEST_SANDBOX=1`.
+
 ## Execution blockers still open
 
 - arbitrary engine configuration materialization, if ever needed beyond the explicit default-config contract;

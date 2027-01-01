@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"path"
+	"sort"
 	"strings"
 )
 
@@ -28,18 +29,20 @@ const (
 // Finding is one normalized generic security finding. DedupeKey is deterministic
 // over source format, engine, rule id, location and available fingerprints.
 type Finding struct {
-	DedupeKey   string         `json:"dedupe_key"`
-	RuleID      string         `json:"rule_id"`
-	Title       string         `json:"title"`
-	Severity    string         `json:"severity"`
-	Message     string         `json:"message"`
-	SourcePath  string         `json:"source_path"`
-	StartLine   int            `json:"start_line"`
-	EndLine     int            `json:"end_line"`
-	StartColumn int            `json:"start_column"`
-	EndColumn   int            `json:"end_column"`
-	Evidence    map[string]any `json:"evidence"`
-	Properties  map[string]any `json:"properties"`
+	EngineName    string         `json:"engine_name,omitempty"`
+	EngineVersion string         `json:"engine_version,omitempty"`
+	DedupeKey     string         `json:"dedupe_key"`
+	RuleID        string         `json:"rule_id"`
+	Title         string         `json:"title"`
+	Severity      string         `json:"severity"`
+	Message       string         `json:"message"`
+	SourcePath    string         `json:"source_path"`
+	StartLine     int            `json:"start_line"`
+	EndLine       int            `json:"end_line"`
+	StartColumn   int            `json:"start_column"`
+	EndColumn     int            `json:"end_column"`
+	Evidence      map[string]any `json:"evidence"`
+	Properties    map[string]any `json:"properties"`
 }
 
 // Document is the normalized result of one imported document.
@@ -135,10 +138,18 @@ func severityFromSarif(level string, properties map[string]any) string {
 	return normalizeSeverity(level)
 }
 
-func dedupeKey(format, engine, ruleID, sourcePath string, startLine, endLine int, fingerprint string) string {
+func dedupeKey(format, engine, ruleID, sourcePath string, startLine, endLine int, fingerprint string, extra ...string) string {
 	parts := []string{format, strings.ToLower(strings.TrimSpace(engine)), strings.TrimSpace(ruleID), sourcePath, fmt.Sprintf("%d", startLine), fmt.Sprintf("%d", endLine), fingerprint}
-	sum := sha256.Sum256([]byte(strings.Join(parts, "|")))
-	return hex.EncodeToString(sum[:])
+	if len(extra) > 0 {
+		return identityDigest(append(parts, extra...)...)
+	}
+	return Digest([]byte(strings.Join(parts, "|")))
+}
+
+// JSON string arrays preserve field boundaries even when paths contain delimiters.
+func identityDigest(parts ...string) string {
+	data, _ := json.Marshal(parts)
+	return Digest(data)
 }
 
 func dedupeFindings(findings []Finding, warnings []string) ([]Finding, []string) {
@@ -164,9 +175,10 @@ func ParseSARIF(raw []byte) (Document, error) {
 		Runs    []struct {
 			Tool struct {
 				Driver struct {
-					Name    string `json:"name"`
-					Version string `json:"version"`
-					Rules   []struct {
+					Name            string `json:"name"`
+					Version         string `json:"version"`
+					SemanticVersion string `json:"semanticVersion"`
+					Rules           []struct {
 						ID               string `json:"id"`
 						Name             string `json:"name"`
 						ShortDescription struct {
@@ -225,15 +237,23 @@ func ParseSARIF(raw []byte) (Document, error) {
 		if err := text(engine, 200); err != nil {
 			return Document{}, err
 		}
-		if out.EngineName == "" {
-			out.EngineName = engine
-			out.EngineVersion = strings.TrimSpace(run.Tool.Driver.Version)
+		version := strings.TrimSpace(run.Tool.Driver.Version)
+		if version == "" {
+			version = strings.TrimSpace(run.Tool.Driver.SemanticVersion)
+		}
+		if text(version, 96) != nil || strings.ContainsAny(engine+version, "\r\n") {
+			return Document{}, fmt.Errorf("invalid SARIF driver in run %d", runIndex)
+		}
+		if runIndex == 0 {
+			out.EngineName, out.EngineVersion = engine, version
+		} else if out.EngineName != engine || out.EngineVersion != version {
+			out.EngineName, out.EngineVersion = "multi-engine-sarif", doc.Version
 		}
 		rules := map[string]struct {
 			title string
 			props map[string]any
 		}{}
-		for i, rule := range run.Tool.Driver.Rules {
+		for _, rule := range run.Tool.Driver.Rules {
 			title := strings.TrimSpace(rule.ShortDescription.Text)
 			if title == "" {
 				title = strings.TrimSpace(rule.Name)
@@ -245,7 +265,6 @@ func ParseSARIF(raw []byte) (Document, error) {
 				title string
 				props map[string]any
 			}{title: title, props: rule.Properties}
-			_ = i
 		}
 		for resultIndex, res := range run.Results {
 			total++
@@ -306,11 +325,15 @@ func ParseSARIF(raw []byte) (Document, error) {
 				}
 			}
 			if fingerprint == "" {
-				for _, v := range res.Fingerprints {
-					if v != "" {
-						fingerprint = v
-						break
+				var keys []string
+				for key, value := range res.Fingerprints {
+					if value != "" {
+						keys = append(keys, key)
 					}
+				}
+				if len(keys) > 0 {
+					sort.Strings(keys)
+					fingerprint = res.Fingerprints[keys[0]]
 				}
 			}
 			if len(fingerprint) > 512 {
@@ -321,8 +344,11 @@ func ParseSARIF(raw []byte) (Document, error) {
 				continue
 			}
 			f := Finding{
-				DedupeKey: dedupeKey("sarif", engine, ruleID, sourcePath, startLine, endLine, fingerprint),
-				RuleID:    ruleID, Title: title, Severity: severity, Message: message,
+				EngineName: engine, EngineVersion: version,
+				DedupeKey: dedupeKey("sarif", engine, ruleID, sourcePath, startLine, endLine, fingerprint,
+					version, mapString(props, "image_digest"), mapString(props, "package_purl", "purl"),
+					mapString(props, "vulnerability_id", "cve", "cve_id", "advisory_id", "vuln_id", "ghsa", "id")),
+				RuleID: ruleID, Title: title, Severity: severity, Message: message,
 				SourcePath: sourcePath, StartLine: startLine, EndLine: endLine,
 				StartColumn: startCol, EndColumn: endCol,
 				Evidence: map[string]any{
@@ -369,6 +395,9 @@ func ParseGeneric(raw []byte) (Document, error) {
 	engine := strings.TrimSpace(doc.Engine.Name)
 	if engine == "" || len(engine) > 200 || strings.ContainsAny(engine, "\x00\r\n") {
 		return Document{}, errors.New("generic findings engine.name is required (1-200 single-line characters)")
+	}
+	if text(doc.Engine.Version, 96) != nil || strings.ContainsAny(doc.Engine.Version, "\r\n") {
+		return Document{}, errors.New("invalid generic findings engine version")
 	}
 	if len(doc.Findings) == 0 || len(doc.Findings) > 200000 {
 		return Document{}, errors.New("generic findings must contain 1-200000 findings")
