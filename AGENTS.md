@@ -1,7 +1,7 @@
 # Parcelot agent notes
 
 Parcelot is a self-hosted dependency-security control plane (Go/Gin/PostgreSQL,
-React console). Build `2.4.0`, migrations `0001`..`0077`.
+React console). Build `2.4.0`, migrations `0001`..`0081`.
 
 **Building the product? Follow [docs/development/autonomous-loop.md](docs/development/autonomous-loop.md).**
 Tasks: [roadmap](docs/product/roadmap.md). Status:
@@ -64,8 +64,10 @@ as encoded in `justfile` to keep temp build directories inside the workspace cac
 - Scanner/update/agent execution runs **only** in the isolated external
   workers above. The control-plane job runner executes trusted orchestration
   jobs only (sync, inventory, scheduling, notifications, intelligence sync).
-- Every schema change is a new goose migration (`0001`..`0077` shipped);
+- Every schema change is a new goose migration (`0001`..`0081` shipped);
   SAML 2.0 SP, SCIM 2.0 provisioning, and SIEM audit streaming shipped in
-  migration `0051` (`docs/operations/enterprise.md`); never edit an applied
-  migration.
+  migration `0051` (`docs/operations/enterprise.md`), runtime settings in `0081`
+  (`docs/architecture/configuration-contract.md`), signed intelligence snapshots
+  in `0078`, mitigation rules in `0079`, and BYO connectors in `0080`; never
+  edit an applied migration.
 - Docs-only lanes: edit markdown/JSON only - zero Go/TypeScript/CSS changes.

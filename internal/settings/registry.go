@@ -4,7 +4,6 @@ package settings
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -404,5 +403,3 @@ func EffectiveValue(entry Entry, env map[string]string, overrides map[string]str
 func IsValidationError(err error) bool {
 	return err != nil && (strings.Contains(err.Error(), " must be ") || strings.Contains(err.Error(), "unsupported type"))
 }
-
-var errUnsupported = errors.New("unsupported setting")

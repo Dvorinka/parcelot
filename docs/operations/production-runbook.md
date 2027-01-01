@@ -1,6 +1,6 @@
 # Parcelot Production Operations Runbook
 
-Date: 2026-12-24. Authoritative operational guide for running Parcelot in production. Schema `0001`..`0077` (77 migrations); see also [workers.md](workers.md), [enterprise.md](enterprise.md), and [performance.md](performance.md).
+Date: 2027-01-01. Authoritative operational guide for running Parcelot in production. Schema `0001`..`0081` (81 migrations); see also [workers.md](workers.md), [enterprise.md](enterprise.md), and [performance.md](performance.md).
 
 ## 1. Deployment topology
 
@@ -140,6 +140,26 @@ Also back up external `PARCELOT_ARTIFACT_DIR` storage (when using local `control
 - **Least-privilege IAM**: restrict the bucket/prefix policy to `s3:GetObject`, `s3:PutObject`, `s3:HeadObject` (`s3:ListBucket` on prefix only); delete/bucket-admin permissions are never needed or used by `parcelot-api`. Never issue S3 credentials or presigned URLs to isolated workers.
 - **Zero-downtime migration from `PARCELOT_ARTIFACT_DIR`**: leave `PARCELOT_ARTIFACT_DIR` mounted while switching `PARCELOT_ARTIFACT_STORAGE=object-store` and setting `PARCELOT_ARTIFACT_S3_*`. New scan artifacts and SBOM imports write to `object-store`, while existing `control-plane` references continue streaming and digest-verifying from `PARCELOT_ARTIFACT_DIR` until all historical rows are retained or synced to S3 under `orgs/<org_id>/...` and updated in DB. Once no `control-plane` rows remain needed, unset `PARCELOT_ARTIFACT_DIR` for stateless `parcelot-api` pods.
 
+## 3a. Runtime settings and managed ENV
+
+Bootstrap values stay ENV-only (`PARCELOT_ENV`, `PARCELOT_DATABASE_URL`,
+`PARCELOT_SECRET_KEY`, `PARCELOT_HTTP_ADDR`, `PARCELOT_WEB_DIR`,
+`PARCELOT_BOOTSTRAP_*`, and the managed ENV file paths). Every other runtime
+setting is in the typed registry and can be managed from Settings -> Runtime,
+`parcelot settings list|get|set|unset|sync|diff|schema`, or MCP actions.
+
+- Persisted overrides live in `instance_settings` (migration `0081`) and win
+  over ENV; secret values are sealed with `PARCELOT_SECRET_KEY` and never
+  returned.
+- Set `PARCELOT_ENV_FILE` (default `/etc/parcelot/api.env`) and optionally
+  `PARCELOT_WORKERS_ENV_FILE`. Writes preserve comments/order/unmanaged keys,
+  refuse symlinks, use mode `0600`, keep up to three timestamped backups and
+  report drift; startup repairs the managed file from persisted overrides.
+- Restart-required settings mark `restart_required`; `offline.mode` and
+  `auto.sync.intelligence` are hot-reloadable.
+- BYO-key connectors live under Integrations -> Connectors; disconnecting
+  deletes tenant-local stored items immediately.
+
 ## 4. Secret & credential rotation
 
 1. **Application encryption key (`PARCELOT_SECRET_KEY`)**: encrypts stored GitHub App private keys and OAuth/integration secrets via AES-256-GCM (`internal/secrets`). Rotate carefully during maintenance windows after re-encrypting stored `github_apps` and `connections` secrets or re-connecting installations.
@@ -189,7 +209,8 @@ fail closed. Key production variables:
 | `PARCELOT_PUBLIC_URL`, `PARCELOT_ALLOWED_ORIGINS` | required in prod | Public base URL for webhooks/OIDC redirects; origins default to the public URL outside development. |
 | `PARCELOT_LANDING_URL` | optional | Separate landing host (for example `https://parcelot.example` with the app on `https://parcelot-app.example`). Requests to that host serve the landing page at `/`, keep `/docs` and assets, and redirect other GET paths to `PARCELOT_PUBLIC_URL`; API routes stay reachable on both hosts. |
 | `PARCELOT_BOOTSTRAP_*` | required in prod | First admin email/password/org; password >= 12 chars, non-default, in production. |
-| `PARCELOT_HTTP_ADDR`, `PARCELOT_WEB_DIR` | `:18080`; embedded SPA | |
+| `PARCELOT_HTTP_ADDR`, `PARCELOT_WEB_DIR` | `:18080`; embedded SPA | Bootstrap-only; not writable through runtime settings. |
+| `PARCELOT_ENV_FILE`, `PARCELOT_WORKERS_ENV_FILE` | `/etc/parcelot/api.env`; workers optional | Managed ENV targets for runtime settings writeback (flock, 0600 atomic write, drift/sync, backups). Bootstrap-only paths; see section 3a. |
 | `PARCELOT_OFFLINE_MODE` | `false` | Hard egress guard across API, CLI, workers, providers, mirrors, notifications, and telemetry; blocks public HTTP(S) destinations while preserving loopback/private control-plane paths. Exposed in `/meta` and `/system/autonomy`. |
 | `PARCELOT_SESSION_TTL` | 14d default | Cookie session lifetime; sessions are inventoried/revocable (0046). OIDC providers are configured in-DB (Settings -> SSO), not env vars. See [enterprise.md](enterprise.md). |
 | `PARCELOT_JOB_CONCURRENCY` (1-32), `PARCELOT_JOB_LEASE_TTL` (10s-30m), `PARCELOT_SCHEDULER_LEASE_TTL` (3s-5m), `PARCELOT_WORKER_STALE_AFTER` (15s-30m), `PARCELOT_INSTANCE_ID`, `PARCELOT_REGION`, `PARCELOT_JOB_POLL_INTERVAL` | HA coordination | `LISTEN`/`NOTIFY` wakeup makes poll interval a fallback only. |

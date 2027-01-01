@@ -49,6 +49,12 @@ See [architecture overview](../architecture/overview.md) and
   and explicitly configured external mirrors. No hidden analytics/telemetry.
 - **External findings ingest:** SARIF 2.1.0, generic finding JSON, CSAF 2.0 and OpenVEX 0.2.0 imports are strictly validated and bounded (16 MiB), preserve raw+normalized artifacts, pin engine provenance and dedupe keys, and never execute external engines in the control plane.
 - **Modules:** signed `parcelot.module.v1` archives are verified with Ed25519 keys in `PARCELOT_MODULE_TRUSTED_KEYS`, pinned by manifest and archive SHA-256, and executed only in `parcelot-scan-worker` under capability-derived sandbox network/write limits. Reference module: `modules/example`.
+- **Signed snapshots, mitigation rules, BYO connectors:** air-gap exports carry
+  signed per-source snapshot manifests (`0078`); generated virtual patch rules
+  are draft log-only by default, dual-control approved, bounded by expiry and
+  never auto-applied (`0079`); BYO-key connector data is tenant-local with
+  license/provenance metadata and is deleted immediately on disconnect (`0080`);
+  runtime setting secrets are sealed with `PARCELOT_SECRET_KEY` (`0081`).
 - **Retention:** operator-owned storage; cleanup endpoints exist for terminal
   queue/webhook/automation records. Back up PostgreSQL and artifact storage
   together; restore and retention policies are the operator's responsibility

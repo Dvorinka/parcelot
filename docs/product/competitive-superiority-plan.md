@@ -1,7 +1,9 @@
 # Parcelot competitive superiority plan
 
-Status: planned (v3.x programme). Baseline: Parcelot build `2.3.0`, schema
-`0001`..`0068`, 7 binaries, 53 MCP tools. Research access date: 2026-12-31.
+Status: Phases 21-23 complete (2027-01-01); Phases 24-31 planned; Phase 32
+partial. Gap-analysis baseline: Parcelot build `2.3.0`; current repository:
+schema `0001`..`0081`, 7 binaries, 27 task-shaped MCP tools (+54 legacy
+aliases). Research access date: 2026-12-31.
 Research is point-in-time from official product pages, documentation, and
 repositories. Vendor marketing numbers are attributed as vendor claims, not
 independently verified.

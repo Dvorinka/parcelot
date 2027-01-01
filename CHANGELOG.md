@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased (2027-01-01)
+
+### Added
+- **P23-04 signed intelligence snapshots (migration `0078`)**: air-gap exports write `snapshot/manifest.json` (`parcelot.intel.snapshot.v1`) with deterministic snapshot id, per-source digest/item count/data_as_of/license/attribution/redistribution metadata and Ed25519 signature; `POST /api/v1/airgap/export` accepts `since_snapshot_id` for delta bundles (404 `no_snapshot_delta` when unchanged); import verifies outer+inner signatures and every payload digest, rejects unreferenced/tampered payloads and requires an applied base for deltas (409 `snapshot_base_missing`); exported/applied snapshots are stored per org and the latest applied snapshot id is attached to project, portfolio, compliance and executive reports plus findings responses.
+- **P23-05 approval-gated mitigation rules (migration `0079`)**: `internal/mitigation` generates deterministic Coraza/ModSecurity SecLang and ingress annotations from advisory version evidence and request signatures; log-only default, draft-only creation, dual-control admin approval, bounded expiry tied to version evidence, revoke, fixture harness proving positive block and benign allow; API list/get/create/approve/revoke, generated CLI/MCP catalog, and docs `docs/architecture/mitigation-rules.md`.
+- **P23-06 BYO-key connector framework (migration `0080`)**: tenant-local Patchstack, Snyk, Socket and Gen connectors with recorded-shaped fixtures, bounded fetch/parse, auth headers, key redaction, HTTPS/base-URL validation and cloud-metadata refusal; sealed write-only API keys, normalized items with license/redistribution/provenance/raw digest, sync preserving previous items on failure, cross-tenant isolation, immediate cascade deletion on disconnect, API/CLI/MCP surfaces and Integrations -> Connectors UI; docs `docs/architecture/byo-connectors.md`.
+- **CFG-01..05 runtime settings registry, overrides and managed ENV (migration `0081`)**: typed registry covering every non-bootstrap config env key; persisted `instance_settings` overrides with app override > ENV > default precedence and sealed secrets; `config.LoadWithOverrides` startup application; admin runtime API (schema/list/value/diff/put dry-run/delete reset/sync) with per-key audit; atomic 0600 managed ENV writeback preserving comments/order/unmanaged keys with flock, symlink refusal, backups and drift status; Settings -> Runtime UI; generated `parcelot settings list|get|set|unset|sync|diff|schema` CLI verbs and MCP read/write actions with preview/confirm; precedence/restart/drift/redaction tests and dbtest restart resolution.
+
+### Changed
+- **Documentation and version parity**: AGENTS.md, README, roadmap, architecture overview, trust center, external dependencies, production runbook, configuration contract and execution ledger updated for migrations `0001`..`0081`, the Phase 23 completion and the runtime settings workstream.
+
 ## v2.4.0 (2026-12-31)
 
 ### Added

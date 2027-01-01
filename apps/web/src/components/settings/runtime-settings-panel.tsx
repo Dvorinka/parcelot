@@ -1,16 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useMemo, useState } from "react";
 import { APIError, api, type ResponseOf } from "../../lib/api";
-import {
-	Button,
-	Card,
-	EmptyState,
-	Field,
-	Input,
-	Notice,
-	StatusTag,
-	Tag,
-} from "../ui";
+import { Button, Card, EmptyState, Field, Input, Notice, StatusTag, Tag } from "../ui";
 
 type RuntimeSchemaResponse = ResponseOf<"/settings/runtime/schema", "get">;
 type RuntimeResponse = ResponseOf<"/settings/runtime", "get">;
@@ -64,7 +55,8 @@ export function RuntimeSettingsPanel() {
 		},
 	});
 	const sync = useMutation({
-		mutationFn: () => api.post<ResponseOf<"/settings/runtime/sync", "post">>("/settings/runtime/sync"),
+		mutationFn: () =>
+			api.post<ResponseOf<"/settings/runtime/sync", "post">>("/settings/runtime/sync"),
 		onSuccess: (res) => {
 			const syncStatus = (res as { env_sync?: { status?: string } })?.env_sync?.status ?? "synced";
 			setFeedback(`Managed ENV: ${syncStatus}.`);
@@ -74,8 +66,9 @@ export function RuntimeSettingsPanel() {
 
 	const settings = runtime.data?.settings ?? [];
 	const envSync = runtime.data?.env_sync;
-	const workersSync = (runtime.data as { workers_env_sync?: RuntimeResponse["env_sync"] } | undefined)
-		?.workers_env_sync;
+	const workersSync = (
+		runtime.data as { workers_env_sync?: RuntimeResponse["env_sync"] } | undefined
+	)?.workers_env_sync;
 	const groups = useMemo(() => {
 		const map = new Map<string, RuntimeSetting[]>();
 		for (const item of settings) {
@@ -113,7 +106,13 @@ export function RuntimeSettingsPanel() {
 			<div className="flex flex-wrap items-center gap-2">
 				<strong>{label}</strong>
 				<StatusTag
-					status={status.status === "synced" ? "succeeded" : status.status === "pending" ? "queued" : "failed"}
+					status={
+						status.status === "synced"
+							? "succeeded"
+							: status.status === "pending"
+								? "queued"
+								: "failed"
+					}
 					label={status.status}
 				/>
 				<code className="note">{status.path}</code>

@@ -86,10 +86,14 @@ func formatEnvValue(value string) string {
 	}
 	safe := true
 	for _, r := range value {
-		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("._-/:@+,", r)) {
-			safe = false
-			break
+		if strings.ContainsRune("._-/:@+,", r) {
+			continue
 		}
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+			continue
+		}
+		safe = false
+		break
 	}
 	if safe {
 		return value

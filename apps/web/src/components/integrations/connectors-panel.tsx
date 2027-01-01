@@ -159,7 +159,11 @@ export function ConnectorsPanel() {
 								</Notice>
 							)}
 							<div>
-								<Button type="submit" variant="primary" disabled={create.isPending || !apiKey.trim()}>
+								<Button
+									type="submit"
+									variant="primary"
+									disabled={create.isPending || !apiKey.trim()}
+								>
 									{create.isPending ? "Saving…" : "Add connector"}
 								</Button>
 							</div>
@@ -302,9 +306,7 @@ export function ConnectorsPanel() {
 										{
 											key: "severity",
 											label: "Severity",
-											render: (it: ConnectorItems["items"][number]) => (
-												<Tag>{it.severity}</Tag>
-											),
+											render: (it: ConnectorItems["items"][number]) => <Tag>{it.severity}</Tag>,
 										},
 										{
 											key: "package",

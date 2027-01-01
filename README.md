@@ -31,7 +31,7 @@ It inventories dependencies across repositories and forges, runs pinned scanners
 
 Parcelot orchestrates proven tools rather than reimplementing them: OSV-Scanner, Syft, Grype, Trivy, and Renovate execute strictly outside `parcelot-api` in leased, sandboxed workers with zero PostgreSQL credentials.
 
-Status: build `2.4.0`, schema `0001`..`0077`. The full product roadmap and release history live in [docs/product/roadmap.md](docs/product/roadmap.md) and [CHANGELOG.md](CHANGELOG.md).
+Status: build `2.4.0`, schema `0001`..`0081`. The full product roadmap and release history live in [docs/product/roadmap.md](docs/product/roadmap.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## Why Parcelot
 
@@ -84,12 +84,14 @@ Connect creates least-privilege tokens (read-only by default), copies stdio or s
 - **Delta event engine**: staged reconciliation emits typed advisory, KEV, EPSS, feed, and match delta events; unchanged syncs debounce without touching match rows; affected-project-only rebuilds reduce sync work.
 - **Watchtower threat watch**: per-tenant brief and timeline of relevant advisory/KEV/EPSS deltas and explicitly identifier-matched news; news without a CVE/GHSA identifier stays unverified and never creates findings or matches.
 - **Embedded CWE taxonomy**: 957-entry MITRE CWE lookup with source/license/provenance and clickable CWE tags across intelligence and findings.
-- **Signed air-gap bundles**: Ed25519-signed OSV, intelligence, and malicious-feed export/import with digest verification for disconnected operations.
+- **Signed intelligence snapshots**: every air-gap export carries a signed `parcelot.intel.snapshot.v1` manifest with per-source digests, data timestamps, license/attribution metadata and an Ed25519 signature; optional `since_snapshot_id` delta bundles export only changed sources, import verifies both signatures and every payload digest before apply, and reports/findings attach the latest applied snapshot id.
+- **BYO-key threat connectors**: tenant-local Patchstack, Snyk, Socket and Gen connectors with sealed write-only API keys, bounded fetch/normalization, per-item license/provenance/raw digest metadata, Integrations console tab, CLI/MCP, and immediate cascade deletion on disconnect.
 
 ### Prevention, policy, and remediation
 
 - **Pre-install defense**: `parcelot shield` wraps 15 package-manager shims, evaluates local allow/warn/block policy, malicious feeds, control-plane package risk signals, and scoped dual-control exceptions before an install runs; offline signed decision cache and audit log included.
 - **Static package analysis**: bounded ZIP/tar.gz archive inspection for network calls, shell chaining, credential paths, obfuscation, lifecycle hooks, and embedded binaries.
+- **Virtual patch mitigation rules**: deterministic Coraza/ModSecurity SecLang and ingress annotations generated from advisory version evidence and request signatures; log-only default, draft-only creation, dual-control admin approval, bounded expiry and positive/negative fixture harness. Never auto-applied.
 - **Risk signals**: 10 explainable package risk signals with evidence links, confidence, license, expiry, and dual-control overrides; package risk pages show identity, affected versions, repositories, and registry coverage.
 - **Policy gates**: central organization policy (licenses, malicious packages, unpinned actions, floating images, EOL runtimes, SLAs, severity thresholds), native GitHub Check Runs and forge commit statuses, PR comments, and opt-in public gate views.
 - **Public policy gate views**: project-, repository-, or GitHub-account-scoped shares, disabled by default, with customizable title/subtitle/sections and optional expiry; confidential disclosure always redacts violation detail. Specific `/gates/{evaluation_id}` links show the matching PR/commit evaluation instead of a generic project page.
@@ -109,6 +111,7 @@ Connect creates least-privilege tokens (read-only by default), copies stdio or s
 - **REST/OpenAPI**: versioned API with generated TypeScript client and CLI/MCP catalog parity enforced in CI; `/llms.txt` and `/.well-known/agents.json` describe public agent metadata without tenant data.
 - **MCP**: streamable HTTP and stdio server with 27 task-shaped tools (20 read-only + 7 opt-in write tools that preview first and require `confirm=true`), 54 callable legacy aliases for one release, and human approval endpoints excluded from MCP.
 - **Public trust surfaces**: `/welcome`, `/docs`, `/public/{public_id}`, and `/gates/{evaluation_id}` served by the same binary with opt-in sharing and confidential redaction.
+- **Runtime settings**: typed registry covering every non-bootstrap config env key, persisted overrides with app override > ENV > default precedence and sealed secrets, managed ENV atomic 0600 writeback with drift/sync, Settings -> Runtime UI, `parcelot settings list|get|set|unset|sync|diff|schema`, and MCP actions with preview/confirm. Bootstrap values stay ENV-only.
 
 ### Security and enterprise readiness
 
@@ -276,13 +279,13 @@ helm upgrade --install parcelot deployments/helm/parcelot \
   --namespace parcelot --create-namespace
 ```
 
-Systemd units live in `deployments/systemd/`. Full deployment, HA, backup/restore, and scaling guides: [production runbook](docs/operations/production-runbook.md), [workers](docs/operations/workers.md), and [enterprise](docs/operations/enterprise.md).
+Systemd units live in `deployments/systemd/`. Runtime configuration can be managed from Settings -> Runtime, `parcelot settings ...`, or MCP; persisted overrides win over ENV and reconcile `PARCELOT_ENV_FILE` (default `/etc/parcelot/api.env`). Only bootstrap values (`PARCELOT_ENV`, `PARCELOT_DATABASE_URL`, `PARCELOT_SECRET_KEY`, `PARCELOT_HTTP_ADDR`, `PARCELOT_WEB_DIR`, `PARCELOT_BOOTSTRAP_*`, ENV file paths) remain ENV-only. Full deployment, HA, backup/restore, and scaling guides: [production runbook](docs/operations/production-runbook.md), [workers](docs/operations/workers.md), and [enterprise](docs/operations/enterprise.md).
 
 ## Roadmap and planned capabilities
 
 Parcelot ships in verified slices and keeps planned capabilities visibly separate from shipped behavior. See the [roadmap](docs/product/roadmap.md), [execution ledger](docs/development/execution-state.json), and [competitive-superiority plan](docs/product/competitive-superiority-plan.md).
 
-Planned phases include:
+Phase 23 is complete: signed intelligence snapshots (migration `0078`), approval-gated mitigation rules (`0079`), and BYO-key connectors (`0080`) shipped on 2026-12-31 / 2027-01-01, and the runtime settings workstream (CFG-01 through CFG-05, migration `0081`) is implemented. Remaining planned phases include:
 
 - **Phase 24 - scanning and security graph:** broader SAST, secret, IaC, container, DAST ingestion, artifact/ClamAV/YARA scanning, and a unified asset/finding graph.
 - **Phase 25 - agentic-era safety:** model and MCP gateway controls, model artifact scanning, and stronger agent action policy boundaries.
@@ -300,7 +303,7 @@ Planned phases include:
 | --- | --- |
 | **Operations** | [Production runbook](docs/operations/production-runbook.md) · [Workers](docs/operations/workers.md) · [Enterprise (SSO/SAML/SCIM/SIEM)](docs/operations/enterprise.md) · [Public policy gate views](docs/operations/public-views.md) · [Trust center](docs/operations/trust-center.md) · [Performance](docs/operations/performance.md) · [Optional AI providers](docs/operations/ai-providers.md) |
 | **Integrations** | [Adoption kit](docs/integrations/adoption-kit.md) · [CI/CD and CLI](docs/integrations/ci-cd.md) · [CLI reference](docs/cli.md) · [Providers and registries](docs/integrations/providers.md) · [GitHub automation](docs/integrations/github-automation.md) · [Notifications](docs/integrations/notifications.md) · [Upgrade confidence](docs/integrations/upgrade-confidence.md) · [MCP server](docs/mcp.md) · [API coverage](docs/api-coverage.md) · [llms.txt](llms.txt) |
-| **Architecture** | [Overview](docs/architecture/overview.md) · [External dependencies](docs/architecture/external-dependencies.md) · [Lockfile parity vs osv-scanner](docs/development/lockfile-parity.md) · [Scanner adapters](docs/architecture/scanner-adapters.md) · [Scan worker](docs/architecture/scan-worker.md) · [Scan contract](docs/architecture/scan-worker-contract.md) · [Scan runtime](docs/architecture/scan-runtime.md) · [Findings](docs/architecture/scan-findings.md) · [Evidence quality](docs/architecture/evidence-quality.md) · [Embedded taxonomy](docs/architecture/taxonomy.md) · [SBOM export](docs/architecture/sbom-export.md) · [Vulnerability intelligence](docs/architecture/vulnerability-intelligence.md) · [Compliance reports](docs/architecture/compliance-reports.md) · [Update worker](docs/architecture/update-worker.md) · [Agent worker](docs/architecture/agent-worker.md) · [Renovate boundary](docs/architecture/renovate-boundary.md) · [Shield policy](docs/architecture/shield-policy.md) · [Static archive analysis](docs/architecture/static-archive-analysis.md) · [Detonation](docs/architecture/detonation.md) · [Signed modules](docs/architecture/modules.md) · [Risk signals](docs/architecture/risk-signals.md) · [Package risk signals](docs/architecture/package-risk-signals.md) |
+| **Architecture** | [Overview](docs/architecture/overview.md) · [Configuration contract](docs/architecture/configuration-contract.md) · [External dependencies](docs/architecture/external-dependencies.md) · [Mitigation rules](docs/architecture/mitigation-rules.md) · [BYO connectors](docs/architecture/byo-connectors.md) · [Lockfile parity vs osv-scanner](docs/development/lockfile-parity.md) · [Scanner adapters](docs/architecture/scanner-adapters.md) · [Scan worker](docs/architecture/scan-worker.md) · [Scan contract](docs/architecture/scan-worker-contract.md) · [Scan runtime](docs/architecture/scan-runtime.md) · [Findings](docs/architecture/scan-findings.md) · [Evidence quality](docs/architecture/evidence-quality.md) · [Embedded taxonomy](docs/architecture/taxonomy.md) · [SBOM export](docs/architecture/sbom-export.md) · [Vulnerability intelligence](docs/architecture/vulnerability-intelligence.md) · [Compliance reports](docs/architecture/compliance-reports.md) · [Update worker](docs/architecture/update-worker.md) · [Agent worker](docs/architecture/agent-worker.md) · [Renovate boundary](docs/architecture/renovate-boundary.md) · [Shield policy](docs/architecture/shield-policy.md) · [Static archive analysis](docs/architecture/static-archive-analysis.md) · [Detonation](docs/architecture/detonation.md) · [Signed modules](docs/architecture/modules.md) · [Risk signals](docs/architecture/risk-signals.md) · [Package risk signals](docs/architecture/package-risk-signals.md) |
 | **Security and research** | [Hardening invariants](docs/development/security.md) · [Sandbox isolation proof](docs/development/scan-isolation-design.md) · [Licensing constraints](docs/research/licensing.md) · [Competitive analysis](docs/research/competitive-analysis.md) · [Baseten research](docs/research/baseten.md) |
 | **Product and brand** | [Roadmap](docs/product/roadmap.md) · [Competitive-superiority plan](docs/product/competitive-superiority-plan.md) · [Design system](docs/product/visual-system.md) · [Identity](docs/product/visual-identity.md) · [Changelog](CHANGELOG.md) |
 

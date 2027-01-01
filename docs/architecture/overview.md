@@ -1,6 +1,6 @@
 # Parcelot architecture overview
 
-Status: build `2.4.0`, schema `0001`..`0077`.
+Status: build `2.4.0`, schema `0001`..`0081`.
 Parcelot is a modular monolith control plane with isolated execution at every
 untrusted boundary - no premature microservices, no scanner/updater/agent
 code inside `parcelot-api`.
@@ -57,6 +57,7 @@ HA scheduler leadership via `control_plane_leases`).
 - risk signals and finding metadata: typed org-scoped `risk_signals` with evidence links, license/confidence/provenance and per-finding `finding_kind`/`reachability_tier`/`source_provenance` (`0070`);
 - remediation: OpenVEX assessments, remediation plans + verification scans,
   bulk risk acceptances (dual-control), agent tasks;
+- runtime settings registry, persisted overrides and managed ENV sync (`0081`, `internal/settings`); signed intelligence snapshots (`0078`); approval-gated mitigation rules (`0079`); BYO-key tenant connectors (`0080`);
 - notifications, SIEM audit streaming (`0051`), reports (incl. compliance
   profiles, posture trends, and executive summaries), audit events API/CSV,
   SBOM catalog/diff.

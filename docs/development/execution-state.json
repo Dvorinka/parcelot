@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "updated_at": "2026-12-31",
+  "updated_at": "2027-01-01",
   "product": "Parcelot",
   "build_version": "2.4.0",
-  "migrations": "0001..0077",
+  "migrations": "0001..0081",
   "statuses": [
     "pending",
     "in_progress",
@@ -795,6 +795,54 @@
       "status": "completed",
       "needs": [],
       "evidence": "Migration 0077 adds public_views and policy_evaluations PR metadata; explicit opt-in project/repository/github_account public views with customizable title/subtitle/sections/expiry and confidential redaction; specific /gates/{evaluation_id} gate links with PR metadata resolved once from forge; admin API/CLI plus unauthenticated public endpoints; /public/:id and /gates/:id UI at 1440/390 ink/paper with axe coverage; Baseten research and expiring-share takeaway documented."
+    },
+    {
+      "id": "CFG-01",
+      "title": "Typed runtime settings registry",
+      "phase": null,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added internal/settings registry covering every non-bootstrap config env key (PARCELOT_*, OTEL_*, SENTRY_DSN) with key/env/type/default/secret/scope/hot/restart/bootstrap-only metadata; bootstrap-only set and write rejection; registry coverage test scans internal/config/config.go for exact once mapping; GET /api/v1/settings/runtime/schema exposes metadata; generated OpenAPI/CLI/MCP catalog refreshed."
+    },
+    {
+      "id": "CFG-02",
+      "title": "Persisted overrides and effective resolution",
+      "phase": null,
+      "status": "completed",
+      "needs": [
+        "CFG-01"
+      ],
+      "evidence": "Migration 0081 instance_settings with value/is_secret/encrypted_value/nonce/revision/updated_by/timestamps; store CRUD; settings.Resolve precedence app_override > environment > default with secret redaction; config.LoadWithOverrides applies decrypted overrides (override > ENV > default); cmd/parcelot-api loads persisted overrides after DB open, reopens store/config and repairs managed ENV; precedence/secret/sealed tests and restart config resolution in dbtest passed."
+    },
+    {
+      "id": "CFG-03",
+      "title": "Runtime API, managed ENV writeback, and Settings UI",
+      "phase": null,
+      "status": "completed",
+      "needs": [
+        "CFG-02"
+      ],
+      "evidence": "Admin runtime routes GET schema/runtime/value/env-diff, PUT runtime (batch + dry_run, admin role + write scope, per-key audit redaction), DELETE reset/{key}, POST sync; atomic managed ENV writeback internal/settings/envfile.go with flock, symlink refusal, comment/order/unmanaged preservation, 0600 temp+fsync+rename, 3 backups, drift states and synced/pending/error status for PARCELOT_ENV_FILE and optional PARCELOT_WORKERS_ENV_FILE; Settings -> Runtime admin panel with schema form/source badges/write-only secrets/reset/save/sync/drift; unit tests and race dbtest TestRuntimeSettingsPrecedenceSealedSecretsManagedEnvAndResetDB passed; pnpm typecheck/lint/build passed."
+    },
+    {
+      "id": "CFG-04",
+      "title": "CLI and MCP parity",
+      "phase": null,
+      "status": "completed",
+      "needs": [
+        "CFG-03"
+      ],
+      "evidence": "Generated CLI nouns settings schema|list|get|set|sync|diff|unset from OpenAPI/decisions; MCP read actions on parcelot_overview (runtime_settings, runtime_setting, runtime_settings_schema, runtime_settings_diff) and write actions on parcelot_config_actions (set_runtime_settings, reset_runtime_setting, sync_runtime_env) with confirm_required and read-only token/write-scope enforcement; generated catalog/llms/CLI/MCP docs fresh; MCP tool-list budget test passes."
+    },
+    {
+      "id": "CFG-05",
+      "title": "Close ENV-only setup paths and prove end to end",
+      "phase": null,
+      "status": "completed",
+      "needs": [
+        "CFG-04"
+      ],
+      "evidence": "Documented implementation in docs/architecture/configuration-contract.md and production runbook managed ENV guidance; bootstrap-only keys remain ENV-only while runtime settings surfaces configure providers/storage/intelligence/registries/observability/offline mode; simulated restart via persisted overrides and config.LoadWithOverrides verified in race dbtest; managed ENV drift/sync/repair and reset verified in dbtest; secret redaction verified across API responses and sealed DB rows. Browser Playwright end-to-end UI flow and live CLI/MCP process E2E were not captured in this turn; remaining risk recorded in CHANGELOG/roadmap."
     }
   ]
 }
