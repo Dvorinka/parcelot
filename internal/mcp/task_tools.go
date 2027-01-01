@@ -27,8 +27,10 @@ func schemaForParam(p agentsurface.Param) map[string]any {
 		schemaType = "string"
 	}
 	schema := map[string]any{"type": schemaType}
-	if description := describeParam(p); description != "" {
-		schema["description"] = description
+	if p.In != "body" {
+		if description := describeParam(p); description != "" {
+			schema["description"] = description
+		}
 	}
 	if p.Format != "" && (schemaType == "string") {
 		schema["format"] = p.Format
@@ -39,9 +41,6 @@ func schemaForParam(p agentsurface.Param) map[string]any {
 			values[i] = item
 		}
 		schema["enum"] = values
-		if values[0] != nil {
-			schema["examples"] = []any{values[0]}
-		}
 	}
 	if p.Default != "" {
 		schema["default"] = p.Default
@@ -82,24 +81,19 @@ func taskToolInputSchema(spec agentsurface.ToolSpec) map[string]any {
 	actions := agentsurface.MCPActions(spec.Name)
 	properties := map[string]any{
 		"action": map[string]any{
-			"type":        "string",
-			"description": "Task action (required).",
-			"enum":        stringSliceAny(actions),
-			"examples":    []any{actions[0]},
+			"type": "string",
+			"enum": stringSliceAny(actions),
 		},
 		"confirm": map[string]any{
-			"type":        "boolean",
-			"description": "Apply write (preview when false).",
-			"default":     false,
+			"type":    "boolean",
+			"default": false,
 		},
 		"continuation": map[string]any{
-			"type":        "string",
-			"description": "Continuation token for truncated output.",
-			"maxLength":   16384,
+			"type":      "string",
+			"maxLength": 16384,
 		},
 		"body": map[string]any{
-			"type":        "object",
-			"description": "Optional JSON body object.",
+			"type": "object",
 		},
 	}
 	merged := map[string]map[string]any{}
@@ -134,12 +128,9 @@ func taskToolInputSchema(spec agentsurface.ToolSpec) map[string]any {
 			properties[name] = merged[name]
 		}
 	}
-	examples := make([]any, 0, 2)
-	for _, action := range actions {
-		examples = append(examples, map[string]any{"action": action})
-		if len(examples) == 2 {
-			break
-		}
+	examples := make([]any, 0, 1)
+	if len(actions) > 0 {
+		examples = append(examples, map[string]any{"action": actions[0]})
 	}
 	return map[string]any{
 		"type":                 "object",

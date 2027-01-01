@@ -28,6 +28,8 @@ export function PolicyPanel() {
 	const [blockMalicious, setBlockMalicious] = useState(false);
 	const [warnUnpinned, setWarnUnpinned] = useState(false);
 	const [warnFloating, setWarnFloating] = useState(false);
+	const [requireProvenance, setRequireProvenance] = useState(false);
+	const [requireSBOMAttest, setRequireSBOMAttest] = useState(false);
 	const [failOn, setFailOn] = useState<Policy["fail_on_severity"]>("");
 	const [sla, setSla] = useState<Record<Severity, string>>({
 		critical: "",
@@ -44,6 +46,8 @@ export function PolicyPanel() {
 		setBlockMalicious(policy.block_malicious);
 		setWarnUnpinned(policy.warn_unpinned_actions);
 		setWarnFloating(policy.warn_floating_images);
+		setRequireProvenance(policy.require_verified_provenance);
+		setRequireSBOMAttest(policy.require_sbom_attestation);
 		setFailOn(policy.fail_on_severity);
 		setSla({
 			critical: String(policy.sla_days.critical ?? ""),
@@ -67,6 +71,8 @@ export function PolicyPanel() {
 				block_malicious: blockMalicious,
 				warn_unpinned_actions: warnUnpinned,
 				warn_floating_images: warnFloating,
+				require_verified_provenance: requireProvenance,
+				require_sbom_attestation: requireSBOMAttest,
 				fail_on_severity: failOn,
 				sla_days: slaDays,
 			});
@@ -156,6 +162,26 @@ export function PolicyPanel() {
 							type="checkbox"
 							checked={warnFloating}
 							onChange={(e) => setWarnFloating(e.target.checked)}
+						/>
+					</CheckRow>
+					<CheckRow
+						label="Require verified provenance"
+						hint="Fail when container images lack a verified Cosign signature or SLSA provenance attestation."
+					>
+						<input
+							type="checkbox"
+							checked={requireProvenance}
+							onChange={(e) => setRequireProvenance(e.target.checked)}
+						/>
+					</CheckRow>
+					<CheckRow
+						label="Require SBOM attestation"
+						hint="Fail when container images lack a verified CycloneDX or SPDX SBOM attestation."
+					>
+						<input
+							type="checkbox"
+							checked={requireSBOMAttest}
+							onChange={(e) => setRequireSBOMAttest(e.target.checked)}
 						/>
 					</CheckRow>
 				</div>

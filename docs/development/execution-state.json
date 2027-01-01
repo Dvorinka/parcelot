@@ -3,7 +3,7 @@
   "updated_at": "2027-01-01",
   "product": "Parcelot",
   "build_version": "2.4.0",
-  "migrations": "0001..0081",
+  "migrations": "0001..0082",
   "statuses": [
     "pending",
     "in_progress",
@@ -880,9 +880,9 @@
       "id": "P24-04",
       "title": "Sigstore and attestation verification",
       "phase": 24,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "Added pure-Go offline internal/attestation verifier (Sigstore bundles, DSSE in-toto SLSA v0.2/v1 and CycloneDX/SPDX SBOM attestations, Cosign simple signatures; ECDSA/Ed25519/RSA; X.509 chain verification). Migration 0082 adds artifact_attestations and org_policies.require_verified_provenance/require_sbom_attestation gates; EvaluateWithEvidence emits provenance_unverified and sbom_attestation_missing. API/CLI/MCP (attestation verify|list|project-list) and Settings -> Policy toggles wired. Unit tests TestVerifyUnsignedAndCosignSignature, TestVerifySigstoreBundleSLSAAndCertChain, TestVerifyEd25519SBOMAttestation, TestEvaluateAttestationRequirements and dbtest TestAttestationVerifyAndPolicyGateDB verify signed pass and unsigned/tampered fail-closed."
     },
     {
       "id": "P24-05",

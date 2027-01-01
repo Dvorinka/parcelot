@@ -728,6 +728,18 @@
     "cli": "module adapters",
     "mcp": "parcelot_search_scans:module_adapters"
   },
+  "listOrgAttestations": {
+    "cli": "attestation list",
+    "mcp": "parcelot_search_scans:attestations"
+  },
+  "listProjectAttestations": {
+    "cli": "attestation project-list",
+    "mcp": "parcelot_get_project:attestations"
+  },
+  "verifyProjectAttestation": {
+    "cli": "attestation verify",
+    "mcp": "parcelot_scan_actions:verify_attestation"
+  },
   "listNotificationDeliveries": {
     "cli": "notification-delivery list",
     "mcp": "parcelot_search_notifications:deliveries"

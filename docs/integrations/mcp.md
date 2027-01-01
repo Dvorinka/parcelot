@@ -44,13 +44,13 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | `parcelot_get_automation` | read | webhook_delivery |
 | `parcelot_get_job` | read | get |
 | `parcelot_get_policy` | read | org_policy, severity_policy |
-| `parcelot_get_project` | read | ai_analysis, ai_policy, assessments, automation_policy, policy_evaluations, policy_gate, scan_schedules, supply_chain, update_schedule, vex, workspaces |
+| `parcelot_get_project` | read | ai_analysis, ai_policy, assessments, attestations, automation_policy, policy_evaluations, policy_gate, scan_schedules, supply_chain, update_schedule, vex, workspaces |
 | `parcelot_get_report` | read | project |
 | `parcelot_get_scan` | read | diff, get, sbom_diff |
 | `parcelot_notification_actions` | write (opt-in, confirm) | create_destination, create_rule, delete_destination, delete_rule, digest, evaluate, test_destination, update_destination, update_rule |
 | `parcelot_overview` | read | ai_policy, ai_provider_presets, ai_providers, ai_usage_summary, bootstrap_board, get_autonomy, get_board_plan, get_fleet, get_meta, get_observability, get_overview, runtime_setting, runtime_settings, runtime_settings_diff, runtime_settings_schema |
 | `parcelot_remediation_actions` | write (opt-in, confirm) | cancel_agent_task, cancel_plan, cancel_risk_acceptance, cancel_update_request, capture_snapshot, consolidate, create_campaign, create_plan, create_risk_acceptance, import_sbom, publish_gate, queue_agent_task, queue_plan_update, queue_security_fix, queue_update_plan, refresh_supply_chain, revoke_risk_acceptance, set_assessment, verify_plan |
-| `parcelot_scan_actions` | write (opt-in, confirm) | archive, cancel, create, module_scan, quick, quick_all, set_schedule, start |
+| `parcelot_scan_actions` | write (opt-in, confirm) | archive, cancel, create, module_scan, quick, quick_all, set_schedule, start, verify_attestation |
 | `parcelot_search_access` | read | audit_events, members, team, teams |
 | `parcelot_search_automation` | read | byo_connector, byo_connector_items, byo_connectors, cluster_workloads, connections, deployments, github_app_status, items, oauth_providers, policies, registry_connections, registry_images, webhook_deliveries |
 | `parcelot_search_dependencies` | read | diff, graph, index, inventory, packages, snapshots |
@@ -61,7 +61,7 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | `parcelot_search_remediation` | read | agent_task, agent_tasks, credential_grants, plan, plans, risk_acceptance, risk_acceptances |
 | `parcelot_search_reports` | read | compliance, executive, portfolio, trends |
 | `parcelot_search_risk` | read | advisories, findings, fix_this_week, package_risk, packages, project_findings, risk_signal_legend, risk_signals, risky_packages, shield_events, shield_exception, shield_exceptions, shield_policy |
-| `parcelot_search_scans` | read | agent_workers, detonation, detonations, findings, list, module_adapters, modules, observations, packages, sboms, scan_workers, update_workers |
+| `parcelot_search_scans` | read | agent_workers, attestations, detonation, detonations, findings, list, module_adapters, modules, observations, packages, sboms, scan_workers, update_workers |
 | `parcelot_search_siem` | read | list |
 | `parcelot_search_updates` | read | campaigns, confidence, request, requests |
 | `parcelot_worker_actions` | write (opt-in, confirm) | cleanup_jobs, create_agent_worker, create_scan_worker, create_update_worker, disable_agent_worker, disable_scan_worker, disable_update_worker, drain_scan_worker, enable_scan_worker |
@@ -185,6 +185,7 @@ Read project workspaces, policy evaluations, gates, supply-chain signals, automa
 | `policy_gate` | GET `/gates/{id}` |
 | `ai_analysis` | GET `/projects/{id}/ai-analyses/{job_id}` |
 | `ai_policy` | GET `/projects/{id}/ai-policy` |
+| `attestations` | GET `/projects/{id}/attestations` |
 | `automation_policy` | GET `/projects/{id}/automation/policy` |
 | `assessments` | GET `/projects/{id}/finding-assessments` |
 | `policy_evaluations` | GET `/projects/{id}/policy/evaluations` |
@@ -282,6 +283,7 @@ Queue a project scan, quick scan, archive scan or portfolio quick scan; create o
 
 | Action | Method and path |
 | --- | --- |
+| `verify_attestation` | POST `/projects/{id}/attestations/verify` |
 | `module_scan` | POST `/projects/{id}/module-scans` |
 | `set_schedule` | PUT `/projects/{id}/scan-schedules/{scan_type}` |
 | `start` | POST `/projects/{id}/scans` |
@@ -429,6 +431,7 @@ Search scan requests, SBOM exports, scan/update/agent workers and a scan's findi
 | Action | Method and path |
 | --- | --- |
 | `agent_workers` | GET `/agent-workers` |
+| `attestations` | GET `/attestations` |
 | `detonations` | GET `/detonations` |
 | `detonation` | GET `/detonations/{id}` |
 | `modules` | GET `/modules` |

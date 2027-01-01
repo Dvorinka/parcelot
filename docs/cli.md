@@ -99,6 +99,14 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot airgap remote-export` | POST `/airgap/export` | --ecosystems --private_key_pem* --since_snapshot_id; `*` = required | Export factual local OSV mirror records and malicious-package feed snapshots (OpenSSF/GitHub malware, PyPA, RustSec, GoVulnDB, OSV MAL-* ent... |
 | `parcelot airgap remote-import` | POST `/airgap/import` | --bundle* --public_key_pem*; `*` = required | Verify a signed Ed25519 air-gap bundle (OSV mirror records and/or malicious-package feed snapshots) and import its records idempotently befo... |
 
+### `attestation`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot attestation list` | GET `/attestations` | --kind --limit --project_id --status --subject_digest | List ACL-scoped offline Sigstore/Cosign/SLSA/SBOM attestation verification records across the organization. |
+| `parcelot attestation project-list` | GET `/projects/{id}/attestations` | --id* --limit; `*` = required | List offline attestation verification records for one project. |
+| `parcelot attestation verify` | POST `/projects/{id}/attestations/verify` | --id* --bundle_json --certificate_pem --cosign_payload --cosign_signature --dsse_envelope_json --public_key_pem --registry_image_digest_id --subject_digest* --subject_ref* --subject_type --trusted_root_pem; `*` = required | Verify a Sigstore bundle, DSSE in-toto statement (SLSA provenance or SBOM attestation), or Cosign signature offline against a subject digest... |
+
 ### `audit`
 
 | Command | Method and path | Flags | Summary |
@@ -300,7 +308,7 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | Command | Method and path | Flags | Summary |
 | --- | --- | --- | --- |
 | `parcelot org-policy get` | GET `/org/policy` | - |  |
-| `parcelot org-policy set` | PUT `/org/policy` | --allowed_licenses --block_eol_runtimes --block_malicious --denied_licenses --fail_on_severity --sla_days --warn_eol_runtimes --warn_floating_images --warn_unknown_licenses --warn_unpinned_actions |  |
+| `parcelot org-policy set` | PUT `/org/policy` | --allowed_licenses --block_eol_runtimes --block_malicious --denied_licenses --fail_on_severity --require_sbom_attestation --require_verified_provenance --sla_days --warn_eol_runtimes --warn_floating_images --warn_unknown_licenses --warn_unpinned_actions |  |
 
 ### `overview`
 

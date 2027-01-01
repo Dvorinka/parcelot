@@ -2258,6 +2258,63 @@ paths:
         '403': { description: Missing admin role or write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '409': { description: Module already installed or no trusted signing keys configured, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '503': { description: Artifact storage unavailable, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /attestations:
+    get:
+      operationId: listOrgAttestations
+      description: List ACL-scoped offline Sigstore/Cosign/SLSA/SBOM attestation verification records across the organization.
+      parameters:
+        - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [verified, unverified, invalid, unsigned] } }
+        - { name: kind, in: query, required: false, schema: { type: string, enum: [cosign_signature, slsa_provenance, sbom_attestation] } }
+        - { name: subject_digest, in: query, required: false, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200':
+          description: Attestation verification records
+          content:
+            application/json:
+              schema: { type: object, required: [attestations], properties: { attestations: { type: array, items: { $ref: '#/components/schemas/ArtifactAttestation' } } } }
+        '400': { description: Invalid filter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /projects/{id}/attestations:
+    get:
+      operationId: listProjectAttestations
+      description: List offline attestation verification records for one project.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200':
+          description: Project attestation records
+          content:
+            application/json:
+              schema: { type: object, required: [attestations], properties: { attestations: { type: array, items: { $ref: '#/components/schemas/ArtifactAttestation' } } } }
+        '400': { description: Invalid project id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /projects/{id}/attestations/verify:
+    post:
+      operationId: verifyProjectAttestation
+      description: Verify a Sigstore bundle, DSSE in-toto statement (SLSA provenance or SBOM attestation), or Cosign signature offline against a subject digest and persist the verdict.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerifyAttestationRequest' }
+      responses:
+        '201':
+          description: Verification persisted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [attestation, result]
+                properties:
+                  attestation: { $ref: '#/components/schemas/ArtifactAttestation' }
+                  result: { type: object }
+        '400': { description: Invalid attestation payload, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /modules/adapters:
     get:
       operationId: listEngineAdapters
@@ -7811,7 +7868,7 @@ components:
         sink: { $ref: '#/components/schemas/SIEMSink' }
     OrgPolicy:
       type: object
-      required: [org_id, revision, allowed_licenses, denied_licenses, warn_unknown_licenses, block_malicious, warn_unpinned_actions, warn_floating_images, warn_eol_runtimes, block_eol_runtimes, sla_days, fail_on_severity, updated_at]
+      required: [org_id, revision, allowed_licenses, denied_licenses, warn_unknown_licenses, block_malicious, warn_unpinned_actions, warn_floating_images, warn_eol_runtimes, block_eol_runtimes, require_verified_provenance, require_sbom_attestation, sla_days, fail_on_severity, updated_at]
       properties:
         org_id: { type: string, format: uuid }
         revision: { type: integer }
@@ -7823,6 +7880,8 @@ components:
         warn_floating_images: { type: boolean }
         warn_eol_runtimes: { type: boolean }
         block_eol_runtimes: { type: boolean }
+        require_verified_provenance: { type: boolean }
+        require_sbom_attestation: { type: boolean }
         sla_days: { type: object, additionalProperties: { type: integer } }
         fail_on_severity: { type: string, enum: ['', critical, high, medium, low] }
         updated_by: { type: string, format: uuid, nullable: true }
@@ -7838,6 +7897,8 @@ components:
         warn_floating_images: { type: boolean }
         warn_eol_runtimes: { type: boolean }
         block_eol_runtimes: { type: boolean }
+        require_verified_provenance: { type: boolean }
+        require_sbom_attestation: { type: boolean }
         sla_days: { type: object, additionalProperties: { type: integer } }
         fail_on_severity: { type: string, enum: ['', critical, high, medium, low] }
     PolicyEvaluation:
@@ -8332,6 +8393,43 @@ components:
         block_authority: { type: boolean, enum: [false] }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    VerifyAttestationRequest:
+      type: object
+      required: [subject_ref, subject_digest]
+      properties:
+        subject_type: { type: string, enum: [image, release, artifact], default: image }
+        subject_ref: { type: string }
+        subject_digest: { type: string }
+        registry_image_digest_id: { type: string, format: uuid, nullable: true }
+        bundle_json: { type: object }
+        dsse_envelope_json: { type: object }
+        cosign_signature: { type: string }
+        cosign_payload: { type: string }
+        public_key_pem: { type: string }
+        certificate_pem: { type: string }
+        trusted_root_pem: { type: string }
+    ArtifactAttestation:
+      type: object
+      required: [id, org_id, project_id, subject_type, subject_ref, subject_digest, attestation_kind, status, predicate_type, builder_id, signer_identity, key_fingerprint, bundle_sha256, evidence, verified_at, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        registry_image_digest_id: { type: string, format: uuid, nullable: true }
+        subject_type: { type: string, enum: [image, release, artifact] }
+        subject_ref: { type: string }
+        subject_digest: { type: string }
+        attestation_kind: { type: string, enum: [cosign_signature, slsa_provenance, sbom_attestation] }
+        status: { type: string, enum: [verified, unverified, invalid, unsigned] }
+        predicate_type: { type: string }
+        builder_id: { type: string }
+        signer_identity: { type: string }
+        key_fingerprint: { type: string }
+        bundle_sha256: { type: string }
+        evidence: { type: object }
+        verified_at: { type: string, format: date-time }
+        created_by: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
     EngineAdapterSpec:
       type: object
       required: [id, display_name, category, integration_mode, pinned_version, license, redistribution_posture, license_notes, links_to]

@@ -142,3 +142,35 @@ func TestEvaluateLicenseEvidenceRationaleAndLegalReview(t *testing.T) {
 		t.Fatalf("denied license evidence = %+v", res2.Violations)
 	}
 }
+
+func TestEvaluateAttestationRequirements(t *testing.T) {
+	now := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	dSigned := "sha256:" + strings.Repeat("1", 64)
+	dUnsigned := "sha256:" + strings.Repeat("2", 64)
+
+	p := Default()
+	p.RequireVerifiedProvenance = true
+	p.RequireSBOMAttestation = true
+
+	// Signed image with both provenance and SBOM attestation passes.
+	resPass := EvaluateWithEvidence(p, nil, nil, nil, []AttestationRef{
+		{SubjectType: "image", SubjectRef: "ghcr.io/example/app:1", SubjectDigest: dSigned, Kind: "slsa_provenance", Status: "verified"},
+		{SubjectType: "image", SubjectRef: "ghcr.io/example/app:1", SubjectDigest: dSigned, Kind: "sbom_attestation", Status: "verified"},
+	}, now)
+	if resPass.Verdict != "pass" || resPass.ViolationCount != 0 {
+		t.Fatalf("expected pass for verified image, got %+v", resPass)
+	}
+
+	// Unsigned image fails with both violations.
+	resFail := EvaluateWithEvidence(p, []Package{{Name: "app", PURL: "pkg:oci/app@" + dUnsigned}}, nil, nil, nil, now)
+	if resFail.Verdict != "fail" || resFail.ViolationCount != 2 {
+		t.Fatalf("expected fail with 2 violations, got %+v", resFail)
+	}
+	kinds := map[string]bool{}
+	for _, v := range resFail.Violations {
+		kinds[v.Kind] = true
+	}
+	if !kinds["provenance_unverified"] || !kinds["sbom_attestation_missing"] {
+		t.Fatalf("expected provenance_unverified and sbom_attestation_missing, got %+v", resFail.Violations)
+	}
+}

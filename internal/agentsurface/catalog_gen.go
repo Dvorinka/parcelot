@@ -120,6 +120,13 @@ var operations = []Operation{
 		{Name: "bundle", In: "body", Type: "string", Format: "binary", Required: true, Description: "", Enum: nil, Default: ""},
 		{Name: "public_key_pem", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "listOrgAttestations", Method: "GET", Path: "/attestations", Summary: "", Description: "List ACL-scoped offline Sigstore/Cosign/SLSA/SBOM attestation verification records across the organization.", CLI: "attestation list", MCP: "parcelot_search_scans:attestations", Params: []Param{
+		{Name: "kind", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"cosign_signature", "slsa_provenance", "sbom_attestation"}, Default: ""},
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "50"},
+		{Name: "project_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "status", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"verified", "unverified", "invalid", "unsigned"}, Default: ""},
+		{Name: "subject_digest", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
 	{OperationID: "listAuditEvents", Method: "GET", Path: "/audit-events", Summary: "", Description: "Admin-only paginated audit trail with actor details. Supports format=json (default) and format=csv (formula-neutralized).", CLI: "audit list", MCP: "parcelot_search_access:audit_events", Params: []Param{
 		{Name: "action", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "format", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"json", "csv"}, Default: "json"},
@@ -751,6 +758,8 @@ var operations = []Operation{
 		{Name: "block_malicious", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "denied_licenses", In: "body", Type: "array", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "fail_on_severity", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"", "critical", "high", "medium", "low"}, Default: ""},
+		{Name: "require_sbom_attestation", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "require_verified_provenance", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "sla_days", In: "body", Type: "object", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "warn_eol_runtimes", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "warn_floating_images", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
@@ -808,6 +817,25 @@ var operations = []Operation{
 		{Name: "monthly_token_limit", In: "body", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "use_case_limits", In: "body", Type: "object", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "use_cases", In: "body", Type: "array", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "listProjectAttestations", Method: "GET", Path: "/projects/{id}/attestations", Summary: "", Description: "List offline attestation verification records for one project.", CLI: "attestation project-list", MCP: "parcelot_get_project:attestations", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "50"},
+	}},
+	{OperationID: "verifyProjectAttestation", Method: "POST", Path: "/projects/{id}/attestations/verify", Summary: "", Description: "Verify a Sigstore bundle, DSSE in-toto statement (SLSA provenance or SBOM attestation), or Cosign signature offline against a subject digest and persist the verdict.", CLI: "attestation verify", MCP: "parcelot_scan_actions:verify_attestation", BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}, BodyFields: []Param{
+		{Name: "bundle_json", In: "body", Type: "object", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "certificate_pem", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "cosign_payload", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "cosign_signature", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "dsse_envelope_json", In: "body", Type: "object", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "public_key_pem", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "registry_image_digest_id", In: "body", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "subject_digest", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "subject_ref", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "subject_type", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"image", "release", "artifact"}, Default: "image"},
+		{Name: "trusted_root_pem", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "publishCommitStatus", Method: "POST", Path: "/projects/{id}/automation/commit-status", Summary: "", Description: "Publish an external commit status (pending, success, failure, error) for a project commit through its forge connection. Read-only providers return 409 provider_write_unsupported.", CLI: "project automation-commit-status", MCP: "parcelot_automation_actions:publish_commit_status", ConfirmRequired: true, BodyType: "application/json", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},

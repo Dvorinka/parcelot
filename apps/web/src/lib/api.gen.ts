@@ -2281,6 +2281,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/attestations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List ACL-scoped offline Sigstore/Cosign/SLSA/SBOM attestation verification records across the organization. */
+        get: operations["listOrgAttestations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/attestations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List offline attestation verification records for one project. */
+        get: operations["listProjectAttestations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/attestations/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Verify a Sigstore bundle, DSSE in-toto statement (SLSA provenance or SBOM attestation), or Cosign signature offline against a subject digest and persist the verdict. */
+        post: operations["verifyProjectAttestation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/modules/adapters": {
         parameters: {
             query?: never;
@@ -8192,6 +8243,8 @@ export interface components {
             warn_floating_images: boolean;
             warn_eol_runtimes: boolean;
             block_eol_runtimes: boolean;
+            require_verified_provenance: boolean;
+            require_sbom_attestation: boolean;
             sla_days: {
                 [key: string]: number;
             };
@@ -8211,6 +8264,8 @@ export interface components {
             warn_floating_images?: boolean;
             warn_eol_runtimes?: boolean;
             block_eol_runtimes?: boolean;
+            require_verified_provenance?: boolean;
+            require_sbom_attestation?: boolean;
             sla_days?: {
                 [key: string]: number;
             };
@@ -8777,6 +8832,54 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+        };
+        VerifyAttestationRequest: {
+            /**
+             * @default image
+             * @enum {string}
+             */
+            subject_type: "image" | "release" | "artifact";
+            subject_ref: string;
+            subject_digest: string;
+            /** Format: uuid */
+            registry_image_digest_id?: string | null;
+            bundle_json?: Record<string, never>;
+            dsse_envelope_json?: Record<string, never>;
+            cosign_signature?: string;
+            cosign_payload?: string;
+            public_key_pem?: string;
+            certificate_pem?: string;
+            trusted_root_pem?: string;
+        };
+        ArtifactAttestation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            org_id: string;
+            /** Format: uuid */
+            project_id: string;
+            /** Format: uuid */
+            registry_image_digest_id?: string | null;
+            /** @enum {string} */
+            subject_type: "image" | "release" | "artifact";
+            subject_ref: string;
+            subject_digest: string;
+            /** @enum {string} */
+            attestation_kind: "cosign_signature" | "slsa_provenance" | "sbom_attestation";
+            /** @enum {string} */
+            status: "verified" | "unverified" | "invalid" | "unsigned";
+            predicate_type: string;
+            builder_id: string;
+            signer_identity: string;
+            key_fingerprint: string;
+            bundle_sha256: string;
+            evidence: Record<string, never>;
+            /** Format: date-time */
+            verified_at: string;
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at: string;
         };
         EngineAdapterSpec: {
             id: string;
@@ -16895,6 +16998,119 @@ export interface operations {
                     "application/json": components["schemas"]["APIError"];
                 };
             };
+        };
+    };
+    listOrgAttestations: {
+        parameters: {
+            query?: {
+                project_id?: string;
+                status?: "verified" | "unverified" | "invalid" | "unsigned";
+                kind?: "cosign_signature" | "slsa_provenance" | "sbom_attestation";
+                subject_digest?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attestation verification records */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        attestations: components["schemas"]["ArtifactAttestation"][];
+                    };
+                };
+            };
+            /** @description Invalid filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listProjectAttestations: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Project attestation records */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        attestations: components["schemas"]["ArtifactAttestation"][];
+                    };
+                };
+            };
+            /** @description Invalid project id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    verifyProjectAttestation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyAttestationRequest"];
+            };
+        };
+        responses: {
+            /** @description Verification persisted */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        attestation: components["schemas"]["ArtifactAttestation"];
+                        result: Record<string, never>;
+                    };
+                };
+            };
+            /** @description Invalid attestation payload */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     listEngineAdapters: {
