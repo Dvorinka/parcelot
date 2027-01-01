@@ -1,0 +1,18 @@
+{
+  "files": [
+    {
+      "path": "src/app.js",
+      "detected_license_expression_spdx": "MIT",
+      "license_detections": [
+        { "license_expression": "mit", "detected_license_expression_spdx": "MIT" }
+      ]
+    },
+    {
+      "path": "vendor/lib.c",
+      "license_expression": "gpl-3.0",
+      "license_detections": [
+        { "license_expression": "gpl-3.0", "detected_license_expression_spdx": "GPL-3.0-only" }
+      ]
+    }
+  ]
+}

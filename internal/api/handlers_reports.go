@@ -181,6 +181,12 @@ func (s *Server) projectReport(c *gin.Context) {
 	}
 
 	report := reports.BuildProjectReport(project, snapshotPtr, depEvPtr, depReqPtr, sbomEvPtr, sbomReqPtr, findings, assessments, intel, time.Now().UTC())
+	if snapshotPtr != nil {
+		if graph, gErr := s.Store.DependencyGraphForSnapshot(ctx, user.OrgID, projectID, snapshotPtr.ID, 1); gErr == nil {
+			report.LicenseCounts = graph.LicenseCounts
+			report.LicenseEvidence = graph.LicenseEvidence
+		}
+	}
 	report.IntelligenceSnapshot = s.latestIntelligenceSnapshotRef(ctx, user.OrgID)
 	if report.IntelligenceSnapshot != nil {
 		for i := range report.Findings {

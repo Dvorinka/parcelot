@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/dvorinka/parcelot/internal/licenseevidence"
 	"github.com/dvorinka/parcelot/internal/store"
 )
 
@@ -104,15 +105,17 @@ type ReportFinding struct {
 
 // ProjectReport is Parcelot's machine-readable project compliance and evidence bundle.
 type ProjectReport struct {
-	Schema               string                         `json:"schema"`
-	GeneratedAt          time.Time                      `json:"generated_at"`
-	Project              ProjectSummary                 `json:"project"`
-	LatestSnapshot       *SnapshotSummary               `json:"latest_snapshot"`
-	DependencyScan       *ScanEvidenceSummary           `json:"dependency_scan"`
-	SBOMScan             *ScanEvidenceSummary           `json:"sbom_scan"`
-	IntelligenceSnapshot *store.IntelligenceSnapshotRef `json:"intelligence_snapshot,omitempty"`
-	Summary              ReportSummary                  `json:"summary"`
-	Findings             []ReportFinding                `json:"findings"`
+	Schema               string                              `json:"schema"`
+	GeneratedAt          time.Time                           `json:"generated_at"`
+	Project              ProjectSummary                      `json:"project"`
+	LatestSnapshot       *SnapshotSummary                    `json:"latest_snapshot"`
+	LicenseCounts        map[string]int                      `json:"license_counts,omitempty"`
+	LicenseEvidence      map[string]licenseevidence.Evidence `json:"license_evidence,omitempty"`
+	DependencyScan       *ScanEvidenceSummary                `json:"dependency_scan"`
+	SBOMScan             *ScanEvidenceSummary                `json:"sbom_scan"`
+	IntelligenceSnapshot *store.IntelligenceSnapshotRef      `json:"intelligence_snapshot,omitempty"`
+	Summary              ReportSummary                       `json:"summary"`
+	Findings             []ReportFinding                     `json:"findings"`
 }
 
 // NormalizeSeverityBucket collapses reported severities into canonical rollup buckets.

@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -106,5 +107,38 @@ func TestEvaluateEOLRuntimeSignals(t *testing.T) {
 	res = EvaluateWithSignals(p, nil, nil, []SignalRef{{Kind: "eol_runtime", PackageName: "nodejs", IsEOL: false}}, now)
 	if res.Verdict != "pass" {
 		t.Fatalf("approaching verdict=%s %+v", res.Verdict, res.Violations)
+	}
+}
+
+func TestEvaluateLicenseEvidenceRationaleAndLegalReview(t *testing.T) {
+	p := Default()
+	p.AllowedLicenses = []string{"MIT", "AGPL-3.0-only"}
+	now := time.Date(2026, 1, 20, 0, 0, 0, 0, time.UTC)
+	res := Evaluate(p, []Package{
+		{Name: "agpl", PURL: "pkg:npm/agpl@1.0.0", License: "AGPL-3.0-only"},
+		{Name: "mit", PURL: "pkg:npm/mit@1.0.0", License: "MIT License"},
+	}, nil, now)
+	if res.Verdict != "warn" || res.WarningCount != 1 {
+		t.Fatalf("verdict=%s warnings=%d %+v", res.Verdict, res.WarningCount, res.Violations)
+	}
+	v := res.Violations[0]
+	if v.Kind != "license_needs_legal_review" || v.LicenseEvidence == nil {
+		t.Fatalf("agpl violation = %+v", v)
+	}
+	if !v.LicenseEvidence.NeedsLegalReview || v.LicenseEvidence.LegalReview != "needs_legal_review" ||
+		v.LicenseEvidence.Category != "network_copyleft" || !strings.Contains(v.Detail, "not legal advice") ||
+		len(v.LicenseEvidence.Obligations) == 0 {
+		t.Fatalf("license evidence = %+v detail=%q", v.LicenseEvidence, v.Detail)
+	}
+	if strings.Contains(v.Detail, "mit@") {
+		t.Fatalf("MIT should not require legal review: %+v", res.Violations)
+	}
+
+	p2 := Default()
+	p2.DeniedLicenses = []string{"GPL-3.0"}
+	res2 := Evaluate(p2, []Package{{Name: "gpl", PURL: "pkg:npm/gpl@1.0.0", License: "GPL-3.0-only"}}, nil, now)
+	if len(res2.Violations) != 1 || res2.Violations[0].LicenseEvidence == nil ||
+		res2.Violations[0].LicenseEvidence.LegalReview != "needs_legal_review" {
+		t.Fatalf("denied license evidence = %+v", res2.Violations)
 	}
 }

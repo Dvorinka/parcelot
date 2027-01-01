@@ -12,6 +12,8 @@ import (
 
 	"github.com/dvorinka/parcelot/internal/deps"
 	"github.com/google/uuid"
+
+	"github.com/dvorinka/parcelot/internal/licenseevidence"
 )
 
 // DependencyPackage is the canonical package identity for one PURL inside an org.
@@ -412,13 +414,14 @@ type DependencyGraphEdge struct {
 
 // DependencyGraphData returns bounded graph nodes, verified edges, and exact snapshot counts.
 type DependencyGraphData struct {
-	Nodes           []DependencyGraphNode `json:"nodes"`
-	Edges           []DependencyGraphEdge `json:"edges"`
-	LicenseCounts   map[string]int        `json:"license_counts"`
-	TotalNodes      int                   `json:"total_nodes"`
-	DirectCount     int                   `json:"direct_count"`
-	TransitiveCount int                   `json:"transitive_count"`
-	Truncated       bool                  `json:"truncated"`
+	Nodes           []DependencyGraphNode               `json:"nodes"`
+	Edges           []DependencyGraphEdge               `json:"edges"`
+	LicenseCounts   map[string]int                      `json:"license_counts"`
+	LicenseEvidence map[string]licenseevidence.Evidence `json:"license_evidence"`
+	TotalNodes      int                                 `json:"total_nodes"`
+	DirectCount     int                                 `json:"direct_count"`
+	TransitiveCount int                                 `json:"transitive_count"`
+	Truncated       bool                                `json:"truncated"`
 }
 
 // DependencyGraphForSnapshot builds a verified dependency graph and exact license breakdown
@@ -428,9 +431,10 @@ func (s *Store) DependencyGraphForSnapshot(ctx context.Context, orgID, projectID
 		limit = 2000
 	}
 	out := DependencyGraphData{
-		Nodes:         []DependencyGraphNode{},
-		Edges:         []DependencyGraphEdge{},
-		LicenseCounts: map[string]int{},
+		Nodes:           []DependencyGraphNode{},
+		Edges:           []DependencyGraphEdge{},
+		LicenseCounts:   map[string]int{},
+		LicenseEvidence: map[string]licenseevidence.Evidence{},
 	}
 
 	if err := s.pool.QueryRow(ctx, `
@@ -463,6 +467,11 @@ func (s *Store) DependencyGraphForSnapshot(ctx context.Context, orgID, projectID
 			return out, err
 		}
 		out.LicenseCounts[license] = count
+		if license == "unreported" {
+			out.LicenseEvidence[license] = licenseevidence.Analyze("")
+		} else {
+			out.LicenseEvidence[license] = licenseevidence.Analyze(license)
+		}
 	}
 	if err := licRows.Err(); err != nil {
 		return out, err

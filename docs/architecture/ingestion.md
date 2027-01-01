@@ -62,3 +62,16 @@ documents fail explicitly with `400` (`invalid_sarif`, `invalid_findings`,
   finding fields/scan link, duplicate conflict, explicit invalid input errors,
   list filter, generic + CSAF import, OpenVEX assessment import and unresolved
   target refusal.
+
+## Cross-engine correlation and conflict-safe merge
+
+`GET /api/v1/projects/{id}/ingested-findings` also returns `correlations` and
+`correlation_summary`. `internal/ingest.Correlate` groups findings by root
+cause using vulnerability id (CVE/GHSA/MAL), package PURL, source path and
+location, preserving one `EngineEvidence` entry per engine (rule id, severity,
+message, evidence map, raw artifact reference). When engines disagree on
+severity or location the group is marked `conflicting` with explicit
+`conflicts` reasons and the highest severity; agreeing engines are `unanimous`.
+Raw imported artifacts and individual ingested rows are never overwritten or
+dropped. Unit tests cover conflicting and agreeing multi-engine fixtures and
+distinct packages with the same advisory identifier.

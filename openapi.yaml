@@ -2980,7 +2980,7 @@ paths:
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 1000, default: 100 } }
         - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
       responses:
-        '200': { description: Ingested findings page, content: { application/json: { schema: { type: object, required: [findings, page], properties: { findings: { type: array, items: { $ref: '#/components/schemas/IngestedFinding' } }, page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } } } } } } }
+        '200': { description: Ingested findings page with cross-engine correlated groups preserving every engine evidence entry and conflict flags, content: { application/json: { schema: { type: object, required: [findings, correlations, correlation_summary, page], properties: { findings: { type: array, items: { $ref: '#/components/schemas/IngestedFinding' } }, correlations: { type: array, items: { $ref: '#/components/schemas/IngestedCorrelationGroup' } }, correlation_summary: { type: object, additionalProperties: { type: integer } }, page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } } } } } } }
         '400': { description: Invalid filter or id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { description: Missing project read permission, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
@@ -5139,6 +5139,7 @@ components:
         nodes: { type: array, items: { $ref: '#/components/schemas/DependencyGraphNode' } }
         edges: { type: array, items: { $ref: '#/components/schemas/DependencyGraphEdge' } }
         license_counts: { type: object, additionalProperties: { type: integer } }
+        license_evidence: { type: object, additionalProperties: { $ref: '#/components/schemas/LicenseEvidence' } }
         total_nodes: { type: integer }
         direct_count: { type: integer }
         transitive_count: { type: integer }
@@ -6218,6 +6219,8 @@ components:
         generated_at: { type: string, format: date-time }
         project: { $ref: '#/components/schemas/ProjectSummary' }
         latest_snapshot: { allOf: [{ $ref: '#/components/schemas/SnapshotSummary' }], nullable: true }
+        license_counts: { type: object, additionalProperties: { type: integer } }
+        license_evidence: { type: object, additionalProperties: { $ref: '#/components/schemas/LicenseEvidence' } }
         dependency_scan: { allOf: [{ $ref: '#/components/schemas/ScanEvidenceSummary' }], nullable: true }
         sbom_scan: { allOf: [{ $ref: '#/components/schemas/ScanEvidenceSummary' }], nullable: true }
         intelligence_snapshot: { $ref: '#/components/schemas/IntelligenceSnapshot' }
@@ -7054,6 +7057,22 @@ components:
         intelligence_snapshot: { $ref: '#/components/schemas/IntelligenceSnapshot' }
         checks: { type: array, items: { $ref: '#/components/schemas/ComplianceCheck' } }
         counts: { type: object, additionalProperties: { type: integer } }
+    LicenseEvidence:
+      type: object
+      required: [schema, valid, category, risk, obligations, legal_review, needs_legal_review, rationale, notice]
+      properties:
+        schema: { type: string, enum: [parcelot.license.evidence.v1] }
+        declared: { type: string }
+        normalized: { type: string }
+        valid: { type: boolean }
+        category: { type: string, enum: [permissive, weak_copyleft, strong_copyleft, network_copyleft, public_domain, proprietary, unknown] }
+        risk: { type: string, enum: [low, medium, high, unknown] }
+        obligations: { type: array, items: { type: string } }
+        legal_review: { type: string, enum: [not_required, recommended, needs_legal_review, unknown] }
+        needs_legal_review: { type: boolean }
+        rationale: { type: string }
+        notice: { type: string }
+        source: { type: string }
     RuntimeSettingSchema:
       type: object
       required: [key, env, type, default, secret, scope, hot_reloadable, restart_required, bootstrap_only]
@@ -8307,6 +8326,35 @@ components:
         installed_by: { type: string, format: uuid, nullable: true }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    IngestedCorrelationGroup:
+      type: object
+      required: [correlation_key, severity, agreement, conflicts, evidence]
+      properties:
+        correlation_key: { type: string }
+        vulnerability_id: { type: string }
+        package_purl: { type: string }
+        source_path: { type: string }
+        start_line: { type: integer }
+        severity: { type: string }
+        agreement: { type: string, enum: [single, unanimous, conflicting] }
+        conflicts: { type: array, items: { type: string } }
+        evidence:
+          type: array
+          items:
+            type: object
+            required: [source_format, engine_name, rule_id, title, severity, source_path]
+            properties:
+              source_format: { type: string }
+              engine_name: { type: string }
+              engine_version: { type: string }
+              rule_id: { type: string }
+              title: { type: string }
+              severity: { type: string }
+              message: { type: string }
+              source_path: { type: string }
+              start_line: { type: integer }
+              end_line: { type: integer }
+              evidence: { type: object, additionalProperties: true }
     IngestedFinding:
       type: object
       required: [id, org_id, project_id, scan_request_id, scan_run_id, source_format, engine_name, engine_version, engine_config_sha256, dedupe_key, rule_id, title, severity, message, source_path, start_line, end_line, start_column, end_column, evidence, properties, created_at]

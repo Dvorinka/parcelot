@@ -5194,6 +5194,9 @@ export interface components {
             license_counts: {
                 [key: string]: number;
             };
+            license_evidence?: {
+                [key: string]: components["schemas"]["LicenseEvidence"];
+            };
             total_nodes: number;
             direct_count: number;
             transitive_count: number;
@@ -6369,6 +6372,12 @@ export interface components {
             generated_at: string;
             project: components["schemas"]["ProjectSummary"];
             latest_snapshot: components["schemas"]["SnapshotSummary"] | null;
+            license_counts?: {
+                [key: string]: number;
+            };
+            license_evidence?: {
+                [key: string]: components["schemas"]["LicenseEvidence"];
+            };
             dependency_scan: components["schemas"]["ScanEvidenceSummary"] | null;
             sbom_scan: components["schemas"]["ScanEvidenceSummary"] | null;
             intelligence_snapshot?: components["schemas"]["IntelligenceSnapshot"];
@@ -7304,6 +7313,24 @@ export interface components {
             counts: {
                 [key: string]: number;
             };
+        };
+        LicenseEvidence: {
+            /** @enum {string} */
+            schema: "parcelot.license.evidence.v1";
+            declared?: string;
+            normalized?: string;
+            valid: boolean;
+            /** @enum {string} */
+            category: "permissive" | "weak_copyleft" | "strong_copyleft" | "network_copyleft" | "public_domain" | "proprietary" | "unknown";
+            /** @enum {string} */
+            risk: "low" | "medium" | "high" | "unknown";
+            obligations: string[];
+            /** @enum {string} */
+            legal_review: "not_required" | "recommended" | "needs_legal_review" | "unknown";
+            needs_legal_review: boolean;
+            rationale: string;
+            notice: string;
+            source?: string;
         };
         RuntimeSettingSchema: {
             key: string;
@@ -8748,6 +8775,32 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+        };
+        IngestedCorrelationGroup: {
+            correlation_key: string;
+            vulnerability_id?: string;
+            package_purl?: string;
+            source_path?: string;
+            start_line?: number;
+            severity: string;
+            /** @enum {string} */
+            agreement: "single" | "unanimous" | "conflicting";
+            conflicts: string[];
+            evidence: {
+                source_format: string;
+                engine_name: string;
+                engine_version?: string;
+                rule_id: string;
+                title: string;
+                severity: string;
+                message?: string;
+                source_path: string;
+                start_line?: number;
+                end_line?: number;
+                evidence?: {
+                    [key: string]: unknown;
+                };
+            }[];
         };
         IngestedFinding: {
             /** Format: uuid */
@@ -19026,7 +19079,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Ingested findings page */
+            /** @description Ingested findings page with cross-engine correlated groups preserving every engine evidence entry and conflict flags */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -19034,6 +19087,10 @@ export interface operations {
                 content: {
                     "application/json": {
                         findings: components["schemas"]["IngestedFinding"][];
+                        correlations: components["schemas"]["IngestedCorrelationGroup"][];
+                        correlation_summary: {
+                            [key: string]: number;
+                        };
                         page: {
                             limit: number;
                             offset: number;

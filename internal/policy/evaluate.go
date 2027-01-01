@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/dvorinka/parcelot/internal/deps"
+	"github.com/dvorinka/parcelot/internal/licenseevidence"
 )
 
 // OrgPolicy is the central organisation policy (persisted in org_policies).
@@ -103,14 +104,15 @@ type Finding struct {
 
 // Violation is one deterministic policy finding.
 type Violation struct {
-	Kind     string `json:"kind"`
-	Level    string `json:"level"` // violation | warning
-	Subject  string `json:"subject"`
-	Detail   string `json:"detail"`
-	Package  string `json:"package,omitempty"`
-	PURL     string `json:"purl,omitempty"`
-	Severity string `json:"severity,omitempty"`
-	VulnID   string `json:"vulnerability_id,omitempty"`
+	Kind            string                    `json:"kind"`
+	Level           string                    `json:"level"` // violation | warning
+	Subject         string                    `json:"subject"`
+	Detail          string                    `json:"detail"`
+	Package         string                    `json:"package,omitempty"`
+	PURL            string                    `json:"purl,omitempty"`
+	Severity        string                    `json:"severity,omitempty"`
+	VulnID          string                    `json:"vulnerability_id,omitempty"`
+	LicenseEvidence *licenseevidence.Evidence `json:"license_evidence,omitempty"`
 }
 
 // Result is the verdict plus violations/warnings.
@@ -261,10 +263,25 @@ func EvaluateWithSignals(p OrgPolicy, pkgs []Package, findings []Finding, signal
 		// Licenses
 		lic := deps.NormalizeSPDXLicense(pkg.License)
 		if pkg.License != "" && lic != "" {
+			ev := licenseevidence.Analyze(pkg.License)
 			if denied[lic] {
-				add("violation", "denied_license", lic, fmt.Sprintf("license %s is denied by organisation policy", lic), pkg.Name, pkg.PURL, "", "")
+				violations = append(violations, Violation{
+					Kind: "denied_license", Level: "violation", Subject: lic,
+					Detail:  fmt.Sprintf("license %s is denied by organisation policy. %s", lic, ev.Rationale),
+					Package: pkg.Name, PURL: pkg.PURL, LicenseEvidence: &ev,
+				})
 			} else if len(p.AllowedLicenses) > 0 && !allowed[lic] {
-				add("violation", "license_not_allowed", lic, fmt.Sprintf("license %s is not in the allowed list", lic), pkg.Name, pkg.PURL, "", "")
+				violations = append(violations, Violation{
+					Kind: "license_not_allowed", Level: "violation", Subject: lic,
+					Detail:  fmt.Sprintf("license %s is not in the allowed list. %s", lic, ev.Rationale),
+					Package: pkg.Name, PURL: pkg.PURL, LicenseEvidence: &ev,
+				})
+			} else if ev.NeedsLegalReview {
+				violations = append(violations, Violation{
+					Kind: "license_needs_legal_review", Level: "warning", Subject: lic,
+					Detail:  fmt.Sprintf("license %s requires legal review before reliance. %s", lic, ev.Rationale),
+					Package: pkg.Name, PURL: pkg.PURL, LicenseEvidence: &ev,
+				})
 			}
 		} else if p.WarnUnknownLicenses {
 			// Only warn when license is missing or unparseable. Packages in
@@ -275,7 +292,12 @@ func EvaluateWithSignals(p OrgPolicy, pkgs []Package, findings []Finding, signal
 			// But skip githubactions/oci synthetic packages.
 			lower := strings.ToLower(pkg.PURL)
 			if !strings.HasPrefix(lower, "pkg:githubactions/") {
-				add("warning", "unknown_license", pkg.Name, "package license is unknown or unreported", pkg.Name, pkg.PURL, "", "")
+				ev := licenseevidence.Analyze(pkg.License)
+				violations = append(violations, Violation{
+					Kind: "unknown_license", Level: "warning", Subject: pkg.Name,
+					Detail:  fmt.Sprintf("package license is unknown or unreported. %s", ev.Rationale),
+					Package: pkg.Name, PURL: pkg.PURL, LicenseEvidence: &ev,
+				})
 			}
 		}
 		_ = subject

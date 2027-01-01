@@ -104,6 +104,11 @@ are complete and verified on `main`:
   0600 managed ENV writeback with drift/sync/backups, Settings -> Runtime UI,
   generated `parcelot settings` CLI verbs and MCP actions, and precedence/
   restart/drift/redaction dbtests.
+- **Phase 24 progress (2027-01-01)**: `P24-03` license evidence upgrade
+  (`internal/licenseevidence`, SPDX obligations/risk/legal-review states,
+  ScanCode/ORT adapters, policy/UI/report evidence) and `P24-07` cross-engine
+  correlation dedupe (`internal/ingest.Correlate`, per-engine evidence preserving
+  conflicts, ingested-findings correlations response).
 - **Verification**: Go unit tests (`internal/settings`, `internal/intel`,
   `internal/mitigation`, `internal/connectors`, `internal/config`),
   race-enabled dbtests for snapshots, mitigation rules, connectors and runtime
@@ -531,6 +536,8 @@ Status: Phases 21-23 complete (v3.0 alpha implemented 2026-12-31 - 2027-01-01); 
 - `P23-04` signed intelligence snapshots (done; migration `0078`, signed `parcelot.intel.snapshot.v1` manifests, delta bundles, verify-before-apply, report/finding snapshot ids).
 - `P23-05` mitigation rule generator (done; migration `0079`, SecLang + ingress annotations, log-only default, dual-control approval, expiry/revoke, fixture harness).
 - `P23-06` BYO-key connector framework (done; migration `0080`, Patchstack/Snyk/Socket/Gen adapters, sealed keys, tenant-local items with provenance, UI/CLI/MCP, disconnect deletion).
+- `P24-03` license evidence upgrade (done; `internal/licenseevidence` SPDX obligations/risk/legal-review states, ScanCode/ORT adapters, policy violation evidence, dependency graph UI/API and project report JSON/Markdown export).
+- `P24-07` cross-engine correlation dedupe (done; `internal/ingest.Correlate` groups same root cause with per-engine evidence preserved, conflict-safe agreement flags, ingested-findings correlations response, tests).
 - `P21-01` evidence/risk-signal schema (done on branch `agent/p21-01-evidence-risk-schema`; migration `0070`, typed `risk_signals` + evidence links, per-finding kind/tier/provenance, API/CLI/MCP/UI metadata legend).
 - `P23-07` freshness SLO ownership and stale alerts (done on branch `agent/p23-07-freshness-slo`; owner/SLO per source, autonomy freshness alerts, tests/docs).
 - `P22-04` malicious-package feed sync and air-gap round-trip (done;

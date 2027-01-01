@@ -843,6 +843,22 @@
         "CFG-04"
       ],
       "evidence": "Documented implementation in docs/architecture/configuration-contract.md and production runbook managed ENV guidance; bootstrap-only keys remain ENV-only while runtime settings surfaces configure providers/storage/intelligence/registries/observability/offline mode; simulated restart via persisted overrides and config.LoadWithOverrides verified in race dbtest; managed ENV drift/sync/repair and reset verified in dbtest; secret redaction verified across API responses and sealed DB rows. Browser Playwright end-to-end UI flow and live CLI/MCP process E2E were not captured in this turn; remaining risk recorded in CHANGELOG/roadmap."
+    },
+    {
+      "id": "P24-03",
+      "title": "License evidence upgrade",
+      "phase": 24,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added internal/licenseevidence (parcelot.license.evidence.v1) with SPDX expression normalization via deps.NormalizeSPDXLicense, catalog categories/risk/obligations/legal_review states (permissive, weak/strong/network copyleft, public domain, proprietary, unknown), explicit not-legal-advice rationale, and bounded ScanCode/ORT JSON adapters with testdata fixtures. Policy evaluation attaches structured license_evidence and rationale to denied/not-allowed/unknown/needs-legal-review violations and warnings; dependency graph API/UI includes license_evidence and review states; project report JSON and Markdown include license counts, evidence table and rationale. Evidence: go test ./internal/licenseevidence ./internal/policy ./internal/reports ./internal/store ./internal/api; fixtures scancode.json/ort.json; policy test TestEvaluateLicenseEvidenceRationaleAndLegalReview; report test TestProjectReportMarkdownIncludesLicenseEvidence; pnpm generate/typecheck/lint/build."
+    },
+    {
+      "id": "P24-07",
+      "title": "Correlation dedupe and evidence quality for multi-engine findings",
+      "phase": 24,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added internal/ingest.Correlate grouping engine findings by vulnerability id (CVE/GHSA/MAL), package PURL, source path and location while preserving one EngineEvidence entry per engine with raw evidence map and conflict-safe merge (no overwrite). Groups report single/unanimous/conflicting agreement, explicit severity/location conflicts and highest summary severity; deterministic sorting. GET /api/v1/projects/{id}/ingested-findings now returns correlations and correlation_summary; OpenAPI schema/client updated; unit tests TestCorrelateMergesEngineEvidenceAndFlagsConflicts and TestCorrelateAgreementAndDistinctRootCauses cover two engines reporting one flaw with both evidence links, conflict flags, agreeing engines, and distinct packages not collapsed. Raw artifacts and ingested rows remain unchanged."
     }
   ]
 }

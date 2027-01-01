@@ -101,8 +101,8 @@ Connect creates least-privilege tokens (read-only by default), copies stdio or s
 ### SBOM, compliance, and reporting
 
 - **SBOM**: deterministic CycloneDX 1.6 and SPDX 2.3 export with NTIA/CRA enrichment, external SBOM import, and cross-scan diff; streamed exports for large evidence sets.
-- **External evidence ingest**: strict SARIF 2.1.0, `parcelot.findings.v1`, CSAF 2.0, and OpenVEX 0.2.0 imports preserve raw and normalized artifacts, dedupe keys, and engine provenance without executing external engines in the API.
-- **Reporting**: compliance profiles (`cra`, `nis2`, `soc2`, `iso27001`, `ntia`), portfolio and project reports, posture trends, executive summaries, evidence-quality grades, and audit CSV/API exports.
+- **External evidence ingest**: strict SARIF 2.1.0, `parcelot.findings.v1`, CSAF 2.0, and OpenVEX 0.2.0 imports preserve raw and normalized artifacts, dedupe keys, and engine provenance without executing external engines in the API; ingested findings include cross-engine root-cause correlation with per-engine evidence preserved and explicit agreement/conflict flags.
+- **Reporting**: compliance profiles (`cra`, `nis2`, `soc2`, `iso27001`, `ntia`), portfolio and project reports, posture trends, executive summaries, evidence-quality grades, license evidence with SPDX obligations/review states and rationale, and audit CSV/API exports.
 
 ### Developer and agent surfaces
 
