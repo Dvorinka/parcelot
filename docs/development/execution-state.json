@@ -768,8 +768,9 @@
       "id": "P23-05",
       "title": "Mitigation rule generator",
       "phase": 23,
-      "status": "pending",
-      "needs": []
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added internal/mitigation generator (schema parcelot.mitigation.v1) producing deterministic Coraza/ModSecurity SecLang and ingress annotations from advisory version evidence (installed_version -> fixed_version), request target/pattern, engine, mode and bounded TTL. Rules default to log-only (SecRuleEngine DetectionOnly, pass,log), block mode emits deny,status:403, version_evidence records fixed version and expiry basis, and TestGeneratedRuleBlocksVulnerableFixtureAndAllowsBenignSuite/TestRuleDefaultsToLogOnlyAndNeverAutoEnables prove positive vulnerability match, benign suite clean, log-only no-block and deterministic output. Migration 0079 stores rules; API list/get/create/approve/revoke with project maintain/write scopes, draft-only creation, dual-control admin approval (self-approval 409), expiry transition to expired and revoke; OpenAPI catalog/decisions/CLI/MCP regenerated; TestMitigationRuleDraftLogOnlyDualControlApprovalAndExpiryDB (-race) passed; go test ./internal/mitigation ./internal/api ./internal/store and pnpm typecheck/lint passed; docs/architecture/mitigation-rules.md added."
     },
     {
       "id": "P23-06",

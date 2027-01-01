@@ -2088,6 +2088,79 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: Exception not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '409': { description: Invalid state, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /mitigation-rules:
+    get:
+      operationId: listMitigationRules
+      description: List generated virtual patch rules with approval state, expiry and version evidence. Draft rules never block until separately approved; log-only is the default.
+      parameters:
+        - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [draft, active, expired, revoked] } }
+      responses:
+        '200': { description: Mitigation rules, content: { application/json: { schema: { type: object, required: [mitigation_rules], properties: { mitigation_rules: { type: array, items: { $ref: '#/components/schemas/MitigationRule' } } } } } } }
+        '400': { description: Invalid filter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /mitigation-rules/{id}:
+    get:
+      operationId: getMitigationRule
+      description: Fetch one generated virtual patch rule with SecLang, ingress annotations, approval state, expiry and version evidence.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Mitigation rule, content: { application/json: { schema: { type: object, required: [mitigation_rule], properties: { mitigation_rule: { $ref: '#/components/schemas/MitigationRule' } } } } } }
+        '400': { description: Invalid id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Mitigation rule not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /projects/{id}/mitigation-rules:
+    post:
+      operationId: createMitigationRule
+      description: Generate a virtual patch SecLang rule and ingress annotations from advisory version evidence and a request signature. New rules are always draft and log-only by default; a separate admin approval activates them.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CreateMitigationRule' } } }
+      responses:
+        '201': { description: Draft mitigation rule generated, content: { application/json: { schema: { type: object, required: [mitigation_rule], properties: { mitigation_rule: { $ref: '#/components/schemas/MitigationRule' } } } } } }
+        '400': { description: Invalid specification, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /mitigation-rules/{id}/approve:
+    post:
+      operationId: approveMitigationRule
+      description: Approve and activate a draft mitigation rule. Dual-control requires a different admin; expired drafts and self-approval fail closed. Admin role and write scope required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: string, maxLength: 1000 }
+      responses:
+        '200': { description: Mitigation rule activated, content: { application/json: { schema: { type: object, required: [mitigation_rule], properties: { mitigation_rule: { $ref: '#/components/schemas/MitigationRule' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Mitigation rule not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '409': { description: Rule is not draft, expired, or self-approved, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /mitigation-rules/{id}/revoke:
+    post:
+      operationId: revokeMitigationRule
+      description: Revoke a draft or active mitigation rule. Admin role and write scope required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: string, maxLength: 1000 }
+      responses:
+        '200': { description: Mitigation rule revoked, content: { application/json: { schema: { type: object, required: [mitigation_rule], properties: { mitigation_rule: { $ref: '#/components/schemas/MitigationRule' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Mitigation rule not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '409': { description: Rule is not draft or active, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /modules:
     get:
       operationId: listModules
@@ -3190,7 +3263,7 @@ paths:
               properties:
                 private_key_pem: { type: string }
                 ecosystems: { type: array, items: { type: string } }
-                since_snapshot_id: { type: string, description: Export only sources changed since this applied/exported snapshot (delta bundle). }
+                since_snapshot_id: { type: string }
       responses:
         '200':
           description: Signed air-gap OSV mirror bundle
@@ -6863,6 +6936,55 @@ components:
         intelligence_snapshot: { $ref: '#/components/schemas/IntelligenceSnapshot' }
         checks: { type: array, items: { $ref: '#/components/schemas/ComplianceCheck' } }
         counts: { type: object, additionalProperties: { type: integer } }
+    MitigationRule:
+      type: object
+      required: [id, org_id, rule_id, rule_name, vulnerability_id, package_name, installed_version, fixed_version, engine, mode, log_only, target, pattern, seclang, ingress_annotations, version_evidence, status, expired, expires_at, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid, nullable: true }
+        rule_id: { type: integer }
+        rule_name: { type: string }
+        vulnerability_id: { type: string }
+        package_name: { type: string }
+        ecosystem: { type: string }
+        installed_version: { type: string }
+        fixed_version: { type: string }
+        affected_range: { type: string }
+        engine: { type: string, enum: [coraza, modsecurity, nginx-ingress] }
+        mode: { type: string, enum: [log_only, block] }
+        log_only: { type: boolean }
+        target: { type: string }
+        pattern: { type: string }
+        seclang: { type: string }
+        ingress_annotations: { type: object, additionalProperties: { type: string } }
+        version_evidence: { type: object, additionalProperties: true }
+        status: { type: string, enum: [draft, active, expired, revoked] }
+        expired: { type: boolean }
+        expires_at: { type: string, format: date-time }
+        requested_by: { type: string, format: uuid, nullable: true }
+        approved_by: { type: string, format: uuid, nullable: true }
+        revoked_by: { type: string, format: uuid, nullable: true }
+        decision_note: { type: string }
+        created_at: { type: string, format: date-time }
+        approved_at: { type: string, format: date-time, nullable: true }
+        revoked_at: { type: string, format: date-time, nullable: true }
+        updated_at: { type: string, format: date-time }
+    CreateMitigationRule:
+      type: object
+      required: [vulnerability_id, package_name, installed_version, fixed_version, target, pattern]
+      properties:
+        vulnerability_id: { type: string }
+        package_name: { type: string }
+        ecosystem: { type: string }
+        installed_version: { type: string }
+        fixed_version: { type: string }
+        affected_range: { type: string }
+        engine: { type: string, enum: [coraza, modsecurity, nginx-ingress], default: coraza }
+        target: { type: string, enum: [uri, request_uri, path, query, args, request_args, headers, request_headers, user_agent, user-agent, body, request_body, method, request_method] }
+        pattern: { type: string, maxLength: 1024 }
+        mode: { type: string, enum: [log_only, block], default: log_only }
+        ttl_hours: { type: integer, minimum: 1, maximum: 720, default: 168 }
     IntelligenceSnapshot:
       type: object
       required: [snapshot_id, bundle_type, key_id, source_count, created_at]
@@ -7708,7 +7830,7 @@ components:
         misconfigs: { type: array, items: { $ref: '#/components/schemas/CIIngestObservation' } }
         warnings: { type: array, items: { type: string } }
         coverage: { $ref: '#/components/schemas/ScanCoverage' }
-        allow_incomplete: { type: boolean, description: When true, incomplete lockfile coverage is recorded but does not fail the gate. }
+        allow_incomplete: { type: boolean, description: Record incomplete lockfile coverage without failing the gate. }
     ScanPosture:
       type: object
       description: Whether an upload counts toward project posture and, when it does not, the branch and default branch explanation.
@@ -8473,10 +8595,8 @@ components:
       type: string
       enum: [auto, public, confidential]
       description: >-
-        How much vulnerability detail Parcelot writes to GitHub. confidential opens fix PRs that read as
-        dependency bumps (no advisory IDs, severities, KEV or EPSS, or security labels) and opens no
-        tracking issues; open Parcelot issues are rewritten and closed. public writes full detail. auto
-        (default) is confidential for public repositories and public for private ones.
+        Detail written to GitHub: confidential opens fix PRs without advisory IDs or security labels
+        and no tracking issues; public writes full detail; auto picks by repository visibility.
     GitHubAutomationPolicy:
       type: object
       required: [id, org_id, project_id, auto_pr_enabled, auto_issue_enabled, min_severity, pr_min_severity, issue_min_severity, fix_suggestions_enabled, kev_only, grouping, max_open_prs, labels, disclosure, created_at, updated_at]

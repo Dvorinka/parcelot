@@ -219,6 +219,15 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot job cleanup` | POST `/jobs/cleanup` | --include_recent_completed | Delete completed jobs, terminal webhook deliveries, and aged resolved GitHub automation tracking rows while keeping active and recent diagno... |
 | `parcelot job get` | GET `/jobs/{id}` | --id*; `*` = required |  |
 
+### `mitigation-rule`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot mitigation-rule list` | GET `/mitigation-rules` | --project_id --status | List generated virtual patch rules with approval state, expiry and version evidence. Draft rules never block until separately approved; log-... |
+| `parcelot mitigation-rule get` | GET `/mitigation-rules/{id}` | --id*; `*` = required | Fetch one generated virtual patch rule with SecLang, ingress annotations, approval state, expiry and version evidence. |
+| `parcelot mitigation-rule revoke` | POST `/mitigation-rules/{id}/revoke` | --id* --note; `*` = required | Revoke a draft or active mitigation rule. Admin role and write scope required. |
+| `parcelot mitigation-rule create` | POST `/projects/{id}/mitigation-rules` | --id* --affected_range --ecosystem --engine --fixed_version* --installed_version* --mode --package_name* --pattern* --target* --ttl_hours --vulnerability_id*; `*` = required | Generate a virtual patch SecLang rule and ingress annotations from advisory version evidence and a request signature. New rules are always d... |
+
 ### `module`
 
 | Command | Method and path | Flags | Summary |

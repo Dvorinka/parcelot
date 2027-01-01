@@ -17,9 +17,17 @@
     "cli": "excluded:human_approval_only",
     "mcp": "excluded:human_approval_only"
   },
+  "approveMitigationRule": {
+    "cli": "excluded:human_approval_only",
+    "mcp": "excluded:human_approval_only"
+  },
   "approveRiskAcceptance": {
     "cli": "excluded:human_approval_only",
     "mcp": "excluded:human_approval_only"
+  },
+  "approveShieldException": {
+    "cli": "shield-exception approve",
+    "mcp": "excluded:shield_policy_admin"
   },
   "approveUpdateRequest": {
     "cli": "excluded:human_approval_only",
@@ -99,6 +107,11 @@
     "mcp": "parcelot_remediation_actions:consolidate",
     "confirm_required": true
   },
+  "createAIProvider": {
+    "cli": "ai provider-create",
+    "mcp": "parcelot_config_actions:create_ai_provider",
+    "confirm_required": true
+  },
   "createAgentWorker": {
     "cli": "agent-worker create",
     "mcp": "parcelot_worker_actions:create_agent_worker"
@@ -107,9 +120,23 @@
     "cli": "login",
     "mcp": "excluded:login_session"
   },
+  "createDetonation": {
+    "cli": "detonation create",
+    "mcp": "excluded:file_upload"
+  },
   "createIntelligenceNewsFeed": {
     "cli": "intelligence feed-add",
     "mcp": "parcelot_config_actions:add_news_feed",
+    "confirm_required": true
+  },
+  "createMitigationRule": {
+    "cli": "mitigation-rule create",
+    "mcp": "excluded:mitigation_rule_admin",
+    "confirm_required": true
+  },
+  "createModuleScan": {
+    "cli": "project module-scan",
+    "mcp": "parcelot_scan_actions:module_scan",
     "confirm_required": true
   },
   "createNotificationDestination": {
@@ -141,6 +168,10 @@
     "cli": "risk-acceptance create",
     "mcp": "parcelot_remediation_actions:create_risk_acceptance"
   },
+  "createRiskSignal": {
+    "cli": "risk-signal create",
+    "mcp": "excluded:internal_ingestion"
+  },
   "createSAMLProvider": {
     "cli": "excluded:login_session",
     "mcp": "excluded:login_session"
@@ -165,6 +196,10 @@
     "cli": "scan-worker create",
     "mcp": "parcelot_worker_actions:create_scan_worker"
   },
+  "createShieldException": {
+    "cli": "shield-exception create",
+    "mcp": "excluded:shield_policy_admin"
+  },
   "createTeam": {
     "cli": "team create",
     "mcp": "parcelot_access_actions:create_team"
@@ -176,6 +211,11 @@
   "createUpdateWorker": {
     "cli": "update-worker create",
     "mcp": "parcelot_worker_actions:create_update_worker"
+  },
+  "deleteAIProvider": {
+    "cli": "ai provider-delete",
+    "mcp": "parcelot_config_actions:delete_ai_provider",
+    "confirm_required": true
   },
   "deleteBoardPlan": {
     "cli": "board-plan delete",
@@ -197,6 +237,10 @@
   "deleteNotificationRule": {
     "cli": "notification-rule delete",
     "mcp": "parcelot_notification_actions:delete_rule"
+  },
+  "deletePublicView": {
+    "cli": "public-view delete",
+    "mcp": "excluded:public_share_admin"
   },
   "deleteRegistryConnection": {
     "cli": "registry-connection delete",
@@ -283,6 +327,10 @@
     "mcp": "parcelot_notification_actions:evaluate",
     "confirm_required": true
   },
+  "evaluateShieldPolicy": {
+    "cli": "shield-policy evaluate",
+    "mcp": "excluded:shield_policy_admin"
+  },
   "exportAirgapBundle": {
     "cli": "airgap remote-export",
     "mcp": "parcelot_config_actions:export_airgap"
@@ -290,6 +338,18 @@
   "flushSIEMSink": {
     "cli": "siem flush",
     "mcp": "parcelot_config_actions:flush_siem_sink"
+  },
+  "getAIAnalysis": {
+    "cli": "ai analysis",
+    "mcp": "parcelot_get_project:ai_analysis"
+  },
+  "getAIPolicy": {
+    "cli": "ai policy-get",
+    "mcp": "parcelot_overview:ai_policy"
+  },
+  "getAIUsageSummary": {
+    "cli": "ai usage-summary",
+    "mcp": "parcelot_overview:ai_usage_summary"
   },
   "getAgentTask": {
     "cli": "agent-task get",
@@ -307,6 +367,10 @@
     "cli": "report compliance",
     "mcp": "parcelot_search_reports:compliance"
   },
+  "getDetonation": {
+    "cli": "detonation get",
+    "mcp": "parcelot_search_scans:detonation"
+  },
   "getExecutiveReport": {
     "cli": "report executive",
     "mcp": "parcelot_search_reports:executive"
@@ -319,6 +383,10 @@
     "cli": "system fleet",
     "mcp": "parcelot_overview:get_fleet"
   },
+  "getGateDetail": {
+    "cli": "gate get",
+    "mcp": "parcelot_get_project:policy_gate"
+  },
   "getJob": {
     "cli": "job get",
     "mcp": "parcelot_get_job:get"
@@ -326,6 +394,10 @@
   "getMeta": {
     "cli": "system meta",
     "mcp": "parcelot_overview:get_meta"
+  },
+  "getMitigationRule": {
+    "cli": "mitigation-rule get",
+    "mcp": "excluded:mitigation_rule_admin"
   },
   "getOSVMirrorStatus": {
     "cli": "intelligence osv-mirror",
@@ -343,9 +415,17 @@
     "cli": "overview get",
     "mcp": "parcelot_overview:get_overview"
   },
+  "getPackageRisk": {
+    "cli": "package risk",
+    "mcp": "parcelot_search_risk:package_risk"
+  },
   "getPostureTrends": {
     "cli": "report trends",
     "mcp": "parcelot_search_reports:trends"
+  },
+  "getProjectAIPolicy": {
+    "cli": "ai project-policy-get",
+    "mcp": "parcelot_get_project:ai_policy"
   },
   "getProjectAutomationPolicy": {
     "cli": "project-automation-policy get",
@@ -367,6 +447,14 @@
     "cli": "project-workspace list",
     "mcp": "parcelot_get_project:workspaces"
   },
+  "getPublicGate": {
+    "cli": "excluded:public_share_read",
+    "mcp": "excluded:public_share_read"
+  },
+  "getPublicView": {
+    "cli": "excluded:public_share_read",
+    "mcp": "excluded:public_share_read"
+  },
   "getRemediationPlan": {
     "cli": "remediation-plan get",
     "mcp": "parcelot_search_remediation:plan"
@@ -374,6 +462,10 @@
   "getRiskAcceptance": {
     "cli": "risk-acceptance get",
     "mcp": "parcelot_search_remediation:risk_acceptance"
+  },
+  "getRiskSignalLegend": {
+    "cli": "risk-signal legend",
+    "mcp": "parcelot_search_risk:risk_signal_legend"
   },
   "getSAMLMetadata": {
     "cli": "excluded:login_session",
@@ -386,6 +478,14 @@
   "getSeverityPolicy": {
     "cli": "intelligence policy",
     "mcp": "parcelot_get_policy:severity_policy"
+  },
+  "getShieldException": {
+    "cli": "shield-exception get",
+    "mcp": "parcelot_search_risk:shield_exception"
+  },
+  "getShieldPolicy": {
+    "cli": "shield-policy get",
+    "mcp": "parcelot_search_risk:shield_policy"
   },
   "getSystemAutonomy": {
     "cli": "system autonomy",
@@ -406,6 +506,10 @@
   "getUpgradeConfidence": {
     "cli": "update confidence",
     "mcp": "parcelot_search_updates:confidence"
+  },
+  "getWatchtower": {
+    "cli": "watchtower get",
+    "mcp": "parcelot_search_intelligence:watchtower"
   },
   "getWebhookDelivery": {
     "cli": "webhook-delivery get",
@@ -444,6 +548,22 @@
     "mcp": "parcelot_config_actions:import_airgap",
     "confirm_required": true
   },
+  "importProjectCSAF": {
+    "cli": "project csaf-import",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "importProjectFindings": {
+    "cli": "project findings-import",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "importProjectOpenVEX": {
+    "cli": "project vex-import",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "importProjectSARIF": {
+    "cli": "project sarif-import",
+    "mcp": "excluded:ingest_endpoint"
+  },
   "importProjectSBOM": {
     "cli": "project-sbom import",
     "mcp": "parcelot_remediation_actions:import_sbom"
@@ -451,6 +571,11 @@
   "ingestCIScan": {
     "cli": "excluded:ingest_endpoint",
     "mcp": "excluded:ingest_endpoint"
+  },
+  "installModule": {
+    "cli": "module install",
+    "mcp": "parcelot_config_actions:install_module",
+    "confirm_required": true
   },
   "issueAgentRunCredential": {
     "cli": "excluded:worker_protocol",
@@ -467,6 +592,14 @@
   "issueUpdateRunCredential": {
     "cli": "excluded:worker_protocol",
     "mcp": "excluded:worker_protocol"
+  },
+  "listAIProviderPresets": {
+    "cli": "ai provider-presets",
+    "mcp": "parcelot_overview:ai_provider_presets"
+  },
+  "listAIProviders": {
+    "cli": "ai provider-list",
+    "mcp": "parcelot_overview:ai_providers"
   },
   "listAgentTasks": {
     "cli": "agent-task list",
@@ -504,9 +637,17 @@
     "cli": "deployment list",
     "mcp": "parcelot_search_automation:deployments"
   },
+  "listDetonations": {
+    "cli": "detonation list",
+    "mcp": "parcelot_search_scans:detonations"
+  },
   "listFindingAssessments": {
     "cli": "project-assessment list",
     "mcp": "parcelot_get_project:assessments"
+  },
+  "listIntelligenceDelta": {
+    "cli": "intelligence delta-list",
+    "mcp": "parcelot_search_intelligence:delta_events"
   },
   "listIntelligenceItems": {
     "cli": "intelligence item-list",
@@ -531,6 +672,14 @@
   "listJobs": {
     "cli": "job list",
     "mcp": "parcelot_search_jobs:list"
+  },
+  "listMitigationRules": {
+    "cli": "mitigation-rule list",
+    "mcp": "excluded:mitigation_rule_admin"
+  },
+  "listModules": {
+    "cli": "module list",
+    "mcp": "parcelot_search_scans:modules"
   },
   "listNotificationDeliveries": {
     "cli": "notification-delivery list",
@@ -568,6 +717,10 @@
     "cli": "update campaign-list",
     "mcp": "parcelot_search_updates:campaigns"
   },
+  "listProjectIngestedFindings": {
+    "cli": "project ingested-finding-list",
+    "mcp": "excluded:internal_ingestion"
+  },
   "listProjectInventorySnapshots": {
     "cli": "project-snapshot list",
     "mcp": "parcelot_search_dependencies:snapshots"
@@ -592,6 +745,10 @@
     "cli": "excluded:login_session",
     "mcp": "excluded:login_session"
   },
+  "listPublicViews": {
+    "cli": "public-view list",
+    "mcp": "excluded:public_share_admin"
+  },
   "listRegistryConnections": {
     "cli": "registry-connection list",
     "mcp": "parcelot_search_automation:registry_connections"
@@ -607,6 +764,18 @@
   "listRiskAcceptances": {
     "cli": "risk-acceptance list",
     "mcp": "parcelot_search_remediation:risk_acceptances"
+  },
+  "listRiskSignalRegistry": {
+    "cli": "risk-signal registry",
+    "mcp": "excluded:internal_ingestion"
+  },
+  "listRiskSignals": {
+    "cli": "risk-signal list",
+    "mcp": "parcelot_search_risk:risk_signals"
+  },
+  "listRiskyPackages": {
+    "cli": "package risky",
+    "mcp": "parcelot_search_risk:risky_packages"
   },
   "listSAMLProviders": {
     "cli": "excluded:login_session",
@@ -656,6 +825,14 @@
     "cli": "session list",
     "mcp": "excluded:login_session"
   },
+  "listShieldEvents": {
+    "cli": "excluded:shield_cli_protocol",
+    "mcp": "parcelot_search_risk:shield_events"
+  },
+  "listShieldExceptions": {
+    "cli": "shield-exception list",
+    "mcp": "parcelot_search_risk:shield_exceptions"
+  },
   "listTeams": {
     "cli": "team list",
     "mcp": "parcelot_search_access:teams"
@@ -683,6 +860,10 @@
   "logout": {
     "cli": "logout",
     "mcp": "excluded:login_session"
+  },
+  "lookupCWETaxonomy": {
+    "cli": "taxonomy cwe",
+    "mcp": "parcelot_search_intelligence:taxonomy"
   },
   "materializeAgentSnapshot": {
     "cli": "excluded:worker_protocol",
@@ -752,9 +933,28 @@
     "mcp": "parcelot_remediation_actions:publish_gate",
     "confirm_required": true
   },
+  "putAIPolicy": {
+    "cli": "ai policy-put",
+    "mcp": "parcelot_config_actions:put_ai_policy",
+    "confirm_required": true
+  },
   "putBoardPlan": {
     "cli": "board-plan set",
     "mcp": "parcelot_config_actions:set_board_plan"
+  },
+  "putProjectAIPolicy": {
+    "cli": "ai project-policy-put",
+    "mcp": "parcelot_config_actions:put_project_ai_policy",
+    "confirm_required": true
+  },
+  "putShieldPolicy": {
+    "cli": "shield-policy set",
+    "mcp": "excluded:shield_policy_admin"
+  },
+  "queueAIAnalysis": {
+    "cli": "ai explain",
+    "mcp": "parcelot_config_actions:queue_ai_analysis",
+    "confirm_required": true
   },
   "queueAgentTask": {
     "cli": "agent-task queue",
@@ -812,6 +1012,10 @@
     "cli": "project automation-reconcile",
     "mcp": "parcelot_automation_actions:reconcile_project"
   },
+  "recordShieldEvent": {
+    "cli": "excluded:shield_cli_protocol",
+    "mcp": "excluded:shield_cli_protocol"
+  },
   "refreshProjectSupplyChainSignals": {
     "cli": "project-supply-chain refresh",
     "mcp": "parcelot_remediation_actions:refresh_supply_chain"
@@ -828,9 +1032,18 @@
     "cli": "excluded:human_approval_only",
     "mcp": "excluded:human_approval_only"
   },
+  "rejectShieldException": {
+    "cli": "shield-exception reject",
+    "mcp": "excluded:shield_policy_admin"
+  },
   "rejectUpdateRequest": {
     "cli": "excluded:human_approval_only",
     "mcp": "excluded:human_approval_only"
+  },
+  "removeModule": {
+    "cli": "module remove",
+    "mcp": "parcelot_config_actions:remove_module",
+    "confirm_required": true
   },
   "removeTeamMember": {
     "cli": "team-member remove",
@@ -856,6 +1069,11 @@
     "cli": "session revoke-all",
     "mcp": "excluded:login_session"
   },
+  "revokeMitigationRule": {
+    "cli": "mitigation-rule revoke",
+    "mcp": "excluded:mitigation_rule_admin",
+    "confirm_required": true
+  },
   "revokeRegistryCredential": {
     "cli": "excluded:worker_protocol",
     "mcp": "excluded:worker_protocol"
@@ -875,6 +1093,10 @@
   "revokeSession": {
     "cli": "session revoke",
     "mcp": "excluded:login_session"
+  },
+  "revokeShieldException": {
+    "cli": "shield-exception revoke",
+    "mcp": "excluded:shield_policy_admin"
   },
   "revokeToken": {
     "cli": "token revoke",
@@ -1009,9 +1231,19 @@
     "cli": "intelligence sync-source",
     "mcp": "parcelot_config_actions:sync_source"
   },
+  "testAIProvider": {
+    "cli": "ai provider-test",
+    "mcp": "parcelot_config_actions:test_ai_provider",
+    "confirm_required": true
+  },
   "testNotificationDestination": {
     "cli": "notification-destination test",
     "mcp": "parcelot_notification_actions:test_destination"
+  },
+  "updateAIProvider": {
+    "cli": "ai provider-update",
+    "mcp": "parcelot_config_actions:update_ai_provider",
+    "confirm_required": true
   },
   "updateGitHubApp": {
     "cli": "github-app update",
@@ -1034,6 +1266,10 @@
     "cli": "org-member update-role",
     "mcp": "parcelot_access_actions:update_member_role"
   },
+  "updatePublicView": {
+    "cli": "public-view update",
+    "mcp": "excluded:public_share_admin"
+  },
   "uploadScanArtifact": {
     "cli": "excluded:worker_protocol",
     "mcp": "excluded:worker_protocol"
@@ -1049,6 +1285,10 @@
   "upsertProjectAutomationPolicy": {
     "cli": "project-automation-policy set",
     "mcp": "parcelot_automation_actions:set_policy"
+  },
+  "upsertPublicView": {
+    "cli": "public-view upsert",
+    "mcp": "excluded:public_share_admin"
   },
   "upsertScanSchedule": {
     "cli": "project-scan-schedule set",
@@ -1073,223 +1313,5 @@
   "verifyRemediationPlan": {
     "cli": "remediation-plan verify",
     "mcp": "parcelot_remediation_actions:verify_plan"
-  },
-  "lookupCWETaxonomy": {
-    "cli": "taxonomy cwe",
-    "mcp": "parcelot_search_intelligence:taxonomy"
-  },
-  "listAIProviderPresets": {
-    "cli": "ai provider-presets",
-    "mcp": "parcelot_overview:ai_provider_presets"
-  },
-  "listAIProviders": {
-    "cli": "ai provider-list",
-    "mcp": "parcelot_overview:ai_providers"
-  },
-  "createAIProvider": {
-    "cli": "ai provider-create",
-    "mcp": "parcelot_config_actions:create_ai_provider",
-    "confirm_required": true
-  },
-  "updateAIProvider": {
-    "cli": "ai provider-update",
-    "mcp": "parcelot_config_actions:update_ai_provider",
-    "confirm_required": true
-  },
-  "deleteAIProvider": {
-    "cli": "ai provider-delete",
-    "mcp": "parcelot_config_actions:delete_ai_provider",
-    "confirm_required": true
-  },
-  "testAIProvider": {
-    "cli": "ai provider-test",
-    "mcp": "parcelot_config_actions:test_ai_provider",
-    "confirm_required": true
-  },
-  "getAIPolicy": {
-    "cli": "ai policy-get",
-    "mcp": "parcelot_overview:ai_policy"
-  },
-  "putAIPolicy": {
-    "cli": "ai policy-put",
-    "mcp": "parcelot_config_actions:put_ai_policy",
-    "confirm_required": true
-  },
-  "getProjectAIPolicy": {
-    "cli": "ai project-policy-get",
-    "mcp": "parcelot_get_project:ai_policy"
-  },
-  "putProjectAIPolicy": {
-    "cli": "ai project-policy-put",
-    "mcp": "parcelot_config_actions:put_project_ai_policy",
-    "confirm_required": true
-  },
-  "getAIUsageSummary": {
-    "cli": "ai usage-summary",
-    "mcp": "parcelot_overview:ai_usage_summary"
-  },
-  "queueAIAnalysis": {
-    "cli": "ai explain",
-    "mcp": "parcelot_config_actions:queue_ai_analysis",
-    "confirm_required": true
-  },
-  "getAIAnalysis": {
-    "cli": "ai analysis",
-    "mcp": "parcelot_get_project:ai_analysis"
-  },
-  "getWatchtower": {
-    "cli": "watchtower get",
-    "mcp": "parcelot_search_intelligence:watchtower"
-  },
-  "listIntelligenceDelta": {
-    "cli": "intelligence delta-list",
-    "mcp": "parcelot_search_intelligence:delta_events"
-  },
-  "listRiskSignals": {
-    "cli": "risk-signal list",
-    "mcp": "parcelot_search_risk:risk_signals"
-  },
-  "createRiskSignal": {
-    "cli": "risk-signal create",
-    "mcp": "excluded:internal_ingestion"
-  },
-  "getRiskSignalLegend": {
-    "cli": "risk-signal legend",
-    "mcp": "parcelot_search_risk:risk_signal_legend"
-  },
-  "listModules": {
-    "cli": "module list",
-    "mcp": "parcelot_search_scans:modules"
-  },
-  "installModule": {
-    "cli": "module install",
-    "mcp": "parcelot_config_actions:install_module",
-    "confirm_required": true
-  },
-  "removeModule": {
-    "cli": "module remove",
-    "mcp": "parcelot_config_actions:remove_module",
-    "confirm_required": true
-  },
-  "createModuleScan": {
-    "cli": "project module-scan",
-    "mcp": "parcelot_scan_actions:module_scan",
-    "confirm_required": true
-  },
-  "importProjectSARIF": {
-    "cli": "project sarif-import",
-    "mcp": "excluded:ingest_endpoint"
-  },
-  "importProjectFindings": {
-    "cli": "project findings-import",
-    "mcp": "excluded:ingest_endpoint"
-  },
-  "importProjectCSAF": {
-    "cli": "project csaf-import",
-    "mcp": "excluded:ingest_endpoint"
-  },
-  "importProjectOpenVEX": {
-    "cli": "project vex-import",
-    "mcp": "excluded:ingest_endpoint"
-  },
-  "listProjectIngestedFindings": {
-    "cli": "project ingested-finding-list",
-    "mcp": "excluded:internal_ingestion"
-  },
-  "listRiskSignalRegistry": {
-    "cli": "risk-signal registry",
-    "mcp": "excluded:internal_ingestion"
-  },
-  "getPackageRisk": {
-    "cli": "package risk",
-    "mcp": "parcelot_search_risk:package_risk"
-  },
-  "createDetonation": {
-    "cli": "detonation create",
-    "mcp": "excluded:file_upload"
-  },
-  "listDetonations": {
-    "cli": "detonation list",
-    "mcp": "parcelot_search_scans:detonations"
-  },
-  "getDetonation": {
-    "cli": "detonation get",
-    "mcp": "parcelot_search_scans:detonation"
-  },
-  "listRiskyPackages": {
-    "cli": "package risky",
-    "mcp": "parcelot_search_risk:risky_packages"
-  },
-  "listShieldEvents": {
-    "cli": "excluded:shield_cli_protocol",
-    "mcp": "parcelot_search_risk:shield_events"
-  },
-  "recordShieldEvent": {
-    "cli": "excluded:shield_cli_protocol",
-    "mcp": "excluded:shield_cli_protocol"
-  },
-  "getShieldPolicy": {
-    "cli": "shield-policy get",
-    "mcp": "parcelot_search_risk:shield_policy"
-  },
-  "putShieldPolicy": {
-    "cli": "shield-policy set",
-    "mcp": "excluded:shield_policy_admin"
-  },
-  "evaluateShieldPolicy": {
-    "cli": "shield-policy evaluate",
-    "mcp": "excluded:shield_policy_admin"
-  },
-  "listShieldExceptions": {
-    "cli": "shield-exception list",
-    "mcp": "parcelot_search_risk:shield_exceptions"
-  },
-  "getShieldException": {
-    "cli": "shield-exception get",
-    "mcp": "parcelot_search_risk:shield_exception"
-  },
-  "createShieldException": {
-    "cli": "shield-exception create",
-    "mcp": "excluded:shield_policy_admin"
-  },
-  "approveShieldException": {
-    "cli": "shield-exception approve",
-    "mcp": "excluded:shield_policy_admin"
-  },
-  "rejectShieldException": {
-    "cli": "shield-exception reject",
-    "mcp": "excluded:shield_policy_admin"
-  },
-  "revokeShieldException": {
-    "cli": "shield-exception revoke",
-    "mcp": "excluded:shield_policy_admin"
-  },
-  "listPublicViews": {
-    "cli": "public-view list",
-    "mcp": "excluded:public_share_admin"
-  },
-  "upsertPublicView": {
-    "cli": "public-view upsert",
-    "mcp": "excluded:public_share_admin"
-  },
-  "updatePublicView": {
-    "cli": "public-view update",
-    "mcp": "excluded:public_share_admin"
-  },
-  "deletePublicView": {
-    "cli": "public-view delete",
-    "mcp": "excluded:public_share_admin"
-  },
-  "getGateDetail": {
-    "cli": "gate get",
-    "mcp": "parcelot_get_project:policy_gate"
-  },
-  "getPublicView": {
-    "cli": "excluded:public_share_read",
-    "mcp": "excluded:public_share_read"
-  },
-  "getPublicGate": {
-    "cli": "excluded:public_share_read",
-    "mcp": "excluded:public_share_read"
   }
 }

@@ -2108,6 +2108,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mitigation-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List generated virtual patch rules with approval state, expiry and version evidence. Draft rules never block until separately approved; log-only is the default. */
+        get: operations["listMitigationRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mitigation-rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Fetch one generated virtual patch rule with SecLang, ingress annotations, approval state, expiry and version evidence. */
+        get: operations["getMitigationRule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/mitigation-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Generate a virtual patch SecLang rule and ingress annotations from advisory version evidence and a request signature. New rules are always draft and log-only by default; a separate admin approval activates them. */
+        post: operations["createMitigationRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mitigation-rules/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Approve and activate a draft mitigation rule. Dual-control requires a different admin; expired drafts and self-approval fail closed. Admin role and write scope required. */
+        post: operations["approveMitigationRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mitigation-rules/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Revoke a draft or active mitigation rule. Admin role and write scope required. */
+        post: operations["revokeMitigationRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/modules": {
         parameters: {
             query?: never;
@@ -7047,6 +7132,79 @@ export interface components {
                 [key: string]: number;
             };
         };
+        MitigationRule: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            org_id: string;
+            /** Format: uuid */
+            project_id?: string | null;
+            rule_id: number;
+            rule_name: string;
+            vulnerability_id: string;
+            package_name: string;
+            ecosystem?: string;
+            installed_version: string;
+            fixed_version: string;
+            affected_range?: string;
+            /** @enum {string} */
+            engine: "coraza" | "modsecurity" | "nginx-ingress";
+            /** @enum {string} */
+            mode: "log_only" | "block";
+            log_only: boolean;
+            target: string;
+            pattern: string;
+            seclang: string;
+            ingress_annotations: {
+                [key: string]: string;
+            };
+            version_evidence: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            status: "draft" | "active" | "expired" | "revoked";
+            expired: boolean;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: uuid */
+            requested_by?: string | null;
+            /** Format: uuid */
+            approved_by?: string | null;
+            /** Format: uuid */
+            revoked_by?: string | null;
+            decision_note?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            approved_at?: string | null;
+            /** Format: date-time */
+            revoked_at?: string | null;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        CreateMitigationRule: {
+            vulnerability_id: string;
+            package_name: string;
+            ecosystem?: string;
+            installed_version: string;
+            fixed_version: string;
+            affected_range?: string;
+            /**
+             * @default coraza
+             * @enum {string}
+             */
+            engine: "coraza" | "modsecurity" | "nginx-ingress";
+            /** @enum {string} */
+            target: "uri" | "request_uri" | "path" | "query" | "args" | "request_args" | "headers" | "request_headers" | "user_agent" | "user-agent" | "body" | "request_body" | "method" | "request_method";
+            pattern: string;
+            /**
+             * @default log_only
+             * @enum {string}
+             */
+            mode: "log_only" | "block";
+            /** @default 168 */
+            ttl_hours: number;
+        };
         IntelligenceSnapshot: {
             /** @description Deterministic signed intelligence snapshot id. */
             snapshot_id: string;
@@ -8037,7 +8195,7 @@ export interface components {
             misconfigs?: components["schemas"]["CIIngestObservation"][];
             warnings?: string[];
             coverage?: components["schemas"]["ScanCoverage"];
-            /** @description When true */
+            /** @description Record incomplete lockfile coverage without failing the gate. */
             allow_incomplete?: boolean;
         };
         /** @description Whether an upload counts toward project posture and, when it does not, the branch and default branch explanation. */
@@ -8849,7 +9007,7 @@ export interface components {
             disclosure?: components["schemas"]["AutomationDisclosure"];
         };
         /**
-         * @description How much vulnerability detail Parcelot writes to GitHub. confidential opens fix PRs that read as dependency bumps (no advisory IDs, severities, KEV or EPSS, or security labels) and opens no tracking issues; open Parcelot issues are rewritten and closed. public writes full detail. auto (default) is confidential for public repositories and public for private ones.
+         * @description Detail written to GitHub: confidential opens fix PRs without advisory IDs or security labels and no tracking issues; public writes full detail; auto picks by repository visibility.
          * @enum {string}
          */
         AutomationDisclosure: "auto" | "public" | "confidential";
@@ -15758,6 +15916,228 @@ export interface operations {
             };
         };
     };
+    listMitigationRules: {
+        parameters: {
+            query?: {
+                project_id?: string;
+                status?: "draft" | "active" | "expired" | "revoked";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mitigation rules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        mitigation_rules: components["schemas"]["MitigationRule"][];
+                    };
+                };
+            };
+            /** @description Invalid filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getMitigationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mitigation rule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        mitigation_rule: components["schemas"]["MitigationRule"];
+                    };
+                };
+            };
+            /** @description Invalid id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Mitigation rule not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    createMitigationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMitigationRule"];
+            };
+        };
+        responses: {
+            /** @description Draft mitigation rule generated */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        mitigation_rule: components["schemas"]["MitigationRule"];
+                    };
+                };
+            };
+            /** @description Invalid specification */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Project not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    approveMitigationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Mitigation rule activated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        mitigation_rule: components["schemas"]["MitigationRule"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mitigation rule not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Rule is not draft */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    revokeMitigationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Mitigation rule revoked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        mitigation_rule: components["schemas"]["MitigationRule"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mitigation rule not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Rule is not draft or active */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     listModules: {
         parameters: {
             query?: {
@@ -18855,7 +19235,6 @@ export interface operations {
                 "application/json": {
                     private_key_pem: string;
                     ecosystems?: string[];
-                    /** @description Export only sources changed since this applied/exported snapshot (delta bundle). */
                     since_snapshot_id?: string;
                 };
             };

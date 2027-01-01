@@ -114,7 +114,7 @@ var operations = []Operation{
 	{OperationID: "exportAirgapBundle", Method: "POST", Path: "/airgap/export", Summary: "", Description: "Export factual local OSV mirror records and malicious-package feed snapshots (OpenSSF/GitHub malware, PyPA, RustSec, GoVulnDB, OSV MAL-* entries) as an Ed25519-signed tar.gz bundle (manifest.json, signature.json, files/osv_mirror/<ecosystem>.jsonl, files/malicious_feed/sources.json and files/malicious_feed/<source_key>.jsonl). Admin role and write scope required.", CLI: "airgap remote-export", MCP: "parcelot_config_actions:export_airgap", BodyType: "application/json", BodyFields: []Param{
 		{Name: "ecosystems", In: "body", Type: "array", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "private_key_pem", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
-		{Name: "since_snapshot_id", In: "body", Type: "string", Format: "", Required: false, Description: "Export only sources changed since this applied/exported snapshot (delta bundle).", Enum: nil, Default: ""},
+		{Name: "since_snapshot_id", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "importAirgapBundle", Method: "POST", Path: "/airgap/import", Summary: "", Description: "Verify a signed Ed25519 air-gap bundle (OSV mirror records and/or malicious-package feed snapshots) and import its records idempotently before trusting any payload. Malicious feed source license/version metadata is validated and matches are rebuilt with finding source provenance. Admin role and write scope required.", CLI: "airgap remote-import", MCP: "parcelot_config_actions:import_airgap", ConfirmRequired: true, BodyType: "multipart/form-data", BodyFields: []Param{
 		{Name: "bundle", In: "body", Type: "string", Format: "binary", Required: true, Description: "", Enum: nil, Default: ""},
@@ -245,7 +245,7 @@ var operations = []Operation{
 	{OperationID: "applyAllAutomationPolicies", Method: "PUT", Path: "/automation/policies/apply-all", Summary: "", Description: "Apply a uniform GitHub security automation policy across all active GitHub repositories in the organization.", CLI: "automation apply-all", MCP: "parcelot_automation_actions:apply_all_policies", ConfirmRequired: true, BodyType: "application/json", BodyFields: []Param{
 		{Name: "auto_issue_enabled", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "auto_pr_enabled", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
-		{Name: "disclosure", In: "body", Type: "string", Format: "", Required: false, Description: "How much vulnerability detail Parcelot writes to GitHub. confidential opens fix PRs that read as dependency bumps (no advisory IDs, severities, KEV or EPSS, or security labels) and opens no tracking issues; open Parcelot issues are rewritten and closed. public writes full detail. auto (default) is confidential for public repositories and public for private ones.", Enum: []string{"auto", "public", "confidential"}, Default: ""},
+		{Name: "disclosure", In: "body", Type: "string", Format: "", Required: false, Description: "Detail written to GitHub: confidential opens fix PRs without advisory IDs or security labels and no tracking issues; public writes full detail; auto picks by repository visibility.", Enum: []string{"auto", "public", "confidential"}, Default: ""},
 		{Name: "fix_suggestions_enabled", In: "body", Type: "boolean", Format: "", Required: false, Description: "Include deterministic upgrade commands and lockfile guidance in automatically opened PRs and issues", Enum: nil, Default: "true"},
 		{Name: "grouping", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"package", "ecosystem", "all"}, Default: ""},
 		{Name: "issue_min_severity", In: "body", Type: "string", Format: "", Required: false, Description: "Minimum effective severity for automatic tracking issues; defaults to min_severity", Enum: []string{"critical", "high", "medium", "low"}, Default: ""},
@@ -271,7 +271,7 @@ var operations = []Operation{
 	}},
 	{OperationID: "deleteBoardPlan", Method: "DELETE", Path: "/board/plan", Summary: "", Description: "Clear the authenticated user's persisted Board plan idempotently. API tokens require the write scope.", CLI: "board-plan delete", MCP: "parcelot_config_actions:delete_board_plan"},
 	{OperationID: "ingestCIScan", Method: "POST", Path: "/ci/ingest", Summary: "", Description: "", CLI: "excluded:ingest_endpoint", MCP: "excluded:ingest_endpoint", BodyType: "application/json", BodyFields: []Param{
-		{Name: "allow_incomplete", In: "body", Type: "boolean", Format: "", Required: false, Description: "When true", Enum: nil, Default: ""},
+		{Name: "allow_incomplete", In: "body", Type: "boolean", Format: "", Required: false, Description: "Record incomplete lockfile coverage without failing the gate.", Enum: nil, Default: ""},
 		{Name: "branch", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "ci_source", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "commit_sha", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
@@ -616,6 +616,23 @@ var operations = []Operation{
 		{Name: "Mcp-Session-Id", In: "header", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "getMeta", Method: "GET", Path: "/meta", Summary: "", Description: "", CLI: "system meta", MCP: "parcelot_overview:get_meta"},
+	{OperationID: "listMitigationRules", Method: "GET", Path: "/mitigation-rules", Summary: "", Description: "List generated virtual patch rules with approval state, expiry and version evidence. Draft rules never block until separately approved; log-only is the default.", CLI: "mitigation-rule list", MCP: "excluded:mitigation_rule_admin", Params: []Param{
+		{Name: "project_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "status", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"draft", "active", "expired", "revoked"}, Default: ""},
+	}},
+	{OperationID: "getMitigationRule", Method: "GET", Path: "/mitigation-rules/{id}", Summary: "", Description: "Fetch one generated virtual patch rule with SecLang, ingress annotations, approval state, expiry and version evidence.", CLI: "mitigation-rule get", MCP: "excluded:mitigation_rule_admin", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "approveMitigationRule", Method: "POST", Path: "/mitigation-rules/{id}/approve", Summary: "", Description: "Approve and activate a draft mitigation rule. Dual-control requires a different admin; expired drafts and self-approval fail closed. Admin role and write scope required.", CLI: "excluded:human_approval_only", MCP: "excluded:human_approval_only", BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}, BodyFields: []Param{
+		{Name: "note", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "revokeMitigationRule", Method: "POST", Path: "/mitigation-rules/{id}/revoke", Summary: "", Description: "Revoke a draft or active mitigation rule. Admin role and write scope required.", CLI: "mitigation-rule revoke", MCP: "excluded:mitigation_rule_admin", ConfirmRequired: true, BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}, BodyFields: []Param{
+		{Name: "note", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
 	{OperationID: "listModules", Method: "GET", Path: "/modules", Summary: "", Description: "List org-scoped signed, digest-pinned process-boundary modules with manifest, signature fingerprint, archive digest and license. Module code never runs in parcelot-api.", CLI: "module list", MCP: "parcelot_search_scans:modules", Params: []Param{
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "100"},
 	}},
@@ -807,7 +824,7 @@ var operations = []Operation{
 	}, BodyFields: []Param{
 		{Name: "auto_issue_enabled", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "auto_pr_enabled", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
-		{Name: "disclosure", In: "body", Type: "string", Format: "", Required: false, Description: "How much vulnerability detail Parcelot writes to GitHub. confidential opens fix PRs that read as dependency bumps (no advisory IDs, severities, KEV or EPSS, or security labels) and opens no tracking issues; open Parcelot issues are rewritten and closed. public writes full detail. auto (default) is confidential for public repositories and public for private ones.", Enum: []string{"auto", "public", "confidential"}, Default: ""},
+		{Name: "disclosure", In: "body", Type: "string", Format: "", Required: false, Description: "Detail written to GitHub: confidential opens fix PRs without advisory IDs or security labels and no tracking issues; public writes full detail; auto picks by repository visibility.", Enum: []string{"auto", "public", "confidential"}, Default: ""},
 		{Name: "fix_suggestions_enabled", In: "body", Type: "boolean", Format: "", Required: false, Description: "Include deterministic upgrade commands and lockfile guidance in automatically opened PRs and issues", Enum: nil, Default: "true"},
 		{Name: "grouping", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"package", "ecosystem", "all"}, Default: ""},
 		{Name: "issue_min_severity", In: "body", Type: "string", Format: "", Required: false, Description: "Minimum effective severity for automatic tracking issues; defaults to min_severity", Enum: []string{"critical", "high", "medium", "low"}, Default: ""},
@@ -895,6 +912,21 @@ var operations = []Operation{
 	{OperationID: "listProjectInventorySnapshots", Method: "GET", Path: "/projects/{id}/inventory/snapshots", Summary: "", Description: "", CLI: "project-snapshot list", MCP: "parcelot_search_dependencies:snapshots", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "50"},
+	}},
+	{OperationID: "createMitigationRule", Method: "POST", Path: "/projects/{id}/mitigation-rules", Summary: "", Description: "Generate a virtual patch SecLang rule and ingress annotations from advisory version evidence and a request signature. New rules are always draft and log-only by default; a separate admin approval activates them.", CLI: "mitigation-rule create", MCP: "excluded:mitigation_rule_admin", ConfirmRequired: true, BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}, BodyFields: []Param{
+		{Name: "affected_range", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "ecosystem", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "engine", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"coraza", "modsecurity", "nginx-ingress"}, Default: "coraza"},
+		{Name: "fixed_version", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "installed_version", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "mode", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"log_only", "block"}, Default: "log_only"},
+		{Name: "package_name", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "pattern", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "target", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: []string{"uri", "request_uri", "path", "query", "args", "request_args", "headers", "request_headers", "user_agent", "user-agent", "body", "request_body", "method", "request_method"}, Default: ""},
+		{Name: "ttl_hours", In: "body", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "168"},
+		{Name: "vulnerability_id", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "createModuleScan", Method: "POST", Path: "/projects/{id}/module-scans", Summary: "", Description: "Queue one installed scanner module against the project's latest complete repository snapshot. Admin role and write scope required. Module execution happens only in parcelot-scan-worker under the sandbox with manifest-derived network and write capabilities.", CLI: "project module-scan", MCP: "parcelot_scan_actions:module_scan", ConfirmRequired: true, BodyType: "application/json", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
