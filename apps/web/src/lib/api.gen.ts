@@ -2281,6 +2281,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/security-graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Query the unified attack-path security graph (project -> package -> advisory -> image -> deployment -> runtime workload -> owner) as parcelot.secgraph.v1 JSON or Graphviz DOT. */
+        get: operations["getSecurityGraph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/security-graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Query the unified attack-path security graph scoped to one project as parcelot.secgraph.v1 JSON or Graphviz DOT. */
+        get: operations["getProjectSecurityGraph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/attestations": {
         parameters: {
             query?: never;
@@ -8832,6 +8866,58 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+        };
+        SecurityGraph: {
+            schema: string;
+            /** Format: date-time */
+            generated_at: string;
+            summary: {
+                total_paths: number;
+                reachable_production_paths: number;
+                runtime_live_paths: number;
+                kev_paths: number;
+                node_count: number;
+                edge_count: number;
+            };
+            nodes: {
+                id: string;
+                kind: string;
+                label: string;
+                metadata?: Record<string, never>;
+            }[];
+            edges: {
+                from: string;
+                to: string;
+                kind: string;
+            }[];
+            attack_paths: {
+                id: string;
+                project_id: string;
+                project_name: string;
+                package_name: string;
+                package_version: string;
+                package_purl: string;
+                ecosystem: string;
+                vulnerability_id: string;
+                severity: string;
+                reachability: string;
+                reachability_tier: string;
+                kev_exploited: boolean;
+                production_exposed: boolean;
+                runtime_live: boolean;
+                image_ref?: string;
+                image_digest?: string;
+                attestation_status?: string;
+                deployment_name?: string;
+                deployment_env?: string;
+                runtime_namespace?: string;
+                runtime_workload?: string;
+                owner?: string;
+                risk_score: number;
+                evidence_links: {
+                    [key: string]: string;
+                };
+            }[];
         };
         VerifyAttestationRequest: {
             /**
@@ -16998,6 +17084,87 @@ export interface operations {
                     "application/json": components["schemas"]["APIError"];
                 };
             };
+        };
+    };
+    getSecurityGraph: {
+        parameters: {
+            query?: {
+                project_id?: string;
+                severity?: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+                reachable_only?: boolean;
+                production_only?: boolean;
+                kev_only?: boolean;
+                owner?: string;
+                limit?: number;
+                format?: "json" | "dot";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unified security graph */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityGraph"];
+                    "text/vnd.graphviz": string;
+                };
+            };
+            /** @description Invalid filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getProjectSecurityGraph: {
+        parameters: {
+            query?: {
+                severity?: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+                reachable_only?: boolean;
+                production_only?: boolean;
+                kev_only?: boolean;
+                owner?: string;
+                limit?: number;
+                format?: "json" | "dot";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Project security graph */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityGraph"];
+                    "text/vnd.graphviz": string;
+                };
+            };
+            /** @description Invalid project id or filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     listOrgAttestations: {

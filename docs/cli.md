@@ -209,6 +209,12 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot github-app update` | PATCH `/github-app/{id}` | --id* --client_id --client_secret --is_shared --public; `*` = required |  |
 | `parcelot github-app delete` | DELETE `/github-app/{id}` | --id*; `*` = required |  |
 
+### `graph`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot graph query` | GET `/security-graph` | --format --kev_only --limit --owner --production_only --project_id --reachable_only --severity | Query the unified attack-path security graph (project -> package -> advisory -> image -> deployment -> runtime workload -> owner) as parcelo... |
+
 ### `intelligence`
 
 | Command | Method and path | Flags | Summary |
@@ -339,6 +345,7 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot project vex-import` | POST `/projects/{id}/imports/vex` | --id*; `*` = required | Import OpenVEX 0.2.0 statements as governed finding assessments for recorded project findings. Requires write scope and triage permission. |
 | `parcelot project ingested-finding-list` | GET `/projects/{id}/ingested-findings` | --id* --limit --offset --scan_request_id --source_format; `*` = required | List normalized ingested findings for one project with optional scan_request_id and source_format filters. |
 | `parcelot project module-scan` | POST `/projects/{id}/module-scans` | --id* --idempotency_key --max_attempts --module_id* --priority; `*` = required | Queue one installed scanner module against the project's latest complete repository snapshot. Admin role and write scope required. Module ex... |
+| `parcelot project graph` | GET `/projects/{id}/security-graph` | --id* --format --kev_only --limit --owner --production_only --reachable_only --severity; `*` = required | Query the unified attack-path security graph scoped to one project as parcelot.secgraph.v1 JSON or Graphviz DOT. |
 | `parcelot project vex` | GET `/projects/{id}/vex` | --id* --include_expired; `*` = required | Export governed finding assessments for a project as a deterministic OpenVEX v0.2.0 JSON document. Only persisted assessments are emitted; n... |
 
 ### `project-assessment`

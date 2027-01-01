@@ -44,7 +44,7 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | `parcelot_get_automation` | read | webhook_delivery |
 | `parcelot_get_job` | read | get |
 | `parcelot_get_policy` | read | org_policy, severity_policy |
-| `parcelot_get_project` | read | ai_analysis, ai_policy, assessments, attestations, automation_policy, policy_evaluations, policy_gate, scan_schedules, supply_chain, update_schedule, vex, workspaces |
+| `parcelot_get_project` | read | ai_analysis, ai_policy, assessments, attestations, automation_policy, policy_evaluations, policy_gate, scan_schedules, security_graph, supply_chain, update_schedule, vex, workspaces |
 | `parcelot_get_report` | read | project |
 | `parcelot_get_scan` | read | diff, get, sbom_diff |
 | `parcelot_notification_actions` | write (opt-in, confirm) | create_destination, create_rule, delete_destination, delete_rule, digest, evaluate, test_destination, update_destination, update_rule |
@@ -60,7 +60,7 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | `parcelot_search_projects` | read | list |
 | `parcelot_search_remediation` | read | agent_task, agent_tasks, credential_grants, plan, plans, risk_acceptance, risk_acceptances |
 | `parcelot_search_reports` | read | compliance, executive, portfolio, trends |
-| `parcelot_search_risk` | read | advisories, findings, fix_this_week, package_risk, packages, project_findings, risk_signal_legend, risk_signals, risky_packages, shield_events, shield_exception, shield_exceptions, shield_policy |
+| `parcelot_search_risk` | read | advisories, findings, fix_this_week, package_risk, packages, project_findings, risk_signal_legend, risk_signals, risky_packages, security_graph, shield_events, shield_exception, shield_exceptions, shield_policy |
 | `parcelot_search_scans` | read | agent_workers, attestations, detonation, detonations, findings, list, module_adapters, modules, observations, packages, sboms, scan_workers, update_workers |
 | `parcelot_search_siem` | read | list |
 | `parcelot_search_updates` | read | campaigns, confidence, request, requests |
@@ -190,6 +190,7 @@ Read project workspaces, policy evaluations, gates, supply-chain signals, automa
 | `assessments` | GET `/projects/{id}/finding-assessments` |
 | `policy_evaluations` | GET `/projects/{id}/policy/evaluations` |
 | `scan_schedules` | GET `/projects/{id}/scan-schedules` |
+| `security_graph` | GET `/projects/{id}/security-graph` |
 | `supply_chain` | GET `/projects/{id}/supply-chain-signals` |
 | `update_schedule` | GET `/projects/{id}/update-schedule` |
 | `vex` | GET `/projects/{id}/vex` |
@@ -419,6 +420,7 @@ Search findings, packages, advisories, fixes, risk, shield events, exceptions.
 | `project_findings` | GET `/projects/{id}/findings` |
 | `risk_signals` | GET `/risk-signals` |
 | `risk_signal_legend` | GET `/risk-signals/legend` |
+| `security_graph` | GET `/security-graph` |
 | `shield_events` | GET `/shield/events` |
 | `shield_exceptions` | GET `/shield/exceptions` |
 | `shield_exception` | GET `/shield/exceptions/{id}` |

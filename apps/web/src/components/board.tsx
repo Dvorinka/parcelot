@@ -20,9 +20,11 @@ type SecurityFixResponse = ResponseOf<"/projects/{id}/updates/security-fix", "po
 type BoardPlanResponse = ResponseOf<"/board/plan", "get">;
 type BoardPlanItem = BoardPlanResponse["items"][number];
 
-type Lens = "severity" | "effort" | "scope" | "shared" | "risky";
+type Lens = "severity" | "effort" | "scope" | "shared" | "risky" | "exposed";
 type RiskyPackagesResponse = ResponseOf<"/packages/risky", "get">;
 type RiskyPackage = RiskyPackagesResponse["packages"][number];
+type SecurityGraphResponse = ResponseOf<"/security-graph", "get">;
+type AttackPath = SecurityGraphResponse["attack_paths"][number];
 type Effort = "patch" | "minor" | "major" | "none";
 type Result = { key: string; ok: boolean; text: string; url?: string; to?: string };
 
@@ -32,6 +34,7 @@ const LENSES: { id: Lens; label: string }[] = [
 	{ id: "scope", label: "Where it runs" },
 	{ id: "shared", label: "Shared risk" },
 	{ id: "risky", label: "Risky packages" },
+	{ id: "exposed", label: "Reachable in production" },
 ];
 const LEVELS = ["Unknown", "Low", "Medium", "High", "Critical"] as const;
 const LENS_HELP: Record<Lens, string> = {
@@ -41,6 +44,7 @@ const LENS_HELP: Record<Lens, string> = {
 	shared:
 		"Strong blocks appear across multiple repositories. Fixing them removes blast radius fleet-wide.",
 	risky: "Packages with active recorded risk signals, shaded by their worst signal severity.",
+	exposed: "Attack paths that are reachable in production, ranked by runtime exposure and KEV.",
 };
 const EFFORT_TONE: Record<Effort, number> = { patch: 4, minor: 3, major: 2, none: 1 };
 const EFFORT_LABEL: Record<Effort, string> = {
@@ -98,7 +102,7 @@ function pkgIdentity(g: BoardPackage): string {
 }
 
 function tone(g: BoardPackage, lens: Lens, repoCountByPkg: Map<string, number>): number {
-	if (lens === "risky") return 1;
+	if (lens === "risky" || lens === "exposed") return 1;
 	if (lens === "severity") return level(g) || 1;
 	if (lens === "effort") return EFFORT_TONE[effort(g)];
 	if (lens === "shared") {
@@ -503,6 +507,13 @@ export function Board({
 			</section>
 		);
 	}
+	if (lens === "exposed") {
+		return (
+			<section className="bd" aria-label="Board">
+				<ExposedPathsView lens={lens} onLens={setLens} />
+			</section>
+		);
+	}
 
 	return (
 		<section className="bd" aria-label="Board">
@@ -877,6 +888,165 @@ function riskWeight(pkg: RiskyPackage): number {
 	const severity =
 		{ critical: 5, high: 4, medium: 3, low: 2, unknown: 1 }[pkg.max_severity.toLowerCase()] ?? 1;
 	return Math.max(1, pkg.signal_count) * severity;
+}
+
+function ExposedPathsView({ lens, onLens }: { lens: Lens; onLens: (lens: Lens) => void }) {
+	const [mapRef, width] = useWidth();
+	const [selected, setSelected] = useState("");
+	const graph = useQuery({
+		queryKey: ["security-graph-exposed"],
+		queryFn: () =>
+			api.get<SecurityGraphResponse>(
+				"/security-graph?reachable_only=true&production_only=true&limit=200",
+			),
+	});
+	const paths: AttackPath[] = graph.data?.attack_paths ?? [];
+	const height = width < 560 ? 480 : 500;
+	const cells = useMemo(
+		() =>
+			squarify(
+				paths
+					.map((path) => ({ path, weight: Math.max(10, path.risk_score) }))
+					.sort((a, b) => b.weight - a.weight),
+				{ x: -5, y: -5, w: width + 10, h: height + 10 },
+			),
+		[paths, width, height],
+	);
+	const current = paths.find((p) => p.id === selected) ?? paths[0];
+	return (
+		<>
+			<header className="bd-head">
+				<h1>
+					{paths.length === 0
+						? "No reachable production attack paths recorded."
+						: `${paths.length.toLocaleString()} reachable production ${paths.length === 1 ? "attack path" : "attack paths"}.`}
+				</h1>
+				<p>{LENS_HELP.exposed} Select a block to trace repo to runtime workload and owner.</p>
+			</header>
+			<div className="bd-grid">
+				<div>
+					<div className="bd-bar">
+						<div className="bd-crumb">
+							<b>Reachable in production</b>
+							<span>Seven-hop exposure chain</span>
+						</div>
+						<div className="bd-lens" role="group" aria-label="Shade the board by">
+							{LENSES.map((item) => (
+								<button
+									key={item.id}
+									type="button"
+									aria-pressed={lens === item.id}
+									onClick={() => onLens(item.id)}
+								>
+									{item.label}
+								</button>
+							))}
+						</div>
+					</div>
+					{graph.isLoading ? (
+						<div className="bd-map" style={{ height }}>
+							<span className="note">Loading attack paths…</span>
+						</div>
+					) : graph.isError ? (
+						<Notice tone="err">
+							{apiErrorMessage(graph.error, "Could not load attack paths.")}
+						</Notice>
+					) : paths.length === 0 ? (
+						<EmptyState
+							title="No reachable production attack paths."
+							hint="Paths appear once reachable findings link to production deployments or live cluster workloads."
+						/>
+					) : (
+						<div
+							ref={mapRef}
+							className="bd-map"
+							style={{ height }}
+							role="group"
+							aria-label="Map of reachable production attack paths."
+						>
+							{width > 0 &&
+								cells.map((cell) => {
+									const p = cell.path;
+									const cw = Math.max(2, cell.w - 4);
+									const ch = Math.max(2, cell.h - 4);
+									const tiny = cw < 46 || ch < 27;
+									const active = current?.id === p.id;
+									return (
+										<button
+											key={p.id}
+											type="button"
+											className="bd-cell"
+											data-key={p.id}
+											data-tone={riskTone(p.severity)}
+											data-tiny={tiny || undefined}
+											aria-pressed={active}
+											title={`${p.project_name}: ${p.vulnerability_id} (${p.package_name})`}
+											style={{ left: cell.x + 2, top: cell.y + 2, width: cw, height: ch }}
+											onClick={() => setSelected(p.id)}
+										>
+											{!tiny && <b>{p.vulnerability_id}</b>}
+											{!tiny && ch > 47 && <span>{p.project_name}</span>}
+										</button>
+									);
+								})}
+						</div>
+					)}
+				</div>
+				{current && (
+					<aside className="bd-side" aria-live="polite">
+						<div>
+							<h2>{current.vulnerability_id}</h2>
+							<span className="bd-repo mono">{current.project_name}</span>
+						</div>
+						<div className="bd-count">
+							<strong>{current.risk_score}</strong>
+							<span>
+								risk score · {current.reachability} ({current.reachability_tier})
+							</span>
+						</div>
+						<ul>
+							<li>
+								<b>Package:</b> {current.package_name}@{current.package_version}
+							</li>
+							{current.image_ref && (
+								<li>
+									<b>Image:</b> {current.image_ref}
+									{current.attestation_status ? ` (${current.attestation_status})` : ""}
+								</li>
+							)}
+							{current.deployment_name && (
+								<li>
+									<b>Deployment:</b> {current.deployment_name} ({current.deployment_env})
+								</li>
+							)}
+							{current.runtime_workload && (
+								<li>
+									<b>Runtime:</b> {current.runtime_namespace}/{current.runtime_workload}
+								</li>
+							)}
+							{current.owner && (
+								<li>
+									<b>Owner:</b> {current.owner}
+								</li>
+							)}
+						</ul>
+						<div className="bd-side-actions">
+							{current.evidence_links.project && (
+								<Link className="btn" to={current.evidence_links.project}>
+									Project
+								</Link>
+							)}
+							{current.evidence_links.scan && (
+								<Link className="btn" to={current.evidence_links.scan}>
+									Scan
+								</Link>
+							)}
+						</div>
+					</aside>
+				)}
+			</div>
+		</>
+	);
 }
 
 function RiskyPackagesView({ lens, onLens }: { lens: Lens; onLens: (lens: Lens) => void }) {

@@ -740,6 +740,14 @@
     "cli": "attestation verify",
     "mcp": "parcelot_scan_actions:verify_attestation"
   },
+  "getSecurityGraph": {
+    "cli": "graph query",
+    "mcp": "parcelot_search_risk:security_graph"
+  },
+  "getProjectSecurityGraph": {
+    "cli": "project graph",
+    "mcp": "parcelot_get_project:security_graph"
+  },
   "listNotificationDeliveries": {
     "cli": "notification-delivery list",
     "mcp": "parcelot_search_notifications:deliveries"

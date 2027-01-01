@@ -2258,6 +2258,52 @@ paths:
         '403': { description: Missing admin role or write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '409': { description: Module already installed or no trusted signing keys configured, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '503': { description: Artifact storage unavailable, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /security-graph:
+    get:
+      operationId: getSecurityGraph
+      description: Query the unified attack-path security graph (project -> package -> advisory -> image -> deployment -> runtime workload -> owner) as parcelot.secgraph.v1 JSON or Graphviz DOT.
+      parameters:
+        - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: severity, in: query, required: false, schema: { type: string, enum: [CRITICAL, HIGH, MEDIUM, LOW] } }
+        - { name: reachable_only, in: query, required: false, schema: { type: boolean } }
+        - { name: production_only, in: query, required: false, schema: { type: boolean } }
+        - { name: kev_only, in: query, required: false, schema: { type: boolean } }
+        - { name: owner, in: query, required: false, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: format, in: query, required: false, schema: { type: string, enum: [json, dot], default: json } }
+      responses:
+        '200':
+          description: Unified security graph
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SecurityGraph' }
+            text/vnd.graphviz:
+              schema: { type: string }
+        '400': { description: Invalid filter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /projects/{id}/security-graph:
+    get:
+      operationId: getProjectSecurityGraph
+      description: Query the unified attack-path security graph scoped to one project as parcelot.secgraph.v1 JSON or Graphviz DOT.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: severity, in: query, required: false, schema: { type: string, enum: [CRITICAL, HIGH, MEDIUM, LOW] } }
+        - { name: reachable_only, in: query, required: false, schema: { type: boolean } }
+        - { name: production_only, in: query, required: false, schema: { type: boolean } }
+        - { name: kev_only, in: query, required: false, schema: { type: boolean } }
+        - { name: owner, in: query, required: false, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: format, in: query, required: false, schema: { type: string, enum: [json, dot], default: json } }
+      responses:
+        '200':
+          description: Project security graph
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SecurityGraph' }
+            text/vnd.graphviz:
+              schema: { type: string }
+        '400': { description: Invalid project id or filter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /attestations:
     get:
       operationId: listOrgAttestations
@@ -8393,6 +8439,71 @@ components:
         block_authority: { type: boolean, enum: [false] }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    SecurityGraph:
+      type: object
+      required: [schema, generated_at, summary, nodes, edges, attack_paths]
+      properties:
+        schema: { type: string }
+        generated_at: { type: string, format: date-time }
+        summary:
+          type: object
+          required: [total_paths, reachable_production_paths, runtime_live_paths, kev_paths, node_count, edge_count]
+          properties:
+            total_paths: { type: integer }
+            reachable_production_paths: { type: integer }
+            runtime_live_paths: { type: integer }
+            kev_paths: { type: integer }
+            node_count: { type: integer }
+            edge_count: { type: integer }
+        nodes:
+          type: array
+          items:
+            type: object
+            required: [id, kind, label]
+            properties:
+              id: { type: string }
+              kind: { type: string }
+              label: { type: string }
+              metadata: { type: object }
+        edges:
+          type: array
+          items:
+            type: object
+            required: [from, to, kind]
+            properties:
+              from: { type: string }
+              to: { type: string }
+              kind: { type: string }
+        attack_paths:
+          type: array
+          items:
+            type: object
+            required: [id, project_id, project_name, package_name, package_version, package_purl, ecosystem, vulnerability_id, severity, reachability, reachability_tier, kev_exploited, production_exposed, runtime_live, risk_score, evidence_links]
+            properties:
+              id: { type: string }
+              project_id: { type: string }
+              project_name: { type: string }
+              package_name: { type: string }
+              package_version: { type: string }
+              package_purl: { type: string }
+              ecosystem: { type: string }
+              vulnerability_id: { type: string }
+              severity: { type: string }
+              reachability: { type: string }
+              reachability_tier: { type: string }
+              kev_exploited: { type: boolean }
+              production_exposed: { type: boolean }
+              runtime_live: { type: boolean }
+              image_ref: { type: string }
+              image_digest: { type: string }
+              attestation_status: { type: string }
+              deployment_name: { type: string }
+              deployment_env: { type: string }
+              runtime_namespace: { type: string }
+              runtime_workload: { type: string }
+              owner: { type: string }
+              risk_score: { type: integer }
+              evidence_links: { type: object, additionalProperties: { type: string } }
     VerifyAttestationRequest:
       type: object
       required: [subject_ref, subject_digest]

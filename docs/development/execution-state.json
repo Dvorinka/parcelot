@@ -888,9 +888,9 @@
       "id": "P24-05",
       "title": "Unified security graph and attack paths",
       "phase": 24,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "Added internal/secgraph (parcelot.secgraph.v1) and bounded store.QuerySecurityGraph pre-indexing images, attestations, deployments, cluster workloads and CODEOWNERS (zero Cartesian joins, ACL table-qualified p.id). Exposed GET /api/v1/security-graph and GET /api/v1/projects/{id}/security-graph (format=json|dot), CLI graph query / project graph, MCP parcelot_search_risk:security_graph / parcelot_get_project:security_graph, and Board Reachable in production lens. Verified by TestBuildRanksSevenHopChainAndFormatsDOT and TestSecurityGraphSevenHopChainDOTAndACLDB."
     },
     {
       "id": "P24-06",

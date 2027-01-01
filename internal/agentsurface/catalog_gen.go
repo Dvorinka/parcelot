@@ -1054,6 +1054,16 @@ var operations = []Operation{
 	{OperationID: "startProjectQuickScan", Method: "POST", Path: "/projects/{id}/scans/quick", Summary: "", Description: "Enqueue a built-in server-side OSV batch vulnerability scan over the project's latest persisted snapshot dependencies without requiring external scan workers.", CLI: "scan quick", MCP: "parcelot_scan_actions:quick", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "getProjectSecurityGraph", Method: "GET", Path: "/projects/{id}/security-graph", Summary: "", Description: "Query the unified attack-path security graph scoped to one project as parcelot.secgraph.v1 JSON or Graphviz DOT.", CLI: "project graph", MCP: "parcelot_get_project:security_graph", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "format", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"json", "dot"}, Default: "json"},
+		{Name: "kev_only", In: "query", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "50"},
+		{Name: "owner", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "production_only", In: "query", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "reachable_only", In: "query", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "severity", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"CRITICAL", "HIGH", "MEDIUM", "LOW"}, Default: ""},
+	}},
 	{OperationID: "listProjectSupplyChainSignals", Method: "GET", Path: "/projects/{id}/supply-chain-signals", Summary: "", Description: "Persisted supply-chain signals (EOL runtimes, install scripts, typosquat suspects, opt-in Scorecard) for one project.", CLI: "project-supply-chain get", MCP: "parcelot_get_project:supply_chain", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
@@ -1429,6 +1439,16 @@ var operations = []Operation{
 	}},
 	{OperationID: "scimDeleteUser", Method: "DELETE", Path: "/scim/v2/Users/{id}", Summary: "", Description: "", CLI: "excluded:identity_provisioning", MCP: "excluded:identity_provisioning", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "getSecurityGraph", Method: "GET", Path: "/security-graph", Summary: "", Description: "Query the unified attack-path security graph (project -> package -> advisory -> image -> deployment -> runtime workload -> owner) as parcelot.secgraph.v1 JSON or Graphviz DOT.", CLI: "graph query", MCP: "parcelot_search_risk:security_graph", Params: []Param{
+		{Name: "format", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"json", "dot"}, Default: "json"},
+		{Name: "kev_only", In: "query", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "50"},
+		{Name: "owner", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "production_only", In: "query", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "project_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "reachable_only", In: "query", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "severity", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"CRITICAL", "HIGH", "MEDIUM", "LOW"}, Default: ""},
 	}},
 	{OperationID: "getRuntimeSettings", Method: "GET", Path: "/settings/runtime", Summary: "", Description: "Effective runtime settings with app_override > environment > default precedence, redacted secrets, and managed ENV sync state. Admin role required.", CLI: "settings list", MCP: "parcelot_overview:runtime_settings"},
 	{OperationID: "putRuntimeSettings", Method: "PUT", Path: "/settings/runtime", Summary: "", Description: "Validate and persist one or more runtime setting overrides (secrets sealed), audit each key, hot-apply supported keys, and reconcile managed ENV files. Supports dry_run preview. Admin role and write scope required.", CLI: "settings set", MCP: "parcelot_config_actions:set_runtime_settings", ConfirmRequired: true, BodyType: "application/json", BodyFields: []Param{

@@ -374,6 +374,8 @@ func (s *Server) registerAuthenticatedRoutes(router *gin.Engine) {
 	authed.GET("/attestations", s.listOrgAttestations)
 	authed.GET("/projects/:id/attestations", s.requireProjectPermission("read"), s.listProjectAttestations)
 	authed.POST("/projects/:id/attestations/verify", s.requireScope("write"), s.requireProjectPermission("maintain"), s.verifyProjectAttestation)
+	authed.GET("/security-graph", s.getSecurityGraph)
+	authed.GET("/projects/:id/security-graph", s.requireProjectPermission("read"), s.getProjectSecurityGraph)
 	authed.GET("/detonations", s.listDetonations)
 	authed.GET("/detonations/:id", s.getDetonation)
 	authed.GET("/shield/events", s.listShieldEvents)
