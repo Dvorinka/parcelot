@@ -1111,7 +1111,8 @@ export interface paths {
         delete: operations["disconnectConnection"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** @description Update connection sync preferences such as skip_archived_repos. */
+        patch: operations["updateConnection"];
         trace?: never;
     };
     "/connections/{id}/sync": {
@@ -6373,6 +6374,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read one project including hidden, disabled, or removed repositories. */
+        get: operations["getProject"];
+        put?: never;
+        post?: never;
+        /** @description Permanently delete a project and optionally block provider sync from re-importing it (default true). */
+        delete: operations["deleteProject"];
+        options?: never;
+        head?: never;
+        /** @description Hide/unhide, disable/enable, or update default_branch on a project. */
+        patch: operations["updateProject"];
+        trace?: never;
+    };
+    "/project-actions/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Bulk hide, unhide, disable, enable, or delete up to 200 projects. */
+        post: operations["bulkManageProjects"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/project-exclusions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List repositories excluded from provider sync and webhook auto-import. */
+        get: operations["listProjectSyncExclusions"];
+        put?: never;
+        /** @description Block a repository from provider sync and webhook auto-import, optionally deleting any existing matching project. */
+        post: operations["createProjectSyncExclusion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/project-exclusions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Remove a repository sync exclusion and optionally enqueue a connection resync. */
+        delete: operations["deleteProjectSyncExclusion"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6627,6 +6699,15 @@ export interface components {
             default_branch: string;
             private: boolean;
             archived: boolean;
+            hidden?: boolean;
+            /** Format: date-time */
+            hidden_at?: string | null;
+            /** Format: uuid */
+            hidden_by?: string | null;
+            /** Format: date-time */
+            disabled_at?: string | null;
+            /** Format: uuid */
+            disabled_by?: string | null;
             status: string;
             /** Format: date-time */
             last_seen_at: string;
@@ -6634,6 +6715,23 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+        };
+        ProjectSyncExclusion: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            org_id: string;
+            /** Format: uuid */
+            connection_id?: string | null;
+            provider: string;
+            instance_key: string;
+            external_repo_id: string;
+            repo_full_name: string;
+            reason: string;
+            /** Format: uuid */
+            excluded_by?: string | null;
+            /** Format: date-time */
+            created_at: string;
         };
         InventorySnapshot: {
             /** Format: uuid */
@@ -8703,6 +8801,7 @@ export interface components {
                 [key: string]: unknown;
             };
             error: string;
+            skip_archived_repos?: boolean;
             base_url: string;
             external_namespace: string;
             has_webhook_secret: boolean;
@@ -14421,7 +14520,11 @@ export interface operations {
     };
     listProjects: {
         parameters: {
-            query?: never;
+            query?: {
+                include_hidden?: boolean;
+                include_disabled?: boolean;
+                include_removed?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -14437,6 +14540,15 @@ export interface operations {
                     "application/json": {
                         projects: components["schemas"]["Project"][];
                     };
+                };
+            };
+            /** @description Invalid boolean filter query parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
                 };
             };
         };
@@ -15101,6 +15213,64 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            /** @description Connection not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    updateConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    skip_archived_repos: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated connection */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        connection: components["schemas"]["Connection"];
+                    };
+                };
+            };
+            /** @description Invalid connection id or body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Admin role and write scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
             /** @description Connection not found */
             404: {
                 headers: {
@@ -28995,6 +29165,376 @@ export interface operations {
                 };
             };
             /** @description Project not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Project */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        project: components["schemas"]["Project"];
+                    };
+                };
+            };
+            /** @description Invalid project id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Project read forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Project not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    deleteProject: {
+        parameters: {
+            query?: {
+                block_resync?: boolean;
+                reason?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted project */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        deleted: boolean;
+                        /** Format: uuid */
+                        project_id: string;
+                        exclusion?: components["schemas"]["ProjectSyncExclusion"];
+                    };
+                };
+            };
+            /** @description Invalid project id or query parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Admin role and write scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Project not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    updateProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    hidden?: boolean;
+                    /** @enum {string} */
+                    status?: "active" | "disabled";
+                    default_branch?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated project */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        project: components["schemas"]["Project"];
+                    };
+                };
+            };
+            /** @description Invalid patch or project id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing write scope or project maintain permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Project not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    bulkManageProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    project_ids: string[];
+                    /** @enum {string} */
+                    action: "hide" | "unhide" | "disable" | "enable" | "delete";
+                    block_resync?: boolean;
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Bulk action result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        action: string;
+                        affected: number;
+                        missing: number;
+                        exclusions_created: number;
+                    };
+                };
+            };
+            /** @description Invalid bulk action payload */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Admin role and write scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listProjectSyncExclusions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sync exclusions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        exclusions: components["schemas"]["ProjectSyncExclusion"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createProjectSyncExclusion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    connection_id?: string | null;
+                    provider?: string;
+                    instance_key?: string;
+                    external_repo_id?: string;
+                    repo_full_name: string;
+                    reason?: string;
+                    delete_existing?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Sync exclusion created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        exclusion: components["schemas"]["ProjectSyncExclusion"];
+                        deleted_existing: boolean;
+                    };
+                };
+            };
+            /** @description Invalid exclusion input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Admin role and write scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Connection not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    deleteProjectSyncExclusion: {
+        parameters: {
+            query?: {
+                resync?: boolean;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exclusion removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        deleted: boolean;
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        sync_job_id?: string | null;
+                    };
+                };
+            };
+            /** @description Invalid exclusion id or query parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Admin role and write scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Exclusion not found */
             404: {
                 headers: {
                     [name: string]: unknown;

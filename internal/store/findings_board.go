@@ -74,6 +74,8 @@ func (s *Store) PortfolioBoardPackages(ctx context.Context, orgID uuid.UUID, fil
 	if filter.ProjectID != nil {
 		args = append(args, *filter.ProjectID)
 		where += fmt.Sprintf(" AND l.project_id=$%d", len(args))
+	} else {
+		where += " AND p.status = 'active' AND NOT p.hidden"
 	}
 	if !filter.IncludeSuppressed {
 		where += ` AND f.range_evaluation NOT IN ('` + evidence.RangeNotAffectedSemver + `','` + evidence.RangeNotAffectedEcosystem + `')
@@ -111,6 +113,7 @@ func (s *Store) PortfolioBoardPackages(ctx context.Context, orgID uuid.UUID, fil
 				f.source_path
 			FROM scan_findings f
 			JOIN latest l ON l.scan_run_id = f.scan_run_id
+			JOIN projects p ON p.id = l.project_id
 			WHERE ` + where + `
 		),
 		pkg_groups AS (

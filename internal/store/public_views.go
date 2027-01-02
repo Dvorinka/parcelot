@@ -221,7 +221,7 @@ func (s *Store) ProjectsForPublicView(ctx context.Context, orgID uuid.UUID, v Pu
 		if v.ProjectID == nil {
 			return []Project{}, nil
 		}
-		p, err := scanProject(s.pool.QueryRow(ctx, `SELECT `+projectCols+` FROM projects WHERE org_id=$1 AND id=$2 AND status='active'`, orgID, *v.ProjectID))
+		p, err := scanProject(s.pool.QueryRow(ctx, `SELECT `+projectCols+` FROM projects WHERE org_id=$1 AND id=$2 AND status='active' AND NOT hidden`, orgID, *v.ProjectID))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return []Project{}, nil
 		}
@@ -234,7 +234,7 @@ func (s *Store) ProjectsForPublicView(ctx context.Context, orgID uuid.UUID, v Pu
 	case PublicScopeGitHubAccount:
 		rows, err := s.pool.Query(ctx, `
 			SELECT `+projectCols+` FROM projects p
-			WHERE p.org_id=$1 AND p.status='active' AND lower(p.provider)='github'
+			WHERE p.org_id=$1 AND p.status='active' AND NOT p.hidden AND lower(p.provider)='github'
 				AND (
 					EXISTS (
 						SELECT 1 FROM connections c

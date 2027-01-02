@@ -446,6 +446,11 @@ var operations = []Operation{
 		{Name: "scan_type", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"container-vulnerabilities", "sbom-analysis"}, Default: ""},
 		{Name: "tag", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "updateConnection", Method: "PATCH", Path: "/connections/{id}", Summary: "", Description: "Update connection sync preferences such as skip_archived_repos.", CLI: "connection update", MCP: "parcelot_automation_actions:update_connection", BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}, BodyFields: []Param{
+		{Name: "skip_archived_repos", In: "body", Type: "boolean", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
 	{OperationID: "disconnectConnection", Method: "DELETE", Path: "/connections/{id}", Summary: "", Description: "", CLI: "connection disconnect", MCP: "parcelot_automation_actions:disconnect", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
@@ -961,7 +966,46 @@ var operations = []Operation{
 	{OperationID: "getPQCStatus", Method: "GET", Path: "/pqc/status", Summary: "", Description: "Read active post-quantum transport crypto policy and latest CBOM summary.", CLI: "pqc status", MCP: "parcelot_overview:pqc_status"},
 	{OperationID: "getPQCWatch", Method: "GET", Path: "/pqc/watch", Summary: "", Description: "Return merged built-in and org-specific post-quantum standards watch milestones.", CLI: "pqc watch", MCP: "parcelot_overview:pqc_watch"},
 	{OperationID: "upsertPQCWatch", Method: "POST", Path: "/pqc/watch", Summary: "", Description: "Add or update an organization post-quantum standard watch item.", CLI: "pqc watch-upsert", MCP: "excluded:ingest_endpoint", BodyType: "application/json"},
-	{OperationID: "listProjects", Method: "GET", Path: "/projects", Summary: "", Description: "", CLI: "project list", MCP: "parcelot_search_projects:list"},
+	{OperationID: "bulkManageProjects", Method: "POST", Path: "/project-actions/bulk", Summary: "", Description: "Bulk hide, unhide, disable, enable, or delete up to 200 projects.", CLI: "project bulk", MCP: "parcelot_config_actions:bulk_projects", BodyType: "application/json", BodyFields: []Param{
+		{Name: "action", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: []string{"hide", "unhide", "disable", "enable", "delete"}, Default: ""},
+		{Name: "block_resync", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "project_ids", In: "body", Type: "array", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "reason", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "listProjectSyncExclusions", Method: "GET", Path: "/project-exclusions", Summary: "", Description: "List repositories excluded from provider sync and webhook auto-import.", CLI: "project exclusions list", MCP: "parcelot_search_projects:exclusions"},
+	{OperationID: "createProjectSyncExclusion", Method: "POST", Path: "/project-exclusions", Summary: "", Description: "Block a repository from provider sync and webhook auto-import, optionally deleting any existing matching project.", CLI: "project exclusions add", MCP: "parcelot_config_actions:add_project_exclusion", BodyType: "application/json", BodyFields: []Param{
+		{Name: "connection_id", In: "body", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "delete_existing", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "external_repo_id", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "instance_key", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "provider", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "reason", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "repo_full_name", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "deleteProjectSyncExclusion", Method: "DELETE", Path: "/project-exclusions/{id}", Summary: "", Description: "Remove a repository sync exclusion and optionally enqueue a connection resync.", CLI: "project exclusions remove", MCP: "parcelot_config_actions:remove_project_exclusion", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "resync", In: "query", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: "false"},
+	}},
+	{OperationID: "listProjects", Method: "GET", Path: "/projects", Summary: "", Description: "", CLI: "project list", MCP: "parcelot_search_projects:list", Params: []Param{
+		{Name: "include_disabled", In: "query", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: "false"},
+		{Name: "include_hidden", In: "query", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: "false"},
+		{Name: "include_removed", In: "query", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: "false"},
+	}},
+	{OperationID: "getProject", Method: "GET", Path: "/projects/{id}", Summary: "", Description: "Read one project including hidden, disabled, or removed repositories.", CLI: "project get", MCP: "parcelot_get_project:project", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "updateProject", Method: "PATCH", Path: "/projects/{id}", Summary: "", Description: "Hide/unhide, disable/enable, or update default_branch on a project.", CLI: "project update", MCP: "parcelot_config_actions:update_project", BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}, BodyFields: []Param{
+		{Name: "default_branch", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "hidden", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "status", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"active", "disabled"}, Default: ""},
+	}},
+	{OperationID: "deleteProject", Method: "DELETE", Path: "/projects/{id}", Summary: "", Description: "Permanently delete a project and optionally block provider sync from re-importing it (default true).", CLI: "project delete", MCP: "parcelot_config_actions:delete_project", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "block_resync", In: "query", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: "true"},
+		{Name: "reason", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
 	{OperationID: "queueAgentTask", Method: "POST", Path: "/projects/{id}/agent-tasks", Summary: "", Description: "Queue a credential-free propose-phase remediation agent task (`parcelot.agent.v1` phase=propose). Requires agent:write API scope or interactive session and project maintain ACL.", CLI: "agent-task queue", MCP: "parcelot_remediation_actions:queue_agent_task", BodyType: "application/json", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}, BodyFields: []Param{

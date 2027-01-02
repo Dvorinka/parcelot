@@ -169,7 +169,7 @@ func (s *Store) PortfolioReport(ctx context.Context, orgID uuid.UUID) (Portfolio
 	go func() {
 		defer wg.Done()
 		args := []any{orgID}
-		where := "p.org_id = $1 AND p.status = 'active'"
+		where := "p.org_id = $1 AND p.status = 'active' AND NOT p.hidden"
 		where, args = appendProjectVisibilityFilter(ctx, "$1", "p.id", where, args)
 		args = append(args, remediation.DirectPatchBasenames)
 		patchableArg := strconv.Itoa(len(args))
@@ -297,7 +297,7 @@ func (s *Store) PortfolioReport(ctx context.Context, orgID uuid.UUID) (Portfolio
 
 	go func() {
 		defer wg.Done()
-		ecoWhere := "p.org_id = $1 AND p.status = 'active'"
+		ecoWhere := "p.org_id = $1 AND p.status = 'active' AND NOT p.hidden"
 		ecoArgs := []any{orgID}
 		ecoWhere, ecoArgs = appendProjectVisibilityFilter(ctx, "$1", "p.id", ecoWhere, ecoArgs)
 		ecoRows, err := s.pool.Query(ctx, `
@@ -359,7 +359,7 @@ func (s *Store) PortfolioReport(ctx context.Context, orgID uuid.UUID) (Portfolio
 
 	go func() {
 		defer wg.Done()
-		assessWhere := "fa.org_id = $1 AND p.org_id = $1 AND p.status = 'active' AND (fa.expires_at IS NULL OR fa.expires_at > now())"
+		assessWhere := "fa.org_id = $1 AND p.org_id = $1 AND p.status = 'active' AND NOT p.hidden AND (fa.expires_at IS NULL OR fa.expires_at > now())"
 		assessArgs := []any{orgID}
 		assessWhere, assessArgs = appendProjectVisibilityFilter(ctx, "$1", "p.id", assessWhere, assessArgs)
 		assessErr = s.pool.QueryRow(ctx, `

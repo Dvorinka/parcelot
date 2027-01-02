@@ -210,6 +210,7 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | --- | --- | --- | --- |
 | `parcelot connection list` | GET `/connections` | - |  |
 | `parcelot connection connect` | POST `/connections/provider` | --base_url --external_namespace --provider* --token --username; `*` = required |  |
+| `parcelot connection update` | PATCH `/connections/{id}` | --id* --skip_archived_repos*; `*` = required | Update connection sync preferences such as skip_archived_repos. |
 | `parcelot connection disconnect` | DELETE `/connections/{id}` | --id*; `*` = required |  |
 | `parcelot connection sync` | POST `/connections/{id}/sync` | --id*; `*` = required |  |
 
@@ -487,7 +488,14 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 
 | Command | Method and path | Flags | Summary |
 | --- | --- | --- | --- |
-| `parcelot project list` | GET `/projects` | - |  |
+| `parcelot project bulk` | POST `/project-actions/bulk` | --action* --block_resync --project_ids* --reason; `*` = required | Bulk hide, unhide, disable, enable, or delete up to 200 projects. |
+| `parcelot project exclusions list` | GET `/project-exclusions` | - | List repositories excluded from provider sync and webhook auto-import. |
+| `parcelot project exclusions add` | POST `/project-exclusions` | --connection_id --delete_existing --external_repo_id --instance_key --provider --reason --repo_full_name*; `*` = required | Block a repository from provider sync and webhook auto-import, optionally deleting any existing matching project. |
+| `parcelot project exclusions remove` | DELETE `/project-exclusions/{id}` | --id* --resync; `*` = required | Remove a repository sync exclusion and optionally enqueue a connection resync. |
+| `parcelot project list` | GET `/projects` | --include_disabled --include_hidden --include_removed |  |
+| `parcelot project get` | GET `/projects/{id}` | --id*; `*` = required | Read one project including hidden, disabled, or removed repositories. |
+| `parcelot project update` | PATCH `/projects/{id}` | --id* --default_branch --hidden --status; `*` = required | Hide/unhide, disable/enable, or update default_branch on a project. |
+| `parcelot project delete` | DELETE `/projects/{id}` | --id* --block_resync --reason; `*` = required | Permanently delete a project and optionally block provider sync from re-importing it (default true). |
 | `parcelot project automation-commit-status` | POST `/projects/{id}/automation/commit-status` | --id* --commit_sha* --description --state* --target_url; `*` = required | Publish an external commit status (pending, success, failure, error) for a project commit through its forge connection. Read-only providers ... |
 | `parcelot project automation-open-issue` | POST `/projects/{id}/automation/open-issue` | --id* --ecosystem --min_severity --mode --package_name --source_path --vulnerability_ids; `*` = required | Create or idempotently update a deduplicated GitHub tracking issue for a package or severity digest of active vulnerabilities. Refused with ... |
 | `parcelot project automation-open-pr` | POST `/projects/{id}/automation/open-pr` | --id* --ecosystem --group_ecosystem --package_name --packages --source_path --target_version --vulnerability_ids; `*` = required | Create or update a remediation branch and GitHub pull request patching one dependency or a grouped set/ecosystem of vulnerable dependencies ... |

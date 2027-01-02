@@ -87,11 +87,15 @@ func (s *Server) queueProjectScanRequestInPool(ctx context.Context, user store.U
 	if poolErr != nil {
 		return store.ScanRequest{}, &scanStartError{http.StatusBadRequest, "invalid_worker_pool", poolErr.Error(), nil}, nil
 	}
-	if _, err := s.Store.ProjectByID(ctx, user.OrgID, projectID); err != nil {
+	proj, err := s.Store.ProjectByID(ctx, user.OrgID, projectID)
+	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return store.ScanRequest{}, &scanStartError{http.StatusNotFound, "not_found", "project not found", nil}, nil
 		}
 		return store.ScanRequest{}, nil, err
+	}
+	if proj.Status != "active" {
+		return store.ScanRequest{}, &scanStartError{http.StatusConflict, "project_disabled", "project is disabled; re-enable it before running scans or updates", nil}, nil
 	}
 	snapshot, err := s.Store.LatestRepositorySnapshot(ctx, user.OrgID, projectID)
 	if errors.Is(err, store.ErrNotFound) {
@@ -341,6 +345,10 @@ func (s *Server) startProjectFullRepoGitHubScan(c *gin.Context, user store.User,
 		s.internalError(c, err)
 		return
 	}
+	if proj.Status != "active" {
+		fail(c, http.StatusConflict, "project_disabled", "project is disabled; re-enable it before running scans or updates")
+		return
+	}
 	if proj.ConnectionID == nil {
 		fail(c, http.StatusConflict, "no_connection", "project has no connected GitHub repository; upload an archive to /projects/:id/scans/archive instead")
 		return
@@ -467,12 +475,17 @@ func (s *Server) startProjectArchiveScan(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	if _, err := s.Store.ProjectByID(ctx, user.OrgID, projectID); err != nil {
+	proj, err := s.Store.ProjectByID(ctx, user.OrgID, projectID)
+	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			fail(c, http.StatusNotFound, "not_found", "project not found")
 			return
 		}
 		s.internalError(c, err)
+		return
+	}
+	if proj.Status != "active" {
+		fail(c, http.StatusConflict, "project_disabled", "project is disabled; re-enable it before running scans or updates")
 		return
 	}
 	if active, err := s.Store.ActiveScanRequestForProject(ctx, user.OrgID, projectID, string(scanType)); err == nil {

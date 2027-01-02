@@ -141,9 +141,11 @@ func (s *Store) buildDependencyIndexQuery(ctx context.Context, orgID uuid.UUID, 
 	vulnVisWhere, args = appendProjectVisibilityFilter(ctx, "$1", "lv.project_id", vulnVisWhere, args)
 
 	projScopeCond := "1=1"
+	projActiveCond := " AND pr.status='active' AND NOT pr.hidden"
 	if filter.ProjectID != nil {
 		args = append(args, *filter.ProjectID)
 		projScopeCond = fmt.Sprintf("$%d = ANY(a.project_ids)", len(args))
+		projActiveCond = ""
 	}
 
 	baseCTE := `
@@ -177,7 +179,7 @@ func (s *Store) buildDependencyIndexQuery(ctx context.Context, orgID uuid.UUID, 
 			SELECT DISTINCT ON (e.project_id) e.project_id, e.scan_run_id,
 				e.created_at, e.finished_at, pr.repo_full_name
 			FROM scan_evidence e
-			JOIN projects pr ON pr.id=e.project_id AND pr.org_id=e.org_id AND pr.status='active'
+			JOIN projects pr ON pr.id=e.project_id AND pr.org_id=e.org_id` + projActiveCond + `
 			WHERE e.org_id=$1 AND e.scan_type='dependency-vulnerabilities' AND e.on_default_branch
 			  AND NOT EXISTS (SELECT 1 FROM latest_snap ls WHERE ls.project_id=e.project_id)
 			ORDER BY e.project_id, e.finished_at DESC, e.created_at DESC
@@ -209,7 +211,7 @@ func (s *Store) buildDependencyIndexQuery(ctx context.Context, orgID uuid.UUID, 
 			JOIN latest_snap latest ON latest.id=o.snapshot_id AND latest.project_id=o.project_id
 			JOIN dependency_packages p ON p.id=o.dependency_package_id
 			JOIN projects pr ON pr.id=o.project_id AND pr.org_id=o.org_id
-			WHERE o.org_id=$1 AND pr.status='active'` + occWhere + `
+			WHERE o.org_id=$1` + projActiveCond + occWhere + `
 			GROUP BY p.id, p.org_id, ` + normalizedEcosystemSQLExpr("p.ecosystem") + `, p.namespace, p.name, p.version, p.purl, p.created_at, p.updated_at
 			UNION ALL
 			SELECT id, org_id, ecosystem, namespace, name, version, purl, created_at, updated_at,
@@ -296,7 +298,7 @@ func (s *Store) buildDependencyPackagesBase(ctx context.Context, orgID uuid.UUID
 			SELECT DISTINCT ON (e.project_id) e.project_id, e.scan_run_id,
 				e.created_at, e.finished_at, pr.repo_full_name
 			FROM scan_evidence e
-			JOIN projects pr ON pr.id=e.project_id AND pr.org_id=e.org_id AND pr.status='active'
+			JOIN projects pr ON pr.id=e.project_id AND pr.org_id=e.org_id AND pr.status='active' AND NOT pr.hidden
 			WHERE e.org_id=$1 AND e.scan_type='dependency-vulnerabilities' AND e.on_default_branch
 			  AND NOT EXISTS (SELECT 1 FROM latest_snap ls WHERE ls.project_id=e.project_id)
 			ORDER BY e.project_id, e.finished_at DESC, e.created_at DESC
@@ -324,7 +326,7 @@ func (s *Store) buildDependencyPackagesBase(ctx context.Context, orgID uuid.UUID
 			JOIN latest_snap latest ON latest.id=o.snapshot_id AND latest.project_id=o.project_id
 			JOIN dependency_packages p ON p.id=o.dependency_package_id
 			JOIN projects pr ON pr.id=o.project_id AND pr.org_id=o.org_id
-			WHERE o.org_id=$1 AND pr.status='active'` + occWhere + `
+			WHERE o.org_id=$1 AND pr.status='active' AND NOT pr.hidden` + occWhere + `
 			GROUP BY p.id, p.org_id, ` + normalizedEcosystemSQLExpr("p.ecosystem") + `, p.namespace, p.name, p.version, p.purl, p.created_at, p.updated_at
 			UNION ALL
 			SELECT id, org_id, ecosystem, namespace, name, version, purl, created_at, updated_at,

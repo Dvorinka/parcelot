@@ -1,7 +1,7 @@
 import { confirmDialog } from "../components/controls";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
 	Button,
 	ButtonLink,
@@ -24,6 +24,7 @@ import { APIError, api, type ResponseOf } from "../lib/api";
 
 type Connections = ResponseOf<"/connections", "get">;
 type Connection = Connections["connections"][number];
+type Exclusions = ResponseOf<"/project-exclusions", "get">;
 type OAuthProviders = ResponseOf<"/oauth/providers", "get">;
 type ProviderConnectWrite = ResponseOf<"/connections/provider", "post">;
 type Apps = ResponseOf<"/github-app/status", "get">;
@@ -189,6 +190,19 @@ export function IntegrationsPage() {
 		queryKey: ["connections"],
 		queryFn: () => api.get<Connections>("/connections"),
 		refetchInterval: 10000,
+	});
+	const exclusionsQuery = useQuery({
+		queryKey: ["project-exclusions"],
+		queryFn: () => api.get<Exclusions>("/project-exclusions"),
+		refetchInterval: 30000,
+	});
+	const updateConnectionSettings = useMutation({
+		mutationFn: ({ id, skipArchived }: { id: string; skipArchived: boolean }) =>
+			api.patch<ResponseOf<"/connections/{id}", "patch">>(
+				`/connections/${encodeURIComponent(id)}`,
+				{ skip_archived_repos: skipArchived },
+			),
+		onSuccess: () => qc.invalidateQueries({ queryKey: ["connections"] }),
 	});
 	const oauthProviders = useQuery({
 		queryKey: ["oauth-providers"],
@@ -669,6 +683,30 @@ export function IntegrationsPage() {
 											{c.last_sync_at ? <Time value={c.last_sync_at} /> : "pending"}
 											{checkAccess === "granted" && " · Checks write access granted"}
 										</div>
+										{c.status !== "disconnected" && (
+											<div className="cell-sub wrap proj-conn-prefs">
+												<label className="check">
+													<input
+														type="checkbox"
+														checked={Boolean(c.skip_archived_repos)}
+														disabled={updateConnectionSettings.isPending}
+														onChange={(e) =>
+															updateConnectionSettings.mutate({
+																id: c.id,
+																skipArchived: e.target.checked,
+															})
+														}
+													/>
+													Skip new archived repos
+												</label>
+												{((exclusionsQuery.data?.exclusions.length ?? 0) > 0 ||
+													c.repository_selection === "all") && (
+													<Link className="underline" to="/projects?mode=excluded">
+														Manage excluded repos ({exclusionsQuery.data?.exclusions.length ?? 0})
+													</Link>
+												)}
+											</div>
+										)}
 										{checkAccess && checkAccess !== "granted" && (
 											<div className="cell-sub wrap">
 												<strong>

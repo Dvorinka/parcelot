@@ -39,12 +39,12 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | Tool | Access | Actions |
 | --- | --- | --- |
 | `parcelot_access_actions` | write (opt-in, confirm) | create_legal_hold, create_member, create_team, delete_custom_role, delete_security_policy_rule, delete_team, delete_team_project, release_legal_hold, remove_team_member, set_access_policy, set_custom_role, set_org_policy, set_team_member, set_team_project, update_member_role, upsert_security_policy_rule |
-| `parcelot_automation_actions` | write (opt-in, confirm) | apply_all_policies, cluster_sync, connect_provider, create_registry_connection, delete_github_app, delete_registry_connection, disconnect, open_issue, open_pr, publish_commit_status, reconcile_all, reconcile_github_app, reconcile_project, register_github_app, replay_webhook, resolve_registry_image, scan_registry_image, set_policy, sync, sync_connection, update_github_app |
-| `parcelot_config_actions` | write (opt-in, confirm) | add_news_feed, apply_news_presets, bootstrap_osv_mirror, create_ai_provider, create_attack_surface_scope, create_byo_connector, create_siem_sink, delete_ai_provider, delete_attack_surface_scope, delete_board_plan, delete_byo_connector, delete_siem_sink, delete_threat_feed, discover_news_feed, export_airgap, export_security_bundle, flush_siem_sink, import_airgap, import_security_bundle, install_module, put_ai_policy, put_project_ai_policy, queue_ai_analysis, remove_module, remove_news_feed, reset_runtime_setting, reset_severity_policy, retention_prune, set_aarts_policy, set_board_plan, set_runtime_settings, set_severity_policy, set_update_schedule, sync_byo_connector, sync_runtime_env, sync_source, test_ai_provider, update_ai_provider, update_attack_surface_settings, update_news_feed, upsert_malware_rule_set, upsert_threat_feed |
+| `parcelot_automation_actions` | write (opt-in, confirm) | apply_all_policies, cluster_sync, connect_provider, create_registry_connection, delete_github_app, delete_registry_connection, disconnect, open_issue, open_pr, publish_commit_status, reconcile_all, reconcile_github_app, reconcile_project, register_github_app, replay_webhook, resolve_registry_image, scan_registry_image, set_policy, sync, sync_connection, update_connection, update_github_app |
+| `parcelot_config_actions` | write (opt-in, confirm) | add_news_feed, add_project_exclusion, apply_news_presets, bootstrap_osv_mirror, bulk_projects, create_ai_provider, create_attack_surface_scope, create_byo_connector, create_siem_sink, delete_ai_provider, delete_attack_surface_scope, delete_board_plan, delete_byo_connector, delete_project, delete_siem_sink, delete_threat_feed, discover_news_feed, export_airgap, export_security_bundle, flush_siem_sink, import_airgap, import_security_bundle, install_module, put_ai_policy, put_project_ai_policy, queue_ai_analysis, remove_module, remove_news_feed, remove_project_exclusion, reset_runtime_setting, reset_severity_policy, retention_prune, set_aarts_policy, set_board_plan, set_runtime_settings, set_severity_policy, set_update_schedule, sync_byo_connector, sync_runtime_env, sync_source, test_ai_provider, update_ai_provider, update_attack_surface_settings, update_news_feed, update_project, upsert_malware_rule_set, upsert_threat_feed |
 | `parcelot_get_automation` | read | webhook_delivery |
 | `parcelot_get_job` | read | get |
 | `parcelot_get_policy` | read | aarts_policy, access_policy, evaluate_security_policy, org_policy, security_policy_rules, security_taxonomy, severity_policy |
-| `parcelot_get_project` | read | ai_analysis, ai_policy, assessments, attestations, automation_policy, malware_findings, policy_evaluations, policy_gate, scan_schedules, security_graph, supply_chain, update_schedule, vex, workspaces |
+| `parcelot_get_project` | read | ai_analysis, ai_policy, assessments, attestations, automation_policy, malware_findings, policy_evaluations, policy_gate, project, scan_schedules, security_graph, supply_chain, update_schedule, vex, workspaces |
 | `parcelot_get_report` | read | project |
 | `parcelot_get_scan` | read | diff, get, sbom_diff |
 | `parcelot_notification_actions` | write (opt-in, confirm) | create_destination, create_rule, delete_destination, delete_rule, digest, evaluate, test_destination, update_destination, update_rule |
@@ -57,7 +57,7 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | `parcelot_search_intelligence` | read | delta_events, items, matches, news_feeds, news_presets, osv_mirror, sources, ssvc_evaluate, taxonomy, threat_feeds, threat_indicators, threat_matches, watchtower |
 | `parcelot_search_jobs` | read | list |
 | `parcelot_search_notifications` | read | deliveries, destinations, rules |
-| `parcelot_search_projects` | read | list |
+| `parcelot_search_projects` | read | exclusions, list |
 | `parcelot_search_remediation` | read | agent_task, agent_tasks, credential_grants, plan, plans, risk_acceptance, risk_acceptances |
 | `parcelot_search_reports` | read | compliance, executive, portfolio, remediation_effectiveness, trends |
 | `parcelot_search_risk` | read | aarts_pr_guards, aarts_verdicts, advisories, aibom_findings, case_detail, cases, cicd_findings, findings, fix_this_week, live_alerts, live_assets, live_observations, pac_bundles, package_risk, packages, pqc_migration_plan, project_findings, repo_posture_audits, risk_signal_legend, risk_signals, risky_packages, security_graph, security_quarantines, shield_events, shield_exception, shield_exceptions, shield_policy |
@@ -105,6 +105,7 @@ Sync automation, apply automation policies, reconcile repositories and GitHub Ap
 | `delete_registry_connection` | DELETE `/connections/registries/{id}` |
 | `resolve_registry_image` | POST `/connections/registries/{id}/resolve` |
 | `scan_registry_image` | POST `/connections/registries/{id}/scan` |
+| `update_connection` | PATCH `/connections/{id}` |
 | `disconnect` | DELETE `/connections/{id}` |
 | `sync_connection` | POST `/connections/{id}/sync` |
 | `cluster_sync` | POST `/deployments/cluster-sync` |
@@ -155,6 +156,11 @@ Set or delete the board plan, update schedules, severity policy, sync intelligen
 | `upsert_malware_rule_set` | POST `/malware/rule-sets` |
 | `install_module` | POST `/modules` |
 | `remove_module` | DELETE `/modules/{id}` |
+| `bulk_projects` | POST `/project-actions/bulk` |
+| `add_project_exclusion` | POST `/project-exclusions` |
+| `remove_project_exclusion` | DELETE `/project-exclusions/{id}` |
+| `update_project` | PATCH `/projects/{id}` |
+| `delete_project` | DELETE `/projects/{id}` |
 | `queue_ai_analysis` | POST `/projects/{id}/ai-analyses` |
 | `put_project_ai_policy` | PUT `/projects/{id}/ai-policy` |
 | `set_update_schedule` | PUT `/projects/{id}/update-schedule` |
@@ -205,6 +211,7 @@ Read project workspaces, policy evaluations, gates, supply-chain signals, automa
 | Action | Method and path |
 | --- | --- |
 | `policy_gate` | GET `/gates/{id}` |
+| `project` | GET `/projects/{id}` |
 | `ai_analysis` | GET `/projects/{id}/ai-analyses/{job_id}` |
 | `ai_policy` | GET `/projects/{id}/ai-policy` |
 | `attestations` | GET `/projects/{id}/attestations` |
@@ -427,6 +434,7 @@ List Parcelot projects visible to the caller's organization and repository ACLs.
 
 | Action | Method and path |
 | --- | --- |
+| `exclusions` | GET `/project-exclusions` |
 | `list` | GET `/projects` |
 
 #### `parcelot_search_remediation`

@@ -1181,6 +1181,8 @@ func (s *Store) buildPortfolioFindingsCTEWithOpts(ctx context.Context, orgID uui
 	if filter.ProjectID != nil {
 		args = append(args, *filter.ProjectID)
 		where += fmt.Sprintf(" AND l.project_id=$%d", len(args))
+	} else {
+		where += " AND p.status = 'active' AND NOT p.hidden"
 	}
 
 	needTextCols := opts.includeWideCols || strings.TrimSpace(filter.Query) != ""

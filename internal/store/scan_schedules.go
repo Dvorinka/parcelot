@@ -73,7 +73,13 @@ func (s *Store) DueScanSchedules(ctx context.Context, now time.Time, limit int) 
 	if limit <= 0 || limit > 100 {
 		limit = 20
 	}
-	rows, err := s.pool.Query(ctx, `SELECT `+scanScheduleCols+` FROM scan_schedules WHERE enabled AND next_run_at <= $1 ORDER BY next_run_at LIMIT $2`, now, limit)
+	rows, err := s.pool.Query(ctx, `
+		SELECT s.id, s.org_id, s.project_id, s.scan_type, s.enabled, s.interval_seconds,
+			s.scan_on_push, s.next_run_at, s.last_enqueued_at, s.last_scan_request_id, s.last_error, s.created_by, s.created_at, s.updated_at
+		FROM scan_schedules s
+		JOIN projects p ON p.id = s.project_id
+		WHERE s.enabled AND s.next_run_at <= $1 AND p.status = 'active' AND NOT p.archived
+		ORDER BY s.next_run_at LIMIT $2`, now, limit)
 	if err != nil {
 		return nil, err
 	}

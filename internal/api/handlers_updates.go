@@ -381,12 +381,17 @@ func (s *Server) queueUpdatePlan(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	if _, err := s.Store.ProjectByID(ctx, user.OrgID, projectID); err != nil {
+	proj, err := s.Store.ProjectByID(ctx, user.OrgID, projectID)
+	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			fail(c, http.StatusNotFound, "not_found", "project not found")
 			return
 		}
 		s.internalError(c, err)
+		return
+	}
+	if proj.Status != "active" {
+		fail(c, http.StatusConflict, "project_disabled", "project is disabled; re-enable it before running scans or updates")
 		return
 	}
 
@@ -440,12 +445,17 @@ func (s *Server) queueSecurityFix(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	if _, err := s.Store.ProjectByID(ctx, user.OrgID, projectID); err != nil {
+	proj, err := s.Store.ProjectByID(ctx, user.OrgID, projectID)
+	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			fail(c, http.StatusNotFound, "not_found", "project not found")
 			return
 		}
 		s.internalError(c, err)
+		return
+	}
+	if proj.Status != "active" {
+		fail(c, http.StatusConflict, "project_disabled", "project is disabled; re-enable it before running scans or updates")
 		return
 	}
 	var body queueSecurityFixBody

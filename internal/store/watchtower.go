@@ -144,9 +144,11 @@ func (s *Store) WatchtowerBrief(ctx context.Context, orgID uuid.UUID, projectID 
 	latestArgs := []any{orgID}
 	latestWhere := "e.org_id=$1 AND e.scan_type='dependency-vulnerabilities' AND e.on_default_branch"
 	latestWhere, latestArgs = appendProjectVisibilityFilter(ctx, "$1", "e.project_id", latestWhere, latestArgs)
+	projFilter := " AND p.status = 'active' AND NOT p.hidden"
 	if projectID != nil {
 		latestArgs = append(latestArgs, *projectID)
 		latestWhere += fmt.Sprintf(" AND e.project_id=$%d", len(latestArgs))
+		projFilter = ""
 	}
 	tracked := watchtowerTrackedSet{}
 	rows, err := s.pool.Query(ctx, `
@@ -158,7 +160,7 @@ func (s *Store) WatchtowerBrief(ctx context.Context, orgID uuid.UUID, projectID 
 		)
 		SELECT DISTINCT l.project_id, p.repo_full_name, ident
 		FROM latest l
-		JOIN projects p ON p.id = l.project_id
+		JOIN projects p ON p.id = l.project_id`+projFilter+`
 		JOIN scan_findings f ON f.scan_run_id = l.scan_run_id AND f.org_id=$1
 		CROSS JOIN LATERAL (
 			SELECT f.vulnerability_id AS ident

@@ -40,6 +40,19 @@ func (s *Server) startProjectQuickScan(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
+	proj, err := s.Store.ProjectByID(ctx, user.OrgID, projectID)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			fail(c, http.StatusNotFound, "not_found", "project not found")
+			return
+		}
+		s.internalError(c, err)
+		return
+	}
+	if proj.Status != "active" {
+		fail(c, http.StatusConflict, "project_disabled", "project is disabled; re-enable it before running scans or updates")
+		return
+	}
 	snap, err := s.Store.LatestRepositorySnapshot(ctx, user.OrgID, projectID)
 	if errors.Is(err, store.ErrNotFound) {
 		ev, evErr := s.Store.LatestScanUploadEvidence(ctx, user.OrgID, projectID, string(scancontract.ScanDependencyVulnerabilities))
@@ -56,14 +69,6 @@ func (s *Server) startProjectQuickScan(c *gin.Context) {
 		return
 	} else if snap.Truncated || snap.Error != "" {
 		fail(c, http.StatusConflict, "snapshot_incomplete", "the latest repository snapshot is incomplete and cannot be scanned")
-		return
-	}
-	if _, err := s.Store.ProjectByID(ctx, user.OrgID, projectID); err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			fail(c, http.StatusNotFound, "not_found", "project not found")
-			return
-		}
-		s.internalError(c, err)
 		return
 	}
 
@@ -146,6 +151,16 @@ func (s *Server) startPortfolioQuickScan(c *gin.Context) {
 func (s *Server) performProjectQuickScan(ctx context.Context, orgID, projectID, requestedBy, jobID uuid.UUID) error {
 	if s.Artifacts == nil {
 		return fmt.Errorf("artifact storage is not configured")
+	}
+	proj, projErr := s.Store.ProjectByID(ctx, orgID, projectID)
+	if errors.Is(projErr, store.ErrNotFound) {
+		return nil
+	}
+	if projErr != nil {
+		return fmt.Errorf("load project: %w", projErr)
+	}
+	if proj.Status != "active" {
+		return nil
 	}
 	var refs []store.SnapshotPackageRef
 	var fallbackEvidence *store.ScanEvidence

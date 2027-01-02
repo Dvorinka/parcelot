@@ -75,7 +75,7 @@ func (s *Store) CaptureOrgPostureSnapshot(ctx context.Context, orgID uuid.UUID, 
 
 	args := []any{orgID, day, windowStart, windowEnd}
 	dayPos, startPos, endPos := 2, 3, 4
-	projWhere := "p.org_id=$1 AND p.status='active' AND NOT p.archived"
+	projWhere := "p.org_id=$1 AND p.status='active' AND NOT p.archived AND NOT p.hidden"
 	projWhere, args = appendProjectVisibilityFilter(ctx, "$1", "p.id", projWhere, args)
 
 	q := fmt.Sprintf(`

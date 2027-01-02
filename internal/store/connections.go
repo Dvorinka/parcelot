@@ -25,6 +25,7 @@ type Connection struct {
 	RepositorySelection string          `json:"repository_selection"`
 	Capabilities        json.RawMessage `json:"capabilities"`
 	Error               string          `json:"error"`
+	SkipArchivedRepos   bool            `json:"skip_archived_repos"`
 	LastSyncAt          *time.Time      `json:"last_sync_at"`
 	CreatedAt           time.Time       `json:"created_at"`
 	UpdatedAt           time.Time       `json:"updated_at"`
@@ -38,7 +39,7 @@ type Connection struct {
 }
 
 const connectionColumns = `id, org_id, provider, status, github_app_id, installation_id,
-	account_login, account_type, repository_selection, capabilities, error,
+	account_login, account_type, repository_selection, capabilities, error, skip_archived_repos,
 	last_sync_at, created_at, updated_at, base_url, external_namespace,
 	token_ciphertext, token_nonce, webhook_secret_ciphertext, webhook_secret_nonce`
 
@@ -46,7 +47,7 @@ func scanConnection(row interface{ Scan(...any) error }) (Connection, error) {
 	var c Connection
 	err := row.Scan(&c.ID, &c.OrgID, &c.Provider, &c.Status, &c.GitHubAppID,
 		&c.InstallationID, &c.AccountLogin, &c.AccountType, &c.RepositorySelection,
-		&c.Capabilities, &c.Error, &c.LastSyncAt, &c.CreatedAt, &c.UpdatedAt,
+		&c.Capabilities, &c.Error, &c.SkipArchivedRepos, &c.LastSyncAt, &c.CreatedAt, &c.UpdatedAt,
 		&c.BaseURL, &c.ExternalNamespace, &c.TokenCiphertext, &c.TokenNonce,
 		&c.WebhookSecretCT, &c.WebhookSecretNonce)
 	c.HasWebhookSecret = len(c.WebhookSecretCT) > 0
@@ -131,6 +132,11 @@ type Project struct {
 	DefaultBranch  string     `json:"default_branch"`
 	Private        bool       `json:"private"`
 	Archived       bool       `json:"archived"`
+	Hidden         bool       `json:"hidden"`
+	HiddenAt       *time.Time `json:"hidden_at,omitempty"`
+	HiddenBy       *uuid.UUID `json:"hidden_by,omitempty"`
+	DisabledAt     *time.Time `json:"disabled_at,omitempty"`
+	DisabledBy     *uuid.UUID `json:"disabled_by,omitempty"`
 	Status         string     `json:"status"`
 	LastSeenAt     time.Time  `json:"last_seen_at"`
 	CreatedAt      time.Time  `json:"created_at"`
@@ -138,13 +144,14 @@ type Project struct {
 }
 
 const projectCols = `id, org_id, connection_id, slug, name, provider, instance_key, external_repo_id, repo_full_name,
-	repo_url, default_branch, private, archived, status, last_seen_at, created_at, updated_at`
+	repo_url, default_branch, private, archived, hidden, hidden_at, hidden_by, disabled_at, disabled_by, status, last_seen_at, created_at, updated_at`
 
 func scanProject(row interface{ Scan(...any) error }) (Project, error) {
 	var p Project
 	err := row.Scan(&p.ID, &p.OrgID, &p.ConnectionID, &p.Slug, &p.Name, &p.Provider,
 		&p.InstanceKey, &p.ExternalRepoID,
 		&p.RepoFullName, &p.RepoURL, &p.DefaultBranch, &p.Private, &p.Archived,
+		&p.Hidden, &p.HiddenAt, &p.HiddenBy, &p.DisabledAt, &p.DisabledBy,
 		&p.Status, &p.LastSeenAt, &p.CreatedAt, &p.UpdatedAt)
 	return p, err
 }
@@ -178,7 +185,9 @@ const projectRefreshSQL = `
 		connection_id=$3, name=$4, provider=$5, instance_key=$6,
 		external_repo_id=CASE WHEN $7 <> '' THEN $7 ELSE external_repo_id END,
 		repo_full_name=$8, repo_url=$9, default_branch=$10, private=$11,
-		archived=$12, status='active', last_seen_at=now(), updated_at=now()
+		archived=$12,
+		status=CASE WHEN status='disabled' THEN 'disabled' ELSE 'active' END,
+		last_seen_at=now(), updated_at=now()
 	WHERE id=$1 AND org_id=$2
 	RETURNING ` + projectCols
 
@@ -292,12 +301,12 @@ func (s *Store) UpsertProject(ctx context.Context, p Project) (Project, error) {
 	return Project{}, err
 }
 
-// Projects lists an org's active projects ordered by repository name.
+// Projects lists an org's active, visible projects ordered by repository name.
 func (s *Store) Projects(ctx context.Context, orgID uuid.UUID) ([]Project, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT `+projectCols+`
 		FROM projects
-		WHERE org_id = $1 AND status = 'active'
+		WHERE org_id = $1 AND status = 'active' AND NOT hidden
 		ORDER BY repo_full_name`, orgID)
 	if err != nil {
 		return nil, err
@@ -320,7 +329,7 @@ func (s *Store) Counts(ctx context.Context, orgID uuid.UUID) (map[string]int, er
 	var projects, connections, connectionsError, jobsQueued, jobsRunning, jobsFailed, jobsFailedTotal, webhookFailed24h int
 	err := s.pool.QueryRow(ctx, `
 		SELECT
-			(SELECT count(*)::int FROM projects WHERE org_id=$1 AND status='active'),
+			(SELECT count(*)::int FROM projects WHERE org_id=$1 AND status='active' AND NOT hidden),
 			(SELECT count(*)::int FROM connections WHERE org_id=$1 AND status != 'disconnected'),
 			(SELECT count(*)::int FROM connections WHERE org_id=$1 AND status = 'error'),
 			(SELECT count(*)::int FROM jobs WHERE org_id=$1 AND status='queued'),
@@ -477,7 +486,7 @@ func (s *Store) MarkMissingProjects(ctx context.Context, orgID, connectionID uui
 		UPDATE projects SET status='removed', updated_at=now()
 		WHERE org_id=$1
 			AND connection_id=$2
-			AND status='active'
+			AND status IN ('active', 'disabled')
 			AND NOT (repo_full_name = ANY($3))`,
 		orgID, connectionID, seen)
 	return err
@@ -492,7 +501,7 @@ func (s *Store) MarkProjectsRemovedByName(ctx context.Context, orgID, connection
 		UPDATE projects SET status='removed', updated_at=now()
 		WHERE org_id=$1
 			AND connection_id=$2
-			AND status='active'
+			AND status IN ('active', 'disabled')
 			AND repo_full_name = ANY($3)`,
 		orgID, connectionID, names)
 	return err

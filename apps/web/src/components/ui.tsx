@@ -340,15 +340,19 @@ export function EmptyState({
 	hint,
 	action,
 	icon,
+	illustration,
 }: {
 	title: string;
 	hint?: ReactNode;
 	action?: ReactNode;
 	icon?: ReactNode;
+	illustration?: ReactNode;
 }) {
 	return (
-		<div className="empty">
-			{icon ? (
+		<div className="empty" data-knight-field>
+			{illustration ? (
+				illustration
+			) : icon ? (
 				<span className="empty-icon" aria-hidden>
 					{icon}
 				</span>

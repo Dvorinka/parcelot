@@ -3,7 +3,7 @@
   "updated_at": "2027-01-02",
   "product": "Parcelot",
   "build_version": "2.4.0",
-  "migrations": "0001..0097",
+  "migrations": "0001..0098",
   "statuses": [
     "pending",
     "in_progress",
@@ -1003,6 +1003,14 @@
       "status": "completed",
       "needs": [],
       "evidence": "Commit 42bef32; migration 0097; internal/pqc (hybridsig, custody, live_tls, parsers, compliance_profiles, quantum_watch, FuzzParseCryptoArtifacts 82751 execs PASS), internal/ai ListModels, user_ai_preferences, InlineAIActionCard, invoice reconciliation, TestPQCDepthAndAIWave7DB PASS."
+    },
+    {
+      "id": "PM-01",
+      "title": "Project lifecycle management, sync exclusions, and empty-state knight polish",
+      "phase": null,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Migration 0098 (projects status active|disabled|removed, hidden/disabled audit cols, connections.skip_archived_repos, project_sync_exclusions); store/project_management.go and portfolio visibility filters across board/findings/reports/dependencies/security-graph/posture/watchtower/intelligence/public-views/scan-schedules; conflict-free API routes, sync/webhook exclusions, disabled 409 guards, OpenAPI/CLI/MCP parity (TestToolListSizeBudget read=21262 B, write=42285 B); DeleteProjectDialog, /projects management/bulk/excluded UI, Project Detail direct fetch/banners/management card, Integrations skip_archived_repos toggle; EmptyState calm Knight overlap fix and centered empty board knight. Verified: ./scripts/verify PASS (build 2.4.0, schema 0001..0098, node 24, 0 golangci-lint issues, 8 binaries, web build); full -race dbtest PASS (store 27.077s, api 130.637s incl. TestProjectManagementLifecycleExclusionsAndSyncDB 7.17s, 0 skips); TestSandbox* PASS (32.043s, 0 skips); Playwright Gate 4 (33/34 in task-279 + 5/5 project-management.spec.ts in task-347, 0 skips, 0 serious/critical axe) and screenshots visually inspected."
     }
   ]
 }

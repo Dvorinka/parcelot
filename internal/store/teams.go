@@ -514,7 +514,7 @@ func (s *Store) VisibleProjectsForUser(ctx context.Context, orgID, userID uuid.U
 	rows, err := s.pool.Query(ctx, `
 		SELECT `+projectCols+`
 		FROM projects
-		WHERE org_id = $1 AND status = 'active'
+		WHERE org_id = $1 AND status = 'active' AND NOT hidden
 		  AND (
 			NOT EXISTS (SELECT 1 FROM team_project_grants g WHERE g.org_id = $1 AND g.project_id = projects.id)
 			OR EXISTS (

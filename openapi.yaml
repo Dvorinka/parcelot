@@ -815,8 +815,13 @@ paths:
   /projects:
     get:
       operationId: listProjects
+      parameters:
+        - { name: include_hidden, in: query, required: false, schema: { type: boolean, default: false } }
+        - { name: include_disabled, in: query, required: false, schema: { type: boolean, default: false } }
+        - { name: include_removed, in: query, required: false, schema: { type: boolean, default: false } }
       responses:
         '200': { description: Projects, content: { application/json: { schema: { type: object, required: [projects], properties: { projects: { type: array, items: { $ref: '#/components/schemas/Project' } } } } } } }
+        '400': { description: Invalid boolean filter query parameter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /projects/{id}/inventory:
     get:
       operationId: getProjectInventory
@@ -1045,6 +1050,26 @@ paths:
         '403': { description: Admin role or scope required, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '502': { description: Provider credential verification failed, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /connections/{id}:
+    patch:
+      operationId: updateConnection
+      description: Update connection sync preferences such as skip_archived_repos.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [skip_archived_repos]
+              properties:
+                skip_archived_repos: { type: boolean }
+      responses:
+        '200': { description: Updated connection, content: { application/json: { schema: { type: object, required: [connection], properties: { connection: { $ref: '#/components/schemas/Connection' } } } } } }
+        '400': { description: Invalid connection id or body, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Admin role and write scope required, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Connection not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
     delete:
       operationId: disconnectConnection
       parameters:
@@ -5962,6 +5987,165 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { description: Missing write scope or project maintain permission, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /projects/{id}:
+    get:
+      operationId: getProject
+      description: Read one project including hidden, disabled, or removed repositories.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Project, content: { application/json: { schema: { type: object, required: [project], properties: { project: { $ref: '#/components/schemas/Project' } } } } } }
+        '400': { description: Invalid project id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Project read forbidden, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+    patch:
+      operationId: updateProject
+      description: Hide/unhide, disable/enable, or update default_branch on a project.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                hidden: { type: boolean }
+                status: { type: string, enum: [active, disabled] }
+                default_branch: { type: string }
+      responses:
+        '200': { description: Updated project, content: { application/json: { schema: { type: object, required: [project], properties: { project: { $ref: '#/components/schemas/Project' } } } } } }
+        '400': { description: Invalid patch or project id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing write scope or project maintain permission, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+    delete:
+      operationId: deleteProject
+      description: Permanently delete a project and optionally block provider sync from re-importing it (default true).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: block_resync, in: query, required: false, schema: { type: boolean, default: true } }
+        - { name: reason, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: Deleted project
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted, project_id]
+                properties:
+                  deleted: { type: boolean }
+                  project_id: { type: string, format: uuid }
+                  exclusion: { $ref: '#/components/schemas/ProjectSyncExclusion', nullable: true }
+        '400': { description: Invalid project id or query parameter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Admin role and write scope required, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /project-actions/bulk:
+    post:
+      operationId: bulkManageProjects
+      description: Bulk hide, unhide, disable, enable, or delete up to 200 projects.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [project_ids, action]
+              properties:
+                project_ids: { type: array, items: { type: string, format: uuid } }
+                action: { type: string, enum: [hide, unhide, disable, enable, delete] }
+                block_resync: { type: boolean }
+                reason: { type: string }
+      responses:
+        '200':
+          description: Bulk action result
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [action, affected, missing, exclusions_created]
+                properties:
+                  action: { type: string }
+                  affected: { type: integer }
+                  missing: { type: integer }
+                  exclusions_created: { type: integer }
+        '400': { description: Invalid bulk action payload, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Admin role and write scope required, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /project-exclusions:
+    get:
+      operationId: listProjectSyncExclusions
+      description: List repositories excluded from provider sync and webhook auto-import.
+      responses:
+        '200':
+          description: Sync exclusions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [exclusions]
+                properties:
+                  exclusions: { type: array, items: { $ref: '#/components/schemas/ProjectSyncExclusion' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createProjectSyncExclusion
+      description: Block a repository from provider sync and webhook auto-import, optionally deleting any existing matching project.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [repo_full_name]
+              properties:
+                connection_id: { type: string, format: uuid, nullable: true }
+                provider: { type: string }
+                instance_key: { type: string }
+                external_repo_id: { type: string }
+                repo_full_name: { type: string }
+                reason: { type: string }
+                delete_existing: { type: boolean }
+      responses:
+        '201':
+          description: Sync exclusion created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [exclusion, deleted_existing]
+                properties:
+                  exclusion: { $ref: '#/components/schemas/ProjectSyncExclusion' }
+                  deleted_existing: { type: boolean }
+        '400': { description: Invalid exclusion input, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Admin role and write scope required, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Connection not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /project-exclusions/{id}:
+    delete:
+      operationId: deleteProjectSyncExclusion
+      description: Remove a repository sync exclusion and optionally enqueue a connection resync.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: resync, in: query, required: false, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: Exclusion removed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted, id]
+                properties:
+                  deleted: { type: boolean }
+                  id: { type: string, format: uuid }
+                  sync_job_id: { type: string, format: uuid, nullable: true }
+        '400': { description: Invalid exclusion id or query parameter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Admin role and write scope required, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Exclusion not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
 
 components:
   responses:
@@ -6232,10 +6416,29 @@ components:
         default_branch: { type: string }
         private: { type: boolean }
         archived: { type: boolean }
+        hidden: { type: boolean }
+        hidden_at: { type: string, format: date-time, nullable: true }
+        hidden_by: { type: string, format: uuid, nullable: true }
+        disabled_at: { type: string, format: date-time, nullable: true }
+        disabled_by: { type: string, format: uuid, nullable: true }
         status: { type: string }
         last_seen_at: { type: string, format: date-time }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    ProjectSyncExclusion:
+      type: object
+      required: [id, org_id, provider, instance_key, external_repo_id, repo_full_name, reason, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        connection_id: { type: string, format: uuid, nullable: true }
+        provider: { type: string }
+        instance_key: { type: string }
+        external_repo_id: { type: string }
+        repo_full_name: { type: string }
+        reason: { type: string }
+        excluded_by: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
     InventorySnapshot:
       type: object
       required: [id, org_id, project_id, provider, default_branch, commit_sha, tree_sha, truncated, error, entry_count, manifest_count, lockfile_count, created_at, updated_at]
@@ -8096,6 +8299,7 @@ components:
         repository_selection: { type: string }
         capabilities: { type: object, additionalProperties: true }
         error: { type: string }
+        skip_archived_repos: { type: boolean }
         base_url: { type: string }
         external_namespace: { type: string }
         has_webhook_secret: { type: boolean }

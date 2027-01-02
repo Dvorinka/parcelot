@@ -43,6 +43,8 @@ func (s *Store) QuerySecurityGraph(ctx context.Context, orgID uuid.UUID, f Secur
 	if f.ProjectID != nil && *f.ProjectID != uuid.Nil {
 		args = append(args, *f.ProjectID)
 		projWhere += fmt.Sprintf(" AND p.id = $%d", len(args))
+	} else {
+		projWhere += " AND NOT p.hidden"
 	}
 	projWhere, args = appendProjectVisibilityFilter(ctx, "$1", "p.id", projWhere, args)
 

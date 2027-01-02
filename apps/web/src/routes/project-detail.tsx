@@ -1,6 +1,14 @@
 import { Link, useParams } from "react-router-dom";
 import { ExternalLink } from "lucide-react";
-import { ButtonLink, Card, EmptyState, Notice, PageHeader, PageLoading } from "../components/ui";
+import {
+	Button,
+	ButtonLink,
+	Card,
+	EmptyState,
+	Notice,
+	PageHeader,
+	PageLoading,
+} from "../components/ui";
 import { IncompleteScanNotice } from "../components/findings";
 import { Knight } from "../components/brand";
 import { MiniMap, Tabs as ParcelTabs } from "../components/parcel";
@@ -19,7 +27,7 @@ export function ProjectDetailPage() {
 	const projectID = useParams().id ?? "";
 	const controller = useProjectDetailController(projectID);
 	if (controller.loading) return <PageLoading />;
-	const project = controller.projectsQuery.data?.projects.find((p) => p.id === projectID);
+	const project = controller.projectQuery.data;
 	if (!project) {
 		return (
 			<>
@@ -68,6 +76,9 @@ export function ProjectDetailPage() {
 					<>
 						{project.repo_full_name} · {project.provider} · <code>{project.default_branch}</code>
 						{project.archived && " · archived"}
+						{project.hidden && " · hidden"}
+						{project.status === "disabled" && " · disabled"}
+						{project.status === "removed" && " · removed"}
 					</>
 				}
 				actions={
@@ -77,6 +88,50 @@ export function ProjectDetailPage() {
 					</a>
 				}
 			/>
+			{project.status === "disabled" && (
+				<Notice tone="warn">
+					<div className="proj-banner-row">
+						<span>
+							<b>Scanning is disabled for this project.</b> Sync inventory, webhooks, scheduled
+							scans, quick scans, and automation PRs are paused.
+						</span>
+						{controller.canAdmin && (
+							<Button
+								size="sm"
+								disabled={controller.updateProject.isPending}
+								onClick={() => controller.updateProject.mutate({ status: "active" })}
+							>
+								Enable project
+							</Button>
+						)}
+					</div>
+				</Notice>
+			)}
+			{project.hidden && (
+				<Notice tone="warn">
+					<div className="proj-banner-row">
+						<span>
+							<b>This project is hidden from portfolio views.</b> It is excluded from Board,
+							Overview, Vulnerabilities, and portfolio counts.
+						</span>
+						{controller.canAdmin && (
+							<Button
+								size="sm"
+								disabled={controller.updateProject.isPending}
+								onClick={() => controller.updateProject.mutate({ hidden: false })}
+							>
+								Unhide project
+							</Button>
+						)}
+					</div>
+				</Notice>
+			)}
+			{project.status === "removed" && (
+				<Notice tone="warn">
+					<b>This repository was removed on the provider.</b> History remains readable; delete it in
+					Settings if it is no longer needed.
+				</Notice>
+			)}
 			{postureOffBranch && posture?.notice && (
 				<Notice tone="warn">
 					<b>{posture.notice}</b>
@@ -126,17 +181,16 @@ export function ProjectDetailPage() {
 					</Link>
 				) : (
 					<div
-						className="pn-parcel"
-						style={{ display: "grid", placeItems: "center", minHeight: 320 }}
+						className="pn-parcel pn-empty"
+						data-knight-field
+						style={{ minHeight: 320, alignContent: "center" }}
 					>
-						<div style={{ textAlign: "center" }}>
-							<Knight size={140} calm />
-							<p className="pn-muted" style={{ marginTop: 8 }}>
-								{packagesQuery.isLoading
-									? "Loading this repository's map…"
-									: "No vulnerable packages found in this repository."}
-							</p>
-						</div>
+						<Knight size={120} calm />
+						<p className="pn-muted">
+							{packagesQuery.isLoading
+								? "Loading this repository's map…"
+								: "No vulnerable packages found in this repository."}
+						</p>
 					</div>
 				)}
 				<section className="pn-parcel">
