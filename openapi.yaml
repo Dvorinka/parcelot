@@ -2582,6 +2582,35 @@ paths:
                 default_branch: { type: string }
       responses:
         '201': { description: Audit recorded, content: { application/json: { schema: { type: object } } } }
+  /aibom/scan:
+    post:
+      operationId: scanAIBOM
+      description: Discover AI SDKs, models, MCP configs, and skills into CycloneDX 1.6 ML-BOM and run PARCELOT-AI-001..007.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [files]
+              properties:
+                target: { type: string }
+                project_id: { type: string, format: uuid }
+                files: { type: object }
+      responses:
+        '201': { description: AI-BOM recorded, content: { application/json: { schema: { type: object } } } }
+  /aibom/components:
+    get:
+      operationId: listAIBOMComponents
+      description: List discovered AI-BOM components (SDKs, models, MCP servers, skills).
+      responses:
+        '200': { description: AI-BOM components, content: { application/json: { schema: { type: object } } } }
+  /aibom/findings:
+    get:
+      operationId: listAIBOMFindings
+      description: List PARCELOT-AI-001..007 risk findings.
+      responses:
+        '200': { description: AI-BOM findings, content: { application/json: { schema: { type: object } } } }
   /malware/rule-sets:
     get:
       operationId: listMalwareRuleSets

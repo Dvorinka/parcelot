@@ -111,6 +111,13 @@ var operations = []Operation{
 		{Name: "project_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "use_case", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "listAIBOMComponents", Method: "GET", Path: "/aibom/components", Summary: "", Description: "List discovered AI-BOM components (SDKs, models, MCP servers, skills).", CLI: "aibom components", MCP: "parcelot_search_scans:aibom_components"},
+	{OperationID: "listAIBOMFindings", Method: "GET", Path: "/aibom/findings", Summary: "", Description: "List PARCELOT-AI-001..007 risk findings.", CLI: "aibom findings", MCP: "parcelot_search_risk:aibom_findings"},
+	{OperationID: "scanAIBOM", Method: "POST", Path: "/aibom/scan", Summary: "", Description: "Discover AI SDKs, models, MCP configs, and skills into CycloneDX 1.6 ML-BOM and run PARCELOT-AI-001..007.", CLI: "aibom scan", MCP: "parcelot_scan_actions:aibom_scan", BodyType: "application/json", BodyFields: []Param{
+		{Name: "files", In: "body", Type: "object", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "project_id", In: "body", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "target", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
 	{OperationID: "exportAirgapBundle", Method: "POST", Path: "/airgap/export", Summary: "", Description: "Export factual local OSV mirror records and malicious-package feed snapshots (OpenSSF/GitHub malware, PyPA, RustSec, GoVulnDB, OSV MAL-* entries) as an Ed25519-signed tar.gz bundle (manifest.json, signature.json, files/osv_mirror/<ecosystem>.jsonl, files/malicious_feed/sources.json and files/malicious_feed/<source_key>.jsonl). Admin role and write scope required.", CLI: "airgap remote-export", MCP: "parcelot_config_actions:export_airgap", BodyType: "application/json", BodyFields: []Param{
 		{Name: "ecosystems", In: "body", Type: "array", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "private_key_pem", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},

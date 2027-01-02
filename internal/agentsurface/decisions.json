@@ -916,6 +916,18 @@
     "cli": "posture audit",
     "mcp": "parcelot_scan_actions:repo_posture_audit"
   },
+  "scanAIBOM": {
+    "cli": "aibom scan",
+    "mcp": "parcelot_scan_actions:aibom_scan"
+  },
+  "listAIBOMComponents": {
+    "cli": "aibom components",
+    "mcp": "parcelot_search_scans:aibom_components"
+  },
+  "listAIBOMFindings": {
+    "cli": "aibom findings",
+    "mcp": "parcelot_search_risk:aibom_findings"
+  },
   "listNotificationDeliveries": {
     "cli": "notification-delivery list",
     "mcp": "parcelot_search_notifications:deliveries"

@@ -2,6 +2,7 @@ import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { PageHeader, Segmented } from "../components/ui";
 import {
+	AIBOMPanel,
 	AttackSurfacePanel,
 	MalwareQuarantinePanel,
 	ProvenanceFreshnessPanel,
@@ -10,7 +11,14 @@ import {
 	ThreatIndicatorsPanel,
 } from "../components/security/panels";
 
-type SecurityTab = "overview" | "malware" | "threats" | "surface" | "provenance" | "posture";
+type SecurityTab =
+	| "overview"
+	| "malware"
+	| "threats"
+	| "surface"
+	| "provenance"
+	| "posture"
+	| "aibom";
 
 const TABS: { id: SecurityTab; label: string }[] = [
 	{ id: "overview", label: "Overview" },
@@ -18,6 +26,7 @@ const TABS: { id: SecurityTab; label: string }[] = [
 	{ id: "threats", label: "Threat feeds" },
 	{ id: "surface", label: "Attack surface" },
 	{ id: "posture", label: "Posture" },
+	{ id: "aibom", label: "AI-BOM" },
 	{ id: "provenance", label: "Provenance" },
 ];
 
@@ -52,6 +61,7 @@ export function SecurityPage() {
 			{tab === "threats" && <ThreatIndicatorsPanel />}
 			{tab === "surface" && <AttackSurfacePanel canAdmin={canAdmin} />}
 			{tab === "posture" && <RepoPosturePanel />}
+			{tab === "aibom" && <AIBOMPanel />}
 			{tab === "provenance" && <ProvenanceFreshnessPanel />}
 		</div>
 	);

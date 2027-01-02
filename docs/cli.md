@@ -92,6 +92,14 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot ai project-policy-get` | GET `/projects/{id}/ai-policy` | --id*; `*` = required | Read a project's optional AI policy override (disabled by default when no row exists). |
 | `parcelot ai project-policy-put` | PUT `/projects/{id}/ai-policy` | --id* --alert_threshold --all_projects --daily_cost_micros_limit --daily_token_limit --enabled --hard_stop --model_overrides --monthly_cost_micros_limit --monthly_token_limit --use_case_limits --use_cases; `*` = required | Set a project's optional AI policy override, use cases, and token/cost budgets. Write scope and project maintain permission required. |
 
+### `aibom`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot aibom components` | GET `/aibom/components` | - | List discovered AI-BOM components (SDKs, models, MCP servers, skills). |
+| `parcelot aibom findings` | GET `/aibom/findings` | - | List PARCELOT-AI-001..007 risk findings. |
+| `parcelot aibom scan` | POST `/aibom/scan` | --files* --project_id --target; `*` = required | Discover AI SDKs, models, MCP configs, and skills into CycloneDX 1.6 ML-BOM and run PARCELOT-AI-001..007. |
+
 ### `airgap`
 
 | Command | Method and path | Flags | Summary |

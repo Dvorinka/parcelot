@@ -959,3 +959,97 @@ export function RepoPosturePanel() {
 		</div>
 	);
 }
+
+type AIBOMComponentRow = {
+	id: string;
+	component_type: string;
+	name: string;
+	file_path: string;
+	format: string;
+};
+
+type AIBOMFindingRow = {
+	id: string;
+	rule_id: string;
+	severity: string;
+	file_path: string;
+	line_number: number;
+	title: string;
+	remediation: string;
+};
+
+export function AIBOMPanel() {
+	const compsQ = useQuery({
+		queryKey: ["aibom-components"],
+		queryFn: () => api.get<{ components: AIBOMComponentRow[] }>("/aibom/components"),
+	});
+	const findingsQ = useQuery({
+		queryKey: ["aibom-findings"],
+		queryFn: () => api.get<{ findings: AIBOMFindingRow[] }>("/aibom/findings"),
+	});
+	const comps = compsQ.data?.components ?? [];
+	const findings = findingsQ.data?.findings ?? [];
+
+	const compCols: Column<AIBOMComponentRow>[] = [
+		{ key: "type", label: "Type", render: (r) => <Tag tone="outline">{r.component_type}</Tag> },
+		{ key: "name", label: "Component", render: (r) => <span className="mono">{r.name}</span> },
+		{ key: "format", label: "Format", render: (r) => r.format || "-" },
+		{ key: "path", label: "Path", render: (r) => <span className="mono">{r.file_path}</span> },
+	];
+
+	const findingCols: Column<AIBOMFindingRow>[] = [
+		{ key: "sev", label: "Severity", render: (r) => <StatusTag status={r.severity} /> },
+		{ key: "rule", label: "Rule", render: (r) => <span className="mono">{r.rule_id}</span> },
+		{
+			key: "loc",
+			label: "Location",
+			render: (r) => (
+				<span className="mono">
+					{r.file_path}:{r.line_number}
+				</span>
+			),
+		},
+		{ key: "title", label: "Finding", render: (r) => r.title },
+		{ key: "rem", label: "Remediation", render: (r) => r.remediation },
+	];
+
+	return (
+		<div className="stack">
+			<Stats label="AI-BOM and agent risk summary">
+				<Stat label="AI components" value={comps.length} />
+				<Stat
+					label="MCP / skills"
+					value={
+						comps.filter((c) => c.component_type === "mcp_server" || c.component_type === "skill")
+							.length
+					}
+				/>
+				<Stat label="Risk findings" value={findings.length} />
+			</Stats>
+			<Card title="AI-BOM components">
+				{compsQ.isError ? (
+					<Notice tone="err">{apiErrorMessage(compsQ.error)}</Notice>
+				) : comps.length === 0 ? (
+					<EmptyState
+						title="No AI-BOM components recorded"
+						hint="Run parcelot aibom scan or POST /api/v1/aibom/scan to inventory SDKs, models, MCP servers, and skills."
+					/>
+				) : (
+					<Table rows={comps} columns={compCols} rowKey={(r) => r.id} />
+				)}
+			</Card>
+			<Card title="MCP and skill security findings">
+				{findingsQ.isError ? (
+					<Notice tone="err">{apiErrorMessage(findingsQ.error)}</Notice>
+				) : findings.length === 0 ? (
+					<EmptyState
+						title="No AI security findings"
+						hint="PARCELOT-AI-001..007 checks unpinned MCP launchers, hardcoded secrets, prompt injection, plaintext HTTP, and unsafe pickle weights."
+					/>
+				) : (
+					<Table rows={findings} columns={findingCols} rowKey={(r) => r.id} />
+				)}
+			</Card>
+		</div>
+	);
+}
