@@ -55,7 +55,7 @@ func AuditGitHubRepo(ctx context.Context, apiBaseURL, repoFullName, defaultBranc
 			return 0, err
 		}
 		req.Header.Set("Accept", "application/vnd.github+json")
-		req.Header.Set("User-Agent", "Parcelot-RepoPosture/2.4.0")
+		req.Header.Set("User-Agent", "Parcelot-RepoPosture/2.5.0")
 		if strings.TrimSpace(token) != "" {
 			req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(token))
 		}

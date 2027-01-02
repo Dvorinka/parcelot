@@ -201,7 +201,7 @@ func ToCycloneDX16(r Report) map[string]any {
 		"version":     1,
 		"metadata": map[string]any{
 			"timestamp": r.GeneratedAt.UTC().Format(time.RFC3339),
-			"tools":     []map[string]string{{"vendor": "Parcelot", "name": "parcelot-aibom", "version": "2.4.0"}},
+			"tools":     []map[string]string{{"vendor": "Parcelot", "name": "parcelot-aibom", "version": "2.5.0"}},
 		},
 		"components": components,
 	}

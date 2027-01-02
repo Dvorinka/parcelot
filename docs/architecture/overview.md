@@ -1,6 +1,6 @@
 # Parcelot architecture overview
 
-Status: build `2.4.0`, schema `0001`..`0097`.
+Status: build `2.5.0`, schema `0001`..`0098`.
 Parcelot is a modular monolith control plane with isolated execution at every
 untrusted boundary - no premature microservices, no scanner/updater/agent
 code inside `parcelot-api`.

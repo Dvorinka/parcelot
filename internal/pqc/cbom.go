@@ -285,7 +285,7 @@ func ToCycloneDX16(doc CBOMDocument) CycloneDX16BOM {
 		Version:     1,
 		Metadata: map[string]any{
 			"timestamp": doc.GeneratedAt.UTC().Format(time.RFC3339),
-			"tools":     []map[string]string{{"vendor": "Parcelot", "name": "parcelot-cbom", "version": "2.4.0"}},
+			"tools":     []map[string]string{{"vendor": "Parcelot", "name": "parcelot-cbom", "version": "2.5.0"}},
 		},
 		Components: comps,
 	}

@@ -2,8 +2,8 @@ apiVersion: v2
 name: parcelot
 description: Parcelot self-hosted dependency-intelligence control plane (API, scan/update/agent workers)
 type: application
-version: 2.4.0
-appVersion: "2.4.0"
+version: 2.5.0
+appVersion: "2.5.0"
 kubeVersion: ">=1.26.0-0"
 maintainers:
   - name: TDvorak

@@ -22,7 +22,7 @@ import (
 )
 
 const (
-	DefaultUserAgent = "Parcelot-AttackSurface/2.4.0"
+	DefaultUserAgent = "Parcelot-AttackSurface/2.5.0"
 	MaxBodyBytes     = 64 << 10
 )
 
