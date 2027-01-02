@@ -218,13 +218,14 @@ func (s *Store) PortfolioReport(ctx context.Context, orgID uuid.UUID) (Portfolio
 					count(*) FILTER (WHERE upper(f.severity) NOT IN ('CRITICAL', 'HIGH', 'MEDIUM', 'MODERATE', 'LOW') AND NOT (f.range_evaluation IN ('`+evidence.RangeNotAffectedSemver+`', '`+evidence.RangeNotAffectedEcosystem+`') OR COALESCE(aa.state, '') IN ('not_affected', 'fixed')))::int AS unknown,
 					count(*) FILTER (WHERE NOT (f.range_evaluation IN ('`+evidence.RangeNotAffectedSemver+`', '`+evidence.RangeNotAffectedEcosystem+`') OR COALESCE(aa.state, '') IN ('not_affected', 'fixed')) AND `+fixAvailableSQL+`)::int AS fixable,
 					count(*) FILTER (WHERE NOT (f.range_evaluation IN ('`+evidence.RangeNotAffectedSemver+`', '`+evidence.RangeNotAffectedEcosystem+`') OR COALESCE(aa.state, '') IN ('not_affected', 'fixed')) AND `+fixAvailableSQL+`
-						AND (lower(regexp_replace(f.source_path, '^.*/', '')) = ANY($`+patchableArg+`::text[])
-							OR lower(regexp_replace(f.source_path, '^.*/', '')) LIKE 'requirements%.txt'))::int AS pr_ready,
+						AND (bn.base_name = ANY($`+patchableArg+`::text[])
+							OR bn.base_name LIKE 'requirements%.txt'))::int AS pr_ready,
 					count(*) FILTER (WHERE NOT (f.range_evaluation IN ('`+evidence.RangeNotAffectedSemver+`', '`+evidence.RangeNotAffectedEcosystem+`') OR COALESCE(aa.state, '') IN ('not_affected', 'fixed')) AND kf.scan_finding_id IS NOT NULL)::int AS kev_exploited,
 					count(*) FILTER (WHERE NOT (f.range_evaluation IN ('`+evidence.RangeNotAffectedSemver+`', '`+evidence.RangeNotAffectedEcosystem+`') OR COALESCE(aa.state, '') IN ('not_affected', 'fixed')) AND aa.project_id IS NOT NULL)::int AS assessed,
 					count(*) FILTER (WHERE f.range_evaluation IN ('`+evidence.RangeNotAffectedSemver+`', '`+evidence.RangeNotAffectedEcosystem+`') OR COALESCE(aa.state, '') IN ('not_affected', 'fixed'))::int AS not_affected
 				FROM latest_vuln lv
 				JOIN scan_findings f ON f.org_id = $1 AND f.scan_run_id = lv.scan_run_id
+				CROSS JOIN LATERAL (SELECT lower(reverse(split_part(reverse(f.source_path), '/', 1))) AS base_name) bn
 				LEFT JOIN kev_findings kf ON kf.scan_finding_id = f.id
 				LEFT JOIN active_assessments aa ON aa.project_id = lv.project_id
 					AND aa.vulnerability_id = f.vulnerability_id

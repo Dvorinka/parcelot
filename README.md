@@ -31,7 +31,7 @@ It inventories dependencies across repositories and forges, runs pinned scanners
 
 Parcelot orchestrates proven tools rather than reimplementing them: OSV-Scanner, Syft, Grype, Trivy, and Renovate execute strictly outside `parcelot-api` in leased, sandboxed workers with zero PostgreSQL credentials.
 
-Status: build `2.4.0`, schema `0001`..`0090`. The full product roadmap and release history live in [docs/product/roadmap.md](docs/product/roadmap.md) and [CHANGELOG.md](CHANGELOG.md).
+Status: build `2.4.0`, schema `0001`..`0094`. The full product roadmap and release history live in [docs/product/roadmap.md](docs/product/roadmap.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## Why Parcelot
 

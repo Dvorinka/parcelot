@@ -3,6 +3,22 @@
 package agentsurface
 
 var operations = []Operation{
+	{OperationID: "evaluateAARTSEvent", Method: "POST", Path: "/aarts/evaluate", Summary: "", Description: "Evaluate one AARTS v0.1 event and record a secret-redacted verdict.", CLI: "aarts evaluate", MCP: "excluded:ingest_endpoint", BodyType: "application/json", BodyFields: []Param{
+		{Name: "hook_point", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "project_id", In: "body", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "getAARTSPolicy", Method: "GET", Path: "/aarts/policy", Summary: "", Description: "Get organization AARTS v0.1 runtime safety policy.", CLI: "aarts policy-get", MCP: "parcelot_get_policy:aarts_policy"},
+	{OperationID: "putAARTSPolicy", Method: "PUT", Path: "/aarts/policy", Summary: "", Description: "Update organization AARTS v0.1 runtime safety policy. Admin role required.", CLI: "aarts policy-set", MCP: "parcelot_config_actions:set_aarts_policy", BodyType: "application/json", BodyFields: []Param{
+		{Name: "fail_mode", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"fail_open", "fail_closed"}, Default: ""},
+		{Name: "profile", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: []string{"dev", "ci", "enterprise"}, Default: ""},
+	}},
+	{OperationID: "evaluateAgentPRGuard", Method: "POST", Path: "/aarts/pr-guard/evaluate", Summary: "", Description: "Evaluate an agent-authored PR or commit against verification and secret gates.", CLI: "aarts pr-guard", MCP: "excluded:ingest_endpoint", BodyType: "application/json"},
+	{OperationID: "listAgentPRGuards", Method: "GET", Path: "/aarts/pr-guard/evaluations", Summary: "", Description: "List recent agent-authored PR guardrail evaluations.", CLI: "aarts pr-guards", MCP: "parcelot_search_risk:aarts_pr_guards", Params: []Param{
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "50"},
+	}},
+	{OperationID: "listAARTSVerdicts", Method: "GET", Path: "/aarts/verdicts", Summary: "", Description: "List recent AARTS runtime safety verdicts.", CLI: "aarts verdicts", MCP: "parcelot_search_risk:aarts_verdicts", Params: []Param{
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "50"},
+	}},
 	{OperationID: "listAgentTasks", Method: "GET", Path: "/agent-tasks", Summary: "", Description: "", CLI: "agent-task list", MCP: "parcelot_search_remediation:agent_tasks", Params: []Param{
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "project_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
@@ -106,6 +122,10 @@ var operations = []Operation{
 	}},
 	{OperationID: "testAIProvider", Method: "POST", Path: "/ai/providers/{id}/test", Summary: "", Description: "Send a tiny bounded test request through the configured provider adapter, update provider status, and record one usage row. Admin role and write scope required.", CLI: "ai provider-test", MCP: "parcelot_config_actions:test_ai_provider", ConfirmRequired: true, Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "groundedAIQuery", Method: "POST", Path: "/ai/query", Summary: "", Description: "Deterministic read-only grounded query with evidence citations and zero external calls.", CLI: "ai query", MCP: "excluded:ingest_endpoint", BodyType: "application/json", BodyFields: []Param{
+		{Name: "limit", In: "body", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "query", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "getAIUsageSummary", Method: "GET", Path: "/ai/usage/summary", Summary: "", Description: "Summarize AI usage tokens and cost for the organization, optionally filtered by project or use case.", CLI: "ai usage-summary", MCP: "parcelot_overview:ai_usage_summary", Params: []Param{
 		{Name: "project_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
@@ -593,6 +613,16 @@ var operations = []Operation{
 		{Name: "public", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "deleteGitHubApp", Method: "DELETE", Path: "/github-app/{id}", Summary: "", Description: "", CLI: "github-app delete", MCP: "parcelot_automation_actions:delete_github_app", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "getOrgAccessPolicy", Method: "GET", Path: "/iam/access-policy", Summary: "", Description: "Get organization CIDR allowlist, max session TTL, and API RPM quota policy.", CLI: "iam access-policy", MCP: "parcelot_get_policy:access_policy"},
+	{OperationID: "putOrgAccessPolicy", Method: "PUT", Path: "/iam/access-policy", Summary: "", Description: "Update organization CIDR allowlist, max session TTL, and API RPM quota policy. Admin role required.", CLI: "iam access-policy-set", MCP: "parcelot_access_actions:set_access_policy", BodyType: "application/json"},
+	{OperationID: "listCustomRoles", Method: "GET", Path: "/iam/roles", Summary: "", Description: "List custom RBAC roles.", CLI: "iam roles", MCP: "parcelot_search_access:custom_roles"},
+	{OperationID: "upsertCustomRole", Method: "POST", Path: "/iam/roles", Summary: "", Description: "Create or update a custom RBAC role. Admin role required.", CLI: "iam role-set", MCP: "parcelot_access_actions:set_custom_role", BodyType: "application/json", BodyFields: []Param{
+		{Name: "name", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "permissions", In: "body", Type: "array", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "deleteCustomRole", Method: "DELETE", Path: "/iam/roles/{id}", Summary: "", Description: "Delete a custom RBAC role. Admin role required.", CLI: "iam role-delete", MCP: "parcelot_access_actions:delete_custom_role", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "listIntelligenceDelta", Method: "GET", Path: "/intelligence/delta", Summary: "", Description: "List typed intelligence change events (advisory, KEV/EPSS, feed and match changes) and recent delta runs with debounce and affected-project counts.", CLI: "intelligence delta-list", MCP: "parcelot_search_intelligence:delta_events", Params: []Param{
@@ -1284,16 +1314,30 @@ var operations = []Operation{
 	{OperationID: "getComplianceReport", Method: "GET", Path: "/reports/compliance", Summary: "", Description: "Evaluates persisted organization posture for a compliance profile without fabricating passing checks.", CLI: "report compliance", MCP: "parcelot_search_reports:compliance", Params: []Param{
 		{Name: "profile", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"cra", "nis2", "soc2", "iso27001", "ntia"}, Default: "cra"},
 	}},
+	{OperationID: "generateEvidencePack", Method: "POST", Path: "/reports/evidence-pack", Summary: "", Description: "Generate a compliance evidence mapping pack (soc2, iso27001, nis2, cra, nist_ssdf). Not legal advice.", CLI: "report evidence-pack", MCP: "excluded:ingest_endpoint", BodyType: "application/json", BodyFields: []Param{
+		{Name: "profile", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: []string{"soc2", "iso27001", "nis2", "cra", "nist_ssdf"}, Default: ""},
+	}},
 	{OperationID: "getExecutiveReport", Method: "GET", Path: "/reports/executive", Summary: "", Description: "Executive security report from today's posture snapshot, 30-day deltas, top affected projects and ecosystems. format=html returns a printable self-contained HTML summary.", CLI: "report executive", MCP: "parcelot_search_reports:executive", Params: []Param{
 		{Name: "format", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"json", "html"}, Default: "json"},
 	}},
 	{OperationID: "portfolioReport", Method: "GET", Path: "/reports/portfolio", Summary: "", Description: "Organization-wide compliance rollup across all active projects using latest scan evidence, SBOM coverage, CISA KEV flags, and non-expired OpenVEX assessments.", CLI: "report portfolio", MCP: "parcelot_search_reports:portfolio", Params: []Param{
 		{Name: "download", In: "query", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: "false"},
 	}},
+	{OperationID: "getRemediationEffectiveness", Method: "GET", Path: "/reports/remediation-effectiveness", Summary: "", Description: "Event-backed remediation KPIs (MTTR, fix acceptance, rollbacks, retired mitigations).", CLI: "report remediation-effectiveness", MCP: "parcelot_search_reports:remediation_effectiveness"},
 	{OperationID: "getPostureTrends", Method: "GET", Path: "/reports/trends", Summary: "", Description: "Historical posture snapshots for the last N days (clamped 7..365, default 30). Ensures today's snapshot exists from latest default-branch evidence.", CLI: "report trends", MCP: "parcelot_search_reports:trends", Params: []Param{
 		{Name: "days", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "30"},
 	}},
 	{OperationID: "capturePostureSnapshot", Method: "POST", Path: "/reports/trends/snapshot", Summary: "", Description: "Refresh today's posture snapshot (write scope required) and return it.", CLI: "report snapshot", MCP: "parcelot_remediation_actions:capture_snapshot"},
+	{OperationID: "listLegalHolds", Method: "GET", Path: "/retention/legal-holds", Summary: "", Description: "List organization legal holds blocking retention pruning.", CLI: "retention holds", MCP: "parcelot_search_access:legal_holds"},
+	{OperationID: "createLegalHold", Method: "POST", Path: "/retention/legal-holds", Summary: "", Description: "Create an active legal hold. Admin role required.", CLI: "retention hold-create", MCP: "parcelot_access_actions:create_legal_hold", BodyType: "application/json", BodyFields: []Param{
+		{Name: "name", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "reason", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "scope", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"all", "audit", "scans", "evidence"}, Default: ""},
+	}},
+	{OperationID: "releaseLegalHold", Method: "POST", Path: "/retention/legal-holds/{id}/release", Summary: "", Description: "Release an active legal hold. Admin role required.", CLI: "retention hold-release", MCP: "parcelot_access_actions:release_legal_hold", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "runRetentionPrune", Method: "POST", Path: "/retention/prune", Summary: "", Description: "Run dry-run or live retention pruning honoring active legal holds. Admin role required.", CLI: "retention prune", MCP: "parcelot_config_actions:retention_prune", BodyType: "application/json"},
 	{OperationID: "listRiskAcceptances", Method: "GET", Path: "/risk-acceptances", Summary: "", Description: "List organization multi-finding risk-acceptance and suppression workflow requests, optionally filtered by project or status.", CLI: "risk-acceptance list", MCP: "parcelot_search_remediation:risk_acceptances", Params: []Param{
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "project_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
@@ -1801,8 +1845,33 @@ var operations = []Operation{
 	{OperationID: "disableUpdateWorker", Method: "POST", Path: "/update-workers/{id}/disable", Summary: "", Description: "", CLI: "update-worker disable", MCP: "parcelot_worker_actions:disable_update_worker", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "evaluateAutoMerge", Method: "POST", Path: "/updates/auto-merge/evaluate", Summary: "", Description: "Dry-run policy-gated auto-merge eligibility evaluator (kill switch off by default).", CLI: "update auto-merge-eval", MCP: "excluded:ingest_endpoint", BodyType: "application/json"},
 	{OperationID: "listPortfolioUpdateCampaigns", Method: "GET", Path: "/updates/portfolio/campaigns", Summary: "", Description: "List portfolio-scale incremental update planning campaigns with live status rollups across linked update requests.", CLI: "update campaign-list", MCP: "parcelot_search_updates:campaigns", Params: []Param{
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "getStagedCampaign", Method: "GET", Path: "/updates/portfolio/campaigns/{id}", Summary: "", Description: "Get staged remediation campaign details, timeline events, and linked mitigation rules.", CLI: "update campaign-get", MCP: "parcelot_search_updates:campaign", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "advanceStagedCampaign", Method: "POST", Path: "/updates/portfolio/campaigns/{id}/advance", Summary: "", Description: "Advance staged campaign rollout stage (planned -> canary -> verifying -> rolling_out -> completed).", CLI: "update campaign-advance", MCP: "parcelot_remediation_actions:campaign_advance", BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}, BodyFields: []Param{
+		{Name: "note", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "linkMitigationToCampaign", Method: "POST", Path: "/updates/portfolio/campaigns/{id}/link-mitigation", Summary: "", Description: "Link a P23-05 mitigation rule to a staged campaign until verification passes.", CLI: "update campaign-link-mitigation", MCP: "parcelot_remediation_actions:campaign_link_mit", BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}, BodyFields: []Param{
+		{Name: "mitigation_rule_id", In: "body", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "rollbackStagedCampaign", Method: "POST", Path: "/updates/portfolio/campaigns/{id}/rollback", Summary: "", Description: "Roll back a staged remediation campaign with an audited timeline entry.", CLI: "update campaign-rollback", MCP: "parcelot_remediation_actions:campaign_rollback", BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}, BodyFields: []Param{
+		{Name: "reason", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "verifyStagedCampaign", Method: "POST", Path: "/updates/portfolio/campaigns/{id}/verify", Summary: "", Description: "Record campaign verification evidence; failure pauses rollout and success retires linked mitigation rules.", CLI: "update campaign-verify", MCP: "parcelot_remediation_actions:campaign_verify", BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}, BodyFields: []Param{
+		{Name: "note", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "passed", In: "body", Type: "boolean", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "consolidatePortfolioSprawl", Method: "POST", Path: "/updates/portfolio/consolidate", Summary: "", Description: "Queue real lockfile-regen security-fix update requests for visible active repositories whose latest inventory uses a version of the package older than target_version. Bounded to 100 repositories; each repository requires maintain permission and is reported honestly as queued or skipped with a reason. No pull requests are fabricated. API tokens require the write scope.", CLI: "update consolidate", MCP: "parcelot_remediation_actions:consolidate", ConfirmRequired: true, BodyType: "application/json", BodyFields: []Param{
 		{Name: "ecosystem", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: []string{"npm", "golang", "pypi", "cargo", "gem", "composer", "maven", "nuget", "pub", "docker", "githubactions", "terraform"}, Default: ""},
@@ -1828,6 +1897,7 @@ var operations = []Operation{
 		{Name: "package_name", In: "query", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 		{Name: "to_version", In: "query", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "analyzeReleaseNotes", Method: "POST", Path: "/upgrade-confidence/release-notes", Summary: "", Description: "Analyze bounded untrusted release notes for breaking-change indicators.", CLI: "update release-notes", MCP: "excluded:ingest_endpoint", BodyType: "application/json"},
 	{OperationID: "getWatchtower", Method: "GET", Path: "/watchtower", Summary: "", Description: "Per-tenant Watchtower threat brief with relevant advisory/KEV/EPSS deltas, explicitly identifier-matched news, unverified unlinked news, daily digests and a timeline.", CLI: "watchtower get", MCP: "parcelot_search_intelligence:watchtower", Params: []Param{
 		{Name: "days", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "30"},
 		{Name: "project_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},

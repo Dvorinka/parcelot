@@ -88,9 +88,17 @@ func run(args []string) error {
 		return runShield(rest)
 	case "risk":
 		return runRisk(rest)
+	case "agent-guard":
+		return runAgentGuard(rest)
+	case "fix":
+		return runFix(rest)
 	case "scan":
 		if len(rest) > 0 && (rest[0] == "security" || rest[0] == "malware" || rest[0] == "threat") {
 			return runScanSecuritySubcommand(rest)
+		}
+	case "module":
+		if len(rest) > 0 && (rest[0] == "search" || rest[0] == "verify-index" || rest[0] == "install-index") {
+			return runModuleRegistrySubcommand(rest)
 		}
 	case "github-app", "app":
 		return runGitHubApp(rest)

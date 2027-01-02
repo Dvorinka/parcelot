@@ -978,7 +978,20 @@ type AIBOMFindingRow = {
 	remediation: string;
 };
 
+type AARTSVerdictRow = {
+	id: string;
+	hook_point: string;
+	tool_category: string;
+	decision: string;
+	severity: string;
+	explanation: string;
+};
+
 export function AIBOMPanel() {
+	const [query, setQuery] = useState("");
+	const [queryAnswer, setQueryAnswer] = useState<{ answer: string; citations: number } | null>(
+		null,
+	);
 	const compsQ = useQuery({
 		queryKey: ["aibom-components"],
 		queryFn: () => api.get<{ components: AIBOMComponentRow[] }>("/aibom/components"),
@@ -987,6 +1000,20 @@ export function AIBOMPanel() {
 		queryKey: ["aibom-findings"],
 		queryFn: () => api.get<{ findings: AIBOMFindingRow[] }>("/aibom/findings"),
 	});
+	const aartsQ = useQuery({
+		queryKey: ["aarts-policy"],
+		queryFn: () => api.get<{ policy: { profile: string; fail_mode: string } }>("/aarts/policy"),
+	});
+	const verdictsQ = useQuery({
+		queryKey: ["aarts-verdicts"],
+		queryFn: () => api.get<{ verdicts: AARTSVerdictRow[] }>("/aarts/verdicts?limit=20"),
+	});
+	const askMut = useMutation({
+		mutationFn: (q: string) =>
+			api.post<{ answer: string; citations: unknown[] }>("/ai/query", { query: q, limit: 5 }),
+		onSuccess: (res) => setQueryAnswer({ answer: res.answer, citations: res.citations.length }),
+	});
+	const verdicts = verdictsQ.data?.verdicts ?? [];
 	const comps = compsQ.data?.components ?? [];
 	const findings = findingsQ.data?.findings ?? [];
 
@@ -1049,6 +1076,73 @@ export function AIBOMPanel() {
 				) : (
 					<Table rows={findings} columns={findingCols} rowKey={(r) => r.id} />
 				)}
+			</Card>
+			<Card title="AARTS v0.1 runtime guardrails">
+				<div className="stack">
+					<div className="row" style={{ gap: "8px", alignItems: "center" }}>
+						<span>Profile:</span>
+						<Tag tone="outline">{aartsQ.data?.policy.profile ?? "dev"}</Tag>
+						<span>Fail mode:</span>
+						<Tag tone={aartsQ.data?.policy.fail_mode === "fail_closed" ? "warn" : "ok"}>
+							{aartsQ.data?.policy.fail_mode ?? "fail_open"}
+						</Tag>
+					</div>
+					{verdicts.length === 0 ? (
+						<EmptyState
+							title="No runtime verdicts yet"
+							hint="Use parcelot agent-guard evaluate or POST /api/v1/aarts/evaluate to record hook verdicts."
+						/>
+					) : (
+						<Table
+							rows={verdicts}
+							rowKey={(v) => v.id}
+							columns={[
+								{
+									key: "hook",
+									label: "Hook",
+									render: (v) => <span className="mono">{v.hook_point}</span>,
+								},
+								{ key: "tool", label: "Tool", render: (v) => v.tool_category || "-" },
+								{
+									key: "dec",
+									label: "Decision",
+									render: (v) => (
+										<Tag
+											tone={v.decision === "deny" ? "err" : v.decision === "ask" ? "warn" : "ok"}
+										>
+											{v.decision}
+										</Tag>
+									),
+								},
+								{ key: "exp", label: "Explanation", render: (v) => v.explanation },
+							]}
+						/>
+					)}
+				</div>
+			</Card>
+			<Card title="Grounded read-only query">
+				<div className="stack">
+					<div className="row" style={{ gap: "8px", alignItems: "center" }}>
+						<Input
+							aria-label="Grounded query"
+							value={query}
+							onChange={(e) => setQuery(e.target.value)}
+							placeholder="Ask about critical findings, projects, reachable paths, or CBOM"
+						/>
+						<Button
+							onClick={() => askMut.mutate(query.trim())}
+							disabled={!query.trim() || askMut.isPending}
+						>
+							Query
+						</Button>
+					</div>
+					{askMut.isError && <Notice tone="err">{apiErrorMessage(askMut.error)}</Notice>}
+					{queryAnswer && (
+						<Notice tone="live">
+							{queryAnswer.answer} ({queryAnswer.citations} citations, zero external calls)
+						</Notice>
+					)}
+				</div>
 			</Card>
 		</div>
 	);

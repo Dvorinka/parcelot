@@ -321,3 +321,38 @@ spills temp pages (`temp written=2495`) because all 100k rows carry wide text
 and JSON columns before grouping. Pushing a single-pass summary / hash-join
 rewrite or pre-aggregated latest-run summary table is the next step to bring
 `/findings/packages` and `/findings/advisories` under 500 ms.
+
+### Migration `0091`: covering `scan_packages` index, narrow CTEs, single-pass advisories, and `work_mem='32MB'`
+
+Changes shipped in `migrations/0091_perf_and_ecosystem_vocab.sql`,
+`internal/store/findings.go`, `internal/store/findings_board.go`, and
+`internal/store/reports.go`:
+
+- Added covering index `scan_packages_org_run_purl_path_inc_groups_idx`
+  (`org_id, scan_run_id, purl, source_path` `INCLUDE (dependency_groups)`).
+  Confirmed `Index Only Scan`, `Heap Fetches: 0`, `14.80-21.56 ms` for all
+  84,000 package rows (eliminating the 300,079 buffer hits from `Memoize`).
+- Scoped `latest_pkgs`, omitted wide text/JSONB/CWE columns from `scoped_mat`
+  on grouped views, deferred open PR/issue lookups to the <=200 paged rows,
+  merged `PortfolioAdvisories` into a single-pass `UNION ALL` CTE (removing
+  the duplicate 100k-row `portfolioPackagesSummary` scan), and replaced
+  `regexp_replace` basename extraction in `PortfolioReport` with `split_part`.
+- Added `withReadWorkMem` (`SET LOCAL work_mem = '32MB'` in a read-only
+  transaction) on `PortfolioPackages`, `PortfolioAdvisories`, and
+  `PortfolioBoardPackages`.
+
+Measured on `2027-01-02` on disposable `parcelot_perf` (`200 projects`,
+`100,000 findings`, 2 warm-ups + 10 sequential requests per endpoint):
+
+| Endpoint | Migration `0090` p50 | `0091` pass 1 p50 (default `work_mem`) | `0091` pass 2 p50 (`work_mem=32MB`, loaded host) | Bare `latest_pkgs` `EXPLAIN` |
+| --- | ---: | ---: | ---: | ---: |
+| `GET /api/v1/board/bootstrap` | 518.97 ms | 639.71 ms | 888.95 ms (p95 1070.52 ms) | n/a |
+| `GET /api/v1/findings/packages?limit=50` | 3151.65 ms | 2369.70 ms (-24.8%) | 3105.37 ms (p95 9214.39 ms) | 1393.10 ms / 532.98 ms |
+| `GET /api/v1/findings/advisories?limit=50` | 2593.92 ms | 1704.29 ms (-34.3%) | 1922.96 ms (p95 12111.32 ms) | n/a |
+| `GET /api/v1/security-graph?limit=50` | 52.28 ms | 64.68 ms | 106.65 ms (p95 128.78 ms) | n/a |
+
+Residual: full uncached 100k-row grouping across 84k unique package groups
+remains in the ~1.7-3.1 s range depending on host load and cold disk reads
+(bare `scan_findings` index-only scan alone took 240-1192 ms across runs).
+No denormalized summary table was added in order to avoid staleness and
+write-amplification complexity.

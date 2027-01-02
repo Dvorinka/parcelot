@@ -51,6 +51,17 @@ parcelot agent-task queue --id <project-id> --title 'Upgrade lodash' --objective
 
 Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be passed positionally or with their flag name.
 
+### `aarts`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot aarts evaluate` | POST `/aarts/evaluate` | --hook_point* --project_id; `*` = required | Evaluate one AARTS v0.1 event and record a secret-redacted verdict. |
+| `parcelot aarts policy-get` | GET `/aarts/policy` | - | Get organization AARTS v0.1 runtime safety policy. |
+| `parcelot aarts policy-set` | PUT `/aarts/policy` | --fail_mode --profile*; `*` = required | Update organization AARTS v0.1 runtime safety policy. Admin role required. |
+| `parcelot aarts pr-guard` | POST `/aarts/pr-guard/evaluate` | - | Evaluate an agent-authored PR or commit against verification and secret gates. |
+| `parcelot aarts pr-guards` | GET `/aarts/pr-guard/evaluations` | --limit | List recent agent-authored PR guardrail evaluations. |
+| `parcelot aarts verdicts` | GET `/aarts/verdicts` | --limit | List recent AARTS runtime safety verdicts. |
+
 ### `advisory`
 
 | Command | Method and path | Flags | Summary |
@@ -86,6 +97,7 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot ai provider-update` | PUT `/ai/providers/{id}` | --id* --api_key --api_version --base_url --enabled --model --name --preset --protocol; `*` = required | Update an AI provider connection. api_key is write-only; omit it to keep the stored key or pass an empty string to clear it. Admin role and ... |
 | `parcelot ai provider-delete` | DELETE `/ai/providers/{id}` | --id*; `*` = required | Delete an organization-scoped AI provider connection. Admin role and write scope required. |
 | `parcelot ai provider-test` | POST `/ai/providers/{id}/test` | --id*; `*` = required | Send a tiny bounded test request through the configured provider adapter, update provider status, and record one usage row. Admin role and w... |
+| `parcelot ai query` | POST `/ai/query` | --limit --query*; `*` = required | Deterministic read-only grounded query with evidence citations and zero external calls. |
 | `parcelot ai usage-summary` | GET `/ai/usage/summary` | --project_id --use_case | Summarize AI usage tokens and cost for the organization, optionally filtered by project or use case. |
 | `parcelot ai explain` | POST `/projects/{id}/ai-analyses` | --id* --include_packages --provider_id* --use_case*; `*` = required | Queue a cited project draft from active findings. Requires admin and write scope. May incur provider costs. |
 | `parcelot ai analysis` | GET `/projects/{id}/ai-analyses/{job_id}` | --id* --job_id*; `*` = required | Read draft status and current AI-generated text with finding citations. Requires project read permission. |
@@ -239,6 +251,16 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | Command | Method and path | Flags | Summary |
 | --- | --- | --- | --- |
 | `parcelot graph query` | GET `/security-graph` | --format --kev_only --limit --owner --production_only --project_id --reachable_only --severity | Query the unified attack-path security graph (project -> package -> advisory -> image -> deployment -> runtime workload -> owner) as parcelo... |
+
+### `iam`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot iam access-policy` | GET `/iam/access-policy` | - | Get organization CIDR allowlist, max session TTL, and API RPM quota policy. |
+| `parcelot iam access-policy-set` | PUT `/iam/access-policy` | - | Update organization CIDR allowlist, max session TTL, and API RPM quota policy. Admin role required. |
+| `parcelot iam roles` | GET `/iam/roles` | - | List custom RBAC roles. |
+| `parcelot iam role-set` | POST `/iam/roles` | --name* --permissions*; `*` = required | Create or update a custom RBAC role. Admin role required. |
+| `parcelot iam role-delete` | DELETE `/iam/roles/{id}` | --id*; `*` = required | Delete a custom RBAC role. Admin role required. |
 
 ### `intelligence`
 
@@ -537,10 +559,21 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | Command | Method and path | Flags | Summary |
 | --- | --- | --- | --- |
 | `parcelot report compliance` | GET `/reports/compliance` | --profile | Evaluates persisted organization posture for a compliance profile without fabricating passing checks. |
+| `parcelot report evidence-pack` | POST `/reports/evidence-pack` | --profile*; `*` = required | Generate a compliance evidence mapping pack (soc2, iso27001, nis2, cra, nist_ssdf). Not legal advice. |
 | `parcelot report executive` | GET `/reports/executive` | --format | Executive security report from today's posture snapshot, 30-day deltas, top affected projects and ecosystems. format=html returns a printabl... |
 | `parcelot report portfolio` | GET `/reports/portfolio` | --download | Organization-wide compliance rollup across all active projects using latest scan evidence, SBOM coverage, CISA KEV flags, and non-expired Op... |
+| `parcelot report remediation-effectiveness` | GET `/reports/remediation-effectiveness` | - | Event-backed remediation KPIs (MTTR, fix acceptance, rollbacks, retired mitigations). |
 | `parcelot report trends` | GET `/reports/trends` | --days | Historical posture snapshots for the last N days (clamped 7..365, default 30). Ensures today's snapshot exists from latest default-branch ev... |
 | `parcelot report snapshot` | POST `/reports/trends/snapshot` | - | Refresh today's posture snapshot (write scope required) and return it. |
+
+### `retention`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot retention holds` | GET `/retention/legal-holds` | - | List organization legal holds blocking retention pruning. |
+| `parcelot retention hold-create` | POST `/retention/legal-holds` | --name* --reason --scope; `*` = required | Create an active legal hold. Admin role required. |
+| `parcelot retention hold-release` | POST `/retention/legal-holds/{id}/release` | --id*; `*` = required | Release an active legal hold. Admin role required. |
+| `parcelot retention prune` | POST `/retention/prune` | - | Run dry-run or live retention pruning honoring active legal holds. Admin role required. |
 
 ### `risk-acceptance`
 
@@ -721,10 +754,17 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 
 | Command | Method and path | Flags | Summary |
 | --- | --- | --- | --- |
+| `parcelot update auto-merge-eval` | POST `/updates/auto-merge/evaluate` | - | Dry-run policy-gated auto-merge eligibility evaluator (kill switch off by default). |
 | `parcelot update campaign-list` | GET `/updates/portfolio/campaigns` | --limit | List portfolio-scale incremental update planning campaigns with live status rollups across linked update requests. |
+| `parcelot update campaign-get` | GET `/updates/portfolio/campaigns/{id}` | --id*; `*` = required | Get staged remediation campaign details, timeline events, and linked mitigation rules. |
+| `parcelot update campaign-advance` | POST `/updates/portfolio/campaigns/{id}/advance` | --id* --note; `*` = required | Advance staged campaign rollout stage (planned -> canary -> verifying -> rolling_out -> completed). |
+| `parcelot update campaign-link-mitigation` | POST `/updates/portfolio/campaigns/{id}/link-mitigation` | --id* --mitigation_rule_id*; `*` = required | Link a P23-05 mitigation rule to a staged campaign until verification passes. |
+| `parcelot update campaign-rollback` | POST `/updates/portfolio/campaigns/{id}/rollback` | --id* --reason; `*` = required | Roll back a staged remediation campaign with an audited timeline entry. |
+| `parcelot update campaign-verify` | POST `/updates/portfolio/campaigns/{id}/verify` | --id* --note --passed*; `*` = required | Record campaign verification evidence; failure pauses rollout and success retires linked mitigation rules. |
 | `parcelot update consolidate` | POST `/updates/portfolio/consolidate` | --ecosystem* --engine_version --namespace --package_name* --project_ids --target_version*; `*` = required | Queue real lockfile-regen security-fix update requests for visible active repositories whose latest inventory uses a version of the package ... |
 | `parcelot update campaign-create` | POST `/updates/portfolio/plan` | --engine_version --grouping --incremental --max_projects --name --policy --project_ids | Plan a bounded, credential-free portfolio update sweep across active repositories, incrementally scoping monorepos to changed workspaces and... |
 | `parcelot update confidence` | GET `/upgrade-confidence` | --ecosystem* --exclude_project_id --from_version* --package_name* --to_version*; `*` = required | Factual upgrade-confidence signals for one package upgrade: semver distance, target release age (registry timestamp, cached), and whether th... |
+| `parcelot update release-notes` | POST `/upgrade-confidence/release-notes` | - | Analyze bounded untrusted release notes for breaking-change indicators. |
 
 ### `update-request`
 

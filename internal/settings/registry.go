@@ -177,6 +177,8 @@ var specs = []spec{
 	{"PARCELOT_EOL_API_URL", TypeURL, "https://endoflife.date", nil},
 	{"PARCELOT_OFFLINE_MODE", TypeBool, "false", []entryOpt{hotEntry()}},
 	{"PARCELOT_CRYPTO_POLICY", TypeString, "hybrid_preferred", []entryOpt{hotEntry()}},
+	{"PARCELOT_RETENTION_DAYS", TypeInt, "365", []entryOpt{hotEntry()}},
+	{"PARCELOT_SECURITY_CONTACT", TypeString, "", []entryOpt{hotEntry()}},
 
 	// Metrics, tracing, error reporting.
 	{"PARCELOT_METRICS_TOKEN", TypeString, "", []entryOpt{secretEntry()}},

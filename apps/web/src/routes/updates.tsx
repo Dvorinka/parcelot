@@ -5,6 +5,10 @@ import { UpdatesInbox } from "../components/updates/inbox";
 import { UpdatesPlanning } from "../components/updates/planning";
 import { UpdatesWorkers } from "../components/updates/workers";
 import { UpdatesHistory } from "../components/updates/history";
+import {
+	RemediationEffectivenessStrip,
+	StagedCampaignsCard,
+} from "../components/updates/staged-campaigns";
 
 export function UpdatesPage() {
 	const controller = useUpdatesController();
@@ -49,10 +53,19 @@ export function UpdatesPage() {
 
 			{actionFeedback && <Notice tone={actionFeedback.tone}>{actionFeedback.message}</Notice>}
 
+			<div style={{ marginBottom: "16px" }}>
+				<RemediationEffectivenessStrip />
+			</div>
+
 			{/* ---- Inbox: things waiting for approval ---- */}
 			{activeTab === "inbox" && <UpdatesInbox controller={controller} />}
 
-			{activeTab === "planning" && canAdmin && <UpdatesPlanning controller={controller} />}
+			{activeTab === "planning" && canAdmin && (
+				<div className="stack">
+					<StagedCampaignsCard canWrite={canAdmin} />
+					<UpdatesPlanning controller={controller} />
+				</div>
+			)}
 
 			{activeTab === "workers" && <UpdatesWorkers controller={controller} />}
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/dvorinka/parcelot/internal/remediation"
 	"github.com/dvorinka/parcelot/internal/scanner/evidence"
@@ -193,52 +194,55 @@ func (s *Store) PortfolioBoardPackages(ctx context.Context, orgID uuid.UUID, fil
 
 	out := []BoardPackageGroup{}
 	totalGroups, totalFindings := 0, 0
-	rows, err := s.pool.Query(ctx, query, args...)
+	err := s.withReadWorkMem(ctx, func(tx pgx.Tx) error {
+		rows, qerr := tx.Query(ctx, query, args...)
+		if qerr != nil {
+			return qerr
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var (
+				row             BoardPackageGroup
+				maxRank         int
+				vulnIDs         []string
+				fixedPerFinding json.RawMessage
+				automationReady bool
+			)
+			if err := rows.Scan(
+				&totalGroups, &totalFindings,
+				&row.ProjectID, &row.ProjectName, &row.Ecosystem, &row.PackageName, &row.PackageVersion, &row.SourcePath,
+				&row.FindingCount, &row.Critical, &row.High, &row.Medium, &row.Low, &row.Unknown, &row.FixableCount, &maxRank,
+				&row.KEVExploited, &row.MaxEPSS, &vulnIDs, &fixedPerFinding,
+				&row.Exposure, &automationReady, &row.CanTrackIssue,
+				&row.OpenPRURL, &row.OpenPRNumber, &row.OpenIssueURL, &row.OpenIssueNumber,
+			); err != nil {
+				return err
+			}
+			row.Key = fmt.Sprintf("%s|%s|%s|%s|%s", row.ProjectID.String(), row.Ecosystem, row.PackageName, row.PackageVersion, row.SourcePath)
+			row.MaxSeverity = severityFromRank(maxRank)
+			row.VulnerabilityIDs = nonNil(vulnIDs)
+			var perFinding [][]string
+			if len(fixedPerFinding) > 0 && json.Unmarshal(fixedPerFinding, &perFinding) == nil {
+				row.SuggestedVersion = remediation.SelectSafeFixedVersionForGroup(row.PackageVersion, perFinding)
+			}
+			switch {
+			case !automationReady:
+				row.PRBlocker = "GitHub automation is unavailable for this repository"
+			case row.SuggestedVersion == "":
+				row.PRBlocker = "No security upgrade reported"
+			case remediation.IsGoModuleSource(row.SourcePath) && row.PackageName == "stdlib":
+				row.PRBlocker = "Upgrade the Go toolchain, including CI and build images"
+			default:
+				row.PRBlocker = remediation.PRBlocker(row.SourcePath)
+			}
+			row.CanTryPR = row.PRBlocker == ""
+			row.CanPlanUpdate = automationReady && row.SuggestedVersion != "" &&
+				row.PRBlocker != "" && (!remediation.IsGoModuleSource(row.SourcePath) || row.PackageName != "stdlib")
+			out = append(out, row)
+		}
+		return rows.Err()
+	})
 	if err != nil {
-		return nil, 0, 0, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var (
-			row             BoardPackageGroup
-			maxRank         int
-			vulnIDs         []string
-			fixedPerFinding json.RawMessage
-			automationReady bool
-		)
-		if err := rows.Scan(
-			&totalGroups, &totalFindings,
-			&row.ProjectID, &row.ProjectName, &row.Ecosystem, &row.PackageName, &row.PackageVersion, &row.SourcePath,
-			&row.FindingCount, &row.Critical, &row.High, &row.Medium, &row.Low, &row.Unknown, &row.FixableCount, &maxRank,
-			&row.KEVExploited, &row.MaxEPSS, &vulnIDs, &fixedPerFinding,
-			&row.Exposure, &automationReady, &row.CanTrackIssue,
-			&row.OpenPRURL, &row.OpenPRNumber, &row.OpenIssueURL, &row.OpenIssueNumber,
-		); err != nil {
-			return nil, 0, 0, err
-		}
-		row.Key = fmt.Sprintf("%s|%s|%s|%s|%s", row.ProjectID.String(), row.Ecosystem, row.PackageName, row.PackageVersion, row.SourcePath)
-		row.MaxSeverity = severityFromRank(maxRank)
-		row.VulnerabilityIDs = nonNil(vulnIDs)
-		var perFinding [][]string
-		if len(fixedPerFinding) > 0 && json.Unmarshal(fixedPerFinding, &perFinding) == nil {
-			row.SuggestedVersion = remediation.SelectSafeFixedVersionForGroup(row.PackageVersion, perFinding)
-		}
-		switch {
-		case !automationReady:
-			row.PRBlocker = "GitHub automation is unavailable for this repository"
-		case row.SuggestedVersion == "":
-			row.PRBlocker = "No security upgrade reported"
-		case remediation.IsGoModuleSource(row.SourcePath) && row.PackageName == "stdlib":
-			row.PRBlocker = "Upgrade the Go toolchain, including CI and build images"
-		default:
-			row.PRBlocker = remediation.PRBlocker(row.SourcePath)
-		}
-		row.CanTryPR = row.PRBlocker == ""
-		row.CanPlanUpdate = automationReady && row.SuggestedVersion != "" &&
-			row.PRBlocker != "" && (!remediation.IsGoModuleSource(row.SourcePath) || row.PackageName != "stdlib")
-		out = append(out, row)
-	}
-	if err := rows.Err(); err != nil {
 		return nil, 0, 0, err
 	}
 	return out, totalGroups, totalFindings, nil

@@ -85,6 +85,9 @@ func TestOpenAPIRouteParity(t *testing.T) {
 			sawAgents = true
 			continue
 		}
+		if route.Method == "GET" && route.Path == "/.well-known/security.txt" {
+			continue
+		}
 		if !strings.HasPrefix(route.Path, "/api/v1/") {
 			t.Errorf("unexpected non-/api/v1 route registered: %s %s", route.Method, route.Path)
 			continue

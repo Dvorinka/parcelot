@@ -2,6 +2,7 @@ import { Select } from "../controls";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { APIError, api, type ResponseOf } from "../../lib/api";
+import { ComplianceAndIAMPanel } from "./compliance-iam-panel";
 import { Button, Card, CheckRow, Field, FormGrid, Input, KV, Notice, Time } from "../ui";
 
 type PolicyResponse = ResponseOf<"/org/policy", "get">;
@@ -86,148 +87,158 @@ export function PolicyPanel() {
 	};
 
 	return (
-		<Card title="Organization policy" sub="License, severity, and SLA gates" testId="policy-panel">
-			<form className="pad stack-sm" onSubmit={submit}>
-				{query.isError && (
-					<Notice tone="err">
-						{query.error instanceof APIError ? query.error.message : "Could not load policy."}
-					</Notice>
-				)}
-				{policy && (
-					<KV
-						rows={[
-							["Revision", String(policy.revision)],
-							["Updated", <Time key="updated" value={policy.updated_at} />],
-						]}
-					/>
-				)}
-				<FormGrid>
-					<Field
-						label="Allowed licenses (SPDX IDs)"
-						hint="Comma or newline separated. Empty allows any license not denied."
-					>
-						<textarea
-							className="input"
-							rows={3}
-							value={allowed}
-							onChange={(e) => setAllowed(e.target.value)}
-							placeholder="MIT, Apache-2.0"
-							spellCheck={false}
+		<div className="stack">
+			<Card
+				title="Organization policy"
+				sub="License, severity, and SLA gates"
+				testId="policy-panel"
+			>
+				<form className="pad stack-sm" onSubmit={submit}>
+					{query.isError && (
+						<Notice tone="err">
+							{query.error instanceof APIError ? query.error.message : "Could not load policy."}
+						</Notice>
+					)}
+					{policy && (
+						<KV
+							rows={[
+								["Revision", String(policy.revision)],
+								["Updated", <Time key="updated" value={policy.updated_at} />],
+							]}
 						/>
-					</Field>
-					<Field label="Denied licenses (SPDX IDs)" hint="Comma or newline separated.">
-						<textarea
-							className="input"
-							rows={3}
-							value={denied}
-							onChange={(e) => setDenied(e.target.value)}
-							placeholder="GPL-3.0-only"
-							spellCheck={false}
-						/>
-					</Field>
-				</FormGrid>
-				<div className="grid-2">
-					<CheckRow label="Warn on unknown licenses" hint="Flag packages with no declared license.">
-						<input
-							type="checkbox"
-							checked={warnUnknown}
-							onChange={(e) => setWarnUnknown(e.target.checked)}
-						/>
-					</CheckRow>
-					<CheckRow
-						label="Block malicious packages"
-						hint="Fail when a known-malicious package is present."
-					>
-						<input
-							type="checkbox"
-							checked={blockMalicious}
-							onChange={(e) => setBlockMalicious(e.target.checked)}
-						/>
-					</CheckRow>
-					<CheckRow
-						label="Warn on unpinned Actions"
-						hint="Flag workflow uses: without a full commit SHA."
-					>
-						<input
-							type="checkbox"
-							checked={warnUnpinned}
-							onChange={(e) => setWarnUnpinned(e.target.checked)}
-						/>
-					</CheckRow>
-					<CheckRow
-						label="Warn on floating images"
-						hint="Flag container images without an immutable digest."
-					>
-						<input
-							type="checkbox"
-							checked={warnFloating}
-							onChange={(e) => setWarnFloating(e.target.checked)}
-						/>
-					</CheckRow>
-					<CheckRow
-						label="Require verified provenance"
-						hint="Fail when container images lack a verified Cosign signature or SLSA provenance attestation."
-					>
-						<input
-							type="checkbox"
-							checked={requireProvenance}
-							onChange={(e) => setRequireProvenance(e.target.checked)}
-						/>
-					</CheckRow>
-					<CheckRow
-						label="Require SBOM attestation"
-						hint="Fail when container images lack a verified CycloneDX or SPDX SBOM attestation."
-					>
-						<input
-							type="checkbox"
-							checked={requireSBOMAttest}
-							onChange={(e) => setRequireSBOMAttest(e.target.checked)}
-						/>
-					</CheckRow>
-				</div>
-				<FormGrid>
-					<Field label="Fail on severity">
-						<Select
-							className="input"
-							value={failOn}
-							onChange={(e) => setFailOn(e.target.value as Policy["fail_on_severity"])}
+					)}
+					<FormGrid>
+						<Field
+							label="Allowed licenses (SPDX IDs)"
+							hint="Comma or newline separated. Empty allows any license not denied."
 						>
-							<option value="">Never fail on severity</option>
-							<option value="critical">critical and above</option>
-							<option value="high">high and above</option>
-							<option value="medium">medium and above</option>
-							<option value="low">low and above</option>
-						</Select>
-					</Field>
-				</FormGrid>
-				<FormGrid>
-					{SEVERITIES.map((sev) => (
-						<Field key={sev} label={`${sev} SLA (days)`} hint="Blank leaves the severity unset.">
-							<Input
-								type="number"
-								min={0}
-								inputMode="numeric"
-								value={sla[sev]}
-								onChange={(e) => setSla((prev) => ({ ...prev, [sev]: e.target.value }))}
-								placeholder="—"
+							<textarea
+								className="input"
+								rows={3}
+								value={allowed}
+								onChange={(e) => setAllowed(e.target.value)}
+								placeholder="MIT, Apache-2.0"
+								spellCheck={false}
 							/>
 						</Field>
-					))}
-				</FormGrid>
-				{save.isSuccess && (
-					<Notice tone="ok">Policy saved (revision {save.data.policy.revision}).</Notice>
-				)}
-				{save.isError && (
-					<Notice tone="err">
-						{save.error instanceof APIError ? save.error.message : "Could not save policy."}
-					</Notice>
-				)}
-				<div>
-					<Button type="submit" variant="primary" disabled={save.isPending || !policy}>
-						{save.isPending ? "Saving…" : "Save policy"}
-					</Button>
-				</div>
-			</form>
-		</Card>
+						<Field label="Denied licenses (SPDX IDs)" hint="Comma or newline separated.">
+							<textarea
+								className="input"
+								rows={3}
+								value={denied}
+								onChange={(e) => setDenied(e.target.value)}
+								placeholder="GPL-3.0-only"
+								spellCheck={false}
+							/>
+						</Field>
+					</FormGrid>
+					<div className="grid-2">
+						<CheckRow
+							label="Warn on unknown licenses"
+							hint="Flag packages with no declared license."
+						>
+							<input
+								type="checkbox"
+								checked={warnUnknown}
+								onChange={(e) => setWarnUnknown(e.target.checked)}
+							/>
+						</CheckRow>
+						<CheckRow
+							label="Block malicious packages"
+							hint="Fail when a known-malicious package is present."
+						>
+							<input
+								type="checkbox"
+								checked={blockMalicious}
+								onChange={(e) => setBlockMalicious(e.target.checked)}
+							/>
+						</CheckRow>
+						<CheckRow
+							label="Warn on unpinned Actions"
+							hint="Flag workflow uses: without a full commit SHA."
+						>
+							<input
+								type="checkbox"
+								checked={warnUnpinned}
+								onChange={(e) => setWarnUnpinned(e.target.checked)}
+							/>
+						</CheckRow>
+						<CheckRow
+							label="Warn on floating images"
+							hint="Flag container images without an immutable digest."
+						>
+							<input
+								type="checkbox"
+								checked={warnFloating}
+								onChange={(e) => setWarnFloating(e.target.checked)}
+							/>
+						</CheckRow>
+						<CheckRow
+							label="Require verified provenance"
+							hint="Fail when container images lack a verified Cosign signature or SLSA provenance attestation."
+						>
+							<input
+								type="checkbox"
+								checked={requireProvenance}
+								onChange={(e) => setRequireProvenance(e.target.checked)}
+							/>
+						</CheckRow>
+						<CheckRow
+							label="Require SBOM attestation"
+							hint="Fail when container images lack a verified CycloneDX or SPDX SBOM attestation."
+						>
+							<input
+								type="checkbox"
+								checked={requireSBOMAttest}
+								onChange={(e) => setRequireSBOMAttest(e.target.checked)}
+							/>
+						</CheckRow>
+					</div>
+					<FormGrid>
+						<Field label="Fail on severity">
+							<Select
+								className="input"
+								value={failOn}
+								onChange={(e) => setFailOn(e.target.value as Policy["fail_on_severity"])}
+							>
+								<option value="">Never fail on severity</option>
+								<option value="critical">critical and above</option>
+								<option value="high">high and above</option>
+								<option value="medium">medium and above</option>
+								<option value="low">low and above</option>
+							</Select>
+						</Field>
+					</FormGrid>
+					<FormGrid>
+						{SEVERITIES.map((sev) => (
+							<Field key={sev} label={`${sev} SLA (days)`} hint="Blank leaves the severity unset.">
+								<Input
+									type="number"
+									min={0}
+									inputMode="numeric"
+									value={sla[sev]}
+									onChange={(e) => setSla((prev) => ({ ...prev, [sev]: e.target.value }))}
+									placeholder="—"
+								/>
+							</Field>
+						))}
+					</FormGrid>
+					{save.isSuccess && (
+						<Notice tone="ok">Policy saved (revision {save.data.policy.revision}).</Notice>
+					)}
+					{save.isError && (
+						<Notice tone="err">
+							{save.error instanceof APIError ? save.error.message : "Could not save policy."}
+						</Notice>
+					)}
+					<div>
+						<Button type="submit" variant="primary" disabled={save.isPending || !policy}>
+							{save.isPending ? "Saving…" : "Save policy"}
+						</Button>
+					</div>
+				</form>
+			</Card>
+			<ComplianceAndIAMPanel />
+		</div>
 	);
 }

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Resilience & failure-injection verification (P30-12): lease expiry recovery,
+# air-gap bundle tamper rejection, offline egress refusal, and scan retry safety.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+export TMPDIR="$PWD/.cache/tmp"
+export GOTMPDIR="$PWD/.cache/go-tmp"
+export GOCACHE="$HOME/.cache/go-build"
+mkdir -p "$TMPDIR" "$GOTMPDIR"
+
+echo "== unit resilience checks =="
+go test -v -count=1 ./internal/egress ./internal/airgap
+go test -v -count=1 -run 'TestScanRetry|TestJob' ./internal/store
+
+echo "== DB lease & tamper recovery checks =="
+docker exec parcelot-postgres sh -lc 'psql -U parcelot -d postgres -Atc "select 1 from pg_database where datname='"'"'parcelot_dbtest'"'"'" | grep -q 1 || createdb -U parcelot parcelot_dbtest'
+DATABASE_URL_TEST="postgres://parcelot:parcelot@localhost:15432/parcelot_dbtest?sslmode=disable" \
+  go test -race -tags=dbtest -v -count=1 -run 'TestJobLease|TestAirgapSecurityBundleTamper' ./internal/store ./internal/api
+
+echo "resilience drill PASS"

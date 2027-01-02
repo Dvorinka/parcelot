@@ -928,6 +928,106 @@
     "cli": "aibom findings",
     "mcp": "parcelot_search_risk:aibom_findings"
   },
+  "getAARTSPolicy": {
+    "cli": "aarts policy-get",
+    "mcp": "parcelot_get_policy:aarts_policy"
+  },
+  "putAARTSPolicy": {
+    "cli": "aarts policy-set",
+    "mcp": "parcelot_config_actions:set_aarts_policy"
+  },
+  "evaluateAARTSEvent": {
+    "cli": "aarts evaluate",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "listAARTSVerdicts": {
+    "cli": "aarts verdicts",
+    "mcp": "parcelot_search_risk:aarts_verdicts"
+  },
+  "evaluateAgentPRGuard": {
+    "cli": "aarts pr-guard",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "listAgentPRGuards": {
+    "cli": "aarts pr-guards",
+    "mcp": "parcelot_search_risk:aarts_pr_guards"
+  },
+  "groundedAIQuery": {
+    "cli": "ai query",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "getStagedCampaign": {
+    "cli": "update campaign-get",
+    "mcp": "parcelot_search_updates:campaign"
+  },
+  "advanceStagedCampaign": {
+    "cli": "update campaign-advance",
+    "mcp": "parcelot_remediation_actions:campaign_advance"
+  },
+  "verifyStagedCampaign": {
+    "cli": "update campaign-verify",
+    "mcp": "parcelot_remediation_actions:campaign_verify"
+  },
+  "rollbackStagedCampaign": {
+    "cli": "update campaign-rollback",
+    "mcp": "parcelot_remediation_actions:campaign_rollback"
+  },
+  "linkMitigationToCampaign": {
+    "cli": "update campaign-link-mitigation",
+    "mcp": "parcelot_remediation_actions:campaign_link_mit"
+  },
+  "analyzeReleaseNotes": {
+    "cli": "update release-notes",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "evaluateAutoMerge": {
+    "cli": "update auto-merge-eval",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "getRemediationEffectiveness": {
+    "cli": "report remediation-effectiveness",
+    "mcp": "parcelot_search_reports:remediation_effectiveness"
+  },
+  "generateEvidencePack": {
+    "cli": "report evidence-pack",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "listLegalHolds": {
+    "cli": "retention holds",
+    "mcp": "parcelot_search_access:legal_holds"
+  },
+  "createLegalHold": {
+    "cli": "retention hold-create",
+    "mcp": "parcelot_access_actions:create_legal_hold"
+  },
+  "releaseLegalHold": {
+    "cli": "retention hold-release",
+    "mcp": "parcelot_access_actions:release_legal_hold"
+  },
+  "runRetentionPrune": {
+    "cli": "retention prune",
+    "mcp": "parcelot_config_actions:retention_prune"
+  },
+  "listCustomRoles": {
+    "cli": "iam roles",
+    "mcp": "parcelot_search_access:custom_roles"
+  },
+  "upsertCustomRole": {
+    "cli": "iam role-set",
+    "mcp": "parcelot_access_actions:set_custom_role"
+  },
+  "deleteCustomRole": {
+    "cli": "iam role-delete",
+    "mcp": "parcelot_access_actions:delete_custom_role"
+  },
+  "getOrgAccessPolicy": {
+    "cli": "iam access-policy",
+    "mcp": "parcelot_get_policy:access_policy"
+  },
+  "putOrgAccessPolicy": {
+    "cli": "iam access-policy-set",
+    "mcp": "parcelot_access_actions:set_access_policy"
+  },
   "evaluateSSVC": {
     "cli": "intelligence ssvc-evaluate",
     "mcp": "parcelot_search_intelligence:ssvc_evaluate"

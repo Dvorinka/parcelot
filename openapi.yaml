@@ -2611,6 +2611,284 @@ paths:
       description: List PARCELOT-AI-001..007 risk findings.
       responses:
         '200': { description: AI-BOM findings, content: { application/json: { schema: { type: object } } } }
+  /aarts/policy:
+    get:
+      operationId: getAARTSPolicy
+      description: Get organization AARTS v0.1 runtime safety policy.
+      responses:
+        '200': { description: AARTS policy, content: { application/json: { schema: { type: object } } } }
+    put:
+      operationId: putAARTSPolicy
+      description: Update organization AARTS v0.1 runtime safety policy. Admin role required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [profile]
+              properties:
+                profile: { type: string, enum: [dev, ci, enterprise] }
+                fail_mode: { type: string, enum: [fail_open, fail_closed] }
+      responses:
+        '200': { description: Updated AARTS policy, content: { application/json: { schema: { type: object } } } }
+  /aarts/evaluate:
+    post:
+      operationId: evaluateAARTSEvent
+      description: Evaluate one AARTS v0.1 event and record a secret-redacted verdict.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hook_point]
+              properties:
+                hook_point: { type: string }
+                project_id: { type: string, format: uuid }
+      responses:
+        '200': { description: AARTS verdict, content: { application/json: { schema: { type: object } } } }
+  /aarts/verdicts:
+    get:
+      operationId: listAARTSVerdicts
+      description: List recent AARTS runtime safety verdicts.
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, default: 50 } }
+      responses:
+        '200': { description: AARTS verdicts, content: { application/json: { schema: { type: object } } } }
+  /aarts/pr-guard/evaluate:
+    post:
+      operationId: evaluateAgentPRGuard
+      description: Evaluate an agent-authored PR or commit against verification and secret gates.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: PR guard evaluation, content: { application/json: { schema: { type: object } } } }
+  /aarts/pr-guard/evaluations:
+    get:
+      operationId: listAgentPRGuards
+      description: List recent agent-authored PR guardrail evaluations.
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, default: 50 } }
+      responses:
+        '200': { description: PR guard evaluations, content: { application/json: { schema: { type: object } } } }
+  /ai/query:
+    post:
+      operationId: groundedAIQuery
+      description: Deterministic read-only grounded query with evidence citations and zero external calls.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query: { type: string }
+                limit: { type: integer }
+      responses:
+        '200': { description: Grounded query answer, content: { application/json: { schema: { type: object } } } }
+  /updates/portfolio/campaigns/{id}:
+    get:
+      operationId: getStagedCampaign
+      description: Get staged remediation campaign details, timeline events, and linked mitigation rules.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Staged campaign detail, content: { application/json: { schema: { type: object } } } }
+  /updates/portfolio/campaigns/{id}/advance:
+    post:
+      operationId: advanceStagedCampaign
+      description: Advance staged campaign rollout stage (planned -> canary -> verifying -> rolling_out -> completed).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, properties: { note: { type: string } } }
+      responses:
+        '200': { description: Updated campaign, content: { application/json: { schema: { type: object } } } }
+  /updates/portfolio/campaigns/{id}/verify:
+    post:
+      operationId: verifyStagedCampaign
+      description: Record campaign verification evidence; failure pauses rollout and success retires linked mitigation rules.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [passed]
+              properties:
+                passed: { type: boolean }
+                note: { type: string }
+      responses:
+        '200': { description: Updated campaign, content: { application/json: { schema: { type: object } } } }
+  /updates/portfolio/campaigns/{id}/rollback:
+    post:
+      operationId: rollbackStagedCampaign
+      description: Roll back a staged remediation campaign with an audited timeline entry.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, properties: { reason: { type: string } } }
+      responses:
+        '200': { description: Rolled back campaign, content: { application/json: { schema: { type: object } } } }
+  /updates/portfolio/campaigns/{id}/link-mitigation:
+    post:
+      operationId: linkMitigationToCampaign
+      description: Link a P23-05 mitigation rule to a staged campaign until verification passes.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mitigation_rule_id]
+              properties:
+                mitigation_rule_id: { type: string, format: uuid }
+      responses:
+        '200': { description: Linked campaign, content: { application/json: { schema: { type: object } } } }
+  /upgrade-confidence/release-notes:
+    post:
+      operationId: analyzeReleaseNotes
+      description: Analyze bounded untrusted release notes for breaking-change indicators.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Release note evidence, content: { application/json: { schema: { type: object } } } }
+  /updates/auto-merge/evaluate:
+    post:
+      operationId: evaluateAutoMerge
+      description: Dry-run policy-gated auto-merge eligibility evaluator (kill switch off by default).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Auto-merge decision, content: { application/json: { schema: { type: object } } } }
+  /reports/remediation-effectiveness:
+    get:
+      operationId: getRemediationEffectiveness
+      description: Event-backed remediation KPIs (MTTR, fix acceptance, rollbacks, retired mitigations).
+      responses:
+        '200': { description: Remediation effectiveness report, content: { application/json: { schema: { type: object } } } }
+  /reports/evidence-pack:
+    post:
+      operationId: generateEvidencePack
+      description: Generate a compliance evidence mapping pack (soc2, iso27001, nis2, cra, nist_ssdf). Not legal advice.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [profile]
+              properties:
+                profile: { type: string, enum: [soc2, iso27001, nis2, cra, nist_ssdf] }
+      responses:
+        '200': { description: Evidence pack, content: { application/json: { schema: { type: object } } } }
+  /retention/legal-holds:
+    get:
+      operationId: listLegalHolds
+      description: List organization legal holds blocking retention pruning.
+      responses:
+        '200': { description: Legal holds, content: { application/json: { schema: { type: object } } } }
+    post:
+      operationId: createLegalHold
+      description: Create an active legal hold. Admin role required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                reason: { type: string }
+                scope: { type: string, enum: [all, audit, scans, evidence] }
+      responses:
+        '201': { description: Legal hold created, content: { application/json: { schema: { type: object } } } }
+  /retention/legal-holds/{id}/release:
+    post:
+      operationId: releaseLegalHold
+      description: Release an active legal hold. Admin role required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Legal hold released, content: { application/json: { schema: { type: object } } } }
+  /retention/prune:
+    post:
+      operationId: runRetentionPrune
+      description: Run dry-run or live retention pruning honoring active legal holds. Admin role required.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Retention run summary, content: { application/json: { schema: { type: object } } } }
+  /iam/roles:
+    get:
+      operationId: listCustomRoles
+      description: List custom RBAC roles.
+      responses:
+        '200': { description: Custom roles, content: { application/json: { schema: { type: object } } } }
+    post:
+      operationId: upsertCustomRole
+      description: Create or update a custom RBAC role. Admin role required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, permissions]
+              properties:
+                name: { type: string }
+                permissions: { type: array, items: { type: string } }
+      responses:
+        '200': { description: Custom role saved, content: { application/json: { schema: { type: object } } } }
+  /iam/roles/{id}:
+    delete:
+      operationId: deleteCustomRole
+      description: Delete a custom RBAC role. Admin role required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Deleted, content: { application/json: { schema: { type: object } } } }
+  /iam/access-policy:
+    get:
+      operationId: getOrgAccessPolicy
+      description: Get organization CIDR allowlist, max session TTL, and API RPM quota policy.
+      responses:
+        '200': { description: Access policy, content: { application/json: { schema: { type: object } } } }
+    put:
+      operationId: putOrgAccessPolicy
+      description: Update organization CIDR allowlist, max session TTL, and API RPM quota policy. Admin role required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Updated access policy, content: { application/json: { schema: { type: object } } } }
   /malware/rule-sets:
     get:
       operationId: listMalwareRuleSets

@@ -38,20 +38,20 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 
 | Tool | Access | Actions |
 | --- | --- | --- |
-| `parcelot_access_actions` | write (opt-in, confirm) | create_member, create_team, delete_security_policy_rule, delete_team, delete_team_project, remove_team_member, set_org_policy, set_team_member, set_team_project, update_member_role, upsert_security_policy_rule |
+| `parcelot_access_actions` | write (opt-in, confirm) | create_legal_hold, create_member, create_team, delete_custom_role, delete_security_policy_rule, delete_team, delete_team_project, release_legal_hold, remove_team_member, set_access_policy, set_custom_role, set_org_policy, set_team_member, set_team_project, update_member_role, upsert_security_policy_rule |
 | `parcelot_automation_actions` | write (opt-in, confirm) | apply_all_policies, cluster_sync, connect_provider, create_registry_connection, delete_github_app, delete_registry_connection, disconnect, open_issue, open_pr, publish_commit_status, reconcile_all, reconcile_github_app, reconcile_project, register_github_app, replay_webhook, resolve_registry_image, scan_registry_image, set_policy, sync, sync_connection, update_github_app |
-| `parcelot_config_actions` | write (opt-in, confirm) | add_news_feed, apply_news_presets, bootstrap_osv_mirror, create_ai_provider, create_attack_surface_scope, create_byo_connector, create_siem_sink, delete_ai_provider, delete_attack_surface_scope, delete_board_plan, delete_byo_connector, delete_siem_sink, delete_threat_feed, discover_news_feed, export_airgap, export_security_bundle, flush_siem_sink, import_airgap, import_security_bundle, install_module, put_ai_policy, put_project_ai_policy, queue_ai_analysis, remove_module, remove_news_feed, reset_runtime_setting, reset_severity_policy, set_board_plan, set_runtime_settings, set_severity_policy, set_update_schedule, sync_byo_connector, sync_runtime_env, sync_source, test_ai_provider, update_ai_provider, update_attack_surface_settings, update_news_feed, upsert_malware_rule_set, upsert_threat_feed |
+| `parcelot_config_actions` | write (opt-in, confirm) | add_news_feed, apply_news_presets, bootstrap_osv_mirror, create_ai_provider, create_attack_surface_scope, create_byo_connector, create_siem_sink, delete_ai_provider, delete_attack_surface_scope, delete_board_plan, delete_byo_connector, delete_siem_sink, delete_threat_feed, discover_news_feed, export_airgap, export_security_bundle, flush_siem_sink, import_airgap, import_security_bundle, install_module, put_ai_policy, put_project_ai_policy, queue_ai_analysis, remove_module, remove_news_feed, reset_runtime_setting, reset_severity_policy, retention_prune, set_aarts_policy, set_board_plan, set_runtime_settings, set_severity_policy, set_update_schedule, sync_byo_connector, sync_runtime_env, sync_source, test_ai_provider, update_ai_provider, update_attack_surface_settings, update_news_feed, upsert_malware_rule_set, upsert_threat_feed |
 | `parcelot_get_automation` | read | webhook_delivery |
 | `parcelot_get_job` | read | get |
-| `parcelot_get_policy` | read | evaluate_security_policy, org_policy, security_policy_rules, security_taxonomy, severity_policy |
+| `parcelot_get_policy` | read | aarts_policy, access_policy, evaluate_security_policy, org_policy, security_policy_rules, security_taxonomy, severity_policy |
 | `parcelot_get_project` | read | ai_analysis, ai_policy, assessments, attestations, automation_policy, malware_findings, policy_evaluations, policy_gate, scan_schedules, security_graph, supply_chain, update_schedule, vex, workspaces |
 | `parcelot_get_report` | read | project |
 | `parcelot_get_scan` | read | diff, get, sbom_diff |
 | `parcelot_notification_actions` | write (opt-in, confirm) | create_destination, create_rule, delete_destination, delete_rule, digest, evaluate, test_destination, update_destination, update_rule |
 | `parcelot_overview` | read | ai_policy, ai_provider_presets, ai_providers, ai_usage_summary, bootstrap_board, get_autonomy, get_board_plan, get_fleet, get_meta, get_observability, get_overview, pqc_status, runtime_setting, runtime_settings, runtime_settings_diff, runtime_settings_schema |
-| `parcelot_remediation_actions` | write (opt-in, confirm) | cancel_agent_task, cancel_plan, cancel_risk_acceptance, cancel_update_request, capture_snapshot, consolidate, create_campaign, create_plan, create_risk_acceptance, import_sbom, publish_gate, quarantine_finding, queue_agent_task, queue_plan_update, queue_security_fix, queue_update_plan, refresh_supply_chain, release_quarantine, revoke_risk_acceptance, set_assessment, verify_plan |
+| `parcelot_remediation_actions` | write (opt-in, confirm) | campaign_advance, campaign_link_mit, campaign_rollback, campaign_verify, cancel_agent_task, cancel_plan, cancel_risk_acceptance, cancel_update_request, capture_snapshot, consolidate, create_campaign, create_plan, create_risk_acceptance, import_sbom, publish_gate, quarantine_finding, queue_agent_task, queue_plan_update, queue_security_fix, queue_update_plan, refresh_supply_chain, release_quarantine, revoke_risk_acceptance, set_assessment, verify_plan |
 | `parcelot_scan_actions` | write (opt-in, confirm) | aibom_scan, archive, attack_surface_scan, cancel, cicd_scan, create, malware_scan, module_scan, pqc_cbom_scan, quick, quick_all, repo_posture_audit, set_schedule, start, threat_scan, verify_attestation |
-| `parcelot_search_access` | read | audit_events, members, team, teams |
+| `parcelot_search_access` | read | audit_events, custom_roles, legal_holds, members, team, teams |
 | `parcelot_search_automation` | read | byo_connector, byo_connector_items, byo_connectors, cluster_workloads, connections, deployments, github_app_status, items, oauth_providers, policies, registry_connections, registry_images, webhook_deliveries |
 | `parcelot_search_dependencies` | read | diff, graph, index, inventory, packages, snapshots |
 | `parcelot_search_intelligence` | read | delta_events, items, matches, news_feeds, news_presets, osv_mirror, sources, ssvc_evaluate, taxonomy, threat_feeds, threat_indicators, threat_matches, watchtower |
@@ -59,11 +59,11 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | `parcelot_search_notifications` | read | deliveries, destinations, rules |
 | `parcelot_search_projects` | read | list |
 | `parcelot_search_remediation` | read | agent_task, agent_tasks, credential_grants, plan, plans, risk_acceptance, risk_acceptances |
-| `parcelot_search_reports` | read | compliance, executive, portfolio, trends |
-| `parcelot_search_risk` | read | advisories, aibom_findings, cicd_findings, findings, fix_this_week, package_risk, packages, pqc_migration_plan, project_findings, repo_posture_audits, risk_signal_legend, risk_signals, risky_packages, security_graph, security_quarantines, shield_events, shield_exception, shield_exceptions, shield_policy |
+| `parcelot_search_reports` | read | compliance, executive, portfolio, remediation_effectiveness, trends |
+| `parcelot_search_risk` | read | aarts_pr_guards, aarts_verdicts, advisories, aibom_findings, cicd_findings, findings, fix_this_week, package_risk, packages, pqc_migration_plan, project_findings, repo_posture_audits, risk_signal_legend, risk_signals, risky_packages, security_graph, security_quarantines, shield_events, shield_exception, shield_exceptions, shield_policy |
 | `parcelot_search_scans` | read | agent_workers, aibom_components, attack_surface_scan, attack_surface_scans, attack_surface_scopes, attack_surface_settings, attestations, detonation, detonations, findings, list, malware_findings, malware_rule_sets, module_adapters, modules, observations, packages, pqc_cbom, sboms, scan_workers, security_bundle_freshness, update_workers |
 | `parcelot_search_siem` | read | list |
-| `parcelot_search_updates` | read | campaigns, confidence, request, requests |
+| `parcelot_search_updates` | read | campaign, campaigns, confidence, request, requests |
 | `parcelot_worker_actions` | write (opt-in, confirm) | cleanup_jobs, create_agent_worker, create_scan_worker, create_update_worker, disable_agent_worker, disable_scan_worker, disable_update_worker, drain_scan_worker, enable_scan_worker |
 
 ### Action details
@@ -74,9 +74,14 @@ Create or update organization members and roles, create/delete teams, manage tea
 
 | Action | Method and path |
 | --- | --- |
+| `set_access_policy` | PUT `/iam/access-policy` |
+| `set_custom_role` | POST `/iam/roles` |
+| `delete_custom_role` | DELETE `/iam/roles/{id}` |
 | `create_member` | POST `/org/members` |
 | `update_member_role` | PATCH `/org/members/{user_id}` |
 | `set_org_policy` | PUT `/org/policy` |
+| `create_legal_hold` | POST `/retention/legal-holds` |
+| `release_legal_hold` | POST `/retention/legal-holds/{id}/release` |
 | `upsert_security_policy_rule` | POST `/security/policy-rules` |
 | `delete_security_policy_rule` | DELETE `/security/policy-rules/{id}` |
 | `create_team` | POST `/teams` |
@@ -120,6 +125,7 @@ Set or delete the board plan, update schedules, severity policy, sync intelligen
 
 | Action | Method and path |
 | --- | --- |
+| `set_aarts_policy` | PUT `/aarts/policy` |
 | `put_ai_policy` | PUT `/ai/policy` |
 | `create_ai_provider` | POST `/ai/providers` |
 | `update_ai_provider` | PUT `/ai/providers/{id}` |
@@ -152,6 +158,7 @@ Set or delete the board plan, update schedules, severity policy, sync intelligen
 | `queue_ai_analysis` | POST `/projects/{id}/ai-analyses` |
 | `put_project_ai_policy` | PUT `/projects/{id}/ai-policy` |
 | `set_update_schedule` | PUT `/projects/{id}/update-schedule` |
+| `retention_prune` | POST `/retention/prune` |
 | `set_runtime_settings` | PUT `/settings/runtime` |
 | `reset_runtime_setting` | DELETE `/settings/runtime/reset/{key}` |
 | `sync_runtime_env` | POST `/settings/runtime/sync` |
@@ -183,6 +190,8 @@ Read organization policy and the active severity scoring policy.
 
 | Action | Method and path |
 | --- | --- |
+| `aarts_policy` | GET `/aarts/policy` |
+| `access_policy` | GET `/iam/access-policy` |
 | `severity_policy` | GET `/intelligence/policy` |
 | `org_policy` | GET `/org/policy` |
 | `security_policy_rules` | GET `/security/policy-rules` |
@@ -292,6 +301,10 @@ Queue or cancel propose-only agent tasks, remediation plans, risk acceptances an
 | `quarantine_finding` | POST `/security/quarantines` |
 | `release_quarantine` | POST `/security/quarantines/{id}/release` |
 | `cancel_update_request` | POST `/update-requests/{id}/cancel` |
+| `campaign_advance` | POST `/updates/portfolio/campaigns/{id}/advance` |
+| `campaign_link_mit` | POST `/updates/portfolio/campaigns/{id}/link-mitigation` |
+| `campaign_rollback` | POST `/updates/portfolio/campaigns/{id}/rollback` |
+| `campaign_verify` | POST `/updates/portfolio/campaigns/{id}/verify` |
 | `consolidate` | POST `/updates/portfolio/consolidate` |
 | `create_campaign` | POST `/updates/portfolio/plan` |
 
@@ -325,7 +338,9 @@ Read organization members, teams, one team's grants and governed audit events (a
 | Action | Method and path |
 | --- | --- |
 | `audit_events` | GET `/audit-events` |
+| `custom_roles` | GET `/iam/roles` |
 | `members` | GET `/org/members` |
+| `legal_holds` | GET `/retention/legal-holds` |
 | `teams` | GET `/teams` |
 | `team` | GET `/teams/{id}` |
 
@@ -431,6 +446,7 @@ Read portfolio, compliance, posture-trend and executive reports over the organiz
 | `compliance` | GET `/reports/compliance` |
 | `executive` | GET `/reports/executive` |
 | `portfolio` | GET `/reports/portfolio` |
+| `remediation_effectiveness` | GET `/reports/remediation-effectiveness` |
 | `trends` | GET `/reports/trends` |
 
 #### `parcelot_search_risk`
@@ -439,6 +455,8 @@ Search findings, packages, advisories, fixes, risk, shield events, exceptions.
 
 | Action | Method and path |
 | --- | --- |
+| `aarts_pr_guards` | GET `/aarts/pr-guard/evaluations` |
+| `aarts_verdicts` | GET `/aarts/verdicts` |
 | `aibom_findings` | GET `/aibom/findings` |
 | `fix_this_week` | GET `/board/fix-this-week` |
 | `findings` | GET `/findings` |
@@ -505,6 +523,7 @@ Search update requests, portfolio update campaigns and upgrade confidence.
 | `requests` | GET `/update-requests` |
 | `request` | GET `/update-requests/{id}` |
 | `campaigns` | GET `/updates/portfolio/campaigns` |
+| `campaign` | GET `/updates/portfolio/campaigns/{id}` |
 | `confidence` | GET `/upgrade-confidence` |
 
 #### `parcelot_worker_actions`

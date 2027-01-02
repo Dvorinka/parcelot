@@ -105,6 +105,8 @@ type Config struct {
 	AutoSyncIntelligence        bool
 	OfflineMode                 bool
 	CryptoPolicy                string
+	RetentionDays               int
+	SecurityContact             string
 	NPMRegistryURL              string
 	PyPIURL                     string
 	GoProxyURL                  string
@@ -204,6 +206,11 @@ func load() (*Config, error) {
 	}
 	cfg.CryptoPolicy = cryptoPolicy
 	_ = egress.SetCryptoPolicy(cryptoPolicy)
+	cfg.RetentionDays = envInt("PARCELOT_RETENTION_DAYS", 365)
+	if cfg.RetentionDays < 0 {
+		cfg.RetentionDays = 0
+	}
+	cfg.SecurityContact = envTrimmed("PARCELOT_SECURITY_CONTACT", "")
 	return cfg, nil
 }
 
@@ -251,6 +258,7 @@ func newDefaults() *Config {
 		SentryDSN:            envTrimmed("SENTRY_DSN", ""),
 		SentryConnectOrigin:  envTrimmed("PARCELOT_SENTRY_CONNECT_ORIGIN", ""),
 		CryptoPolicy:         egress.CryptoPolicyHybridPreferred,
+		RetentionDays:        365,
 	}
 }
 
