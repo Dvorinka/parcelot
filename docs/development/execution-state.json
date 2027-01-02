@@ -3,7 +3,7 @@
   "updated_at": "2027-01-01",
   "product": "Parcelot",
   "build_version": "2.4.0",
-  "migrations": "0001..0085",
+  "migrations": "0001..0086",
   "statuses": [
     "pending",
     "in_progress",
@@ -920,9 +920,9 @@
       "id": "P24-10",
       "title": "Opt-in attack-surface and threat scanner modules",
       "phase": 24,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "Added internal/attacksurface (7 read-only modules, URL-prefix scope check, offline DNS fail-closed, per-target locker/rate limiter), migration 0086 (attack_surface_settings, attack_surface_scopes, attack_surface_scans), handlers enforcing disabled 403, kill switch 409, unverified/expired/out-of-scope 403 + audit, egress.WrapTransport, same-host redirect check, API/CLI/MCP parity (verify excluded:human_approval_only)."
     },
     {
       "id": "P24-11",

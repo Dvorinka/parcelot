@@ -99,6 +99,20 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot airgap remote-export` | POST `/airgap/export` | --ecosystems --private_key_pem* --since_snapshot_id; `*` = required | Export factual local OSV mirror records and malicious-package feed snapshots (OpenSSF/GitHub malware, PyPA, RustSec, GoVulnDB, OSV MAL-* ent... |
 | `parcelot airgap remote-import` | POST `/airgap/import` | --bundle* --public_key_pem*; `*` = required | Verify a signed Ed25519 air-gap bundle (OSV mirror records and/or malicious-package feed snapshots) and import its records idempotently befo... |
 
+### `attack-surface`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot attack-surface scans` | GET `/attack-surface/scans` | --limit | List executed attack-surface scans. |
+| `parcelot attack-surface scan` | POST `/attack-surface/scans` | --modules --scope_id* --target; `*` = required | Execute read-only attack-surface modules against a verified non-expired scope. |
+| `parcelot attack-surface scan-get` | GET `/attack-surface/scans/{id}` | --id*; `*` = required | Get one attack-surface scan and markdown report. |
+| `parcelot attack-surface scopes` | GET `/attack-surface/scopes` | - | List authorized attack-surface scopes. |
+| `parcelot attack-surface scope-create` | POST `/attack-surface/scopes` | --expires_at --rate_limit_rpm --target* --target_type*; `*` = required | Register an unverified attack-surface target scope. |
+| `parcelot attack-surface scope-delete` | DELETE `/attack-surface/scopes/{id}` | --id*; `*` = required | Revoke and delete an attack-surface scope. |
+| `parcelot attack-surface scope-verify` | POST `/attack-surface/scopes/{id}/verify` | --id* --expires_at; `*` = required | Mark an attack-surface scope verified with optional expiry update. |
+| `parcelot attack-surface settings` | GET `/attack-surface/settings` | - | Read opt-in attack-surface module settings and kill switch state. |
+| `parcelot attack-surface settings-set` | PUT `/attack-surface/settings` | --enabled --kill_switch --user_agent | Toggle attack-surface opt-in scanning, kill switch, and user agent. |
+
 ### `attestation`
 
 | Command | Method and path | Flags | Summary |

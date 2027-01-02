@@ -120,6 +120,38 @@ var operations = []Operation{
 		{Name: "bundle", In: "body", Type: "string", Format: "binary", Required: true, Description: "", Enum: nil, Default: ""},
 		{Name: "public_key_pem", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "listAttackSurfaceScans", Method: "GET", Path: "/attack-surface/scans", Summary: "", Description: "List executed attack-surface scans.", CLI: "attack-surface scans", MCP: "parcelot_search_scans:attack_surface_scans", Params: []Param{
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "runAttackSurfaceScan", Method: "POST", Path: "/attack-surface/scans", Summary: "", Description: "Execute read-only attack-surface modules against a verified non-expired scope.", CLI: "attack-surface scan", MCP: "parcelot_scan_actions:attack_surface_scan", BodyType: "application/json", BodyFields: []Param{
+		{Name: "modules", In: "body", Type: "array", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "scope_id", In: "body", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "target", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "getAttackSurfaceScan", Method: "GET", Path: "/attack-surface/scans/{id}", Summary: "", Description: "Get one attack-surface scan and markdown report.", CLI: "attack-surface scan-get", MCP: "parcelot_search_scans:attack_surface_scan", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "listAttackSurfaceScopes", Method: "GET", Path: "/attack-surface/scopes", Summary: "", Description: "List authorized attack-surface scopes.", CLI: "attack-surface scopes", MCP: "parcelot_search_scans:attack_surface_scopes"},
+	{OperationID: "createAttackSurfaceScope", Method: "POST", Path: "/attack-surface/scopes", Summary: "", Description: "Register an unverified attack-surface target scope.", CLI: "attack-surface scope-create", MCP: "parcelot_config_actions:create_attack_surface_scope", BodyType: "application/json", BodyFields: []Param{
+		{Name: "expires_at", In: "body", Type: "string", Format: "date-time", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "rate_limit_rpm", In: "body", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "target", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "target_type", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: []string{"domain", "url"}, Default: ""},
+	}},
+	{OperationID: "deleteAttackSurfaceScope", Method: "DELETE", Path: "/attack-surface/scopes/{id}", Summary: "", Description: "Revoke and delete an attack-surface scope.", CLI: "attack-surface scope-delete", MCP: "parcelot_config_actions:delete_attack_surface_scope", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "verifyAttackSurfaceScope", Method: "POST", Path: "/attack-surface/scopes/{id}/verify", Summary: "", Description: "Mark an attack-surface scope verified with optional expiry update.", CLI: "attack-surface scope-verify", MCP: "excluded:human_approval_only", BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}, BodyFields: []Param{
+		{Name: "expires_at", In: "body", Type: "string", Format: "date-time", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "getAttackSurfaceSettings", Method: "GET", Path: "/attack-surface/settings", Summary: "", Description: "Read opt-in attack-surface module settings and kill switch state.", CLI: "attack-surface settings", MCP: "parcelot_search_scans:attack_surface_settings"},
+	{OperationID: "updateAttackSurfaceSettings", Method: "PUT", Path: "/attack-surface/settings", Summary: "", Description: "Toggle attack-surface opt-in scanning, kill switch, and user agent.", CLI: "attack-surface settings-set", MCP: "parcelot_config_actions:update_attack_surface_settings", BodyType: "application/json", BodyFields: []Param{
+		{Name: "enabled", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "kill_switch", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "user_agent", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
 	{OperationID: "listOrgAttestations", Method: "GET", Path: "/attestations", Summary: "", Description: "List ACL-scoped offline Sigstore/Cosign/SLSA/SBOM attestation verification records across the organization.", CLI: "attestation list", MCP: "parcelot_search_scans:attestations", Params: []Param{
 		{Name: "kind", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"cosign_signature", "slsa_provenance", "sbom_attestation"}, Default: ""},
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "50"},

@@ -2346,6 +2346,106 @@ paths:
           content:
             application/json:
               schema: { type: object, required: [matches], properties: { matches: { type: array, items: { type: object } } } }
+  /attack-surface/settings:
+    get:
+      operationId: getAttackSurfaceSettings
+      description: Read opt-in attack-surface module settings and kill switch state.
+      responses:
+        '200': { description: Attack-surface settings, content: { application/json: { schema: { type: object } } } }
+    put:
+      operationId: updateAttackSurfaceSettings
+      description: Toggle attack-surface opt-in scanning, kill switch, and user agent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled: { type: boolean }
+                kill_switch: { type: boolean }
+                user_agent: { type: string }
+      responses:
+        '200': { description: Settings updated, content: { application/json: { schema: { type: object } } } }
+  /attack-surface/scopes:
+    get:
+      operationId: listAttackSurfaceScopes
+      description: List authorized attack-surface scopes.
+      responses:
+        '200': { description: Scopes, content: { application/json: { schema: { type: object } } } }
+    post:
+      operationId: createAttackSurfaceScope
+      description: Register an unverified attack-surface target scope.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [target, target_type]
+              properties:
+                target: { type: string }
+                target_type: { type: string, enum: [domain, url] }
+                expires_at: { type: string, format: date-time }
+                rate_limit_rpm: { type: integer, minimum: 1, maximum: 600 }
+      responses:
+        '201': { description: Scope created, content: { application/json: { schema: { type: object } } } }
+  /attack-surface/scopes/{id}/verify:
+    post:
+      operationId: verifyAttackSurfaceScope
+      description: Mark an attack-surface scope verified with optional expiry update.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                expires_at: { type: string, format: date-time }
+      responses:
+        '200': { description: Scope verified, content: { application/json: { schema: { type: object } } } }
+  /attack-surface/scopes/{id}:
+    delete:
+      operationId: deleteAttackSurfaceScope
+      description: Revoke and delete an attack-surface scope.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Scope deleted }
+  /attack-surface/scans:
+    get:
+      operationId: listAttackSurfaceScans
+      description: List executed attack-surface scans.
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        '200': { description: Scans, content: { application/json: { schema: { type: object } } } }
+    post:
+      operationId: runAttackSurfaceScan
+      description: Execute read-only attack-surface modules against a verified non-expired scope.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scope_id]
+              properties:
+                scope_id: { type: string, format: uuid }
+                target: { type: string }
+                modules: { type: array, items: { type: string } }
+      responses:
+        '201': { description: Scan complete, content: { application/json: { schema: { type: object } } } }
+  /attack-surface/scans/{id}:
+    get:
+      operationId: getAttackSurfaceScan
+      description: Get one attack-surface scan and markdown report.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Scan detail, content: { application/json: { schema: { type: object } } } }
   /malware/rule-sets:
     get:
       operationId: listMalwareRuleSets

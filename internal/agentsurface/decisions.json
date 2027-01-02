@@ -832,6 +832,42 @@
     "cli": "threat matches",
     "mcp": "parcelot_search_intelligence:threat_matches"
   },
+  "getAttackSurfaceSettings": {
+    "cli": "attack-surface settings",
+    "mcp": "parcelot_search_scans:attack_surface_settings"
+  },
+  "updateAttackSurfaceSettings": {
+    "cli": "attack-surface settings-set",
+    "mcp": "parcelot_config_actions:update_attack_surface_settings"
+  },
+  "listAttackSurfaceScopes": {
+    "cli": "attack-surface scopes",
+    "mcp": "parcelot_search_scans:attack_surface_scopes"
+  },
+  "createAttackSurfaceScope": {
+    "cli": "attack-surface scope-create",
+    "mcp": "parcelot_config_actions:create_attack_surface_scope"
+  },
+  "verifyAttackSurfaceScope": {
+    "cli": "attack-surface scope-verify",
+    "mcp": "excluded:human_approval_only"
+  },
+  "deleteAttackSurfaceScope": {
+    "cli": "attack-surface scope-delete",
+    "mcp": "parcelot_config_actions:delete_attack_surface_scope"
+  },
+  "listAttackSurfaceScans": {
+    "cli": "attack-surface scans",
+    "mcp": "parcelot_search_scans:attack_surface_scans"
+  },
+  "runAttackSurfaceScan": {
+    "cli": "attack-surface scan",
+    "mcp": "parcelot_scan_actions:attack_surface_scan"
+  },
+  "getAttackSurfaceScan": {
+    "cli": "attack-surface scan-get",
+    "mcp": "parcelot_search_scans:attack_surface_scan"
+  },
   "listNotificationDeliveries": {
     "cli": "notification-delivery list",
     "mcp": "parcelot_search_notifications:deliveries"
