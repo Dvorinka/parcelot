@@ -50,7 +50,7 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | `parcelot_notification_actions` | write (opt-in, confirm) | create_destination, create_rule, delete_destination, delete_rule, digest, evaluate, test_destination, update_destination, update_rule |
 | `parcelot_overview` | read | ai_policy, ai_provider_presets, ai_providers, ai_usage_summary, bootstrap_board, get_autonomy, get_board_plan, get_fleet, get_meta, get_observability, get_overview, pqc_status, runtime_setting, runtime_settings, runtime_settings_diff, runtime_settings_schema |
 | `parcelot_remediation_actions` | write (opt-in, confirm) | campaign_advance, campaign_link_mit, campaign_rollback, campaign_verify, cancel_agent_task, cancel_plan, cancel_risk_acceptance, cancel_update_request, capture_snapshot, consolidate, create_campaign, create_plan, create_risk_acceptance, import_sbom, publish_gate, quarantine_finding, queue_agent_task, queue_plan_update, queue_security_fix, queue_update_plan, refresh_supply_chain, release_quarantine, revoke_risk_acceptance, set_assessment, verify_plan |
-| `parcelot_scan_actions` | write (opt-in, confirm) | aibom_scan, archive, attack_surface_scan, cancel, cicd_scan, create, malware_scan, module_scan, pqc_cbom_scan, quick, quick_all, repo_posture_audit, set_schedule, start, threat_scan, verify_attestation |
+| `parcelot_scan_actions` | write (opt-in, confirm) | aibom_scan, archive, attack_surface_scan, cancel, cicd_scan, create, live_check, malware_scan, module_scan, pqc_cbom_scan, quick, quick_all, repo_posture_audit, set_schedule, start, threat_scan, verify_attestation |
 | `parcelot_search_access` | read | audit_events, custom_roles, legal_holds, members, team, teams |
 | `parcelot_search_automation` | read | byo_connector, byo_connector_items, byo_connectors, cluster_workloads, connections, deployments, github_app_status, items, oauth_providers, policies, registry_connections, registry_images, webhook_deliveries |
 | `parcelot_search_dependencies` | read | diff, graph, index, inventory, packages, snapshots |
@@ -60,8 +60,8 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | `parcelot_search_projects` | read | list |
 | `parcelot_search_remediation` | read | agent_task, agent_tasks, credential_grants, plan, plans, risk_acceptance, risk_acceptances |
 | `parcelot_search_reports` | read | compliance, executive, portfolio, remediation_effectiveness, trends |
-| `parcelot_search_risk` | read | aarts_pr_guards, aarts_verdicts, advisories, aibom_findings, cicd_findings, findings, fix_this_week, package_risk, packages, pqc_migration_plan, project_findings, repo_posture_audits, risk_signal_legend, risk_signals, risky_packages, security_graph, security_quarantines, shield_events, shield_exception, shield_exceptions, shield_policy |
-| `parcelot_search_scans` | read | agent_workers, aibom_components, attack_surface_scan, attack_surface_scans, attack_surface_scopes, attack_surface_settings, attestations, detonation, detonations, findings, list, malware_findings, malware_rule_sets, module_adapters, modules, observations, packages, pqc_cbom, sboms, scan_workers, security_bundle_freshness, update_workers |
+| `parcelot_search_risk` | read | aarts_pr_guards, aarts_verdicts, advisories, aibom_findings, cicd_findings, findings, fix_this_week, live_alerts, live_assets, live_observations, package_risk, packages, pqc_migration_plan, project_findings, repo_posture_audits, risk_signal_legend, risk_signals, risky_packages, security_graph, security_quarantines, shield_events, shield_exception, shield_exceptions, shield_policy |
+| `parcelot_search_scans` | read | agent_workers, aibom_components, attack_surface_scan, attack_surface_scans, attack_surface_scopes, attack_surface_settings, attestations, detonation, detonations, findings, list, live_sensors, malware_findings, malware_rule_sets, module_adapters, modules, observations, packages, pqc_cbom, sboms, scan_workers, security_bundle_freshness, update_workers |
 | `parcelot_search_siem` | read | list |
 | `parcelot_search_updates` | read | campaign, campaigns, confidence, request, requests |
 | `parcelot_worker_actions` | write (opt-in, confirm) | cleanup_jobs, create_agent_worker, create_scan_worker, create_update_worker, disable_agent_worker, disable_scan_worker, disable_update_worker, drain_scan_worker, enable_scan_worker |
@@ -316,6 +316,7 @@ Queue a project scan, quick scan, archive scan or portfolio quick scan; create o
 | --- | --- |
 | `aibom_scan` | POST `/aibom/scan` |
 | `attack_surface_scan` | POST `/attack-surface/scans` |
+| `live_check` | POST `/live/assets/{id}/check` |
 | `pqc_cbom_scan` | POST `/pqc/cbom/scan` |
 | `verify_attestation` | POST `/projects/{id}/attestations/verify` |
 | `malware_scan` | POST `/projects/{id}/malware-scans` |
@@ -462,6 +463,9 @@ Search findings, packages, advisories, fixes, risk, shield events, exceptions.
 | `findings` | GET `/findings` |
 | `advisories` | GET `/findings/advisories` |
 | `packages` | GET `/findings/packages` |
+| `live_alerts` | GET `/live/alerts` |
+| `live_assets` | GET `/live/assets` |
+| `live_observations` | GET `/live/assets/{id}/observations` |
 | `package_risk` | GET `/packages/risk` |
 | `risky_packages` | GET `/packages/risky` |
 | `pqc_migration_plan` | GET `/pqc/migration-plan` |
@@ -493,6 +497,7 @@ Search scan requests, SBOM exports, scan/update/agent workers and a scan's findi
 | `attestations` | GET `/attestations` |
 | `detonations` | GET `/detonations` |
 | `detonation` | GET `/detonations/{id}` |
+| `live_sensors` | GET `/live/sensors` |
 | `malware_findings` | GET `/malware/findings` |
 | `malware_rule_sets` | GET `/malware/rule-sets` |
 | `modules` | GET `/modules` |

@@ -1028,6 +1028,54 @@
     "cli": "iam access-policy-set",
     "mcp": "parcelot_access_actions:set_access_policy"
   },
+  "listLiveAssets": {
+    "cli": "live assets",
+    "mcp": "parcelot_search_risk:live_assets"
+  },
+  "createLiveAsset": {
+    "cli": "live asset-create",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "verifyLiveAsset": {
+    "cli": "live asset-verify",
+    "mcp": "excluded:human_approval_only"
+  },
+  "checkLiveAsset": {
+    "cli": "live asset-check",
+    "mcp": "parcelot_scan_actions:live_check"
+  },
+  "listAssetObservations": {
+    "cli": "live observations",
+    "mcp": "parcelot_search_risk:live_observations"
+  },
+  "ingestDMARCReport": {
+    "cli": "live dmarc-ingest",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "ingestSecurityLogs": {
+    "cli": "live logs-ingest",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "listSensors": {
+    "cli": "live sensors",
+    "mcp": "parcelot_search_scans:live_sensors"
+  },
+  "createSensor": {
+    "cli": "live sensor-create",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "sensorIngest": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "listLiveAlerts": {
+    "cli": "live alerts",
+    "mcp": "parcelot_search_risk:live_alerts"
+  },
+  "runLiveCorrelation": {
+    "cli": "live correlate",
+    "mcp": "excluded:ingest_endpoint"
+  },
   "evaluateSSVC": {
     "cli": "intelligence ssvc-evaluate",
     "mcp": "parcelot_search_intelligence:ssvc_evaluate"

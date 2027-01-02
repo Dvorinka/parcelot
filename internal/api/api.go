@@ -193,6 +193,7 @@ func (s *Server) registerProbes(router *gin.Engine) {
 }
 
 func (s *Server) registerPublicAuthRoutes(router *gin.Engine) {
+	router.POST("/api/v1/live/sensors/ingest", s.sensorIngest)
 	router.GET("/api/v1/auth/oidc/providers", s.listPublicOIDCProviders)
 	router.GET("/api/v1/auth/oidc/:slug/start", s.startOIDC)
 	router.GET("/api/v1/auth/oidc/:slug/callback", s.oidcCallback)
@@ -462,6 +463,17 @@ func (s *Server) registerAuthenticatedRoutes(router *gin.Engine) {
 	authed.GET("/retention/legal-holds", s.listLegalHolds)
 	authed.GET("/iam/roles", s.listCustomRoles)
 	authed.GET("/iam/access-policy", s.getOrgAccessPolicy)
+	authed.GET("/live/assets", s.listLiveAssets)
+	authed.POST("/live/assets", s.requireScope("write"), s.createLiveAsset)
+	authed.POST("/live/assets/:id/verify", s.requireScope("write"), s.verifyLiveAsset)
+	authed.POST("/live/assets/:id/check", s.requireScope("write"), s.checkLiveAsset)
+	authed.GET("/live/assets/:id/observations", s.listAssetObservations)
+	authed.POST("/live/dmarc-reports", s.requireScope("write"), s.ingestDMARCReportHandler)
+	authed.POST("/live/logs/ingest", s.requireScope("write"), s.ingestSecurityLogsHandler)
+	authed.GET("/live/sensors", s.listSensors)
+	authed.POST("/live/sensors", s.requireScope("write"), s.createSensor)
+	authed.GET("/live/alerts", s.listLiveAlerts)
+	authed.POST("/live/correlate", s.requireScope("write"), s.runLiveCorrelation)
 	authed.GET("/updates/portfolio/campaigns/:id", s.getStagedCampaign)
 	authed.POST("/updates/portfolio/campaigns/:id/advance", s.requireScope("write"), s.advanceStagedCampaign)
 	authed.POST("/updates/portfolio/campaigns/:id/verify", s.requireScope("write"), s.verifyStagedCampaign)

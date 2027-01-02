@@ -83,6 +83,7 @@ else
   GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" go build -o bin/parcelot-agent-worker ./cmd/parcelot-agent-worker
   GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" go build -o bin/parcelot-sandbox ./cmd/parcelot-sandbox
   GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" go build -o bin/parcelot-mcp ./cmd/parcelot-mcp
+  GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" go build -o bin/parcelot-sensor ./cmd/parcelot-sensor
 fi
 
 echo '== frontend typecheck, lint, build =='

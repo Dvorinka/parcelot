@@ -2889,6 +2889,108 @@ paths:
             schema: { type: object }
       responses:
         '200': { description: Updated access policy, content: { application/json: { schema: { type: object } } } }
+  /live/assets:
+    get:
+      operationId: listLiveAssets
+      description: List monitored live assets and ownership verification state.
+      responses:
+        '200': { description: Assets, content: { application/json: { schema: { type: object } } } }
+    post:
+      operationId: createLiveAsset
+      description: Register a monitored asset (starts unverified until ownership proof is recorded).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201': { description: Asset created, content: { application/json: { schema: { type: object } } } }
+  /live/assets/{id}/verify:
+    post:
+      operationId: verifyLiveAsset
+      description: Record ownership verification for a monitored asset.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Asset verified, content: { application/json: { schema: { type: object } } } }
+  /live/assets/{id}/check:
+    post:
+      operationId: checkLiveAsset
+      description: Run a passive email, DNS, or live-app check on a verified asset. Fails closed with 403 when unverified or expired.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Observation recorded, content: { application/json: { schema: { type: object } } } }
+  /live/assets/{id}/observations:
+    get:
+      operationId: listAssetObservations
+      description: List recent posture observations and drift records for an asset.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, required: false, schema: { type: integer } }
+      responses:
+        '200': { description: Observations, content: { application/json: { schema: { type: object } } } }
+  /live/dmarc-reports:
+    post:
+      operationId: ingestDMARCReport
+      description: Parse bounded DMARC aggregate XML report without external entities.
+      responses:
+        '200': { description: DMARC summary, content: { application/json: { schema: { type: object } } } }
+  /live/logs/ingest:
+    post:
+      operationId: ingestSecurityLogs
+      description: Normalize bounded syslog, CEF, LEEF, Suricata, and Zeek log lines.
+      responses:
+        '200': { description: Normalized events, content: { application/json: { schema: { type: object } } } }
+  /live/sensors:
+    get:
+      operationId: listSensors
+      description: List registered passive parcelot-sensor instances.
+      responses:
+        '200': { description: Sensors, content: { application/json: { schema: { type: object } } } }
+    post:
+      operationId: createSensor
+      description: Register a passive parcelot-sensor instance and return its scoped token once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties: { name: { type: string } }
+      responses:
+        '201': { description: Sensor registered, content: { application/json: { schema: { type: object } } } }
+  /live/sensors/ingest:
+    post:
+      operationId: sensorIngest
+      description: Scoped sensor-token batch ingestion for passive network anomaly alerts.
+      responses:
+        '200': { description: Ingested count, content: { application/json: { schema: { type: object } } } }
+  /live/alerts:
+    get:
+      operationId: listLiveAlerts
+      description: List correlated live exposure and passive sensor alerts.
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer } }
+      responses:
+        '200': { description: Live alerts, content: { application/json: { schema: { type: object } } } }
+  /live/correlate:
+    post:
+      operationId: runLiveCorrelation
+      description: Correlate a verified asset with KEV IDs, drift counts, and sensor alerts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201': { description: Correlated alert, content: { application/json: { schema: { type: object } } } }
   /malware/rule-sets:
     get:
       operationId: listMalwareRuleSets

@@ -1147,3 +1147,131 @@ export function AIBOMPanel() {
 		</div>
 	);
 }
+
+type LiveAssetRow = {
+	id: string;
+	kind: string;
+	value: string;
+	verified: boolean;
+	verification_method: string;
+};
+
+type LiveAlertRow = {
+	id: string;
+	severity: string;
+	title: string;
+	confidence: string;
+	status: string;
+	created_at: string;
+};
+
+type SensorRow = {
+	id: string;
+	name: string;
+	status: string;
+	passive_only: boolean;
+	last_seen_at?: string;
+};
+
+export function LiveMonitoringPanel() {
+	const assetsQ = useQuery({
+		queryKey: ["live-assets"],
+		queryFn: () => api.get<{ assets: LiveAssetRow[] }>("/live/assets"),
+	});
+	const alertsQ = useQuery({
+		queryKey: ["live-alerts"],
+		queryFn: () => api.get<{ alerts: LiveAlertRow[] }>("/live/alerts"),
+	});
+	const sensorsQ = useQuery({
+		queryKey: ["live-sensors"],
+		queryFn: () => api.get<{ sensors: SensorRow[] }>("/live/sensors"),
+	});
+	const assets = assetsQ.data?.assets ?? [];
+	const alerts = alertsQ.data?.alerts ?? [];
+	const sensors = sensorsQ.data?.sensors ?? [];
+
+	return (
+		<div className="stack">
+			<Stats label="Live monitoring summary">
+				<Stat label="Verified assets" value={assets.filter((a) => a.verified).length} />
+				<Stat label="Passive sensors" value={sensors.length} />
+				<Stat label="Live alerts" value={alerts.length} />
+			</Stats>
+			<Card title="Monitored assets">
+				{assets.length === 0 ? (
+					<EmptyState
+						title="No monitored assets"
+						hint="Register domains, mail domains, or HTTPS endpoints with parcelot live asset-create. Unverified targets fail closed before checks run."
+					/>
+				) : (
+					<Table
+						rows={assets}
+						rowKey={(a) => a.id}
+						columns={[
+							{ key: "kind", label: "Kind", render: (a) => <Tag tone="outline">{a.kind}</Tag> },
+							{
+								key: "val",
+								label: "Asset",
+								render: (a) => <span className="mono">{a.value}</span>,
+							},
+							{
+								key: "ver",
+								label: "Ownership",
+								render: (a) => (
+									<Tag tone={a.verified ? "ok" : "warn"}>
+										{a.verified ? `verified (${a.verification_method})` : "unverified"}
+									</Tag>
+								),
+							},
+						]}
+					/>
+				)}
+			</Card>
+			<Card title="Correlated live alerts">
+				{alerts.length === 0 ? (
+					<EmptyState
+						title="No live alerts"
+						hint="Exposed-asset correlation and passive parcelot-sensor anomaly events appear here."
+					/>
+				) : (
+					<Table
+						rows={alerts}
+						rowKey={(a) => a.id}
+						columns={[
+							{ key: "sev", label: "Severity", render: (a) => <StatusTag status={a.severity} /> },
+							{ key: "title", label: "Alert", render: (a) => a.title },
+							{ key: "conf", label: "Confidence", render: (a) => a.confidence },
+							{ key: "at", label: "Observed", render: (a) => <Time value={a.created_at} /> },
+						]}
+					/>
+				)}
+			</Card>
+			<Card title="Passive network sensors">
+				{sensors.length === 0 ? (
+					<EmptyState
+						title="No sensors registered"
+						hint="Deploy the optional parcelot-sensor binary with a scoped token for passive ARP/DHCP/DNS/IPv6-RA metadata alerts."
+					/>
+				) : (
+					<Table
+						rows={sensors}
+						rowKey={(s) => s.id}
+						columns={[
+							{
+								key: "name",
+								label: "Sensor",
+								render: (s) => <span className="mono">{s.name}</span>,
+							},
+							{
+								key: "mode",
+								label: "Mode",
+								render: (s) => <Tag tone="ok">{s.passive_only ? "passive-only" : "custom"}</Tag>,
+							},
+							{ key: "status", label: "Status", render: (s) => <StatusTag status={s.status} /> },
+						]}
+					/>
+				)}
+			</Card>
+		</div>
+	);
+}

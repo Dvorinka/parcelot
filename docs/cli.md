@@ -293,6 +293,22 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot job cleanup` | POST `/jobs/cleanup` | --include_recent_completed | Delete completed jobs, terminal webhook deliveries, and aged resolved GitHub automation tracking rows while keeping active and recent diagno... |
 | `parcelot job get` | GET `/jobs/{id}` | --id*; `*` = required |  |
 
+### `live`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot live alerts` | GET `/live/alerts` | --limit | List correlated live exposure and passive sensor alerts. |
+| `parcelot live assets` | GET `/live/assets` | - | List monitored live assets and ownership verification state. |
+| `parcelot live asset-create` | POST `/live/assets` | - | Register a monitored asset (starts unverified until ownership proof is recorded). |
+| `parcelot live asset-check` | POST `/live/assets/{id}/check` | --id*; `*` = required | Run a passive email, DNS, or live-app check on a verified asset. Fails closed with 403 when unverified or expired. |
+| `parcelot live observations` | GET `/live/assets/{id}/observations` | --id* --limit; `*` = required | List recent posture observations and drift records for an asset. |
+| `parcelot live asset-verify` | POST `/live/assets/{id}/verify` | --id*; `*` = required | Record ownership verification for a monitored asset. |
+| `parcelot live correlate` | POST `/live/correlate` | - | Correlate a verified asset with KEV IDs, drift counts, and sensor alerts. |
+| `parcelot live dmarc-ingest` | POST `/live/dmarc-reports` | - | Parse bounded DMARC aggregate XML report without external entities. |
+| `parcelot live logs-ingest` | POST `/live/logs/ingest` | - | Normalize bounded syslog, CEF, LEEF, Suricata, and Zeek log lines. |
+| `parcelot live sensors` | GET `/live/sensors` | - | List registered passive parcelot-sensor instances. |
+| `parcelot live sensor-create` | POST `/live/sensors` | --name*; `*` = required | Register a passive parcelot-sensor instance and return its scoped token once. |
+
 ### `malware`
 
 | Command | Method and path | Flags | Summary |

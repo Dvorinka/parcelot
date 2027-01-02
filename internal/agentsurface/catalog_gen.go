@@ -728,6 +728,29 @@ var operations = []Operation{
 	{OperationID: "getJob", Method: "GET", Path: "/jobs/{id}", Summary: "", Description: "", CLI: "job get", MCP: "parcelot_get_job:get", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "listLiveAlerts", Method: "GET", Path: "/live/alerts", Summary: "", Description: "List correlated live exposure and passive sensor alerts.", CLI: "live alerts", MCP: "parcelot_search_risk:live_alerts", Params: []Param{
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "listLiveAssets", Method: "GET", Path: "/live/assets", Summary: "", Description: "List monitored live assets and ownership verification state.", CLI: "live assets", MCP: "parcelot_search_risk:live_assets"},
+	{OperationID: "createLiveAsset", Method: "POST", Path: "/live/assets", Summary: "", Description: "Register a monitored asset (starts unverified until ownership proof is recorded).", CLI: "live asset-create", MCP: "excluded:ingest_endpoint", BodyType: "application/json"},
+	{OperationID: "checkLiveAsset", Method: "POST", Path: "/live/assets/{id}/check", Summary: "", Description: "Run a passive email, DNS, or live-app check on a verified asset. Fails closed with 403 when unverified or expired.", CLI: "live asset-check", MCP: "parcelot_scan_actions:live_check", BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "listAssetObservations", Method: "GET", Path: "/live/assets/{id}/observations", Summary: "", Description: "List recent posture observations and drift records for an asset.", CLI: "live observations", MCP: "parcelot_search_risk:live_observations", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "verifyLiveAsset", Method: "POST", Path: "/live/assets/{id}/verify", Summary: "", Description: "Record ownership verification for a monitored asset.", CLI: "live asset-verify", MCP: "excluded:human_approval_only", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "runLiveCorrelation", Method: "POST", Path: "/live/correlate", Summary: "", Description: "Correlate a verified asset with KEV IDs, drift counts, and sensor alerts.", CLI: "live correlate", MCP: "excluded:ingest_endpoint", BodyType: "application/json"},
+	{OperationID: "ingestDMARCReport", Method: "POST", Path: "/live/dmarc-reports", Summary: "", Description: "Parse bounded DMARC aggregate XML report without external entities.", CLI: "live dmarc-ingest", MCP: "excluded:ingest_endpoint"},
+	{OperationID: "ingestSecurityLogs", Method: "POST", Path: "/live/logs/ingest", Summary: "", Description: "Normalize bounded syslog, CEF, LEEF, Suricata, and Zeek log lines.", CLI: "live logs-ingest", MCP: "excluded:ingest_endpoint"},
+	{OperationID: "listSensors", Method: "GET", Path: "/live/sensors", Summary: "", Description: "List registered passive parcelot-sensor instances.", CLI: "live sensors", MCP: "parcelot_search_scans:live_sensors"},
+	{OperationID: "createSensor", Method: "POST", Path: "/live/sensors", Summary: "", Description: "Register a passive parcelot-sensor instance and return its scoped token once.", CLI: "live sensor-create", MCP: "excluded:ingest_endpoint", BodyType: "application/json", BodyFields: []Param{
+		{Name: "name", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "sensorIngest", Method: "POST", Path: "/live/sensors/ingest", Summary: "", Description: "Scoped sensor-token batch ingestion for passive network anomaly alerts.", CLI: "excluded:worker_protocol", MCP: "excluded:ingest_endpoint"},
 	{OperationID: "listOrgMalwareFindings", Method: "GET", Path: "/malware/findings", Summary: "", Description: "List ACL-scoped malware findings across the organization.", CLI: "malware findings", MCP: "parcelot_search_scans:malware_findings", Params: []Param{
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "project_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},

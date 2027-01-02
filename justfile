@@ -17,7 +17,9 @@ backend-build:
 	TMPDIR=$PWD/.cache/tmp GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -ldflags="${LDFLAGS}" -o bin/parcelot-agent-worker ./cmd/parcelot-agent-worker & p1=$!; \
 	TMPDIR=$PWD/.cache/tmp GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -ldflags="${LDFLAGS}" -o bin/parcelot-mcp ./cmd/parcelot-mcp & p2=$!; \
 	wait "$p1" && wait "$p2"; \
-	TMPDIR=$PWD/.cache/tmp GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -ldflags="${LDFLAGS}" -o bin/parcelot-sandbox ./cmd/parcelot-sandbox
+	TMPDIR=$PWD/.cache/tmp GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -ldflags="${LDFLAGS}" -o bin/parcelot-sandbox ./cmd/parcelot-sandbox & p1=$!; \
+	TMPDIR=$PWD/.cache/tmp GOTMPDIR=$PWD/.cache/go-tmp GOCACHE=$HOME/.cache/go-build go build -ldflags="${LDFLAGS}" -o bin/parcelot-sensor ./cmd/parcelot-sensor & p2=$!; \
+	wait "$p1" && wait "$p2"
 
 backend-test:
 	mkdir -p .cache/tmp .cache/go-tmp

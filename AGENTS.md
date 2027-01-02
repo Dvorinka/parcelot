@@ -1,7 +1,7 @@
 # Parcelot agent notes
 
 Parcelot is a self-hosted dependency-security control plane (Go/Gin/PostgreSQL,
-React console). Build `2.4.0`, migrations `0001`..`0094`.
+React console). Build `2.4.0`, migrations `0001`..`0095`.
 
 **Building the product? Follow [docs/development/autonomous-loop.md](docs/development/autonomous-loop.md).**
 Tasks: [roadmap](docs/product/roadmap.md). Status:
@@ -14,7 +14,7 @@ contracts, rule ids, tokens, headers, metrics, storage and docs all use Parcelot
 names. Historical migration SQL is immutable and may contain earlier branding; do
 not reintroduce old identifiers in new code or docs.
 
-## Architecture (7 binaries)
+## Architecture (8 binaries)
 
 - `cmd/parcelot-api` - control plane: HTTP API, embedded SPA, auth/OIDC SSO,
   provider connections, PostgreSQL job queue (`LISTEN`/`NOTIFY` wakeup, lease
@@ -32,6 +32,7 @@ not reintroduce old identifiers in new code or docs.
   `lockfile-regen` engine (`POST /projects/:id/updates/security-fix`).
 - `cmd/parcelot-agent-worker` - isolated remediation agents (`parcelot.agent.v1`,
   `command`/`claude-code`/`codex` adapters, propose-first).
+- `cmd/parcelot-sensor` - optional strictly passive network metadata analyzer (ARP/DHCP/DNS/IPv6-RA) and read-only Linux `dpkg`/`apk` host inventory collector (zero Postgres credentials, zero packet injection).
 - `cmd/parcelot-mcp` + `POST /api/v1/mcp` - MCP server over stdio and
   streamable HTTP: 27 task-shaped tools (20 read-only + 7 opt-in write,
   preview-first with `confirm=true`) and 54 callable legacy aliases for one
@@ -64,7 +65,7 @@ as encoded in `justfile` to keep temp build directories inside the workspace cac
 - Scanner/update/agent execution runs **only** in the isolated external
   workers above. The control-plane job runner executes trusted orchestration
   jobs only (sync, inventory, scheduling, notifications, intelligence sync).
-- Every schema change is a new goose migration (`0001`..`0094` shipped);
+- Every schema change is a new goose migration (`0001`..`0095` shipped);
   SAML 2.0 SP, SCIM 2.0 provisioning, and SIEM audit streaming shipped in
   migration `0051` (`docs/operations/enterprise.md`), runtime settings in `0081`
   (`docs/architecture/configuration-contract.md`), signed intelligence snapshots
