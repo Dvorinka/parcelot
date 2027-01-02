@@ -868,6 +868,18 @@
     "cli": "attack-surface scan-get",
     "mcp": "parcelot_search_scans:attack_surface_scan"
   },
+  "exportAirgapSecurityBundle": {
+    "cli": "airgap security-export",
+    "mcp": "parcelot_config_actions:export_security_bundle"
+  },
+  "importAirgapSecurityBundle": {
+    "cli": "airgap security-import",
+    "mcp": "parcelot_config_actions:import_security_bundle"
+  },
+  "getAirgapSecurityBundleFreshness": {
+    "cli": "airgap security-freshness",
+    "mcp": "parcelot_search_scans:security_bundle_freshness"
+  },
   "listNotificationDeliveries": {
     "cli": "notification-delivery list",
     "mcp": "parcelot_search_notifications:deliveries"

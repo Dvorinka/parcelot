@@ -944,9 +944,9 @@
       "id": "P24-13",
       "title": "Offline rule and signature bundles",
       "phase": 24,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "Added internal/airgap/security_bundle.go (fixed ImportBundleWithLimits), handlers_airgap_security.go (export/import/freshness), API/CLI/MCP parity, and TestAirgapSecurityBundleRoundTripFreshnessAndTamperDB verifying org A->B round-trip, freshness counts, and 1-byte tamper rejection with zero rows written."
     }
   ]
 }

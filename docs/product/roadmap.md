@@ -544,6 +544,7 @@ Status: Phases 21-23 complete (v3.0 alpha implemented 2026-12-31 - 2027-01-01); 
 - `P23-05` mitigation rule generator (done; migration `0079`, SecLang + ingress annotations, log-only default, dual-control approval, expiry/revoke, fixture harness).
 - `P23-06` BYO-key connector framework (done; migration `0080`, Patchstack/Snyk/Socket/Gen adapters, sealed keys, tenant-local items with provenance, UI/CLI/MCP, disconnect deletion).
 - `P24-01` and `P24-06` tiered reachability and runtime evidence (done, opt-in CI files, persisted provenance, expiry on read, tier labels and pinned fixture measurements).
+- `P24-13` offline rule and signature bundles (done; Ed25519-signed `parcelot.security.bundle.v1` with YARA/ClamAV/threat feeds/modules, verify-before-apply API/CLI/MCP, freshness endpoint, tamper rejection DB test).
 - `P24-10` opt-in attack-surface scanner modules (done; migration `0086`, 7 passive/read-only modules, disabled by default, kill switch, verified non-expired scope + audit trail, URL-prefix check, per-target lock/RPM limit, `egress.WrapTransport`, same-host redirects, API/CLI/MCP).
 - `P24-09` threat indicator and feed scanning (done; migration `0085`, exact `domain`/`url`/`ip`/`sha256` matching, benign noise filter, expiry `stale` flags, API/CLI/MCP).
 - `P24-08` isolated malware scanning (done; migration `0084`, `internal/malware` portable YARA-subset + EICAR + ClamAV/YARA parsers, `malware-probe` sandbox proof, non-destructive quarantine).

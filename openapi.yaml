@@ -2446,6 +2446,44 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Scan detail, content: { application/json: { schema: { type: object } } } }
+  /airgap/security-bundles/export:
+    post:
+      operationId: exportAirgapSecurityBundle
+      description: Export YARA rules, ClamAV metadata, threat feeds, and optional signed modules as an Ed25519-signed security bundle.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [private_key_pem]
+              properties:
+                private_key_pem: { type: string }
+                include_modules: { type: boolean }
+      responses:
+        '200': { description: Signed security bundle, content: { application/json: { schema: { type: object } } } }
+  /airgap/security-bundles/import:
+    post:
+      operationId: importAirgapSecurityBundle
+      description: Verify outer signature, payload SHA-256 digests, licenses, and inner module signatures before importing security rules and threat feeds.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [public_key_pem, bundle_base64]
+              properties:
+                public_key_pem: { type: string }
+                bundle_base64: { type: string }
+      responses:
+        '200': { description: Bundle imported, content: { application/json: { schema: { type: object } } } }
+  /airgap/security-bundles/freshness:
+    get:
+      operationId: getAirgapSecurityBundleFreshness
+      description: Report freshness and staleness counts across YARA/ClamAV rule sets, threat feeds, and modules.
+      responses:
+        '200': { description: Freshness summary, content: { application/json: { schema: { type: object } } } }
   /malware/rule-sets:
     get:
       operationId: listMalwareRuleSets

@@ -98,6 +98,9 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | --- | --- | --- | --- |
 | `parcelot airgap remote-export` | POST `/airgap/export` | --ecosystems --private_key_pem* --since_snapshot_id; `*` = required | Export factual local OSV mirror records and malicious-package feed snapshots (OpenSSF/GitHub malware, PyPA, RustSec, GoVulnDB, OSV MAL-* ent... |
 | `parcelot airgap remote-import` | POST `/airgap/import` | --bundle* --public_key_pem*; `*` = required | Verify a signed Ed25519 air-gap bundle (OSV mirror records and/or malicious-package feed snapshots) and import its records idempotently befo... |
+| `parcelot airgap security-export` | POST `/airgap/security-bundles/export` | --include_modules --private_key_pem*; `*` = required | Export YARA rules, ClamAV metadata, threat feeds, and optional signed modules as an Ed25519-signed security bundle. |
+| `parcelot airgap security-freshness` | GET `/airgap/security-bundles/freshness` | - | Report freshness and staleness counts across YARA/ClamAV rule sets, threat feeds, and modules. |
+| `parcelot airgap security-import` | POST `/airgap/security-bundles/import` | --bundle_base64* --public_key_pem*; `*` = required | Verify outer signature, payload SHA-256 digests, licenses, and inner module signatures before importing security rules and threat feeds. |
 
 ### `attack-surface`
 

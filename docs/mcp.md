@@ -40,7 +40,7 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | --- | --- | --- |
 | `parcelot_access_actions` | write (opt-in, confirm) | create_member, create_team, delete_security_policy_rule, delete_team, delete_team_project, remove_team_member, set_org_policy, set_team_member, set_team_project, update_member_role, upsert_security_policy_rule |
 | `parcelot_automation_actions` | write (opt-in, confirm) | apply_all_policies, cluster_sync, connect_provider, create_registry_connection, delete_github_app, delete_registry_connection, disconnect, open_issue, open_pr, publish_commit_status, reconcile_all, reconcile_github_app, reconcile_project, register_github_app, replay_webhook, resolve_registry_image, scan_registry_image, set_policy, sync, sync_connection, update_github_app |
-| `parcelot_config_actions` | write (opt-in, confirm) | add_news_feed, apply_news_presets, bootstrap_osv_mirror, create_ai_provider, create_attack_surface_scope, create_byo_connector, create_siem_sink, delete_ai_provider, delete_attack_surface_scope, delete_board_plan, delete_byo_connector, delete_siem_sink, delete_threat_feed, discover_news_feed, export_airgap, flush_siem_sink, import_airgap, install_module, put_ai_policy, put_project_ai_policy, queue_ai_analysis, remove_module, remove_news_feed, reset_runtime_setting, reset_severity_policy, set_board_plan, set_runtime_settings, set_severity_policy, set_update_schedule, sync_byo_connector, sync_runtime_env, sync_source, test_ai_provider, update_ai_provider, update_attack_surface_settings, update_news_feed, upsert_malware_rule_set, upsert_threat_feed |
+| `parcelot_config_actions` | write (opt-in, confirm) | add_news_feed, apply_news_presets, bootstrap_osv_mirror, create_ai_provider, create_attack_surface_scope, create_byo_connector, create_siem_sink, delete_ai_provider, delete_attack_surface_scope, delete_board_plan, delete_byo_connector, delete_siem_sink, delete_threat_feed, discover_news_feed, export_airgap, export_security_bundle, flush_siem_sink, import_airgap, import_security_bundle, install_module, put_ai_policy, put_project_ai_policy, queue_ai_analysis, remove_module, remove_news_feed, reset_runtime_setting, reset_severity_policy, set_board_plan, set_runtime_settings, set_severity_policy, set_update_schedule, sync_byo_connector, sync_runtime_env, sync_source, test_ai_provider, update_ai_provider, update_attack_surface_settings, update_news_feed, upsert_malware_rule_set, upsert_threat_feed |
 | `parcelot_get_automation` | read | webhook_delivery |
 | `parcelot_get_job` | read | get |
 | `parcelot_get_policy` | read | evaluate_security_policy, org_policy, security_policy_rules, security_taxonomy, severity_policy |
@@ -61,7 +61,7 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | `parcelot_search_remediation` | read | agent_task, agent_tasks, credential_grants, plan, plans, risk_acceptance, risk_acceptances |
 | `parcelot_search_reports` | read | compliance, executive, portfolio, trends |
 | `parcelot_search_risk` | read | advisories, findings, fix_this_week, package_risk, packages, project_findings, risk_signal_legend, risk_signals, risky_packages, security_graph, security_quarantines, shield_events, shield_exception, shield_exceptions, shield_policy |
-| `parcelot_search_scans` | read | agent_workers, attack_surface_scan, attack_surface_scans, attack_surface_scopes, attack_surface_settings, attestations, detonation, detonations, findings, list, malware_findings, malware_rule_sets, module_adapters, modules, observations, packages, sboms, scan_workers, update_workers |
+| `parcelot_search_scans` | read | agent_workers, attack_surface_scan, attack_surface_scans, attack_surface_scopes, attack_surface_settings, attestations, detonation, detonations, findings, list, malware_findings, malware_rule_sets, module_adapters, modules, observations, packages, sboms, scan_workers, security_bundle_freshness, update_workers |
 | `parcelot_search_siem` | read | list |
 | `parcelot_search_updates` | read | campaigns, confidence, request, requests |
 | `parcelot_worker_actions` | write (opt-in, confirm) | cleanup_jobs, create_agent_worker, create_scan_worker, create_update_worker, disable_agent_worker, disable_scan_worker, disable_update_worker, drain_scan_worker, enable_scan_worker |
@@ -127,6 +127,8 @@ Set or delete the board plan, update schedules, severity policy, sync intelligen
 | `test_ai_provider` | POST `/ai/providers/{id}/test` |
 | `export_airgap` | POST `/airgap/export` |
 | `import_airgap` | POST `/airgap/import` |
+| `export_security_bundle` | POST `/airgap/security-bundles/export` |
+| `import_security_bundle` | POST `/airgap/security-bundles/import` |
 | `create_attack_surface_scope` | POST `/attack-surface/scopes` |
 | `delete_attack_surface_scope` | DELETE `/attack-surface/scopes/{id}` |
 | `update_attack_surface_settings` | PUT `/attack-surface/settings` |
@@ -454,6 +456,7 @@ Search scan requests, SBOM exports, scan/update/agent workers and a scan's findi
 | Action | Method and path |
 | --- | --- |
 | `agent_workers` | GET `/agent-workers` |
+| `security_bundle_freshness` | GET `/airgap/security-bundles/freshness` |
 | `attack_surface_scans` | GET `/attack-surface/scans` |
 | `attack_surface_scan` | GET `/attack-surface/scans/{id}` |
 | `attack_surface_scopes` | GET `/attack-surface/scopes` |

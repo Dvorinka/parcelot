@@ -2473,6 +2473,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/airgap/security-bundles/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Export YARA rules, ClamAV metadata, threat feeds, and optional signed modules as an Ed25519-signed security bundle. */
+        post: operations["exportAirgapSecurityBundle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/airgap/security-bundles/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Verify outer signature, payload SHA-256 digests, licenses, and inner module signatures before importing security rules and threat feeds. */
+        post: operations["importAirgapSecurityBundle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/airgap/security-bundles/freshness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Report freshness and staleness counts across YARA/ClamAV rule sets, threat feeds, and modules. */
+        get: operations["getAirgapSecurityBundleFreshness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/malware/rule-sets": {
         parameters: {
             query?: never;
@@ -17854,6 +17905,80 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Scan detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    exportAirgapSecurityBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    private_key_pem: string;
+                    include_modules?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Signed security bundle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    importAirgapSecurityBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    public_key_pem: string;
+                    bundle_base64: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Bundle imported */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    getAirgapSecurityBundleFreshness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Freshness summary */
             200: {
                 headers: {
                     [name: string]: unknown;

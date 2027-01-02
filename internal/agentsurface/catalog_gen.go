@@ -120,6 +120,15 @@ var operations = []Operation{
 		{Name: "bundle", In: "body", Type: "string", Format: "binary", Required: true, Description: "", Enum: nil, Default: ""},
 		{Name: "public_key_pem", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "exportAirgapSecurityBundle", Method: "POST", Path: "/airgap/security-bundles/export", Summary: "", Description: "Export YARA rules, ClamAV metadata, threat feeds, and optional signed modules as an Ed25519-signed security bundle.", CLI: "airgap security-export", MCP: "parcelot_config_actions:export_security_bundle", BodyType: "application/json", BodyFields: []Param{
+		{Name: "include_modules", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "private_key_pem", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "getAirgapSecurityBundleFreshness", Method: "GET", Path: "/airgap/security-bundles/freshness", Summary: "", Description: "Report freshness and staleness counts across YARA/ClamAV rule sets, threat feeds, and modules.", CLI: "airgap security-freshness", MCP: "parcelot_search_scans:security_bundle_freshness"},
+	{OperationID: "importAirgapSecurityBundle", Method: "POST", Path: "/airgap/security-bundles/import", Summary: "", Description: "Verify outer signature, payload SHA-256 digests, licenses, and inner module signatures before importing security rules and threat feeds.", CLI: "airgap security-import", MCP: "parcelot_config_actions:import_security_bundle", BodyType: "application/json", BodyFields: []Param{
+		{Name: "bundle_base64", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "public_key_pem", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
 	{OperationID: "listAttackSurfaceScans", Method: "GET", Path: "/attack-surface/scans", Summary: "", Description: "List executed attack-surface scans.", CLI: "attack-surface scans", MCP: "parcelot_search_scans:attack_surface_scans", Params: []Param{
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
