@@ -4,11 +4,11 @@
 
 | Version | Supported |
 | --- | --- |
-| `2.4.x` | Yes |
-| `< 2.4` | No |
+| `2.5.x` | Yes |
+| `< 2.5` | No |
 
-Security fixes ship on the latest `2.4.x` release and `main`. Self-hosted
-installations should track the newest tagged release (`v2.4.x`) and pull
+Security fixes ship on the latest `2.5.x` release and `main`. Self-hosted
+installations should track the newest tagged release (`v2.5.x`) and pull
 corresponding GHCR images (`ghcr.io/dvorinka/parcelot-*`).
 
 ## Reporting a Vulnerability

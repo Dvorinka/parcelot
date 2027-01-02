@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (2027-01-02)
+## v2.5.0 (2027-01-02)
 
 ### Added
 - **Project lifecycle management & empty-state polish (migration `0098`)**: added hide/unhide, disable/enable, permanent delete with default `block_resync=true` sync exclusions (`project_sync_exclusions`), bulk project actions (`POST /api/v1/project-actions/bulk`), connection `skip_archived_repos` (`PATCH /api/v1/connections/:id`), and `GET /api/v1/projects/:id` / `PATCH /api/v1/projects/:id` / `DELETE /api/v1/projects/:id` / `GET|POST|DELETE /api/v1/project-exclusions`. Hidden and disabled projects stay excluded from portfolio views, Board, Overview, Vulnerabilities, Dependency Index, Security Graph, Watchtower, Intelligence matches, and public views while remaining readable directly; provider sync preserves `hidden`/`disabled` state and skips excluded repos (including by `external_repo_id` across renames) even when GitHub "All repositories" is enabled; push webhooks ignore excluded repos; scans, schedules, and automation reject disabled projects (`409 project_disabled`). Fixed the `EmptyState` calm `<Knight>` overlapping `"Nothing to fix"` inside the 38px `.empty-icon` box and centered the empty project-detail board knight.
