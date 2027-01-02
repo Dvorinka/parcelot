@@ -21,15 +21,24 @@ func captureStdout(t *testing.T, fn func() error) (string, error) {
 	}
 	original := os.Stdout
 	os.Stdout = w
+	type readResult struct {
+		data string
+		err  error
+	}
+	done := make(chan readResult, 1)
+	go func() {
+		data, readErr := io.ReadAll(r)
+		done <- readResult{data: string(data), err: readErr}
+	}()
 	fnErr := fn()
 	_ = w.Close()
 	os.Stdout = original
-	data, readErr := io.ReadAll(r)
+	res := <-done
 	_ = r.Close()
-	if readErr != nil {
-		t.Fatal(readErr)
+	if res.err != nil {
+		t.Fatal(res.err)
 	}
-	return string(data), fnErr
+	return res.data, fnErr
 }
 
 func TestCLIReadOperationJSONAndStableFields(t *testing.T) {
