@@ -2991,6 +2991,187 @@ paths:
             schema: { type: object }
       responses:
         '201': { description: Correlated alert, content: { application/json: { schema: { type: object } } } }
+  /policy-as-code/bundles:
+    get:
+      operationId: listPolicyBundles
+      description: List declarative policy-as-code bundles for the organization.
+      responses:
+        '200': { description: Bundles, content: { application/json: { schema: { type: object } } } }
+    post:
+      operationId: upsertPolicyBundle
+      description: Validate and store a YAML or JSON policy-as-code bundle (fail-closed default).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Saved bundle, content: { application/json: { schema: { type: object } } } }
+  /policy-as-code/simulate:
+    post:
+      operationId: simulatePolicyBundle
+      description: Dry-run a policy-as-code bundle against workload facts without persisting.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Simulation decision, content: { application/json: { schema: { type: object } } } }
+  /admission/evaluate:
+    post:
+      operationId: evaluateAdmission
+      description: Evaluate a workload against an enabled policy bundle and return an AdmissionReview decision.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: AdmissionReview decision, content: { application/json: { schema: { type: object } } } }
+  /aibom/scan-model:
+    post:
+      operationId: scanModelArtifact
+      description: Statically inspect an uploaded model artifact for unsafe serialization opcodes or missing signature.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Model findings, content: { application/json: { schema: { type: object } } } }
+  /mcp-gateway/policies:
+    put:
+      operationId: upsertMCPGatewayPolicy
+      description: Store allow/deny tool lists, RPM ceiling, and AARTS requirement for an MCP server.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Saved gateway policy, content: { application/json: { schema: { type: object } } } }
+  /mcp-gateway/evaluate:
+    post:
+      operationId: evaluateMCPGateway
+      description: Evaluate an MCP tool call against the org gateway policy and AARTS runtime policy.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Gateway decision, content: { application/json: { schema: { type: object } } } }
+  /cases:
+    get:
+      operationId: listSecurityCases
+      description: List security investigation cases and SLA status.
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer } }
+      responses:
+        '200': { description: Security cases, content: { application/json: { schema: { type: object } } } }
+    post:
+      operationId: createSecurityCase
+      description: Create a security investigation case linked to findings or a project.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201': { description: Created case, content: { application/json: { schema: { type: object } } } }
+  /cases/{id}:
+    get:
+      operationId: getSecurityCase
+      description: Return a security case and its timeline comments.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Case detail, content: { application/json: { schema: { type: object } } } }
+    patch:
+      operationId: updateSecurityCase
+      description: Update security case status or external tracker reference.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Updated case, content: { application/json: { schema: { type: object } } } }
+  /cases/{id}/comments:
+    post:
+      operationId: addSecurityCaseComment
+      description: Append a comment to a security case timeline.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201': { description: Added comment, content: { application/json: { schema: { type: object } } } }
+  /cases/{id}/ticket-payload:
+    post:
+      operationId: buildCaseTicketPayload
+      description: Render a Jira, Linear, GitHub, or ServiceNow ticket payload for a case without external side effects.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Ticket payload, content: { application/json: { schema: { type: object } } } }
+  /audit-events/verify:
+    get:
+      operationId: verifyAuditChain
+      description: Verify the organization's tamper-evident audit hash chain and report the first broken sequence number.
+      responses:
+        '200': { description: Chain verification result, content: { application/json: { schema: { type: object } } } }
+  /auth/mfa/status:
+    get:
+      operationId: getMFAStatus
+      description: Return the current user's TOTP and passkey enrollment status.
+      responses:
+        '200': { description: MFA status, content: { application/json: { schema: { type: object } } } }
+  /auth/mfa/totp/enroll:
+    post:
+      operationId: enrollTOTP
+      description: Begin TOTP enrollment and return the one-time secret and recovery codes.
+      responses:
+        '200': { description: Enrollment payload, content: { application/json: { schema: { type: object } } } }
+  /auth/mfa/totp/verify:
+    post:
+      operationId: verifyTOTP
+      description: Verify a TOTP code and activate MFA for the current user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Verification result, content: { application/json: { schema: { type: object } } } }
+  /auth/mfa/passkey/begin:
+    post:
+      operationId: beginPasskey
+      description: Issue a WebAuthn passkey registration or assertion challenge.
+      responses:
+        '200': { description: Passkey challenge, content: { application/json: { schema: { type: object } } } }
+  /auth/step-up:
+    post:
+      operationId: issueStepUp
+      description: Issue a short-lived hashed step-up token for high-risk approvals.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Step-up token, content: { application/json: { schema: { type: object } } } }
   /malware/rule-sets:
     get:
       operationId: listMalwareRuleSets

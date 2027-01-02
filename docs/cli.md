@@ -62,6 +62,12 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot aarts pr-guards` | GET `/aarts/pr-guard/evaluations` | --limit | List recent agent-authored PR guardrail evaluations. |
 | `parcelot aarts verdicts` | GET `/aarts/verdicts` | --limit | List recent AARTS runtime safety verdicts. |
 
+### `admission`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot admission evaluate` | POST `/admission/evaluate` | - | Evaluate a workload against an enabled policy bundle and return an AdmissionReview decision. |
+
 ### `advisory`
 
 | Command | Method and path | Flags | Summary |
@@ -111,6 +117,7 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot aibom components` | GET `/aibom/components` | - | List discovered AI-BOM components (SDKs, models, MCP servers, skills). |
 | `parcelot aibom findings` | GET `/aibom/findings` | - | List PARCELOT-AI-001..007 risk findings. |
 | `parcelot aibom scan` | POST `/aibom/scan` | --files* --project_id --target; `*` = required | Discover AI SDKs, models, MCP configs, and skills into CycloneDX 1.6 ML-BOM and run PARCELOT-AI-001..007. |
+| `parcelot aibom scan-model` | POST `/aibom/scan-model` | - | Statically inspect an uploaded model artifact for unsafe serialization opcodes or missing signature. |
 
 ### `airgap`
 
@@ -149,6 +156,13 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | Command | Method and path | Flags | Summary |
 | --- | --- | --- | --- |
 | `parcelot audit list` | GET `/audit-events` | --action --format --limit --offset --q --since --subject --until --user_id | Admin-only paginated audit trail with actor details. Supports format=json (default) and format=csv (formula-neutralized). |
+| `parcelot audit verify` | GET `/audit-events/verify` | - | Verify the organization's tamper-evident audit hash chain and report the first broken sequence number. |
+
+### `auth`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot auth step-up` | POST `/auth/step-up` | - | Issue a short-lived hashed step-up token for high-risk approvals. |
 
 ### `automation`
 
@@ -174,6 +188,17 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot board-plan get` | GET `/board/plan` | - | Return the authenticated user's persisted Board remediation plan. A user with no saved plan receives an empty items array. |
 | `parcelot board-plan set` | PUT `/board/plan` | --items*; `*` = required | Replace all items in the authenticated user's Board plan. Items are bounded to 50 with unique keys, required fields, string length limits, v... |
 | `parcelot board-plan delete` | DELETE `/board/plan` | - | Clear the authenticated user's persisted Board plan idempotently. API tokens require the write scope. |
+
+### `case`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot case list` | GET `/cases` | --limit | List security investigation cases and SLA status. |
+| `parcelot case create` | POST `/cases` | - | Create a security investigation case linked to findings or a project. |
+| `parcelot case get` | GET `/cases/{id}` | --id*; `*` = required | Return a security case and its timeline comments. |
+| `parcelot case update` | PATCH `/cases/{id}` | --id*; `*` = required | Update security case status or external tracker reference. |
+| `parcelot case comment` | POST `/cases/{id}/comments` | --id*; `*` = required | Append a comment to a security case timeline. |
+| `parcelot case ticket-payload` | POST `/cases/{id}/ticket-payload` | --id*; `*` = required | Render a Jira, Linear, GitHub, or ServiceNow ticket payload for a case without external side effects. |
 
 ### `connection`
 
@@ -320,6 +345,22 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot malware ingest` | POST `/projects/{id}/malware-findings/ingest` | --id*; `*` = required | Ingest parcelot.malware.output.v1 findings and flag quarantine per policy. |
 | `parcelot malware scan` | POST `/projects/{id}/malware-scans` | --id*; `*` = required | Queue an isolated worker malware scan against a project snapshot. |
 
+### `mcp-gateway`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot mcp-gateway evaluate` | POST `/mcp-gateway/evaluate` | - | Evaluate an MCP tool call against the org gateway policy and AARTS runtime policy. |
+| `parcelot mcp-gateway policy-set` | PUT `/mcp-gateway/policies` | - | Store allow/deny tool lists, RPM ceiling, and AARTS requirement for an MCP server. |
+
+### `mfa`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot mfa passkey-begin` | POST `/auth/mfa/passkey/begin` | - | Issue a WebAuthn passkey registration or assertion challenge. |
+| `parcelot mfa status` | GET `/auth/mfa/status` | - | Return the current user's TOTP and passkey enrollment status. |
+| `parcelot mfa totp-enroll` | POST `/auth/mfa/totp/enroll` | - | Begin TOTP enrollment and return the one-time secret and recovery codes. |
+| `parcelot mfa totp-verify` | POST `/auth/mfa/totp/verify` | - | Verify a TOTP code and activate MFA for the current user. |
+
 ### `mitigation-rule`
 
 | Command | Method and path | Flags | Summary |
@@ -396,6 +437,14 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | Command | Method and path | Flags | Summary |
 | --- | --- | --- | --- |
 | `parcelot overview get` | GET `/overview` | - |  |
+
+### `pac`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot pac bundles` | GET `/policy-as-code/bundles` | - | List declarative policy-as-code bundles for the organization. |
+| `parcelot pac bundle-upsert` | POST `/policy-as-code/bundles` | - | Validate and store a YAML or JSON policy-as-code bundle (fail-closed default). |
+| `parcelot pac simulate` | POST `/policy-as-code/simulate` | - | Dry-run a policy-as-code bundle against workload facts without persisting. |
 
 ### `package`
 

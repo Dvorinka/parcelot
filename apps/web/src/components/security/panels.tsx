@@ -1275,3 +1275,185 @@ export function LiveMonitoringPanel() {
 		</div>
 	);
 }
+
+type SecurityCaseItem = {
+	id: string;
+	title: string;
+	description: string;
+	severity: string;
+	status: string;
+	sla_overdue: boolean;
+	external_tracker: string;
+	external_ref: string;
+	updated_at: string;
+};
+
+type PolicyBundleItem = {
+	id: string;
+	name: string;
+	version: string;
+	format: string;
+	fail_mode: string;
+	enabled: boolean;
+	updated_at: string;
+};
+
+export function CasesPanel({ canWrite }: { canWrite: boolean }) {
+	const qc = useQueryClient();
+	const casesQ = useQuery({
+		queryKey: ["security-cases"],
+		queryFn: () => api.get<{ cases: SecurityCaseItem[] }>("/cases?limit=100"),
+	});
+	const bundlesQ = useQuery({
+		queryKey: ["pac-bundles"],
+		queryFn: () => api.get<{ bundles: PolicyBundleItem[] }>("/policy-as-code/bundles"),
+	});
+	const [title, setTitle] = useState("");
+	const [severity, setSeverity] = useState("HIGH");
+	const [slaHours, setSlaHours] = useState("48");
+	const [msg, setMsg] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+	const createCase = useMutation({
+		mutationFn: () =>
+			api.post("/cases", {
+				title: title.trim(),
+				severity,
+				sla_hours: Number.parseInt(slaHours, 10) || 48,
+			}),
+		onSuccess: () => {
+			setTitle("");
+			setMsg({ tone: "ok", text: "Case created." });
+			void qc.invalidateQueries({ queryKey: ["security-cases"] });
+		},
+		onError: (err) => setMsg({ tone: "err", text: apiErrorMessage(err) }),
+	});
+	const cases = casesQ.data?.cases ?? [];
+	const bundles = bundlesQ.data?.bundles ?? [];
+
+	return (
+		<div className="stack" data-testid="cases-panel">
+			<Card title="Security cases" sub="Investigation tracking, SLAs, and ticket export payloads">
+				{canWrite && (
+					<form
+						className="pad stack-sm"
+						onSubmit={(e) => {
+							e.preventDefault();
+							if (title.trim()) createCase.mutate();
+						}}
+					>
+						<FormGrid>
+							<Field label="Case title">
+								<Input
+									value={title}
+									onChange={(e) => setTitle(e.target.value)}
+									placeholder="Investigate critical OpenSSL finding"
+									required
+								/>
+							</Field>
+							<Field label="Severity">
+								<Select
+									className="input"
+									value={severity}
+									onChange={(e) => setSeverity(e.target.value)}
+								>
+									<option value="CRITICAL">CRITICAL</option>
+									<option value="HIGH">HIGH</option>
+									<option value="MEDIUM">MEDIUM</option>
+									<option value="LOW">LOW</option>
+								</Select>
+							</Field>
+							<Field label="SLA (hours)">
+								<Input
+									type="number"
+									min={1}
+									max={8760}
+									value={slaHours}
+									onChange={(e) => setSlaHours(e.target.value)}
+								/>
+							</Field>
+						</FormGrid>
+						<div>
+							<Button type="submit" variant="primary" disabled={createCase.isPending}>
+								{createCase.isPending ? "Creating..." : "Create case"}
+							</Button>
+						</div>
+					</form>
+				)}
+				{msg && (
+					<div className="pad">
+						<Notice tone={msg.tone}>{msg.text}</Notice>
+					</div>
+				)}
+				{cases.length === 0 ? (
+					<EmptyState
+						title="No security cases"
+						hint="Open a case to track remediation ownership, SLAs, comments, and ticket payloads."
+					/>
+				) : (
+					<Table
+						rows={cases}
+						rowKey={(c) => c.id}
+						columns={[
+							{ key: "title", label: "Case", primary: true, render: (c) => c.title },
+							{ key: "sev", label: "Severity", render: (c) => <StatusTag status={c.severity} /> },
+							{
+								key: "status",
+								label: "Status",
+								render: (c) => (
+									<Tag tone={c.sla_overdue ? "err" : c.status === "resolved" ? "ok" : "outline"}>
+										{c.status}
+										{c.sla_overdue ? " (SLA overdue)" : ""}
+									</Tag>
+								),
+							},
+							{
+								key: "ref",
+								label: "Tracker",
+								render: (c) => (
+									<span className="mono">
+										{c.external_tracker && c.external_ref
+											? `${c.external_tracker}:${c.external_ref}`
+											: "-"}
+									</span>
+								),
+							},
+							{ key: "updated", label: "Updated", render: (c) => <Time value={c.updated_at} /> },
+						]}
+					/>
+				)}
+			</Card>
+			<Card
+				title="Policy-as-code bundles"
+				sub="Declarative admission and release gate policies (fail-closed default)"
+			>
+				{bundles.length === 0 ? (
+					<EmptyState
+						title="No policy bundles"
+						hint="Upload YAML or JSON policy bundles via parcelot pac bundle-upsert or POST /api/v1/policy-as-code/bundles."
+					/>
+				) : (
+					<Table
+						rows={bundles}
+						rowKey={(b) => b.id}
+						columns={[
+							{
+								key: "name",
+								label: "Bundle",
+								primary: true,
+								render: (b) => <span className="mono">{b.name}</span>,
+							},
+							{ key: "fmt", label: "Format", render: (b) => b.format },
+							{
+								key: "mode",
+								label: "Fail mode",
+								render: (b) => (
+									<Tag tone={b.fail_mode === "fail_closed" ? "ok" : "warn"}>{b.fail_mode}</Tag>
+								),
+							},
+							{ key: "updated", label: "Updated", render: (b) => <Time value={b.updated_at} /> },
+						]}
+					/>
+				)}
+			</Card>
+		</div>
+	);
+}

@@ -4,6 +4,7 @@ import { PageHeader, Segmented } from "../components/ui";
 import {
 	AIBOMPanel,
 	AttackSurfacePanel,
+	CasesPanel,
 	LiveMonitoringPanel,
 	MalwareQuarantinePanel,
 	ProvenanceFreshnessPanel,
@@ -20,7 +21,8 @@ type SecurityTab =
 	| "provenance"
 	| "posture"
 	| "aibom"
-	| "live";
+	| "live"
+	| "cases";
 
 const TABS: { id: SecurityTab; label: string }[] = [
 	{ id: "overview", label: "Overview" },
@@ -30,6 +32,7 @@ const TABS: { id: SecurityTab; label: string }[] = [
 	{ id: "posture", label: "Posture" },
 	{ id: "aibom", label: "AI-BOM" },
 	{ id: "live", label: "Live" },
+	{ id: "cases", label: "Cases" },
 	{ id: "provenance", label: "Provenance" },
 ];
 
@@ -66,6 +69,7 @@ export function SecurityPage() {
 			{tab === "posture" && <RepoPosturePanel />}
 			{tab === "aibom" && <AIBOMPanel />}
 			{tab === "live" && <LiveMonitoringPanel />}
+			{tab === "cases" && <CasesPanel canWrite={canWrite} />}
 			{tab === "provenance" && <ProvenanceFreshnessPanel />}
 		</div>
 	);

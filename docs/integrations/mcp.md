@@ -48,7 +48,7 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | `parcelot_get_report` | read | project |
 | `parcelot_get_scan` | read | diff, get, sbom_diff |
 | `parcelot_notification_actions` | write (opt-in, confirm) | create_destination, create_rule, delete_destination, delete_rule, digest, evaluate, test_destination, update_destination, update_rule |
-| `parcelot_overview` | read | ai_policy, ai_provider_presets, ai_providers, ai_usage_summary, bootstrap_board, get_autonomy, get_board_plan, get_fleet, get_meta, get_observability, get_overview, pqc_status, runtime_setting, runtime_settings, runtime_settings_diff, runtime_settings_schema |
+| `parcelot_overview` | read | ai_policy, ai_provider_presets, ai_providers, ai_usage_summary, audit_verify, bootstrap_board, get_autonomy, get_board_plan, get_fleet, get_meta, get_observability, get_overview, pqc_status, runtime_setting, runtime_settings, runtime_settings_diff, runtime_settings_schema |
 | `parcelot_remediation_actions` | write (opt-in, confirm) | campaign_advance, campaign_link_mit, campaign_rollback, campaign_verify, cancel_agent_task, cancel_plan, cancel_risk_acceptance, cancel_update_request, capture_snapshot, consolidate, create_campaign, create_plan, create_risk_acceptance, import_sbom, publish_gate, quarantine_finding, queue_agent_task, queue_plan_update, queue_security_fix, queue_update_plan, refresh_supply_chain, release_quarantine, revoke_risk_acceptance, set_assessment, verify_plan |
 | `parcelot_scan_actions` | write (opt-in, confirm) | aibom_scan, archive, attack_surface_scan, cancel, cicd_scan, create, live_check, malware_scan, module_scan, pqc_cbom_scan, quick, quick_all, repo_posture_audit, set_schedule, start, threat_scan, verify_attestation |
 | `parcelot_search_access` | read | audit_events, custom_roles, legal_holds, members, team, teams |
@@ -60,7 +60,7 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | `parcelot_search_projects` | read | list |
 | `parcelot_search_remediation` | read | agent_task, agent_tasks, credential_grants, plan, plans, risk_acceptance, risk_acceptances |
 | `parcelot_search_reports` | read | compliance, executive, portfolio, remediation_effectiveness, trends |
-| `parcelot_search_risk` | read | aarts_pr_guards, aarts_verdicts, advisories, aibom_findings, cicd_findings, findings, fix_this_week, live_alerts, live_assets, live_observations, package_risk, packages, pqc_migration_plan, project_findings, repo_posture_audits, risk_signal_legend, risk_signals, risky_packages, security_graph, security_quarantines, shield_events, shield_exception, shield_exceptions, shield_policy |
+| `parcelot_search_risk` | read | aarts_pr_guards, aarts_verdicts, advisories, aibom_findings, case_detail, cases, cicd_findings, findings, fix_this_week, live_alerts, live_assets, live_observations, pac_bundles, package_risk, packages, pqc_migration_plan, project_findings, repo_posture_audits, risk_signal_legend, risk_signals, risky_packages, security_graph, security_quarantines, shield_events, shield_exception, shield_exceptions, shield_policy |
 | `parcelot_search_scans` | read | agent_workers, aibom_components, attack_surface_scan, attack_surface_scans, attack_surface_scopes, attack_surface_settings, attestations, detonation, detonations, findings, list, live_sensors, malware_findings, malware_rule_sets, module_adapters, modules, observations, packages, pqc_cbom, sboms, scan_workers, security_bundle_freshness, update_workers |
 | `parcelot_search_siem` | read | list |
 | `parcelot_search_updates` | read | campaign, campaigns, confidence, request, requests |
@@ -263,6 +263,7 @@ Read overview, board, saved plan, meta, autonomy, observability and HA fleet.
 | `ai_providers` | GET `/ai/providers` |
 | `ai_provider_presets` | GET `/ai/providers/presets` |
 | `ai_usage_summary` | GET `/ai/usage/summary` |
+| `audit_verify` | GET `/audit-events/verify` |
 | `bootstrap_board` | GET `/board/bootstrap` |
 | `get_board_plan` | GET `/board/plan` |
 | `get_fleet` | GET `/fleet/status` |
@@ -460,6 +461,8 @@ Search findings, packages, advisories, fixes, risk, shield events, exceptions.
 | `aarts_verdicts` | GET `/aarts/verdicts` |
 | `aibom_findings` | GET `/aibom/findings` |
 | `fix_this_week` | GET `/board/fix-this-week` |
+| `cases` | GET `/cases` |
+| `case_detail` | GET `/cases/{id}` |
 | `findings` | GET `/findings` |
 | `advisories` | GET `/findings/advisories` |
 | `packages` | GET `/findings/packages` |
@@ -468,6 +471,7 @@ Search findings, packages, advisories, fixes, risk, shield events, exceptions.
 | `live_observations` | GET `/live/assets/{id}/observations` |
 | `package_risk` | GET `/packages/risk` |
 | `risky_packages` | GET `/packages/risky` |
+| `pac_bundles` | GET `/policy-as-code/bundles` |
 | `pqc_migration_plan` | GET `/pqc/migration-plan` |
 | `project_findings` | GET `/projects/{id}/findings` |
 | `repo_posture_audits` | GET `/repo-posture/audits` |

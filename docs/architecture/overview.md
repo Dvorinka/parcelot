@@ -1,11 +1,11 @@
 # Parcelot architecture overview
 
-Status: build `2.4.0`, schema `0001`..`0095`.
+Status: build `2.4.0`, schema `0001`..`0096`.
 Parcelot is a modular monolith control plane with isolated execution at every
 untrusted boundary - no premature microservices, no scanner/updater/agent
 code inside `parcelot-api`.
 
-## Processes (7 binaries)
+## Processes (8 binaries)
 
 | Binary | Role | Trust boundary |
 | --- | --- | --- |
@@ -15,6 +15,7 @@ code inside `parcelot-api`.
 | `parcelot-sandbox` (`cmd/parcelot-sandbox`) | Isolation supervisor for the `bubblewrap` backend | Runs scanner processes under seccomp/cgroups. |
 | `parcelot-update-worker` (`cmd/parcelot-update-worker`) | Renovate `parcelot.update.v1` plan/apply (ADR 0002) | MIT worker code; `AllowApply=false` default; brokered PR credentials post-approval only. |
 | `parcelot-agent-worker` (`cmd/parcelot-agent-worker`) | Isolated remediation agents (`parcelot.agent.v1`) | Propose-first, zero credentials in propose phase. |
+| `parcelot-sensor` (`cmd/parcelot-sensor`) | Optional strictly passive network metadata analyzer (ARP/DHCP/DNS/IPv6-RA) and read-only Linux `dpkg`/`apk` inventory collector | No PostgreSQL credentials, zero packet injection; scoped sensor token only. |
 | `parcelot-mcp` (`cmd/parcelot-mcp`) + `POST /api/v1/mcp` | MCP server over stdio and streamable HTTP (27 task-shaped tools + 54 legacy aliases) | Authenticated HTTP client only; never touches PostgreSQL or artifact bytes; approvals excluded. |
 
 PostgreSQL 16 is the system of record and the job queue
@@ -58,7 +59,7 @@ HA scheduler leadership via `control_plane_leases`).
 - risk signals and finding metadata: typed org-scoped `risk_signals` with evidence links, license/confidence/provenance and per-finding `finding_kind`/`reachability_tier`/`source_provenance` (`0070`);
 - remediation: OpenVEX assessments, remediation plans + verification scans,
   bulk risk acceptances (dual-control), agent tasks;
-- runtime settings registry, persisted overrides and managed ENV sync (`0081`, `internal/settings`); signed intelligence snapshots (`0078`); approval-gated mitigation rules (`0079`); BYO-key tenant connectors (`0080`); Phase 24 security platform (`0082`..`0086`: attestations, security taxonomy/quarantine, malware scanning, threat indicators, attack-surface modules, offline security bundles, unified `/security` console); post-quantum readiness (`0087`, `internal/pqc`, `/crypto`); GitHub & CI/CD hardening (`0088`, `internal/repoposture`); AI-BOM & MCP/skill scanner (`0089`, `internal/aibom`); CISA SSVC + CVSS v4.0 (`internal/intel/ssvc.go`) and portfolio performance indexes (`0090`); portfolio perf covering index and Ecosystem Wave 2 vocab (`0091`); AARTS v0.1 runtime safety and agent PR guardrails (`0092`, `internal/aarts`); staged remediation campaigns (`0093`); compliance evidence packs, legal holds, retention and IAM depth (`0094`); live monitoring, verified assets and passive `parcelot-sensor` (`0095`, `internal/livemon`, `internal/sensor`);
+- runtime settings registry, persisted overrides and managed ENV sync (`0081`, `internal/settings`); signed intelligence snapshots (`0078`); approval-gated mitigation rules (`0079`); BYO-key tenant connectors (`0080`); Phase 24 security platform (`0082`..`0086`: attestations, security taxonomy/quarantine, malware scanning, threat indicators, attack-surface modules, offline security bundles, unified `/security` console); post-quantum readiness (`0087`, `internal/pqc`, `/crypto`); GitHub & CI/CD hardening (`0088`, `internal/repoposture`); AI-BOM & MCP/skill scanner (`0089`, `internal/aibom`); CISA SSVC + CVSS v4.0 (`internal/intel/ssvc.go`) and portfolio performance indexes (`0090`); portfolio perf covering index and Ecosystem Wave 2 vocab (`0091`); AARTS v0.1 runtime safety and agent PR guardrails (`0092`, `internal/aarts`); staged remediation campaigns (`0093`); compliance evidence packs, legal holds, retention and IAM depth (`0094`); live monitoring, verified assets and passive `parcelot-sensor` (`0095`, `internal/livemon`, `internal/sensor`); policy-as-code admission gate, MCP gateway, model artifact scanning, security cases, MFA/step-up foundations, and tamper-evident audit hash chain (`0096`, `internal/pac`, `internal/store/cases.go`, `internal/store/audit_chain.go`);
 - notifications, SIEM audit streaming (`0051`), reports (incl. compliance
   profiles, posture trends, and executive summaries), audit events API/CSV,
   SBOM catalog/diff.

@@ -89,6 +89,28 @@ export function AuditPanel() {
 		queryKey: ["siem-sinks"],
 		queryFn: () => api.get<SiemSinks>("/siem/sinks"),
 	});
+	const mfaQuery = useQuery({
+		queryKey: ["auth-mfa-status"],
+		queryFn: () => api.get<{ totp_enabled: boolean; passkey_count: number }>("/auth/mfa/status"),
+	});
+	const [chainStatus, setChainStatus] = useState<{
+		valid: boolean;
+		checked: number;
+		broken_at_seq?: number;
+	} | null>(null);
+	const [chainError, setChainError] = useState<string | null>(null);
+	const verifyChain = useMutation({
+		mutationFn: () =>
+			api.get<{ valid: boolean; checked: number; broken_at_seq?: number }>("/audit-events/verify"),
+		onSuccess: (res) => {
+			setChainError(null);
+			setChainStatus(res);
+		},
+		onError: (err) => {
+			setChainStatus(null);
+			setChainError(err instanceof APIError ? err.message : "Could not verify audit chain.");
+		},
+	});
 	const siemRows = siemQuery.data?.sinks ?? [];
 	const [siemName, setSiemName] = useState("");
 	const [siemMode, setSiemMode] = useState<SiemMode>("webhook");
@@ -152,6 +174,9 @@ export function AuditPanel() {
 				testId="audit-panel"
 				actions={
 					<span className="row-actions">
+						<Button size="sm" disabled={verifyChain.isPending} onClick={() => verifyChain.mutate()}>
+							{verifyChain.isPending ? "Verifying..." : "Verify chain"}
+						</Button>
 						<Button size="sm" disabled={exporting !== null} onClick={() => void runExport("csv")}>
 							{exporting === "csv" ? "Exporting…" : "Export CSV"}
 						</Button>
@@ -161,6 +186,28 @@ export function AuditPanel() {
 					</span>
 				}
 			>
+				{(chainStatus || chainError || mfaQuery.data) && (
+					<div className="pad stack-sm">
+						{chainStatus && (
+							<Notice tone={chainStatus.valid ? "ok" : "err"}>
+								{chainStatus.valid
+									? `Hash chain intact (${chainStatus.checked} chained event(s) verified).`
+									: `Hash chain broken at sequence ${chainStatus.broken_at_seq ?? "unknown"} (${chainStatus.checked} event(s) checked).`}
+							</Notice>
+						)}
+						{chainError && <Notice tone="err">{chainError}</Notice>}
+						{mfaQuery.data && (
+							<div className="row-actions">
+								<Tag tone={mfaQuery.data.totp_enabled ? "ok" : "warn"}>
+									TOTP: {mfaQuery.data.totp_enabled ? "enabled" : "not enrolled"}
+								</Tag>
+								<Tag tone={mfaQuery.data.passkey_count > 0 ? "ok" : "outline"}>
+									Passkeys: {mfaQuery.data.passkey_count}
+								</Tag>
+							</div>
+						)}
+					</div>
+				)}
 				<form className="pad stack-sm" onSubmit={apply}>
 					<div className="actions-row">
 						<Input

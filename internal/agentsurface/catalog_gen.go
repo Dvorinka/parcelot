@@ -19,6 +19,7 @@ var operations = []Operation{
 	{OperationID: "listAARTSVerdicts", Method: "GET", Path: "/aarts/verdicts", Summary: "", Description: "List recent AARTS runtime safety verdicts.", CLI: "aarts verdicts", MCP: "parcelot_search_risk:aarts_verdicts", Params: []Param{
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "50"},
 	}},
+	{OperationID: "evaluateAdmission", Method: "POST", Path: "/admission/evaluate", Summary: "", Description: "Evaluate a workload against an enabled policy bundle and return an AdmissionReview decision.", CLI: "admission evaluate", MCP: "excluded:ingest_endpoint", BodyType: "application/json"},
 	{OperationID: "listAgentTasks", Method: "GET", Path: "/agent-tasks", Summary: "", Description: "", CLI: "agent-task list", MCP: "parcelot_search_remediation:agent_tasks", Params: []Param{
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "project_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
@@ -138,6 +139,7 @@ var operations = []Operation{
 		{Name: "project_id", In: "body", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "target", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "scanModelArtifact", Method: "POST", Path: "/aibom/scan-model", Summary: "", Description: "Statically inspect an uploaded model artifact for unsafe serialization opcodes or missing signature.", CLI: "aibom scan-model", MCP: "excluded:ingest_endpoint", BodyType: "application/json"},
 	{OperationID: "exportAirgapBundle", Method: "POST", Path: "/airgap/export", Summary: "", Description: "Export factual local OSV mirror records and malicious-package feed snapshots (OpenSSF/GitHub malware, PyPA, RustSec, GoVulnDB, OSV MAL-* entries) as an Ed25519-signed tar.gz bundle (manifest.json, signature.json, files/osv_mirror/<ecosystem>.jsonl, files/malicious_feed/sources.json and files/malicious_feed/<source_key>.jsonl). Admin role and write scope required.", CLI: "airgap remote-export", MCP: "parcelot_config_actions:export_airgap", BodyType: "application/json", BodyFields: []Param{
 		{Name: "ecosystems", In: "body", Type: "array", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "private_key_pem", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
@@ -206,6 +208,7 @@ var operations = []Operation{
 		{Name: "until", In: "query", Type: "string", Format: "date-time", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "user_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "verifyAuditChain", Method: "GET", Path: "/audit-events/verify", Summary: "", Description: "Verify the organization's tamper-evident audit hash chain and report the first broken sequence number.", CLI: "audit verify", MCP: "parcelot_overview:audit_verify"},
 	{OperationID: "startCLIDeviceAuth", Method: "POST", Path: "/auth/device", Summary: "", Description: "", CLI: "connect", MCP: "excluded:login_session", BodyType: "application/json", BodyFields: []Param{
 		{Name: "client_name", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "scopes", In: "body", Type: "array", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
@@ -229,6 +232,10 @@ var operations = []Operation{
 	}},
 	{OperationID: "logout", Method: "POST", Path: "/auth/logout", Summary: "", Description: "", CLI: "logout", MCP: "excluded:login_session"},
 	{OperationID: "me", Method: "GET", Path: "/auth/me", Summary: "", Description: "", CLI: "whoami", MCP: "excluded:login_session"},
+	{OperationID: "beginPasskey", Method: "POST", Path: "/auth/mfa/passkey/begin", Summary: "", Description: "Issue a WebAuthn passkey registration or assertion challenge.", CLI: "mfa passkey-begin", MCP: "excluded:login_session"},
+	{OperationID: "getMFAStatus", Method: "GET", Path: "/auth/mfa/status", Summary: "", Description: "Return the current user's TOTP and passkey enrollment status.", CLI: "mfa status", MCP: "excluded:login_session"},
+	{OperationID: "enrollTOTP", Method: "POST", Path: "/auth/mfa/totp/enroll", Summary: "", Description: "Begin TOTP enrollment and return the one-time secret and recovery codes.", CLI: "mfa totp-enroll", MCP: "excluded:login_session"},
+	{OperationID: "verifyTOTP", Method: "POST", Path: "/auth/mfa/totp/verify", Summary: "", Description: "Verify a TOTP code and activate MFA for the current user.", CLI: "mfa totp-verify", MCP: "excluded:login_session", BodyType: "application/json"},
 	{OperationID: "listPublicOIDCProviders", Method: "GET", Path: "/auth/oidc/providers", Summary: "", Description: "Public list of enabled SSO providers (no secrets).", CLI: "excluded:login_session", MCP: "excluded:login_session"},
 	{OperationID: "oidcCallback", Method: "GET", Path: "/auth/oidc/{slug}/callback", Summary: "", Description: "", CLI: "excluded:login_session", MCP: "excluded:login_session", Params: []Param{
 		{Name: "slug", In: "path", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
@@ -295,6 +302,7 @@ var operations = []Operation{
 	{OperationID: "deleteSAMLProvider", Method: "DELETE", Path: "/auth/sso/saml/providers/{id}", Summary: "", Description: "", CLI: "excluded:login_session", MCP: "excluded:login_session", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "issueStepUp", Method: "POST", Path: "/auth/step-up", Summary: "", Description: "Issue a short-lived hashed step-up token for high-risk approvals.", CLI: "auth step-up", MCP: "excluded:human_approval_only", BodyType: "application/json"},
 	{OperationID: "createCliToken", Method: "POST", Path: "/auth/token", Summary: "", Description: "", CLI: "login", MCP: "excluded:login_session", BodyType: "application/json", BodyFields: []Param{
 		{Name: "days", In: "body", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "email", In: "body", Type: "string", Format: "email", Required: true, Description: "", Enum: nil, Default: ""},
@@ -345,6 +353,22 @@ var operations = []Operation{
 		{Name: "items", In: "body", Type: "array", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "deleteBoardPlan", Method: "DELETE", Path: "/board/plan", Summary: "", Description: "Clear the authenticated user's persisted Board plan idempotently. API tokens require the write scope.", CLI: "board-plan delete", MCP: "parcelot_config_actions:delete_board_plan"},
+	{OperationID: "listSecurityCases", Method: "GET", Path: "/cases", Summary: "", Description: "List security investigation cases and SLA status.", CLI: "case list", MCP: "parcelot_search_risk:cases", Params: []Param{
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "createSecurityCase", Method: "POST", Path: "/cases", Summary: "", Description: "Create a security investigation case linked to findings or a project.", CLI: "case create", MCP: "excluded:ingest_endpoint", BodyType: "application/json"},
+	{OperationID: "getSecurityCase", Method: "GET", Path: "/cases/{id}", Summary: "", Description: "Return a security case and its timeline comments.", CLI: "case get", MCP: "parcelot_search_risk:case_detail", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "updateSecurityCase", Method: "PATCH", Path: "/cases/{id}", Summary: "", Description: "Update security case status or external tracker reference.", CLI: "case update", MCP: "excluded:ingest_endpoint", BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "addSecurityCaseComment", Method: "POST", Path: "/cases/{id}/comments", Summary: "", Description: "Append a comment to a security case timeline.", CLI: "case comment", MCP: "excluded:ingest_endpoint", BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "buildCaseTicketPayload", Method: "POST", Path: "/cases/{id}/ticket-payload", Summary: "", Description: "Render a Jira, Linear, GitHub, or ServiceNow ticket payload for a case without external side effects.", CLI: "case ticket-payload", MCP: "excluded:ingest_endpoint", BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
 	{OperationID: "ingestCIScan", Method: "POST", Path: "/ci/ingest", Summary: "", Description: "", CLI: "excluded:ingest_endpoint", MCP: "excluded:ingest_endpoint", BodyType: "application/json", BodyFields: []Param{
 		{Name: "allow_incomplete", In: "body", Type: "boolean", Format: "", Required: false, Description: "Record incomplete lockfile coverage without failing the gate.", Enum: nil, Default: ""},
 		{Name: "branch", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
@@ -770,6 +794,8 @@ var operations = []Operation{
 	{OperationID: "mcpStreamableHTTPSessionDelete", Method: "DELETE", Path: "/mcp", Summary: "", Description: "Terminate a streamable HTTP MCP session.", CLI: "excluded:mcp_transport", MCP: "excluded:mcp_transport", Params: []Param{
 		{Name: "Mcp-Session-Id", In: "header", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "evaluateMCPGateway", Method: "POST", Path: "/mcp-gateway/evaluate", Summary: "", Description: "Evaluate an MCP tool call against the org gateway policy and AARTS runtime policy.", CLI: "mcp-gateway evaluate", MCP: "excluded:ingest_endpoint", BodyType: "application/json"},
+	{OperationID: "upsertMCPGatewayPolicy", Method: "PUT", Path: "/mcp-gateway/policies", Summary: "", Description: "Store allow/deny tool lists, RPM ceiling, and AARTS requirement for an MCP server.", CLI: "mcp-gateway policy-set", MCP: "excluded:ingest_endpoint", BodyType: "application/json"},
 	{OperationID: "getMeta", Method: "GET", Path: "/meta", Summary: "", Description: "", CLI: "system meta", MCP: "parcelot_overview:get_meta"},
 	{OperationID: "listMitigationRules", Method: "GET", Path: "/mitigation-rules", Summary: "", Description: "List generated virtual patch rules with approval state, expiry and version evidence. Draft rules never block until separately approved; log-only is the default.", CLI: "mitigation-rule list", MCP: "excluded:mitigation_rule_admin", Params: []Param{
 		{Name: "project_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
@@ -903,6 +929,9 @@ var operations = []Operation{
 		{Name: "q", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "signal_id", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "listPolicyBundles", Method: "GET", Path: "/policy-as-code/bundles", Summary: "", Description: "List declarative policy-as-code bundles for the organization.", CLI: "pac bundles", MCP: "parcelot_search_risk:pac_bundles"},
+	{OperationID: "upsertPolicyBundle", Method: "POST", Path: "/policy-as-code/bundles", Summary: "", Description: "Validate and store a YAML or JSON policy-as-code bundle (fail-closed default).", CLI: "pac bundle-upsert", MCP: "excluded:ingest_endpoint", BodyType: "application/json"},
+	{OperationID: "simulatePolicyBundle", Method: "POST", Path: "/policy-as-code/simulate", Summary: "", Description: "Dry-run a policy-as-code bundle against workload facts without persisting.", CLI: "pac simulate", MCP: "excluded:ingest_endpoint", BodyType: "application/json"},
 	{OperationID: "getLatestPQCCBOM", Method: "GET", Path: "/pqc/cbom/latest", Summary: "", Description: "Fetch latest CBOM snapshot in parcelot.cbom.v1 or CycloneDX 1.6 format.", CLI: "pqc cbom", MCP: "parcelot_search_scans:pqc_cbom", Params: []Param{
 		{Name: "format", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"json", "cyclonedx"}, Default: ""},
 	}},

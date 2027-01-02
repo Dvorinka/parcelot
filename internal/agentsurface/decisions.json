@@ -1076,6 +1076,82 @@
     "cli": "live correlate",
     "mcp": "excluded:ingest_endpoint"
   },
+  "listPolicyBundles": {
+    "cli": "pac bundles",
+    "mcp": "parcelot_search_risk:pac_bundles"
+  },
+  "upsertPolicyBundle": {
+    "cli": "pac bundle-upsert",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "simulatePolicyBundle": {
+    "cli": "pac simulate",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "evaluateAdmission": {
+    "cli": "admission evaluate",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "scanModelArtifact": {
+    "cli": "aibom scan-model",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "upsertMCPGatewayPolicy": {
+    "cli": "mcp-gateway policy-set",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "evaluateMCPGateway": {
+    "cli": "mcp-gateway evaluate",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "listSecurityCases": {
+    "cli": "case list",
+    "mcp": "parcelot_search_risk:cases"
+  },
+  "createSecurityCase": {
+    "cli": "case create",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "getSecurityCase": {
+    "cli": "case get",
+    "mcp": "parcelot_search_risk:case_detail"
+  },
+  "updateSecurityCase": {
+    "cli": "case update",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "addSecurityCaseComment": {
+    "cli": "case comment",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "buildCaseTicketPayload": {
+    "cli": "case ticket-payload",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "verifyAuditChain": {
+    "cli": "audit verify",
+    "mcp": "parcelot_overview:audit_verify"
+  },
+  "getMFAStatus": {
+    "cli": "mfa status",
+    "mcp": "excluded:login_session"
+  },
+  "enrollTOTP": {
+    "cli": "mfa totp-enroll",
+    "mcp": "excluded:login_session"
+  },
+  "verifyTOTP": {
+    "cli": "mfa totp-verify",
+    "mcp": "excluded:login_session"
+  },
+  "beginPasskey": {
+    "cli": "mfa passkey-begin",
+    "mcp": "excluded:login_session"
+  },
+  "issueStepUp": {
+    "cli": "auth step-up",
+    "mcp": "excluded:human_approval_only"
+  },
   "evaluateSSVC": {
     "cli": "intelligence ssvc-evaluate",
     "mcp": "parcelot_search_intelligence:ssvc_evaluate"
