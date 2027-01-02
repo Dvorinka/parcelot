@@ -45,7 +45,7 @@ credentials, and pull leases/materialization/credentials over HTTPS.
 ## Verification
 
 - Backend: `just backend-test` (`go test ./...`, `go vet ./...`)
-- Backend build (all 7 binaries, `internal/buildinfo` ldflags): `just backend-build`
+- Backend build (all 8 binaries, `internal/buildinfo` ldflags): `just backend-build`
 - DB-backed tests: `just backend-dbtest` (`-race -tags=dbtest`, isolated
   `parcelot_dbtest` database on the Compose Postgres; never the dev database)
 - Frontend: `just web-test` (`pnpm typecheck`, `pnpm lint`, `pnpm build`)

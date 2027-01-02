@@ -369,6 +369,9 @@ func TestPortfolioFindingsQuickScanAndGitHubAutomationDB(t *testing.T) {
 	if badSort := doJSONRequest(srv, http.MethodGet, "/api/v1/findings/packages?sort=invalid", nil, nil, sess); badSort.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for invalid /findings/packages sort, got %d", badSort.Code)
 	}
+	if advRec := doJSONRequest(srv, http.MethodGet, "/api/v1/findings/advisories?severity=CRITICAL&ecosystem=golang", nil, nil, sess); advRec.Code != http.StatusOK {
+		t.Fatalf("GET /findings/advisories status=%d body=%s", advRec.Code, advRec.Body.String())
+	}
 	if depRec := doJSONRequest(srv, http.MethodGet, "/api/v1/dependency-index?ecosystem=maven&vulnerable_only=true&sort=vulns", nil, nil, sess); depRec.Code != http.StatusOK {
 		t.Fatalf("expected 200 for maven dependency index filter, got %d body=%s", depRec.Code, depRec.Body.String())
 	}

@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "updated_at": "2027-01-01",
+  "updated_at": "2027-01-02",
   "product": "Parcelot",
   "build_version": "2.4.0",
   "migrations": "0001..0097",
@@ -947,6 +947,62 @@
       "status": "completed",
       "needs": [],
       "evidence": "Added internal/airgap/security_bundle.go (fixed ImportBundleWithLimits), handlers_airgap_security.go (export/import/freshness), API/CLI/MCP parity, and TestAirgapSecurityBundleRoundTripFreshnessAndTamperDB verifying org A->B round-trip, freshness counts, and 1-byte tamper rejection with zero rows written."
+    },
+    {
+      "id": "W1-PERF-ECO2",
+      "title": "Portfolio perf covering index and Ecosystem Wave 2 parsers",
+      "phase": 27,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Commit a961fae; migration 0091; covering index scan_packages_org_run_purl_path_inc_groups_idx, Nix/Conda/CPAN/Bazel/Scala + mobile parity parsers, measured 200-project/100k-finding benchmark recorded in docs/operations/performance.md."
+    },
+    {
+      "id": "W2-AARTS",
+      "title": "AARTS v0.1 runtime safety, agent-guard, grounded AI query, and PR guardrails",
+      "phase": 25,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Commit a961fae; migration 0092; internal/aarts (19 hooks, redaction, dev/ci/enterprise profiles, L1-L3 conformance), cmd/parcelot/agent_guard.go, POST /api/v1/ai/query, AIBOMPanel UI."
+    },
+    {
+      "id": "W3-CAMPAIGNS",
+      "title": "Staged remediation campaigns, release-note evidence, auto-merge kill switch, parcelot fix",
+      "phase": 26,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Commit a961fae; migration 0093; internal/upgradeconfidence, internal/remediation/automerge.go (default false), cmd/parcelot/fix.go, StagedCampaignsPanel in /updates."
+    },
+    {
+      "id": "W4-COMPLIANCE-IAM",
+      "title": "Compliance evidence packs, legal holds, retention, IAM depth, CIDR policy, DR/resilience scripts",
+      "phase": 28,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Commit a961fae; migration 0094; PARCELOT_RETENTION_DAYS/PARCELOT_SECURITY_CONTACT, /.well-known/security.txt, custom IAM roles, scripts/verify-dr and scripts/verify-resilience, ComplianceIAMPanel."
+    },
+    {
+      "id": "W5-LIVEMON-SENSOR",
+      "title": "Live monitoring, verified assets, log ingest, and strictly passive parcelot-sensor (8th binary)",
+      "phase": 29,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Commit 2944aa6; migration 0095; internal/livemon, internal/sensor (TestSensorIsStrictlyPassive), cmd/parcelot-sensor, /security?tab=live, TestLiveMonitoringUnverifiedRefusalDriftSensorAndCorrelationDB PASS."
+    },
+    {
+      "id": "W6-PAC-CASES-MFA",
+      "title": "Policy-as-code admission gate, MCP gateway, model scanning, security cases, MFA, audit hash chain",
+      "phase": 30,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Commit 2b00f22; migration 0096; internal/pac, internal/mcp/gateway.go, internal/aibom/model_scan.go, internal/store/cases.go (cross-tenant guarded), internal/store/audit_chain.go, /security?tab=cases, TestPaCAdmissionCasesMFAAndAuditChainDB PASS (tamper detected at broken_at_seq)."
+    },
+    {
+      "id": "W7-PQC-AI",
+      "title": "PQC hybrid signatures, live TLS probe, structured parsers, compliance scorecards, watch, custody, AI discovery/prefs/reconciliation",
+      "phase": 31,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Commit 42bef32; migration 0097; internal/pqc (hybridsig, custody, live_tls, parsers, compliance_profiles, quantum_watch, FuzzParseCryptoArtifacts 82751 execs PASS), internal/ai ListModels, user_ai_preferences, InlineAIActionCard, invoice reconciliation, TestPQCDepthAndAIWave7DB PASS."
     }
   ]
 }

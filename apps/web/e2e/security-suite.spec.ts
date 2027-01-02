@@ -29,7 +29,7 @@ async function checkLayoutAndAxe(page: Page, label: string) {
 test.describe("security, crypto, and vulnerabilities suite", () => {
 	for (const theme of ["ink", "paper"] as const) {
 		for (const width of [1440, 390] as const) {
-			test(`renders /security (7 tabs), /crypto, and /vulnerabilities cleanly (${theme} ${width}px)`, async ({
+			test(`renders /security (9 tabs), /crypto, and /vulnerabilities cleanly (${theme} ${width}px)`, async ({
 				page,
 			}) => {
 				await login(page);
@@ -43,6 +43,8 @@ test.describe("security, crypto, and vulnerabilities suite", () => {
 					"surface",
 					"posture",
 					"aibom",
+					"live",
+					"cases",
 					"provenance",
 				];
 				for (const tab of tabs) {

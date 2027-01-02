@@ -1668,15 +1668,19 @@ func (s *Store) PortfolioPackages(ctx context.Context, orgID uuid.UUID, filter P
 	})
 	args := append([]any(nil), built.args...)
 	ecoCond := "true"
+	ecoCondF := "true"
 	if eco := normalizePortfolioEcosystemFilter(filter.Ecosystem); eco != "" {
 		args = append(args, eco)
 		ecoCond = fmt.Sprintf("%s=$%d", normalizedEcosystemSQLExpr("ecosystem"), len(args))
+		ecoCondF = fmt.Sprintf("%s=$%d", normalizedEcosystemSQLExpr("f.ecosystem"), len(args))
 	}
 	sevCond := "true"
+	sevCondF := "true"
 	if len(filter.Severities) > 0 {
 		if norms := portfolioSevNorms(filter.Severities); len(norms) > 0 {
 			args = append(args, norms)
 			sevCond = fmt.Sprintf("CASE WHEN upper(severity)='MODERATE' THEN 'MEDIUM' WHEN upper(severity) IN ('CRITICAL','HIGH','MEDIUM','LOW') THEN upper(severity) ELSE 'UNKNOWN' END = ANY($%d)", len(args))
+			sevCondF = fmt.Sprintf("CASE WHEN upper(f.severity)='MODERATE' THEN 'MEDIUM' WHEN upper(f.severity) IN ('CRITICAL','HIGH','MEDIUM','LOW') THEN upper(f.severity) ELSE 'UNKNOWN' END = ANY($%d)", len(args))
 		}
 	}
 	queryArgs := append(append([]any(nil), args...), limit, offset)
@@ -1829,7 +1833,7 @@ func (s *Store) PortfolioPackages(ctx context.Context, orgID uuid.UUID, filter P
 				AND f.package_version = pk.package_version
 				AND f.package_purl = pk.package_purl
 				AND f.source_path = pk.source_path
-			WHERE (` + ecoCond + `) AND (` + sevCond + `)
+			WHERE (` + ecoCondF + `) AND (` + sevCondF + `)
 			GROUP BY pk.ord
 		),
 		paged AS (
@@ -2028,15 +2032,19 @@ func (s *Store) PortfolioAdvisories(ctx context.Context, orgID uuid.UUID, filter
 	})
 	args := append([]any(nil), built.args...)
 	ecoCond := "true"
+	ecoCondF := "true"
 	if eco := normalizePortfolioEcosystemFilter(filter.Ecosystem); eco != "" {
 		args = append(args, eco)
 		ecoCond = fmt.Sprintf("%s=$%d", normalizedEcosystemSQLExpr("ecosystem"), len(args))
+		ecoCondF = fmt.Sprintf("%s=$%d", normalizedEcosystemSQLExpr("f.ecosystem"), len(args))
 	}
 	sevCond := "true"
+	sevCondF := "true"
 	if len(filter.Severities) > 0 {
 		if norms := portfolioSevNorms(filter.Severities); len(norms) > 0 {
 			args = append(args, norms)
 			sevCond = fmt.Sprintf("CASE WHEN upper(severity)='MODERATE' THEN 'MEDIUM' WHEN upper(severity) IN ('CRITICAL','HIGH','MEDIUM','LOW') THEN upper(severity) ELSE 'UNKNOWN' END = ANY($%d)", len(args))
+			sevCondF = fmt.Sprintf("CASE WHEN upper(f.severity)='MODERATE' THEN 'MEDIUM' WHEN upper(f.severity) IN ('CRITICAL','HIGH','MEDIUM','LOW') THEN upper(f.severity) ELSE 'UNKNOWN' END = ANY($%d)", len(args))
 		}
 	}
 	queryArgs := append(append([]any(nil), args...), limit, offset)
@@ -2161,7 +2169,7 @@ func (s *Store) PortfolioAdvisories(ctx context.Context, orgID uuid.UUID, filter
 			FROM scoped_mat f
 			JOIN paged_advs pa ON f.vulnerability_id = pa.vulnerability_id
 			JOIN scan_findings sf ON sf.id = f.id
-			WHERE (` + ecoCond + `) AND (` + sevCond + `)
+			WHERE (` + ecoCondF + `) AND (` + sevCondF + `)
 			GROUP BY pa.ord
 		),
 		paged AS (

@@ -539,7 +539,11 @@ candidates, conceptual data-model and event contracts, deployment topologies,
 threat model, effort/milestone/risk/ADR backlogs, coverage audits, SLO
 targets, testing/research programme, and adoption/governance plans.
 
-Status: Phases 21-24 complete (v3.0 alpha implemented 2026-12-31 - 2027-01-02); Phases 25-31 remain planned and Phase 32 is partial:
+Status: Phases 21-32 core programme implemented across migrations `0001`..`0097` (8 binaries, 2026-12-31 - 2027-01-02); only owner-blocked `R-02` (production agent credentials/CLI) and `R-03` (trademark clearance) remain open:
+- `Wave 7` PQC deepening & Phase 32 AI remainder (done; migration `0097`, `parcelot.hybridsig.v1`, `KeyCustodyProvider`, live `X25519MLKEM768` TLS probe, structured SSH/JWT/TLS/Sigstore/GPG CBOM extractors + fuzz test, informational NIST/CNSA/BSI/NIS2/CRA scorecards, standards watch, [pqc-readiness-drill.md](../operations/pqc-readiness-drill.md), AI model discovery, per-user AI opt-out + optional inline assist cards, invoice reconciliation).
+- `Wave 6` policy-as-code admission gate, MCP gateway, model scanning, security cases, MFA/step-up, audit hash chain (done; migration `0096`, `internal/pac`, `internal/mcp/gateway.go`, `internal/aibom/model_scan.go`, `internal/store/cases.go`, `internal/store/audit_chain.go`, `/security?tab=cases`, [policy-as-code-and-cases.md](../architecture/policy-as-code-and-cases.md)).
+- `Wave 5` live monitoring, verified assets, log ingest, and passive `parcelot-sensor` (done; migration `0095`, 8th binary `cmd/parcelot-sensor`, `internal/livemon`, `internal/sensor`, `/security?tab=live`, [live-monitoring.md](../architecture/live-monitoring.md)).
+- `Waves 1-4` portfolio perf covering index, Ecosystem Wave 2, AARTS/agent-guard, staged remediation campaigns, compliance evidence packs, IAM depth, legal holds, retention, DR/resilience scripts (done; migrations `0091`..`0094`, `internal/deps/ecosystems_wave2.go`, `internal/aarts`, `internal/upgradeconfidence`, `internal/remediation/automerge.go`, `internal/reports/evidence_pack.go`, `scripts/verify-dr`, `scripts/verify-resilience`).
 - `P23-04` signed intelligence snapshots (done; migration `0078`, signed `parcelot.intel.snapshot.v1` manifests, delta bundles, verify-before-apply, report/finding snapshot ids).
 - `P23-05` mitigation rule generator (done; migration `0079`, SecLang + ingress annotations, log-only default, dual-control approval, expiry/revoke, fixture harness).
 - `P23-06` BYO-key connector framework (done; migration `0080`, Patchstack/Snyk/Socket/Gen adapters, sealed keys, tenant-local items with provenance, UI/CLI/MCP, disconnect deletion).
@@ -596,9 +600,7 @@ Status: Phases 21-24 complete (v3.0 alpha implemented 2026-12-31 - 2027-01-02); 
   release provenance verification remains).
 - `P21-08` low-resource profile flag (partial; memory/CPU measurement on
   2-core/2GB still to record).
-- `P32` optional AI provider integration (partial). [Operations guide](../operations/ai-providers.md)
+- `P32` optional AI provider integration (implemented for settings, drafts, model discovery, per-user opt-out preferences, optional inline grounded assist cards on `/vulnerabilities` and `/watchtower`, and invoice reconciliation; full external article/build context ingestion remains optional future work). [Operations guide](../operations/ai-providers.md)
   covers encrypted connections, policies, manual project drafts across seven
-  templates, budget reservations, usage, cached artifacts and CLI/MCP. Remaining
-  work includes inline actions outside Settings, full article and build context,
-  provider model discovery, per-user preferences and vendor invoice reconciliation.
-  Dedicated post-quantum and scanning phases remain separate.
+  templates, budget reservations, usage, cached artifacts, model discovery,
+  per-user opt-out, invoice reconciliation, and CLI/MCP.
