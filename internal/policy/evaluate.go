@@ -9,24 +9,27 @@ import (
 	"time"
 
 	"github.com/dvorinka/parcelot/internal/deps"
+	"github.com/dvorinka/parcelot/internal/licenseevidence"
 )
 
 // OrgPolicy is the central organisation policy (persisted in org_policies).
 type OrgPolicy struct {
-	OrgID               string         `json:"org_id,omitempty"`
-	Revision            int            `json:"revision"`
-	AllowedLicenses     []string       `json:"allowed_licenses"`
-	DeniedLicenses      []string       `json:"denied_licenses"`
-	WarnUnknownLicenses bool           `json:"warn_unknown_licenses"`
-	BlockMalicious      bool           `json:"block_malicious"`
-	WarnUnpinnedActions bool           `json:"warn_unpinned_actions"`
-	WarnFloatingImages  bool           `json:"warn_floating_images"`
-	WarnEOLRuntimes     bool           `json:"warn_eol_runtimes"`
-	BlockEOLRuntimes    bool           `json:"block_eol_runtimes"`
-	SLADays             map[string]int `json:"sla_days"`
-	FailOnSeverity      string         `json:"fail_on_severity"`
-	UpdatedBy           *string        `json:"updated_by,omitempty"`
-	UpdatedAt           *time.Time     `json:"updated_at,omitempty"`
+	OrgID                     string         `json:"org_id,omitempty"`
+	Revision                  int            `json:"revision"`
+	AllowedLicenses           []string       `json:"allowed_licenses"`
+	DeniedLicenses            []string       `json:"denied_licenses"`
+	WarnUnknownLicenses       bool           `json:"warn_unknown_licenses"`
+	BlockMalicious            bool           `json:"block_malicious"`
+	WarnUnpinnedActions       bool           `json:"warn_unpinned_actions"`
+	WarnFloatingImages        bool           `json:"warn_floating_images"`
+	WarnEOLRuntimes           bool           `json:"warn_eol_runtimes"`
+	BlockEOLRuntimes          bool           `json:"block_eol_runtimes"`
+	RequireVerifiedProvenance bool           `json:"require_verified_provenance"`
+	RequireSBOMAttestation    bool           `json:"require_sbom_attestation"`
+	SLADays                   map[string]int `json:"sla_days"`
+	FailOnSeverity            string         `json:"fail_on_severity"`
+	UpdatedBy                 *string        `json:"updated_by,omitempty"`
+	UpdatedAt                 *time.Time     `json:"updated_at,omitempty"`
 }
 
 // Default returns the permissive default policy at revision 1.
@@ -103,14 +106,15 @@ type Finding struct {
 
 // Violation is one deterministic policy finding.
 type Violation struct {
-	Kind     string `json:"kind"`
-	Level    string `json:"level"` // violation | warning
-	Subject  string `json:"subject"`
-	Detail   string `json:"detail"`
-	Package  string `json:"package,omitempty"`
-	PURL     string `json:"purl,omitempty"`
-	Severity string `json:"severity,omitempty"`
-	VulnID   string `json:"vulnerability_id,omitempty"`
+	Kind            string                    `json:"kind"`
+	Level           string                    `json:"level"` // violation | warning
+	Subject         string                    `json:"subject"`
+	Detail          string                    `json:"detail"`
+	Package         string                    `json:"package,omitempty"`
+	PURL            string                    `json:"purl,omitempty"`
+	Severity        string                    `json:"severity,omitempty"`
+	VulnID          string                    `json:"vulnerability_id,omitempty"`
+	LicenseEvidence *licenseevidence.Evidence `json:"license_evidence,omitempty"`
 }
 
 // Result is the verdict plus violations/warnings.
@@ -227,15 +231,31 @@ type SignalRef struct {
 	IsEOL       bool   `json:"is_eol"`
 }
 
+// AttestationRef summarizes one verified/unverified/unsigned artifact attestation
+// or image digest evaluated against provenance policy gates.
+type AttestationRef struct {
+	SubjectType   string `json:"subject_type"`
+	SubjectRef    string `json:"subject_ref"`
+	SubjectDigest string `json:"subject_digest"`
+	Kind          string `json:"attestation_kind"`
+	Status        string `json:"status"`
+}
+
 // Evaluate checks packages and findings against policy deterministically.
 // now is used for SLA age computation; pass time.Now().UTC() in production.
 func Evaluate(p OrgPolicy, pkgs []Package, findings []Finding, now time.Time) Result {
-	return EvaluateWithSignals(p, pkgs, findings, nil, now)
+	return EvaluateWithEvidence(p, pkgs, findings, nil, nil, now)
 }
 
 // EvaluateWithSignals additionally emits eol.runtime verdicts for EOL runtime
 // signals when the policy opts in (warn) or blocks (violation).
 func EvaluateWithSignals(p OrgPolicy, pkgs []Package, findings []Finding, signals []SignalRef, now time.Time) Result {
+	return EvaluateWithEvidence(p, pkgs, findings, signals, nil, now)
+}
+
+// EvaluateWithEvidence evaluates packages, findings, supply-chain signals, and
+// recorded attestation/provenance evidence against policy deterministically.
+func EvaluateWithEvidence(p OrgPolicy, pkgs []Package, findings []Finding, signals []SignalRef, attestations []AttestationRef, now time.Time) Result {
 	p = p.Normalize()
 	if now.IsZero() {
 		now = time.Now().UTC()
@@ -261,10 +281,25 @@ func EvaluateWithSignals(p OrgPolicy, pkgs []Package, findings []Finding, signal
 		// Licenses
 		lic := deps.NormalizeSPDXLicense(pkg.License)
 		if pkg.License != "" && lic != "" {
+			ev := licenseevidence.Analyze(pkg.License)
 			if denied[lic] {
-				add("violation", "denied_license", lic, fmt.Sprintf("license %s is denied by organisation policy", lic), pkg.Name, pkg.PURL, "", "")
+				violations = append(violations, Violation{
+					Kind: "denied_license", Level: "violation", Subject: lic,
+					Detail:  fmt.Sprintf("license %s is denied by organisation policy. %s", lic, ev.Rationale),
+					Package: pkg.Name, PURL: pkg.PURL, LicenseEvidence: &ev,
+				})
 			} else if len(p.AllowedLicenses) > 0 && !allowed[lic] {
-				add("violation", "license_not_allowed", lic, fmt.Sprintf("license %s is not in the allowed list", lic), pkg.Name, pkg.PURL, "", "")
+				violations = append(violations, Violation{
+					Kind: "license_not_allowed", Level: "violation", Subject: lic,
+					Detail:  fmt.Sprintf("license %s is not in the allowed list. %s", lic, ev.Rationale),
+					Package: pkg.Name, PURL: pkg.PURL, LicenseEvidence: &ev,
+				})
+			} else if ev.NeedsLegalReview {
+				violations = append(violations, Violation{
+					Kind: "license_needs_legal_review", Level: "warning", Subject: lic,
+					Detail:  fmt.Sprintf("license %s requires legal review before reliance. %s", lic, ev.Rationale),
+					Package: pkg.Name, PURL: pkg.PURL, LicenseEvidence: &ev,
+				})
 			}
 		} else if p.WarnUnknownLicenses {
 			// Only warn when license is missing or unparseable. Packages in
@@ -275,7 +310,12 @@ func EvaluateWithSignals(p OrgPolicy, pkgs []Package, findings []Finding, signal
 			// But skip githubactions/oci synthetic packages.
 			lower := strings.ToLower(pkg.PURL)
 			if !strings.HasPrefix(lower, "pkg:githubactions/") {
-				add("warning", "unknown_license", pkg.Name, "package license is unknown or unreported", pkg.Name, pkg.PURL, "", "")
+				ev := licenseevidence.Analyze(pkg.License)
+				violations = append(violations, Violation{
+					Kind: "unknown_license", Level: "warning", Subject: pkg.Name,
+					Detail:  fmt.Sprintf("package license is unknown or unreported. %s", ev.Rationale),
+					Package: pkg.Name, PURL: pkg.PURL, LicenseEvidence: &ev,
+				})
 			}
 		}
 		_ = subject
@@ -355,6 +395,62 @@ func EvaluateWithSignals(p OrgPolicy, pkgs []Package, findings []Finding, signal
 			detail = "runtime is past end-of-life"
 		}
 		add(level, "eol.runtime", sig.PackageName, detail, sig.PackageName, sig.PURL, strings.ToUpper(sig.Severity), "")
+	}
+
+	if p.RequireVerifiedProvenance || p.RequireSBOMAttestation {
+		imageSubjects := map[string]string{} // normalized subject key -> display ref
+		verifiedProv := map[string]bool{}
+		verifiedSBOM := map[string]bool{}
+
+		for _, pkg := range pkgs {
+			lower := strings.ToLower(strings.TrimSpace(pkg.PURL))
+			if strings.HasPrefix(lower, "pkg:oci/") || strings.HasPrefix(lower, "pkg:docker/") {
+				key := lower
+				if idx := strings.Index(lower, "@sha256:"); idx >= 0 {
+					key = lower[idx+1:]
+					if q := strings.Index(key, "?"); q >= 0 {
+						key = key[:q]
+					}
+				}
+				if _, exists := imageSubjects[key]; !exists {
+					imageSubjects[key] = pkg.PURL
+				}
+			}
+		}
+		for _, att := range attestations {
+			key := strings.ToLower(strings.TrimSpace(att.SubjectDigest))
+			if key == "" {
+				key = strings.ToLower(strings.TrimSpace(att.SubjectRef))
+			}
+			if key == "" {
+				continue
+			}
+			if strings.ToLower(strings.TrimSpace(att.SubjectType)) == "image" || strings.HasPrefix(key, "sha256:") {
+				if _, exists := imageSubjects[key]; !exists {
+					label := strings.TrimSpace(att.SubjectRef)
+					if label == "" {
+						label = key
+					}
+					imageSubjects[key] = label
+				}
+			}
+			if strings.ToLower(strings.TrimSpace(att.Status)) == "verified" {
+				switch strings.ToLower(strings.TrimSpace(att.Kind)) {
+				case "cosign_signature", "slsa_provenance":
+					verifiedProv[key] = true
+				case "sbom_attestation":
+					verifiedSBOM[key] = true
+				}
+			}
+		}
+		for key, ref := range imageSubjects {
+			if p.RequireVerifiedProvenance && !verifiedProv[key] {
+				add("violation", "provenance_unverified", ref, "image lacks a verified Cosign signature or SLSA provenance attestation", ref, "", "HIGH", "")
+			}
+			if p.RequireSBOMAttestation && !verifiedSBOM[key] {
+				add("violation", "sbom_attestation_missing", ref, "image lacks a verified CycloneDX or SPDX SBOM attestation", ref, "", "MEDIUM", "")
+			}
+		}
 	}
 
 	sort.SliceStable(violations, func(i, j int) bool {

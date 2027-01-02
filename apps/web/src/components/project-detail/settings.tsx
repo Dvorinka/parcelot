@@ -1,10 +1,23 @@
 import { shortSHA } from "../../lib/format";
-import { ButtonLink, Card, EmptyState, KV, Time } from "../ui";
+import { DeleteProjectDialog } from "../projects/delete-project-dialog";
+import { Button, ButtonLink, Card, EmptyState, KV, Notice, Time } from "../ui";
 import type { ProjectDetailView } from "./view";
 import { PublicViewsPanel } from "../settings/public-views-panel";
 
 export function ProjectSettingsTab({ view }: { view: ProjectDetailView }) {
-	const { entries, project, snapshot } = view;
+	const {
+		canAdmin,
+		deleteDialogOpen,
+		deleteError,
+		deleteProject,
+		entries,
+		mgmtError,
+		project,
+		setDeleteDialogOpen,
+		setDeleteError,
+		snapshot,
+		updateProject,
+	} = view;
 	return (
 		<>
 			<div className="pn-grid pn-g2" style={{ marginTop: 10 }}>
@@ -69,6 +82,7 @@ export function ProjectSettingsTab({ view }: { view: ProjectDetailView }) {
 								["Repository", <code>{project.repo_full_name}</code>],
 								["Default branch", <code>{project.default_branch}</code>],
 								["Status", project.status],
+								["Portfolio visibility", project.hidden ? "Hidden" : "Visible"],
 								["Last seen", <Time value={project.last_seen_at} />],
 								["Connection", <code>{project.connection_id ?? "not recorded"}</code>],
 							]}
@@ -76,11 +90,97 @@ export function ProjectSettingsTab({ view }: { view: ProjectDetailView }) {
 					</div>
 				</Card>
 			</div>
-			{view.canAdmin && (
+			{canAdmin && (
+				<Card
+					title="Project management"
+					sub="Visibility, scanning state, and permanent deletion"
+					className="mt-4"
+					testId="project-management-card"
+				>
+					<div className="pad stack-sm">
+						{mgmtError && <Notice tone="err">{mgmtError}</Notice>}
+						<div className="proj-mgmt-row">
+							<div>
+								<strong>Portfolio visibility</strong>
+								<p className="note">
+									Hidden projects stay out of the Board, Overview, Vulnerabilities, and portfolio
+									counts. Direct links and scan history remain accessible, and provider sync will
+									not unhide them.
+								</p>
+							</div>
+							<Button
+								size="sm"
+								disabled={updateProject.isPending}
+								data-testid="toggle-hide-project"
+								onClick={() => updateProject.mutate({ hidden: !project.hidden })}
+							>
+								{project.hidden ? "Unhide project" : "Hide project"}
+							</Button>
+						</div>
+						{project.status !== "removed" && (
+							<div className="proj-mgmt-row">
+								<div>
+									<strong>Scanning &amp; automation</strong>
+									<p className="note">
+										Disabled projects pause sync inventory, push webhooks, scheduled scans, quick
+										scans, and automation PRs while keeping history readable. Provider sync will not
+										re-enable them.
+									</p>
+								</div>
+								<Button
+									size="sm"
+									disabled={updateProject.isPending}
+									data-testid="toggle-disable-project"
+									onClick={() =>
+										updateProject.mutate({
+											status: project.status === "disabled" ? "active" : "disabled",
+										})
+									}
+								>
+									{project.status === "disabled" ? "Enable project" : "Disable project"}
+								</Button>
+							</div>
+						)}
+						<div className="proj-mgmt-row">
+							<div>
+								<strong>Delete project</strong>
+								<p className="note">
+									Permanently delete this project and its scans, findings, and schedules. Sync
+									exclusion is enabled by default so GitHub All repositories sync will not re-import
+									it.
+								</p>
+							</div>
+							<Button
+								size="sm"
+								variant="danger"
+								data-testid="open-delete-project"
+								onClick={() => {
+									setDeleteError(null);
+									setDeleteDialogOpen(true);
+								}}
+							>
+								Delete project…
+							</Button>
+						</div>
+					</div>
+				</Card>
+			)}
+			{canAdmin && (
 				<section className="mt-4" aria-label="Public view">
 					<PublicViewsPanel projectId={project.id} compact />
 				</section>
 			)}
+			<DeleteProjectDialog
+				open={deleteDialogOpen}
+				targetLabel={project.repo_full_name}
+				pending={deleteProject.isPending}
+				error={deleteError}
+				onCancel={() => {
+					setDeleteDialogOpen(false);
+					setDeleteError(null);
+				}}
+				onConfirm={(opts) => deleteProject.mutate(opts)}
+			/>
 		</>
 	);
 }

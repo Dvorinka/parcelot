@@ -592,9 +592,11 @@ func (s *Store) IntelligenceMatchesFiltered(ctx context.Context, orgID uuid.UUID
 
 	where := "m.org_id=$1"
 	args := []any{orgID}
+	projMatchFilter := " AND p.status = 'active' AND NOT p.hidden"
 	if filter.ProjectID != nil {
 		args = append(args, *filter.ProjectID)
 		where += fmt.Sprintf(" AND m.project_id=$%d", len(args))
+		projMatchFilter = ""
 	}
 	where, args = appendProjectVisibilityFilter(ctx, "$1", "m.project_id", where, args)
 
@@ -655,7 +657,7 @@ func (s *Store) IntelligenceMatchesFiltered(ctx context.Context, orgID uuid.UUID
 			JOIN scan_findings f ON f.id=m.scan_finding_id
 			JOIN scan_evidence e ON e.scan_run_id=f.scan_run_id
 			JOIN latest ON latest.scan_run_id=f.scan_run_id AND latest.project_id=m.project_id
-			JOIN projects p ON p.id=m.project_id
+			JOIN projects p ON p.id=m.project_id` + projMatchFilter + `
 			JOIN intelligence_items i ON i.id=m.intelligence_item_id
 			JOIN intelligence_sources src ON src.id=i.source_id
 			WHERE ` + searchCond + `
@@ -1160,6 +1162,7 @@ func (s *Store) IntelligenceItemsFiltered(ctx context.Context, orgID uuid.UUID, 
 		FROM intelligence_matches m
 		JOIN scan_findings sf ON sf.id = m.scan_finding_id
 		JOIN latest l ON l.scan_run_id = sf.scan_run_id AND l.project_id = m.project_id
+		JOIN projects p ON p.id = m.project_id AND p.status = 'active' AND NOT p.hidden
 		WHERE `+visWhere, visArgs...).Scan(&summary.MatchedItems); err != nil {
 		return nil, IntelligenceItemsSummary{}, 0, err
 	}
@@ -1178,7 +1181,7 @@ func (s *Store) IntelligenceItemsFiltered(ctx context.Context, orgID uuid.UUID, 
 			FROM intelligence_matches m
 			JOIN scan_findings sf ON sf.id = m.scan_finding_id
 			JOIN latest l ON l.scan_run_id = sf.scan_run_id AND l.project_id = m.project_id
-			JOIN projects p ON p.id = m.project_id
+			JOIN projects p ON p.id = m.project_id AND p.status = 'active' AND NOT p.hidden
 			WHERE ` + visWhere + `
 			GROUP BY m.intelligence_item_id
 		)`
@@ -1278,7 +1281,7 @@ func (s *Store) IntelligenceItemsFiltered(ctx context.Context, orgID uuid.UUID, 
 				JOIN page_items pi ON pi.id = m.intelligence_item_id
 				JOIN scan_findings sf ON sf.id = m.scan_finding_id
 				JOIN latest l ON l.scan_run_id = sf.scan_run_id AND l.project_id = m.project_id
-				JOIN projects p ON p.id = m.project_id
+				JOIN projects p ON p.id = m.project_id AND p.status = 'active' AND NOT p.hidden
 				WHERE ` + visWhere + `
 				GROUP BY m.intelligence_item_id
 			)

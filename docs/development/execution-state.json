@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "updated_at": "2026-12-31",
+  "updated_at": "2027-01-02",
   "product": "Parcelot",
   "build_version": "2.4.0",
-  "migrations": "0001..0077",
+  "migrations": "0001..0098",
   "statuses": [
     "pending",
     "in_progress",
@@ -760,22 +760,25 @@
       "id": "P23-04",
       "title": "Signed intelligence snapshots",
       "phase": 23,
-      "status": "pending",
-      "needs": []
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added signed intelligence snapshot manifests (parcelot.intel.snapshot.v1) with deterministic snapshot_id, per-source digest/item count/data_as_of/license/attribution/redistribution metadata and Ed25519 signature; air-gap export writes snapshot/manifest.json and supports since_snapshot_id delta bundles (404 no_snapshot_delta when unchanged), import verifies outer+inner signatures and payload digests, rejects tampered/unreferenced payloads and requires applied base snapshots for deltas (409 snapshot_base_missing). Migration 0078 stores exported/applied snapshots per org; project, portfolio, compliance and executive reports plus findings responses attach the latest applied snapshot id. Evidence: go test ./internal/intel ./internal/api ./internal/reports ./internal/airgap; dbtest TestSignedIntelligenceSnapshotsAirgapDeltaAndReportAttachmentDB and TestAirgapMaliciousFeedRoundTripAndFindingProvenanceDB (-race) passed; go test ./... + go vet + pnpm typecheck/lint passed; generated OpenAPI client and agentsurface catalog/docs refreshed. No UI screenshots required (report/findings API fields only; existing markdown report shows snapshot id)."
     },
     {
       "id": "P23-05",
       "title": "Mitigation rule generator",
       "phase": 23,
-      "status": "pending",
-      "needs": []
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added internal/mitigation generator (schema parcelot.mitigation.v1) producing deterministic Coraza/ModSecurity SecLang and ingress annotations from advisory version evidence (installed_version -> fixed_version), request target/pattern, engine, mode and bounded TTL. Rules default to log-only (SecRuleEngine DetectionOnly, pass,log), block mode emits deny,status:403, version_evidence records fixed version and expiry basis, and TestGeneratedRuleBlocksVulnerableFixtureAndAllowsBenignSuite/TestRuleDefaultsToLogOnlyAndNeverAutoEnables prove positive vulnerability match, benign suite clean, log-only no-block and deterministic output. Migration 0079 stores rules; API list/get/create/approve/revoke with project maintain/write scopes, draft-only creation, dual-control admin approval (self-approval 409), expiry transition to expired and revoke; OpenAPI catalog/decisions/CLI/MCP regenerated; TestMitigationRuleDraftLogOnlyDualControlApprovalAndExpiryDB (-race) passed; go test ./internal/mitigation ./internal/api ./internal/store and pnpm typecheck/lint passed; docs/architecture/mitigation-rules.md added."
     },
     {
       "id": "P23-06",
       "title": "BYO-key connector framework",
       "phase": 23,
-      "status": "pending",
-      "needs": []
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added internal/connectors BYO-key framework and adapters for Patchstack, Snyk, Socket and Gen with recorded-shaped fixtures (testdata/*.json), bounded fetch/parse (8 MiB, 10k items), auth headers per provider, key redaction, HTTPS/base-URL validation including cloud-metadata refusal, and per-item license/attribution/provenance (tenant_local_no_redistribution). Migration 0080 adds byo_connectors (sealed AES-GCM key columns) and tenant-local byo_connector_items with ON DELETE CASCADE; store/API expose list/get/create/sync/items/delete (admin+write writes, project-scope reads), audit connector.* events, preserve previous items on failed sync, and return deleted_items on disconnect. Integrations console gains a Connectors tab (provider/name/key/base URL form, sync, items view, confirmed disconnect); OpenAPI/CLI/MCP catalog + generated docs refreshed. Evidence: go test ./internal/connectors ./internal/api ./internal/store; dbtest -race TestBYOConnectorSealedKeySyncProvenanceAndDisconnectDeleteDB passed (sealing, no secret leaks, auth header, provenance, failed-sync preservation, cross-tenant isolation, cascade deletion); pnpm typecheck/lint/build passed; docs/architecture/byo-connectors.md added. Playwright provider selection and managed ENV layout passed at 390 and 1440px in Ink and Paper. CLI and stdio MCP returned patchstack, snyk, socket and gen. No live vendor credentials used."
     },
     {
       "id": "P23-07",
@@ -792,6 +795,222 @@
       "status": "completed",
       "needs": [],
       "evidence": "Migration 0077 adds public_views and policy_evaluations PR metadata; explicit opt-in project/repository/github_account public views with customizable title/subtitle/sections/expiry and confidential redaction; specific /gates/{evaluation_id} gate links with PR metadata resolved once from forge; admin API/CLI plus unauthenticated public endpoints; /public/:id and /gates/:id UI at 1440/390 ink/paper with axe coverage; Baseten research and expiring-share takeaway documented."
+    },
+    {
+      "id": "CFG-01",
+      "title": "Typed runtime settings registry",
+      "phase": null,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added internal/settings registry covering every non-bootstrap config env key (PARCELOT_*, OTEL_*, SENTRY_DSN) with key/env/type/default/secret/scope/hot/restart/bootstrap-only metadata; bootstrap-only set and write rejection; registry coverage test scans internal/config/config.go for exact once mapping; GET /api/v1/settings/runtime/schema exposes metadata; generated OpenAPI/CLI/MCP catalog refreshed."
+    },
+    {
+      "id": "CFG-02",
+      "title": "Persisted overrides and effective resolution",
+      "phase": null,
+      "status": "completed",
+      "needs": [
+        "CFG-01"
+      ],
+      "evidence": "Migration 0081 instance_settings with value/is_secret/encrypted_value/nonce/revision/updated_by/timestamps; store CRUD; settings.Resolve precedence app_override > environment > default with secret redaction; config.LoadWithOverrides applies decrypted overrides (override > ENV > default); cmd/parcelot-api loads persisted overrides after DB open, reopens store/config and repairs managed ENV; precedence/secret/sealed tests and restart config resolution in dbtest passed."
+    },
+    {
+      "id": "CFG-03",
+      "title": "Runtime API, managed ENV writeback, and Settings UI",
+      "phase": null,
+      "status": "completed",
+      "needs": [
+        "CFG-02"
+      ],
+      "evidence": "Admin runtime routes GET schema/runtime/value/env-diff, PUT runtime (batch + dry_run, admin role + write scope, per-key audit redaction), DELETE reset/{key}, POST sync; atomic managed ENV writeback internal/settings/envfile.go with flock, symlink refusal, comment/order/unmanaged preservation, 0600 temp+fsync+rename, 3 backups, drift states and synced/pending/error status for PARCELOT_ENV_FILE and optional PARCELOT_WORKERS_ENV_FILE; Settings -> Runtime admin panel with schema form/source badges/write-only secrets/reset/save/sync/drift; unit tests and race dbtest TestRuntimeSettingsPrecedenceSealedSecretsManagedEnvAndResetDB passed; pnpm typecheck/lint/build passed."
+    },
+    {
+      "id": "CFG-04",
+      "title": "CLI and MCP parity",
+      "phase": null,
+      "status": "completed",
+      "needs": [
+        "CFG-03"
+      ],
+      "evidence": "Generated CLI nouns settings schema|list|get|set|sync|diff|unset from OpenAPI/decisions; MCP read actions on parcelot_overview (runtime_settings, runtime_setting, runtime_settings_schema, runtime_settings_diff) and write actions on parcelot_config_actions (set_runtime_settings, reset_runtime_setting, sync_runtime_env) with confirm_required and read-only token/write-scope enforcement; generated catalog/llms/CLI/MCP docs fresh; MCP tool-list budget test passes. Fixed settings set duplicate flag registration. Local --dry-run and server --dry_run are distinct. Registry-aware redaction checked by TestPreviewRedactsRegistrySecrets, TestRuntimeDatabaseURLIsWriteOnly and TestRuntimeSettingsPreview."
+    },
+    {
+      "id": "CFG-05",
+      "title": "Close ENV-only setup paths and prove end to end",
+      "phase": null,
+      "status": "completed",
+      "needs": [
+        "CFG-04"
+      ],
+      "evidence": "Documented implementation in docs/architecture/configuration-contract.md and production runbook managed ENV guidance; bootstrap-only keys remain ENV-only while runtime settings surfaces configure providers/storage/intelligence/registries/observability/offline mode; simulated restart via persisted overrides and config.LoadWithOverrides verified in race dbtest; managed ENV drift/sync/repair and reset verified in dbtest; secret redaction verified across API responses and sealed DB rows. just settings-e2e passed against a disposable Compose database with an actual API restart, browser secret write, CLI validation/save, MCP preview/confirmed write, 48h cookie lifetime, drift repair, reset and redaction checks."
+    },
+    {
+      "id": "P24-03",
+      "title": "License evidence upgrade",
+      "phase": 24,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added internal/licenseevidence (parcelot.license.evidence.v1) with SPDX expression normalization via deps.NormalizeSPDXLicense, catalog categories/risk/obligations/legal_review states (permissive, weak/strong/network copyleft, public domain, proprietary, unknown), explicit not-legal-advice rationale, and bounded ScanCode/ORT JSON adapters with testdata fixtures. Policy evaluation attaches structured license_evidence and rationale to denied/not-allowed/unknown/needs-legal-review violations and warnings; dependency graph API/UI includes license_evidence and review states; project report JSON and Markdown include license counts, evidence table and rationale. Evidence: go test ./internal/licenseevidence ./internal/policy ./internal/reports ./internal/store ./internal/api; fixtures scancode.json/ort.json; policy test TestEvaluateLicenseEvidenceRationaleAndLegalReview; report test TestProjectReportMarkdownIncludesLicenseEvidence; pnpm generate/typecheck/lint/build."
+    },
+    {
+      "id": "P24-07",
+      "title": "Correlation dedupe and evidence quality for multi-engine findings",
+      "phase": 24,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added internal/ingest.Correlate grouping engine findings by vulnerability id (CVE/GHSA/MAL), package PURL, source path and location while preserving one EngineEvidence entry per engine with raw evidence map and conflict-safe merge (no overwrite). Groups report single/unanimous/conflicting agreement, explicit severity/location conflicts and highest summary severity; deterministic sorting. GET /api/v1/projects/{id}/ingested-findings now returns correlations and correlation_summary; OpenAPI schema/client updated; unit tests TestCorrelateMergesEngineEvidenceAndFlagsConflicts and TestCorrelateAgreementAndDistinctRootCauses cover two engines reporting one flaw with both evidence links, conflict flags, agreeing engines, and distinct packages not collapsed. Raw artifacts and ingested rows remain unchanged."
+    },
+    {
+      "id": "P24-01",
+      "title": "Tiered reachability adapters",
+      "phase": 24,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Formalized dependency, symbol and runtime reachability tiers across internal/ciscan, internal/scanner/evidence, store, API and console UI; scoped govulncheck matches to exact Go module/version/advisory (stdlib v-prefix fixed) so caller frames cannot promote package-only traces. Pinned 4-advisory corpus TestPinnedReachabilityCorpus measures false call matches (dependency 3, symbol 1, runtime 0; true 1 across all tiers). Playwright reachability badge contrast and 20 seeded page/width/theme checks passed; full ./scripts/verify --runtime passed in .cache/p2406-final.log (sandbox probes all PASS, race store/api dbtest, 17 intel feeds, runtime smoke)."
+    },
+    {
+      "id": "P24-02",
+      "title": "Engine consolidation via SARIF/modules",
+      "phase": 24,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Six-driver SARIF import preserves independent driver/version/image attribution, scan_request_id correlation links, and opaque keys (internal/ingest/testdata/multi-engine.sarif, scripts/verify_ci_cli.py). Added internal/ingest.EngineAdapters() catalog across sast/secrets/iac/dast/container/license exposed at GET /api/v1/modules/adapters (CLI module adapters, MCP parcelot_search_scans:module_adapters), license/redistribution boundaries in docs/research/licensing.md, and stdlib modules/sarif-adapter executed strictly inside bin/parcelot-sandbox with no network and read-only workspace. Verified by TestEngineAdaptersCatalogAndFixtures, TestScanDirNormalizesMultiEngineSARIF, TestSandboxOptionalEngineSARIFAdapter (0.82s), TestSandboxModuleCapabilitiesFailClosed (7.33s), agentsurface/mcp/api tests."
+    },
+    {
+      "id": "P24-04",
+      "title": "Sigstore and attestation verification",
+      "phase": 24,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added pure-Go offline internal/attestation verifier (Sigstore bundles, DSSE in-toto SLSA v0.2/v1 and CycloneDX/SPDX SBOM attestations, Cosign simple signatures; ECDSA/Ed25519/RSA; X.509 chain verification). Migration 0082 adds artifact_attestations and org_policies.require_verified_provenance/require_sbom_attestation gates; EvaluateWithEvidence emits provenance_unverified and sbom_attestation_missing. API/CLI/MCP (attestation verify|list|project-list) and Settings -> Policy toggles wired. Unit tests TestVerifyUnsignedAndCosignSignature, TestVerifySigstoreBundleSLSAAndCertChain, TestVerifyEd25519SBOMAttestation, TestEvaluateAttestationRequirements and dbtest TestAttestationVerifyAndPolicyGateDB verify signed pass and unsigned/tampered fail-closed."
+    },
+    {
+      "id": "P24-05",
+      "title": "Unified security graph and attack paths",
+      "phase": 24,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added internal/secgraph (parcelot.secgraph.v1) and bounded store.QuerySecurityGraph pre-indexing images, attestations, deployments, cluster workloads and CODEOWNERS (zero Cartesian joins, ACL table-qualified p.id). Exposed GET /api/v1/security-graph and GET /api/v1/projects/{id}/security-graph (format=json|dot), CLI graph query / project graph, MCP parcelot_search_risk:security_graph / parcelot_get_project:security_graph, and Board Reachable in production lens. Verified by TestBuildRanksSevenHopChainAndFormatsDOT and TestSecurityGraphSevenHopChainDOTAndACLDB."
+    },
+    {
+      "id": "P24-06",
+      "title": "Runtime evidence ingestion",
+      "phase": 24,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added opt-in --govulncheck and --runtime-evidence (parcelot.runtime.v1, 16 MiB/50k cap, RFC3339 <=30d TTL) CLI flags with privacy-preserving upload (excludes function names/stacks/unmatched events) and prior static fallback persisted under source_provenance.runtime_observation. Expiry evaluated on API read across scan rows, diffs, portfolio filters, counts and package groups (no expiry job); quick rescans preserve original deadline. Verified by TestCIRuntimeEvidenceExpiryDB, CI CLI fixture upload, Playwright 4/4 (including connector catalog JSON keys and mobile ENV wrap fixes), just settings-e2e real restart test, and full ./scripts/verify --runtime (.cache/p2406-final.log)."
+    },
+    {
+      "id": "P24-08",
+      "title": "File, binary, and artifact malware scanning",
+      "phase": 24,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added internal/malware (portable YARA-subset matcher, dynamic EICAR marker, bounded archive inspection, ClamAV/YARA output parsers), scancontract ScanMalware, scanworker malwareAdapter + malware-probe CLI, migration 0084 (malware_rule_sets, malware_findings), API/CLI/MCP parity and docs/research/licensing.md entries. Verified by TestScanDirEICARAndYARAAndCleanFixture, TestExternalClamAVAndYARAParsers, TestMalwareRuleSetIngestAndAutoQuarantineDB, and TestSandboxMalwareScanIsolation."
+    },
+    {
+      "id": "P24-09",
+      "title": "Threat indicator and feed scanning",
+      "phase": 24,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added internal/threatioc (canonical domain/url/ip/sha256 extraction, benign filtering, exact-only matching with provenance/confidence/stale flags), migration 0085 (threat_indicator_feeds, threat_indicators, threat_indicator_matches), store/API/CLI/MCP parity. Verified by TestExtractAndExactMatchWithExpiryAndBenignFilters and TestThreatIndicatorsExactMatchExpiryAndBenignCleanDB."
+    },
+    {
+      "id": "P24-10",
+      "title": "Opt-in attack-surface and threat scanner modules",
+      "phase": 24,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added internal/attacksurface (7 read-only modules, URL-prefix scope check, offline DNS fail-closed, per-target locker/rate limiter), migration 0086 (attack_surface_settings, attack_surface_scopes, attack_surface_scans), handlers enforcing disabled 403, kill switch 409, unverified/expired/out-of-scope 403 + audit, egress.WrapTransport, same-host redirect check, API/CLI/MCP parity (verify excluded:human_approval_only)."
+    },
+    {
+      "id": "P24-11",
+      "title": "Unified security finding taxonomy, policy actions, quarantine",
+      "phase": 24,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added internal/secfinding (12 categories, 5 actions, untrusted-data notice, RedactSecrets/RedactMap), migration 0083 (security_policy_rules, reversible finding_quarantines), store/API/CLI/MCP parity. Verified by TestTaxonomyNormalizeAndEvaluateAllActions, TestRedactSecretsPEMAndKeys and TestSecurityTaxonomyPolicyRulesQuarantineAndRedactionDB."
+    },
+    {
+      "id": "P24-12",
+      "title": "Security scan surfaces in UI, CLI, MCP",
+      "phase": 24,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added cmd/parcelot/scan_security.go (parcelot scan security|malware|threat preserving catalog scan list/get/start dispatch), /security 5-tab console (custom controls only, zero emojis, DOT download, quarantine dialogs, attack-surface switches, provenance/freshness), command palette/nav/accessibility registration, and security-suite.spec.ts with inline WCAG AA axe. Verified: TestScanSecurityCLICombinedMalwareThreatAndCatalogDispatch PASS, ./scripts/verify PASS (schema 0001..0086, 0 lint issues), full just backend-dbtest PASS (store 15.106s, api 106.367s), all 14 TestSandbox* bubblewrap probes PASS (35.640s), Playwright /security 5/5 PASS (31.2s, 20 tab x theme x viewport combos, zero overflow, zero serious/critical axe)."
+    },
+    {
+      "id": "P24-13",
+      "title": "Offline rule and signature bundles",
+      "phase": 24,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Added internal/airgap/security_bundle.go (fixed ImportBundleWithLimits), handlers_airgap_security.go (export/import/freshness), API/CLI/MCP parity, and TestAirgapSecurityBundleRoundTripFreshnessAndTamperDB verifying org A->B round-trip, freshness counts, and 1-byte tamper rejection with zero rows written."
+    },
+    {
+      "id": "W1-PERF-ECO2",
+      "title": "Portfolio perf covering index and Ecosystem Wave 2 parsers",
+      "phase": 27,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Commit a961fae; migration 0091; covering index scan_packages_org_run_purl_path_inc_groups_idx, Nix/Conda/CPAN/Bazel/Scala + mobile parity parsers, measured 200-project/100k-finding benchmark recorded in docs/operations/performance.md."
+    },
+    {
+      "id": "W2-AARTS",
+      "title": "AARTS v0.1 runtime safety, agent-guard, grounded AI query, and PR guardrails",
+      "phase": 25,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Commit a961fae; migration 0092; internal/aarts (19 hooks, redaction, dev/ci/enterprise profiles, L1-L3 conformance), cmd/parcelot/agent_guard.go, POST /api/v1/ai/query, AIBOMPanel UI."
+    },
+    {
+      "id": "W3-CAMPAIGNS",
+      "title": "Staged remediation campaigns, release-note evidence, auto-merge kill switch, parcelot fix",
+      "phase": 26,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Commit a961fae; migration 0093; internal/upgradeconfidence, internal/remediation/automerge.go (default false), cmd/parcelot/fix.go, StagedCampaignsPanel in /updates."
+    },
+    {
+      "id": "W4-COMPLIANCE-IAM",
+      "title": "Compliance evidence packs, legal holds, retention, IAM depth, CIDR policy, DR/resilience scripts",
+      "phase": 28,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Commit a961fae; migration 0094; PARCELOT_RETENTION_DAYS/PARCELOT_SECURITY_CONTACT, /.well-known/security.txt, custom IAM roles, scripts/verify-dr and scripts/verify-resilience, ComplianceIAMPanel."
+    },
+    {
+      "id": "W5-LIVEMON-SENSOR",
+      "title": "Live monitoring, verified assets, log ingest, and strictly passive parcelot-sensor (8th binary)",
+      "phase": 29,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Commit 2944aa6; migration 0095; internal/livemon, internal/sensor (TestSensorIsStrictlyPassive), cmd/parcelot-sensor, /security?tab=live, TestLiveMonitoringUnverifiedRefusalDriftSensorAndCorrelationDB PASS."
+    },
+    {
+      "id": "W6-PAC-CASES-MFA",
+      "title": "Policy-as-code admission gate, MCP gateway, model scanning, security cases, MFA, audit hash chain",
+      "phase": 30,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Commit 2b00f22; migration 0096; internal/pac, internal/mcp/gateway.go, internal/aibom/model_scan.go, internal/store/cases.go (cross-tenant guarded), internal/store/audit_chain.go, /security?tab=cases, TestPaCAdmissionCasesMFAAndAuditChainDB PASS (tamper detected at broken_at_seq)."
+    },
+    {
+      "id": "W7-PQC-AI",
+      "title": "PQC hybrid signatures, live TLS probe, structured parsers, compliance scorecards, watch, custody, AI discovery/prefs/reconciliation",
+      "phase": 31,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Commit 42bef32; migration 0097; internal/pqc (hybridsig, custody, live_tls, parsers, compliance_profiles, quantum_watch, FuzzParseCryptoArtifacts 82751 execs PASS), internal/ai ListModels, user_ai_preferences, InlineAIActionCard, invoice reconciliation, TestPQCDepthAndAIWave7DB PASS."
+    },
+    {
+      "id": "PM-01",
+      "title": "Project lifecycle management, sync exclusions, and empty-state knight polish",
+      "phase": null,
+      "status": "completed",
+      "needs": [],
+      "evidence": "Migration 0098 (projects status active|disabled|removed, hidden/disabled audit cols, connections.skip_archived_repos, project_sync_exclusions); store/project_management.go and portfolio visibility filters across board/findings/reports/dependencies/security-graph/posture/watchtower/intelligence/public-views/scan-schedules; conflict-free API routes, sync/webhook exclusions, disabled 409 guards, OpenAPI/CLI/MCP parity (TestToolListSizeBudget read=21262 B, write=42285 B); DeleteProjectDialog, /projects management/bulk/excluded UI, Project Detail direct fetch/banners/management card, Integrations skip_archived_repos toggle; EmptyState calm Knight overlap fix and centered empty board knight. Verified: ./scripts/verify PASS (build 2.4.0, schema 0001..0098, node 24, 0 golangci-lint issues, 8 binaries, web build); full -race dbtest PASS (store 27.077s, api 130.637s incl. TestProjectManagementLifecycleExclusionsAndSyncDB 7.17s, 0 skips); TestSandbox* PASS (32.043s, 0 skips); Playwright Gate 4 (33/34 in task-279 + 5/5 project-management.spec.ts in task-347, 0 skips, 0 serious/critical axe) and screenshots visually inspected."
     }
   ]
 }

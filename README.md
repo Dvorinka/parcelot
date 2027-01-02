@@ -31,7 +31,7 @@ It inventories dependencies across repositories and forges, runs pinned scanners
 
 Parcelot orchestrates proven tools rather than reimplementing them: OSV-Scanner, Syft, Grype, Trivy, and Renovate execute strictly outside `parcelot-api` in leased, sandboxed workers with zero PostgreSQL credentials.
 
-Status: build `2.4.0`, schema `0001`..`0077`. The full product roadmap and release history live in [docs/product/roadmap.md](docs/product/roadmap.md) and [CHANGELOG.md](CHANGELOG.md).
+Status: build `2.4.0`, schema `0001`..`0098`. The full product roadmap and release history live in [docs/product/roadmap.md](docs/product/roadmap.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## Why Parcelot
 
@@ -66,14 +66,14 @@ Connect creates least-privilege tokens (read-only by default), copies stdio or s
 
 ### Dependency and software inventory
 
-- **Broad parser coverage** (`parcelot-dependency-parser/5`): npm, pnpm, Yarn Classic/Berry, Bun, Go, pip, Poetry, uv, Pipenv, PDM, Cargo, Bundler, Composer, Maven, Gradle, NuGet, Dart/Pub, Swift `Package.resolved`, Elixir `mix.lock`, Conan, Julia, R `renv.lock`, Haskell cabal/stack, Helm `Chart.lock`, CocoaPods `Podfile.lock`, Carthage `Cartfile.resolved`, Terraform lock, GitHub Actions, Dockerfile, and Compose.
+- **[Parser coverage](docs/development/parser-coverage.md)** (`parcelot-dependency-parser/5`): npm, pnpm, Yarn Classic/Berry, Bun (text lockfile), Go, pip, Poetry, uv, Pipenv, PDM, Cargo, Bundler, Composer, Maven, Gradle, NuGet, Dart/Pub, Swift `Package.resolved`, Elixir `mix.lock`, Conan, Julia, R `renv.lock`, Haskell cabal/stack, Helm `Chart.lock`, CocoaPods `Podfile.lock`, Carthage `Cartfile.resolved`, Terraform lock, GitHub Actions, Dockerfile, and Compose.
 - **Normalized graph data**: Package URL rows with graph-derived scope and exposure (`runtime`, `development`, `unknown`), monorepo workspaces, per-file evidence, and dependency version sprawl across the fleet.
 - **Repository and registry visibility**: multi-forge sync (GitHub App/PAT, GitLab, Gitea, Forgejo, Bitbucket Cloud/DC, Azure DevOps, generic Git) plus OCI v2 registry digest discovery and pinned `sha256:` image scan queueing.
 
 ### Scanning and isolation
 
 - **Pinned scanners**: OSV-Scanner, Syft, Grype, and Trivy run in external leased workers; server-side OSV quick scans cover fast feedback; manifest-only, sanitized full-repository archive, and digest-pinned container-image scans are supported.
-- **Reachability and coverage**: Go, JavaScript, and Python AST reachability; incremental monorepo rescans; incomplete-scan gating; four-step scan story (what was read, what failed, what was found, what changed).
+- **Reachability and coverage**: Go, JavaScript and Python repository analysis, [govulncheck and expiring runtime observations](docs/architecture/reachability.md), incremental monorepo rescans, incomplete-scan gating, four-step scan story (what was read, what failed, what was found, what changed).
 - **Sandboxed execution**: default rootless Linux `bubblewrap` supervisor with namespaces, cBPF seccomp, zero capabilities, bounded `noexec` tmpfs, cgroup memory/PID/CPU/disk limits, and fail-closed host capability checks.
 - **Signed modules**: Ed25519-verified `parcelot.module.v1` archives execute only in sandboxed scan workers under capability-derived network and write policies.
 - **Behavioral detonation**: opt-in package detonation inside `parcelot-sandbox` captures process, file, network, and blocked-syscall evidence, signed by the worker and explicitly labelled behavioral evidence, never sole block authority.
@@ -84,12 +84,14 @@ Connect creates least-privilege tokens (read-only by default), copies stdio or s
 - **Delta event engine**: staged reconciliation emits typed advisory, KEV, EPSS, feed, and match delta events; unchanged syncs debounce without touching match rows; affected-project-only rebuilds reduce sync work.
 - **Watchtower threat watch**: per-tenant brief and timeline of relevant advisory/KEV/EPSS deltas and explicitly identifier-matched news; news without a CVE/GHSA identifier stays unverified and never creates findings or matches.
 - **Embedded CWE taxonomy**: 957-entry MITRE CWE lookup with source/license/provenance and clickable CWE tags across intelligence and findings.
-- **Signed air-gap bundles**: Ed25519-signed OSV, intelligence, and malicious-feed export/import with digest verification for disconnected operations.
+- **Signed intelligence snapshots**: every air-gap export carries a signed `parcelot.intel.snapshot.v1` manifest with per-source digests, data timestamps, license/attribution metadata and an Ed25519 signature; optional `since_snapshot_id` delta bundles export only changed sources, import verifies both signatures and every payload digest before apply, and reports/findings attach the latest applied snapshot id.
+- **BYO-key threat connectors**: tenant-local Patchstack, Snyk, Socket and Gen connectors with sealed write-only API keys, bounded fetch/normalization, per-item license/provenance/raw digest metadata, Integrations console tab, CLI/MCP, and immediate cascade deletion on disconnect.
 
 ### Prevention, policy, and remediation
 
 - **Pre-install defense**: `parcelot shield` wraps 15 package-manager shims, evaluates local allow/warn/block policy, malicious feeds, control-plane package risk signals, and scoped dual-control exceptions before an install runs; offline signed decision cache and audit log included.
 - **Static package analysis**: bounded ZIP/tar.gz archive inspection for network calls, shell chaining, credential paths, obfuscation, lifecycle hooks, and embedded binaries.
+- **Virtual patch mitigation rules**: deterministic Coraza/ModSecurity SecLang and ingress annotations generated from advisory version evidence and request signatures; log-only default, draft-only creation, dual-control admin approval, bounded expiry and positive/negative fixture harness. Never auto-applied.
 - **Risk signals**: 10 explainable package risk signals with evidence links, confidence, license, expiry, and dual-control overrides; package risk pages show identity, affected versions, repositories, and registry coverage.
 - **Policy gates**: central organization policy (licenses, malicious packages, unpinned actions, floating images, EOL runtimes, SLAs, severity thresholds), native GitHub Check Runs and forge commit statuses, PR comments, and opt-in public gate views.
 - **Public policy gate views**: project-, repository-, or GitHub-account-scoped shares, disabled by default, with customizable title/subtitle/sections and optional expiry; confidential disclosure always redacts violation detail. Specific `/gates/{evaluation_id}` links show the matching PR/commit evaluation instead of a generic project page.
@@ -99,8 +101,8 @@ Connect creates least-privilege tokens (read-only by default), copies stdio or s
 ### SBOM, compliance, and reporting
 
 - **SBOM**: deterministic CycloneDX 1.6 and SPDX 2.3 export with NTIA/CRA enrichment, external SBOM import, and cross-scan diff; streamed exports for large evidence sets.
-- **External evidence ingest**: strict SARIF 2.1.0, `parcelot.findings.v1`, CSAF 2.0, and OpenVEX 0.2.0 imports preserve raw and normalized artifacts, dedupe keys, and engine provenance without executing external engines in the API.
-- **Reporting**: compliance profiles (`cra`, `nis2`, `soc2`, `iso27001`, `ntia`), portfolio and project reports, posture trends, executive summaries, evidence-quality grades, and audit CSV/API exports.
+- **External evidence ingest**: strict SARIF 2.1.0, `parcelot.findings.v1`, CSAF 2.0, and OpenVEX 0.2.0 imports preserve raw and normalized artifacts, dedupe keys, and engine provenance without executing external engines in the API; [multi-engine reports](docs/architecture/ingestion.md) retain each SARIF driver and version. Correlations link back to the scan request and distinguish image digests, independent agreement and conflicts.
+- **Reporting**: compliance profiles (`cra`, `nis2`, `soc2`, `iso27001`, `ntia`), portfolio and project reports, posture trends, executive summaries, evidence-quality grades, license evidence with SPDX obligations/review states and rationale, and audit CSV/API exports.
 
 ### Developer and agent surfaces
 
@@ -109,6 +111,7 @@ Connect creates least-privilege tokens (read-only by default), copies stdio or s
 - **REST/OpenAPI**: versioned API with generated TypeScript client and CLI/MCP catalog parity enforced in CI; `/llms.txt` and `/.well-known/agents.json` describe public agent metadata without tenant data.
 - **MCP**: streamable HTTP and stdio server with 27 task-shaped tools (20 read-only + 7 opt-in write tools that preview first and require `confirm=true`), 54 callable legacy aliases for one release, and human approval endpoints excluded from MCP.
 - **Public trust surfaces**: `/welcome`, `/docs`, `/public/{public_id}`, and `/gates/{evaluation_id}` served by the same binary with opt-in sharing and confidential redaction.
+- **Runtime settings**: typed registry covering every non-bootstrap config env key, persisted overrides with app override > ENV > default precedence and sealed secrets, managed ENV atomic 0600 writeback with drift/sync, Settings -> Runtime UI, `parcelot settings list|get|set|unset|sync|diff|schema`, and MCP actions with preview/confirm. Bootstrap values stay ENV-only.
 
 ### Security and enterprise readiness
 
@@ -249,6 +252,7 @@ The console `/connect` page creates least-privilege tokens, copies per-client co
 ./scripts/verify           # formatting, OpenAPI freshness, version parity, lint, tests, build
 just backend-dbtest        # PostgreSQL -race -tags=dbtest suite
 just web-e2e               # Playwright desktop/mobile and axe accessibility suite
+just settings-e2e          # built API, CLI and MCP + Chromium, disposable Compose database
 ./scripts/verify --runtime # sandbox probes, live API, scanners, workers, CLI, HA scheduling
 ```
 
@@ -276,31 +280,31 @@ helm upgrade --install parcelot deployments/helm/parcelot \
   --namespace parcelot --create-namespace
 ```
 
-Systemd units live in `deployments/systemd/`. Full deployment, HA, backup/restore, and scaling guides: [production runbook](docs/operations/production-runbook.md), [workers](docs/operations/workers.md), and [enterprise](docs/operations/enterprise.md).
+Systemd units live in `deployments/systemd/`. Runtime configuration can be managed from Settings -> Runtime, `parcelot settings ...`, or MCP; persisted overrides win over ENV and reconcile `PARCELOT_ENV_FILE` (default `/etc/parcelot/api.env`). Only bootstrap values (`PARCELOT_ENV`, `PARCELOT_DATABASE_URL`, `PARCELOT_SECRET_KEY`, `PARCELOT_HTTP_ADDR`, `PARCELOT_WEB_DIR`, `PARCELOT_BOOTSTRAP_*`, ENV file paths) remain ENV-only. Full deployment, HA, backup/restore, and scaling guides: [production runbook](docs/operations/production-runbook.md), [workers](docs/operations/workers.md), and [enterprise](docs/operations/enterprise.md).
 
 ## Roadmap and planned capabilities
 
 Parcelot ships in verified slices and keeps planned capabilities visibly separate from shipped behavior. See the [roadmap](docs/product/roadmap.md), [execution ledger](docs/development/execution-state.json), and [competitive-superiority plan](docs/product/competitive-superiority-plan.md).
 
-Planned phases include:
+Phases 23-32 core capabilities are implemented through migration `0097` (8 binaries, 27 task-shaped MCP tools + 54 legacy aliases). Owner-blocked items remain `R-02` (production agent credentials/CLI) and `R-03` (trademark clearance).
 
-- **Phase 24 - scanning and security graph:** broader SAST, secret, IaC, container, DAST ingestion, artifact/ClamAV/YARA scanning, and a unified asset/finding graph.
-- **Phase 25 - agentic-era safety:** model and MCP gateway controls, model artifact scanning, and stronger agent action policy boundaries.
-- **Phase 26 - remediation that lands:** deeper cross-ecosystem fix agents, validation, and campaign orchestration.
-- **Phase 27 - universal project and hardware parity:** additional languages, build systems, hardware targets, and environment providers.
-- **Phase 28 - enterprise and open ecosystem leadership:** expanded governance, enterprise integrations, and open extensibility.
-- **Phase 29 - live project monitoring:** verified assets, email/DNS posture and drift, live application checks, authorized DAST, and optional passive sensor work.
-- **Phase 30 - hardening and response coverage:** repository/CI posture, policy-as-code and admission gates, CBOM integration, case management, MFA/step-up, CVSS v4/SSVC, and resilience drills.
-- **Phase 31 - post-quantum and cryptographic security:** crypto inventory, CycloneDX CBOM, quantum/HNDL risk ranking, hybrid/PQC signing and crypto-agility, live crypto posture, migration planner, standards tracker, compliance profiles, and HSM/PKCS#11 custody. **Planned, not yet shipped.**
-- **Phase 32 - optional AI enhancements:** the opt-in AI provider foundation (encrypted provider connections, budgets, usage ledger, cited project drafts) is shipped; broader multi-step AI workflows remain roadmap items.
+- **Phase 24 - scanning and security graph (shipped, `0082`..`0086`):** reachability tiers, license evidence, cross-engine correlation, Sigstore/attestation verification, unified security graph, malware scanning, threat feeds, opt-in attack-surface modules, `/security` console, and offline security bundles.
+- **Phase 25 - agentic-era safety (shipped, `0089`, `0092`, `0096`):** AI-BOM & MCP/skill scanner, AARTS v0.1 runtime hooks, `parcelot agent-guard`, PR guardrails, grounded `POST /api/v1/ai/query`, model artifact safety scanning, and MCP gateway policy controls.
+- **Phase 26 - remediation that lands (shipped, `0093`):** staged remediation campaigns, release-note evidence checks, policy-gated auto-merge (default kill switch off), and `parcelot fix`.
+- **Phase 27 - universal project parity (shipped, `0091`):** Ecosystem Wave 2 parsers (Nix, Conda, CPAN, Bazel, Scala + mobile corpus parity) and covering portfolio performance indexes.
+- **Phase 28 - enterprise governance (shipped, `0094`):** compliance evidence packs, legal holds, retention pruning, custom IAM roles, CIDR access policies, `/.well-known/security.txt`, DR/resilience scripts, and module registry CLI.
+- **Phase 29 - live project monitoring (shipped, `0095`):** verified assets, email/DNS/app posture drift, bounded DMARC XML, syslog/CEF/LEEF/Suricata/Zeek log normalization, `/security?tab=live`, and the strictly passive 8th binary `parcelot-sensor`.
+- **Phase 30 - hardening and response coverage (shipped, `0088`, `0090`, `0096`):** repo/CI posture scanner, CVSS v4.0 + CISA SSVC prioritization, `parcelot.policy.v1` policy-as-code + `AdmissionReview v1` gate, security cases with SLAs and ticket export payloads, TOTP/passkey/step-up foundations, key rotation helper, and advisory-locked SHA-256 audit hash chaining.
+- **Phase 31 - post-quantum and cryptographic security (shipped, `0087`, `0097`):** `PARCELOT_CRYPTO_POLICY` + `X25519MLKEM768` hybrid TLS, ML-KEM-768 envelopes, `parcelot.hybridsig.v1` dual-signature container, `KeyCustodyProvider` (local sealed + mock HSM interface), live TLS hybrid probe, CycloneDX 1.6 CBOM with SSH/JWT/TLS/Sigstore/GPG extractors and fuzz coverage, Mosca HNDL calculator, informational NIST/CNSA/BSI/NIS2/CRA scorecards, standards watch list, and `/crypto` console.
+- **Phase 32 - optional AI enhancements (shipped, default off, `0097`):** encrypted provider connections, budgets, usage ledger, cited project drafts, provider model discovery, per-user AI opt-out with optional inline assist cards on `/vulnerabilities` and `/watchtower`, and invoice usage reconciliation. Full external article/build context ingestion remains optional future work.
 
 ## Documentation
 
 | Category | Guides |
 | --- | --- |
-| **Operations** | [Production runbook](docs/operations/production-runbook.md) · [Workers](docs/operations/workers.md) · [Enterprise (SSO/SAML/SCIM/SIEM)](docs/operations/enterprise.md) · [Public policy gate views](docs/operations/public-views.md) · [Trust center](docs/operations/trust-center.md) · [Performance](docs/operations/performance.md) · [Optional AI providers](docs/operations/ai-providers.md) |
+| **Operations** | [Production runbook](docs/operations/production-runbook.md) · [Workers](docs/operations/workers.md) · [Enterprise (SSO/SAML/SCIM/SIEM)](docs/operations/enterprise.md) · [Compliance packs](docs/operations/compliance-packs.md) · [PQC readiness drill](docs/operations/pqc-readiness-drill.md) · [Public policy gate views](docs/operations/public-views.md) · [Trust center](docs/operations/trust-center.md) · [Performance](docs/operations/performance.md) · [Optional AI providers](docs/operations/ai-providers.md) |
 | **Integrations** | [Adoption kit](docs/integrations/adoption-kit.md) · [CI/CD and CLI](docs/integrations/ci-cd.md) · [CLI reference](docs/cli.md) · [Providers and registries](docs/integrations/providers.md) · [GitHub automation](docs/integrations/github-automation.md) · [Notifications](docs/integrations/notifications.md) · [Upgrade confidence](docs/integrations/upgrade-confidence.md) · [MCP server](docs/mcp.md) · [API coverage](docs/api-coverage.md) · [llms.txt](llms.txt) |
-| **Architecture** | [Overview](docs/architecture/overview.md) · [External dependencies](docs/architecture/external-dependencies.md) · [Lockfile parity vs osv-scanner](docs/development/lockfile-parity.md) · [Scanner adapters](docs/architecture/scanner-adapters.md) · [Scan worker](docs/architecture/scan-worker.md) · [Scan contract](docs/architecture/scan-worker-contract.md) · [Scan runtime](docs/architecture/scan-runtime.md) · [Findings](docs/architecture/scan-findings.md) · [Evidence quality](docs/architecture/evidence-quality.md) · [Embedded taxonomy](docs/architecture/taxonomy.md) · [SBOM export](docs/architecture/sbom-export.md) · [Vulnerability intelligence](docs/architecture/vulnerability-intelligence.md) · [Compliance reports](docs/architecture/compliance-reports.md) · [Update worker](docs/architecture/update-worker.md) · [Agent worker](docs/architecture/agent-worker.md) · [Renovate boundary](docs/architecture/renovate-boundary.md) · [Shield policy](docs/architecture/shield-policy.md) · [Static archive analysis](docs/architecture/static-archive-analysis.md) · [Detonation](docs/architecture/detonation.md) · [Signed modules](docs/architecture/modules.md) · [Risk signals](docs/architecture/risk-signals.md) · [Package risk signals](docs/architecture/package-risk-signals.md) |
+| **Architecture** | [Overview](docs/architecture/overview.md) · [Configuration contract](docs/architecture/configuration-contract.md) · [External dependencies](docs/architecture/external-dependencies.md) · [Policy-as-code and cases](docs/architecture/policy-as-code-and-cases.md) · [Live monitoring](docs/architecture/live-monitoring.md) · [AARTS](docs/architecture/aarts.md) · [Remediation campaigns](docs/architecture/remediation-campaigns.md) · [Mitigation rules](docs/architecture/mitigation-rules.md) · [BYO connectors](docs/architecture/byo-connectors.md) · [Lockfile parity vs osv-scanner](docs/development/lockfile-parity.md) · [Scanner adapters](docs/architecture/scanner-adapters.md) · [Scan worker](docs/architecture/scan-worker.md) · [Scan contract](docs/architecture/scan-worker-contract.md) · [Scan runtime](docs/architecture/scan-runtime.md) · [Findings](docs/architecture/scan-findings.md) · [Evidence quality](docs/architecture/evidence-quality.md) · [Embedded taxonomy](docs/architecture/taxonomy.md) · [SBOM export](docs/architecture/sbom-export.md) · [Vulnerability intelligence](docs/architecture/vulnerability-intelligence.md) · [Compliance reports](docs/architecture/compliance-reports.md) · [Update worker](docs/architecture/update-worker.md) · [Agent worker](docs/architecture/agent-worker.md) · [Renovate boundary](docs/architecture/renovate-boundary.md) · [Shield policy](docs/architecture/shield-policy.md) · [Static archive analysis](docs/architecture/static-archive-analysis.md) · [Detonation](docs/architecture/detonation.md) · [Signed modules](docs/architecture/modules.md) · [Risk signals](docs/architecture/risk-signals.md) · [Package risk signals](docs/architecture/package-risk-signals.md) |
 | **Security and research** | [Hardening invariants](docs/development/security.md) · [Sandbox isolation proof](docs/development/scan-isolation-design.md) · [Licensing constraints](docs/research/licensing.md) · [Competitive analysis](docs/research/competitive-analysis.md) · [Baseten research](docs/research/baseten.md) |
 | **Product and brand** | [Roadmap](docs/product/roadmap.md) · [Competitive-superiority plan](docs/product/competitive-superiority-plan.md) · [Design system](docs/product/visual-system.md) · [Identity](docs/product/visual-identity.md) · [Changelog](CHANGELOG.md) |
 

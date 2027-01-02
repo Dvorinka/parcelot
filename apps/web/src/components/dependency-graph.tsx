@@ -148,6 +148,24 @@ export function DependencyGraphPanel({ projectId }: { projectId: string }) {
 		>
 			<div className="pad stack-sm">
 				<LicenseBreakdownBar licenseCounts={data.license_counts ?? {}} />
+				{data.license_evidence && Object.keys(data.license_evidence).length > 0 && (
+					<div className="stack-xs" data-testid="license-evidence-list">
+						<div className="section-label">License evidence and review state</div>
+						{Object.entries(data.license_evidence)
+							.sort(
+								(a, b) => (data.license_counts?.[b[0]] ?? 0) - (data.license_counts?.[a[0]] ?? 0),
+							)
+							.slice(0, 12)
+							.map(([license, ev]) => (
+								<div key={license} className="note">
+									<strong>{license}</strong> ({data.license_counts?.[license] ?? 0}) · {ev.category}{" "}
+									· risk {ev.risk} ·{" "}
+									<Tag tone={ev.needs_legal_review ? "warn" : "outline"}>{ev.legal_review}</Tag>{" "}
+									{ev.rationale}
+								</div>
+							))}
+					</div>
+				)}
 				{data.truncated && (
 					<Notice tone="warn">
 						Graph truncated by the API bound — counts above are exact for returned nodes only where

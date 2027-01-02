@@ -24,7 +24,7 @@ docker compose -f deployments/docker-compose.yml \
 ```
 
 Each profile starts only its service (`deployments/scan-worker.Dockerfile`,
-`update-worker.Dockerfile`, `agent-worker.Dockerfile`). Required env per
+[`deployments/update-worker.Dockerfile`](../../deployments/update-worker.Dockerfile), [`deployments/agent-worker.Dockerfile`](../../deployments/agent-worker.Dockerfile)). Required env per
 worker (see `deployments/docker-compose*.yml`):
 
 - `PARCELOT_<KIND>_WORKER_SERVER` (default `http://api:8080` in Compose),
@@ -184,7 +184,7 @@ without a secret pull anonymously as before.
   of re-probing before every run — a version mismatch still fails closed on
   first use.
 - Repository/materialization archives stream through bounded on-disk spools
-  (`internal/api/scan_materialization.go`, `handlers_scan_start.go`):
+  (`internal/api/scan_materialization.go`, [`internal/api/handlers_scan_start.go`](../../internal/api/handlers_scan_start.go)):
   deterministic tars are written to a temp spool while hashing, then streamed
   to artifact storage / the worker — large archives never sit fully in memory.
 
@@ -236,12 +236,19 @@ without a secret pull anonymously as before.
   `PARCELOT_OSV_MIRROR_URL` at a local/file mirror and enable
   `PARCELOT_OSV_MIRROR_ECOSYSTEMS` so quick scans match locally. Trigger a
   one-shot local mirror sync with `POST /api/v1/intelligence/osv-mirror/bootstrap`.
+- Runtime settings managed ENV: `PARCELOT_ENV_FILE` (default
+  `/etc/parcelot/api.env`) and optional `PARCELOT_WORKERS_ENV_FILE` are
+  reconciled from persisted Settings -> Runtime / CLI / MCP overrides with
+  atomic mode-0600 writes, drift detection and backups. Bootstrap values stay
+  ENV-only; see [production-runbook.md](production-runbook.md) section 3a.
 - Air-gap bundles ship as `parcelot airgap keygen|export|verify|import`,
   creating, verifying, and importing Ed25519-signed `.tar.gz` bundles
   (`internal/airgap`) for disconnected scanner/intelligence data transfer.
   Operators can also call admin `POST /api/v1/airgap/export` and multipart
-  `POST /api/v1/airgap/import` on the control plane; import verifies the
-  signature and every payload digest before upserting OSV records.
+  `POST /api/v1/airgap/import` on the control plane; import verifies the outer
+  bundle signature, the inner `parcelot.intel.snapshot.v1` manifest signature,
+  and every payload digest before upserting OSV records; exported/applied
+  snapshot ids attach to reports and findings.
   Mirror the OSV export (`fileSource` in `internal/osvmirror/source.go`) and
   vendor pinned scanner binaries with `scripts/ensure-*` inside the bundle
   source directory. See [ci-cd.md](../integrations/ci-cd.md).

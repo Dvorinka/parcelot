@@ -690,6 +690,11 @@ func (s *Server) handleNormalizedProviderWebhook(ctx context.Context, orgID uuid
 	}
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
+			if excluded, exErr := s.Store.IsProjectSyncExcluded(ctx, orgID, providerName, instanceKey, "", repoFullName); exErr != nil {
+				return "failed", exErr.Error()
+			} else if excluded {
+				return "ignored", "repository is excluded from sync"
+			}
 			target := pushEventSignal{
 				RepoFullName:  repoFullName,
 				DefaultBranch: defaultBranch,

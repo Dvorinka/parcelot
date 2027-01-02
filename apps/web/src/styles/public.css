@@ -310,6 +310,11 @@
 	font-size: 17px;
 }
 
+.public-missing .knight,
+.public-empty .knight {
+	color: var(--sev-low);
+}
+
 .public-expiry {
 	font-size: 12.5px;
 }

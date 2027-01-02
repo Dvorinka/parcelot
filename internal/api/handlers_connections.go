@@ -253,17 +253,33 @@ func (s *Server) performConnectionSync(ctx context.Context, orgID, connectionID 
 		providerName = "github"
 	}
 	instanceKey := store.InstanceKeyForConnection(providerName, connection.BaseURL)
+	excludedIDs, excludedNames, exErr := s.Store.ExcludedProjectKeysForOrg(ctx, orgID, providerName, instanceKey)
+	if exErr != nil {
+		return exErr
+	}
 	seen := make([]string, 0, len(repositories))
 	projects := make([]store.Project, 0, len(repositories))
 	for _, repository := range repositories {
+		externalID := ""
+		if repository.ID != 0 {
+			externalID = strconv.FormatInt(repository.ID, 10)
+		}
+		if (externalID != "" && excludedIDs[externalID]) || excludedNames[strings.ToLower(strings.TrimSpace(repository.FullName))] {
+			continue
+		}
+		if connection.SkipArchivedRepos && repository.Archived {
+			exists, exCheckErr := s.Store.ProjectExistsForSync(ctx, orgID, providerName, instanceKey, externalID, repository.FullName)
+			if exCheckErr != nil {
+				return exCheckErr
+			}
+			if !exists {
+				continue
+			}
+		}
 		seen = append(seen, repository.FullName)
 		branch := repository.DefaultBranch
 		if branch == "" {
 			branch = "main"
-		}
-		externalID := ""
-		if repository.ID != 0 {
-			externalID = strconv.FormatInt(repository.ID, 10)
 		}
 		project, err := s.Store.UpsertProject(ctx, store.Project{
 			OrgID:          orgID,
@@ -283,7 +299,9 @@ func (s *Server) performConnectionSync(ctx context.Context, orgID, connectionID 
 		if err != nil {
 			return err
 		}
-		projects = append(projects, project)
+		if project.Status == "active" {
+			projects = append(projects, project)
+		}
 	}
 	// An empty listing can be a transient provider response, so only explicit
 	// installation_repositories.removed webhooks retire projects in that case.

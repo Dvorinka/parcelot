@@ -211,7 +211,5 @@ func (s *Store) AuditWithMeta(ctx context.Context, orgID uuid.UUID, userID *uuid
 		}
 	}
 	metadata, _ := json.Marshal(meta)
-	_, _ = s.pool.Exec(ctx, `
-		INSERT INTO audit_events (org_id, user_id, action, subject, metadata)
-		VALUES ($1,$2,$3,$4,$5)`, orgID, userID, action, subject, string(metadata))
+	_ = s.RecordChainedAudit(ctx, orgID, userID, action, subject, string(metadata))
 }

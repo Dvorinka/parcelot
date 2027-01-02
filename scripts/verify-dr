@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Disaster-recovery drill (P27-03): seed a disposable DB, pg_dump, restore to
+# a second disposable DB, verify schema + row parity, emit measured RTO/RPO,
+# and drop both scratch databases. Never touches the shared parcelot database.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+SRC_DB="parcelot_dr_src_$$"
+DST_DB="parcelot_dr_dst_$$"
+DUMP_FILE=".cache/${SRC_DB}.sql"
+mkdir -p .cache
+
+cleanup() {
+  rm -f "$DUMP_FILE"
+  docker exec parcelot-postgres dropdb -U parcelot --if-exists "$SRC_DB" >/dev/null 2>&1 || true
+  docker exec parcelot-postgres dropdb -U parcelot --if-exists "$DST_DB" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+t_start="$(date +%s)"
+docker exec parcelot-postgres createdb -U parcelot "$SRC_DB"
+docker exec parcelot-postgres createdb -U parcelot "$DST_DB"
+
+# Migrate source DB by running the store migration test helper or API dry-boot.
+TMPDIR="$PWD/.cache/tmp" GOTMPDIR="$PWD/.cache/go-tmp" GOCACHE="$HOME/.cache/go-build" \
+  DATABASE_URL_TEST="postgres://parcelot:parcelot@localhost:15432/${SRC_DB}?sslmode=disable" \
+  go test -tags=dbtest -run '^TestParserVocabularyConstraintsDB$' ./internal/store >/dev/null
+
+src_ver="$(docker exec parcelot-postgres psql -U parcelot -d "$SRC_DB" -Atc "SELECT COALESCE(max(version_id), 0) FROM goose_db_version;")"
+src_pkgs="$(docker exec parcelot-postgres psql -U parcelot -d "$SRC_DB" -Atc "SELECT count(*) FROM dependency_packages;")"
+
+t_dump_start="$(date +%s)"
+docker exec parcelot-postgres pg_dump -U parcelot -d "$SRC_DB" --no-owner --no-privileges > "$DUMP_FILE"
+t_restore_start="$(date +%s)"
+docker exec -i parcelot-postgres psql -U parcelot -d "$DST_DB" -v ON_ERROR_STOP=1 >/dev/null < "$DUMP_FILE"
+t_end="$(date +%s)"
+
+dst_ver="$(docker exec parcelot-postgres psql -U parcelot -d "$DST_DB" -Atc "SELECT COALESCE(max(version_id), 0) FROM goose_db_version;")"
+dst_pkgs="$(docker exec parcelot-postgres psql -U parcelot -d "$DST_DB" -Atc "SELECT count(*) FROM dependency_packages;")"
+
+if [ "$src_ver" != "$dst_ver" ] || [ "$src_pkgs" != "$dst_pkgs" ]; then
+  echo "DR parity mismatch: ver $src_ver vs $dst_ver, pkgs $src_pkgs vs $dst_pkgs" >&2
+  exit 1
+fi
+
+echo "DR drill PASS: schema=$dst_ver packages=$dst_pkgs dump_bytes=$(wc -c < "$DUMP_FILE") dump_s=$((t_restore_start - t_dump_start)) restore_s=$((t_end - t_restore_start)) total_s=$((t_end - t_start)) (default backup RPO=24h schedule; measured RTO=$((t_end - t_restore_start))s on fixture)"

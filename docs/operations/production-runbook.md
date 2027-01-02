@@ -1,6 +1,6 @@
 # Parcelot Production Operations Runbook
 
-Date: 2026-12-24. Authoritative operational guide for running Parcelot in production. Schema `0001`..`0077` (77 migrations); see also [workers.md](workers.md), [enterprise.md](enterprise.md), and [performance.md](performance.md).
+Date: 2027-01-01. Authoritative operational guide for running Parcelot in production. Schema `0001`..`0081` (81 migrations); see also [workers.md](workers.md), [enterprise.md](enterprise.md), and [performance.md](performance.md).
 
 ## 1. Deployment topology
 
@@ -140,6 +140,34 @@ Also back up external `PARCELOT_ARTIFACT_DIR` storage (when using local `control
 - **Least-privilege IAM**: restrict the bucket/prefix policy to `s3:GetObject`, `s3:PutObject`, `s3:HeadObject` (`s3:ListBucket` on prefix only); delete/bucket-admin permissions are never needed or used by `parcelot-api`. Never issue S3 credentials or presigned URLs to isolated workers.
 - **Zero-downtime migration from `PARCELOT_ARTIFACT_DIR`**: leave `PARCELOT_ARTIFACT_DIR` mounted while switching `PARCELOT_ARTIFACT_STORAGE=object-store` and setting `PARCELOT_ARTIFACT_S3_*`. New scan artifacts and SBOM imports write to `object-store`, while existing `control-plane` references continue streaming and digest-verifying from `PARCELOT_ARTIFACT_DIR` until all historical rows are retained or synced to S3 under `orgs/<org_id>/...` and updated in DB. Once no `control-plane` rows remain needed, unset `PARCELOT_ARTIFACT_DIR` for stateless `parcelot-api` pods.
 
+## 3a. Runtime settings and managed ENV
+
+Bootstrap values stay ENV-only (`PARCELOT_ENV`, `PARCELOT_DATABASE_URL`,
+`PARCELOT_SECRET_KEY`, `PARCELOT_HTTP_ADDR`, `PARCELOT_WEB_DIR`,
+`PARCELOT_BOOTSTRAP_*`, and the managed ENV file paths). Every other runtime
+setting is in the typed registry and can be managed from Settings -> Runtime,
+`parcelot settings list|get|set|unset|sync|diff|schema`, or MCP actions.
+
+- Run `parcelot settings set --values '{"session.ttl":"48h"}' --dry-run`
+  for a local preview. To validate on the server without saving, replace
+  `--dry-run` with `--dry_run --yes`. To persist, use `--yes` alone.
+  For secrets use the console or pass a JSON body through `--body-file -`
+  on standard input to keep values out of the command history.
+- The database URL is bootstrap-only. Settings reads hide it, including
+  credentials. The managed files and their backups can contain plaintext
+  secrets. Keep them accessible only to the service account.
+- Persisted overrides live in `instance_settings` (migration `0081`) and win
+  over ENV; secret values are sealed with `PARCELOT_SECRET_KEY` and never
+  returned.
+- Set `PARCELOT_ENV_FILE` (default `/etc/parcelot/api.env`) and optionally
+  `PARCELOT_WORKERS_ENV_FILE`. Writes preserve comments/order/unmanaged keys,
+  refuse symlinks, use mode `0600`, keep up to three timestamped backups and
+  report drift; startup repairs the managed file from persisted overrides.
+- Restart-required settings mark `restart_required`; `offline.mode` and
+  `auto.sync.intelligence` are hot-reloadable.
+- BYO-key connectors live under Integrations -> Connectors; disconnecting
+  deletes tenant-local stored items immediately.
+
 ## 4. Secret & credential rotation
 
 1. **Application encryption key (`PARCELOT_SECRET_KEY`)**: encrypts stored GitHub App private keys and OAuth/integration secrets via AES-256-GCM (`internal/secrets`). Rotate carefully during maintenance windows after re-encrypting stored `github_apps` and `connections` secrets or re-connecting installations.
@@ -172,7 +200,7 @@ Also back up external `PARCELOT_ARTIFACT_DIR` storage (when using local `control
   - Track `last_synced_at` and sync errors across CISA KEV, FIRST EPSS, OSV, GHSA, NVD, RustSec, Go Vulnerability DB, OpenSSF Malicious Packages, optional community research mirrors (`PARCELOT_INTEL_*` URL overrides plus optional `PARCELOT_INTEL_RESEARCH_URL` / `PARCELOT_INTEL_RESEARCH_TOKEN`), and security-news feeds. Manage organization feeds directly in **Intelligence -> News feeds** (one-click recommended presets, publisher homepage or direct RSS/Atom URL discovery with preview, pause/resume, edit, delete; up to 24 custom feeds, hourly refresh). `PARCELOT_INTEL_NEWS_FEEDS` (JSON map of lowercase slugs to public HTTPS RSS/Atom URLs, up to 16) remains available for deployment-managed feeds and appears read-only in the console.
   - A failed refresh preserves the previous mirror. NVD windows that return fewer CVEs than `totalResults` fail closed with `NVD window is incomplete` instead of replacing a complete mirror with partial coverage; set `PARCELOT_INTEL_NVD_API_KEY` to reduce page spacing from 6s to 1s for the full 119-day window. News headlines match packages only through explicit CVE/GHSA IDs in the title, categories, or summary; linked articles are never fetched.
   - If a connected GitHub App reports missing Check Run access (`PR checks need write access` in Integrations or `github_checks_permission` when publishing a gate), set Checks to read and write in the App settings, approve the installation update, then click **Recheck access** (`POST /api/v1/github-app/reconcile`). Reconcile refreshes the stored installation permissions.
-- **Organization, team & repository ACLs (`/settings`, migration `0027_teams_and_acls.sql`)**:
+- **Organization, team & repository ACLs (`/settings`, migration [`migrations/0027_teams_and_acls.sql`](../../migrations/0027_teams_and_acls.sql))**:
   - Organization roles follow `owner > admin > member`; admins/owners retain org-wide authority and can create organization members, manage teams, and grant team permissions (`read`, `triage`, `maintain`), while sole-owner demotion is blocked (`409`).
   - Repositories without rows in `team_project_grants` remain accessible to organization members under default member triage semantics; once one or more team grants exist on a repository, non-admin access requires membership in a team holding the required `read` (view/exports), `triage` (risk-acceptance proposals), or `maintain` (scans/update plans/remediation/VEX overrides) permission across both repository routes and org-wide list/portfolio rollups.
 
@@ -189,7 +217,8 @@ fail closed. Key production variables:
 | `PARCELOT_PUBLIC_URL`, `PARCELOT_ALLOWED_ORIGINS` | required in prod | Public base URL for webhooks/OIDC redirects; origins default to the public URL outside development. |
 | `PARCELOT_LANDING_URL` | optional | Separate landing host (for example `https://parcelot.example` with the app on `https://parcelot-app.example`). Requests to that host serve the landing page at `/`, keep `/docs` and assets, and redirect other GET paths to `PARCELOT_PUBLIC_URL`; API routes stay reachable on both hosts. |
 | `PARCELOT_BOOTSTRAP_*` | required in prod | First admin email/password/org; password >= 12 chars, non-default, in production. |
-| `PARCELOT_HTTP_ADDR`, `PARCELOT_WEB_DIR` | `:18080`; embedded SPA | |
+| `PARCELOT_HTTP_ADDR`, `PARCELOT_WEB_DIR` | `:18080`; embedded SPA | Bootstrap-only; not writable through runtime settings. |
+| `PARCELOT_ENV_FILE`, `PARCELOT_WORKERS_ENV_FILE` | `/etc/parcelot/api.env`; workers optional | Managed ENV targets for runtime settings writeback (flock, 0600 atomic write, drift/sync, backups). Bootstrap-only paths; see section 3a. |
 | `PARCELOT_OFFLINE_MODE` | `false` | Hard egress guard across API, CLI, workers, providers, mirrors, notifications, and telemetry; blocks public HTTP(S) destinations while preserving loopback/private control-plane paths. Exposed in `/meta` and `/system/autonomy`. |
 | `PARCELOT_SESSION_TTL` | 14d default | Cookie session lifetime; sessions are inventoried/revocable (0046). OIDC providers are configured in-DB (Settings -> SSO), not env vars. See [enterprise.md](enterprise.md). |
 | `PARCELOT_JOB_CONCURRENCY` (1-32), `PARCELOT_JOB_LEASE_TTL` (10s-30m), `PARCELOT_SCHEDULER_LEASE_TTL` (3s-5m), `PARCELOT_WORKER_STALE_AFTER` (15s-30m), `PARCELOT_INSTANCE_ID`, `PARCELOT_REGION`, `PARCELOT_JOB_POLL_INTERVAL` | HA coordination | `LISTEN`/`NOTIFY` wakeup makes poll interval a fallback only. |

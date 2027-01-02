@@ -1,0 +1,15 @@
+{
+  "data": [
+    {
+      "id": "PATCH-2026-0001",
+      "cve": "CVE-2026-1111",
+      "title": "Example plugin arbitrary file read",
+      "description": "Recorded-shaped fixture for Patchstack Threat Intelligence API.",
+      "severity": "Critical",
+      "product": "example-plugin",
+      "ecosystem": "wordpress",
+      "fixed_in": "1.2.4",
+      "url": "https://patchstack.com/database/vulnerability/PATCH-2026-0001"
+    }
+  ]
+}

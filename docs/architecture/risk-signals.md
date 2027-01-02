@@ -1,6 +1,6 @@
 # Risk signals and finding metadata
 
-Date: 2026-12-31. Status: implemented and tested (migration `0070_risk_signals.sql`).
+Date: 2026-12-31. Status: implemented and tested (migration [`migrations/0070_risk_signals.sql`](../../migrations/0070_risk_signals.sql)).
 
 Parcelot stores typed, explainable risk judgments as data instead of opaque
 scores. The same schema will hold package risk signals, malware-feed matches,

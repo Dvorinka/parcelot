@@ -23,7 +23,7 @@ async function prepare(page: Page, theme: "ink" | "paper") {
 	}, theme);
 }
 
-const BOARD_FIXTURES: Record<string, string> = {
+const FIXTURES: Record<string, string> = {
 	"/api/v1/board/bootstrap": readFileSync(
 		join(process.cwd(), "e2e/fixtures/board-bootstrap.json"),
 		"utf8",
@@ -33,17 +33,41 @@ const BOARD_FIXTURES: Record<string, string> = {
 		"utf8",
 	),
 	"/api/v1/board/plan": readFileSync(join(process.cwd(), "e2e/fixtures/board-plan.json"), "utf8"),
+	"/api/v1/projects": readFileSync(
+		join(process.cwd(), "e2e/fixtures/visual-projects.json"),
+		"utf8",
+	),
+	"/api/v1/intelligence/sources": readFileSync(
+		join(process.cwd(), "e2e/fixtures/visual-intelligence-sources.json"),
+		"utf8",
+	),
+	"/api/v1/findings/packages": readFileSync(
+		join(process.cwd(), "e2e/fixtures/visual-vulnerabilities.json"),
+		"utf8",
+	),
+	"/api/v1/dependency-packages": readFileSync(
+		join(process.cwd(), "e2e/fixtures/visual-dependencies.json"),
+		"utf8",
+	),
+	"/api/v1/system/autonomy": readFileSync(
+		join(process.cwd(), "e2e/fixtures/visual-autonomy.json"),
+		"utf8",
+	),
+	"/api/v1/intelligence/osv-mirror": readFileSync(
+		join(process.cwd(), "e2e/fixtures/visual-osv-mirror.json"),
+		"utf8",
+	),
 };
 
 /**
- * The board baseline is a layout regression check, not a live-OSV snapshot.
- * Serve deterministic board data so newly published upstream advisories do
- * not change finding counts and make unrelated PRs fail visual tests.
+ * Visual baselines are layout regression checks, not live-data snapshots.
+ * Serve deterministic fixtures so new upstream advisories, local mirror URLs,
+ * or earlier tests' database mutations do not change unrelated screenshots.
  */
-async function stabilizeBoard(page: Page) {
-	await page.route("**/api/v1/board/**", async (route) => {
+async function stabilizeFixtures(page: Page) {
+	await page.route("**/api/v1/**", async (route) => {
 		const pathname = new URL(route.request().url()).pathname;
-		const body = BOARD_FIXTURES[pathname];
+		const body = FIXTURES[pathname];
 		if (body === undefined) {
 			await route.continue();
 			return;
@@ -67,45 +91,49 @@ test.describe("visual regression baselines", () => {
 	test("board ink 1440", async ({ page }) => {
 		await page.setViewportSize({ width: 1440, height: 900 });
 		await prepare(page, "ink");
-		await stabilizeBoard(page);
+		await stabilizeFixtures(page);
 		await capture(page, "/", "board-ink-1440");
 	});
 
 	test("board paper 1440", async ({ page }) => {
 		await page.setViewportSize({ width: 1440, height: 900 });
 		await prepare(page, "paper");
-		await stabilizeBoard(page);
+		await stabilizeFixtures(page);
 		await capture(page, "/", "board-paper-1440");
 	});
 
 	test("board ink 390", async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await prepare(page, "ink");
-		await stabilizeBoard(page);
+		await stabilizeFixtures(page);
 		await capture(page, "/", "board-ink-390");
 	});
 
 	test("vulnerabilities ink 1440", async ({ page }) => {
 		await page.setViewportSize({ width: 1440, height: 900 });
 		await prepare(page, "ink");
+		await stabilizeFixtures(page);
 		await capture(page, "/vulnerabilities", "vulnerabilities-ink-1440");
 	});
 
 	test("dependencies ink 1440", async ({ page }) => {
 		await page.setViewportSize({ width: 1440, height: 900 });
 		await prepare(page, "ink");
+		await stabilizeFixtures(page);
 		await capture(page, "/dependencies", "dependencies-ink-1440");
 	});
 
 	test("autonomy ink 1440", async ({ page }) => {
 		await page.setViewportSize({ width: 1440, height: 900 });
 		await prepare(page, "ink");
+		await stabilizeFixtures(page);
 		await capture(page, "/settings?tab=autonomy", "autonomy-ink-1440");
 	});
 
 	test("autonomy paper 390", async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await prepare(page, "paper");
+		await stabilizeFixtures(page);
 		await capture(page, "/settings?tab=autonomy", "autonomy-paper-390");
 	});
 });

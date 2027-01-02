@@ -99,7 +99,7 @@ h3,
 	animation: breathe 1.6s var(--ease) infinite;
 }
 .empty .knight {
-	margin-bottom: 8px;
+	margin-bottom: 6px;
 	color: var(--sev-low);
 }
 

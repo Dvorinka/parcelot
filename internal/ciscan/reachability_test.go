@@ -83,3 +83,33 @@ func TestParseGovulncheckJSON(t *testing.T) {
 		t.Errorf("govulncheck annotation: %+v", out[0])
 	}
 }
+
+func TestGovulncheckScopesCalleeToModuleAndVersion(t *testing.T) {
+	data := []byte(`{"finding":{"osv":"GO-1","trace":[{"module":"example.org/a","version":"v1.0.0","function":"Target"}]}}
+{"finding":{"osv":"GO-1","trace":[{"module":"example.org/a","version":"v1.0.0","package":"example.org/a"}]}}
+{"finding":{"osv":"GO-2","trace":[{"module":"example.org/b","package":"example.org/b"},{"module":"caller","function":"Main"}]}}`)
+	out := AnnotateReachability("", []Finding{
+		{Ecosystem: "Go", PackageName: "example.org/a", PackageVersion: "v1.0.0", VulnerabilityID: "GO-1"},
+		{Ecosystem: "Go", PackageName: "example.org/b", PackageVersion: "v1.0.0", VulnerabilityID: "GO-1"},
+		{Ecosystem: "Go", PackageName: "example.org/a", PackageVersion: "v2.0.0", VulnerabilityID: "GO-1"},
+		{Ecosystem: "Go", PackageName: "example.org/b", VulnerabilityID: "GO-2"},
+	}, data)
+	for i, want := range []string{"reachable", "unknown", "unknown", "imported"} {
+		if out[i].Reachability != want {
+			t.Errorf("finding %d: got %q, want %q", i, out[i].Reachability, want)
+		}
+	}
+}
+
+func TestGovulncheckStdlibVersionPrefix(t *testing.T) {
+	trace := []byte(`{"finding":{"osv":"GO-1","trace":[{"module":"stdlib","version":"v1.21.3","function":"Parse"}]}}
+{"finding":{"osv":"GO-1","trace":[{"module":"example.org/a","version":"v1.21.3","function":"Parse"}]}}`)
+	out := AnnotateReachability("", []Finding{
+		{Ecosystem: "golang", PackageName: "stdlib", PackageVersion: "1.21.3", VulnerabilityID: "GO-1"},
+		{Ecosystem: "golang", PackageName: "stdlib", PackageVersion: "1.21.4", VulnerabilityID: "GO-1"},
+		{Ecosystem: "golang", PackageName: "example.org/a", PackageVersion: "1.21.3", VulnerabilityID: "GO-1"},
+	}, trace)
+	if out[0].ReachabilityTier != "symbol" || out[1].Reachability != "unknown" || out[2].Reachability != "unknown" {
+		t.Fatalf("unexpected module/version matching: %+v", out)
+	}
+}

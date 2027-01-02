@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/dvorinka/parcelot/internal/licenseevidence"
 	"github.com/dvorinka/parcelot/internal/store"
 )
 
@@ -272,5 +273,26 @@ func TestProjectReportUnscannedAndScannedEnrichmentAndCSV(t *testing.T) {
 	}
 	if report.Findings[0].EvidenceQuality.Grade < 1 || report.Findings[0].EvidenceQuality.Verification == "" || report.Findings[0].EvidenceQuality.Rationale == "" {
 		t.Fatalf("report finding missing derived evidence quality: %+v", report.Findings[0].EvidenceQuality)
+	}
+}
+
+func TestProjectReportMarkdownIncludesLicenseEvidence(t *testing.T) {
+	report := ProjectReport{
+		Schema: ProjectReportSchema, GeneratedAt: time.Now().UTC(),
+		Project:       ProjectSummary{Name: "p", Slug: "p"},
+		LicenseCounts: map[string]int{"GPL-3.0-only": 1},
+		LicenseEvidence: map[string]licenseevidence.Evidence{
+			"GPL-3.0-only": licenseevidence.Analyze("GPL-3.0-only"),
+		},
+	}
+	md, err := ProjectReportMarkdown(report)
+	if err != nil {
+		t.Fatalf("ProjectReportMarkdown: %v", err)
+	}
+	text := string(md)
+	for _, want := range []string{"## License evidence", "GPL-3.0-only", `needs\_legal\_review`, "not legal advice", "disclose derivative source code"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("markdown missing %q:\n%s", want, text)
+		}
 	}
 }

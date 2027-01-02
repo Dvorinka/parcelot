@@ -39,7 +39,7 @@ status, token_body = call("POST", "/api/v1/auth/token", json_body={
     "name": "intelligence-verify",
 }, expected=(201,))
 operator = token_body["token"]
-cleanup = {"project": None, "worker": None, "token": token_body["record"]["id"]}
+cleanup = {"sources": [], "project": None, "worker": None, "token": token_body["record"]["id"]}
 
 def cleanup_fixture():
     if os.environ.get("PARCELOT_VERIFY_KEEP_FIXTURE"):
@@ -49,19 +49,8 @@ def cleanup_fixture():
         statements.append(f"DELETE FROM projects WHERE id='{cleanup['project']}';")
     if cleanup["worker"]:
         statements.append(f"DELETE FROM scan_workers WHERE id='{cleanup['worker']}';")
-    statements.append(
-        "DELETE FROM intelligence_sources WHERE "
-        "upstream_url LIKE 'http://127.0.0.1:%/kev.json' "
-        "OR upstream_url LIKE 'http://127.0.0.1:%/epss.csv.gz' "
-        "OR upstream_url LIKE 'http://127.0.0.1:%/osv.zip' "
-        "OR upstream_url LIKE 'http://127.0.0.1:%/ghsa.json' "
-        "OR upstream_url LIKE 'http://127.0.0.1:%/nvd.json' "
-        "OR upstream_url LIKE 'http://127.0.0.1:%/rustsec.zip' "
-        "OR upstream_url LIKE 'http://127.0.0.1:%/govulndb.zip' "
-        "OR upstream_url LIKE 'http://127.0.0.1:%/openssf-malicious.zip' "
-        "OR upstream_url LIKE 'http://127.0.0.1:%/pypa.zip' "
-        "OR upstream_url LIKE 'http://127.0.0.1:%/research.json';"
-    )
+    for source_id in cleanup["sources"]:
+        statements.append(f"DELETE FROM intelligence_sources WHERE id='{source_id}' AND org_id='{org_id}';")
     if cleanup["token"]:
         statements.append(f"DELETE FROM api_tokens WHERE id='{cleanup['token']}';")
     subprocess.run(["docker", "exec", "-i", "parcelot-postgres", "psql", "-U", "parcelot", "-d", PSQL_DB, "-q"],
@@ -108,6 +97,7 @@ cleanup["worker"] = worker_id
 
 expected_counts = {
     "cisa-kev": 1,
+    "cisa-vulnrichment": 1,
     "first-epss": 1,
     "osv": 2,
     "ghsa": 2,
@@ -120,6 +110,7 @@ expected_counts = {
 }
 expected_classes = {
     "cisa-kev": "green",
+    "cisa-vulnrichment": "green",
     "first-epss": "restricted_review",
     "osv": "attribution",
     "ghsa": "attribution",
@@ -131,9 +122,19 @@ expected_classes = {
     "community-research": "restricted_review",
 }
 
+for ecosystem in ("npm", "maven", "rubygems", "nuget", "composer", "pub"):
+    expected_counts[f"osv-{ecosystem}"] = 1
+    expected_classes[f"osv-{ecosystem}"] = "attribution"
+
 _, initial = call("GET", "/api/v1/intelligence/sources", operator)
-if len(initial["sources"]) != len(expected_counts):
-    raise AssertionError("expected 10 source definitions: " + json.dumps(initial))
+actual = [row["key"] for row in initial["sources"]]
+if sorted(actual) != sorted(expected_counts):
+    raise AssertionError(f"source definitions: got {sorted(actual)}, want {sorted(expected_counts)}")
+for row in initial["sources"]:
+    upstream = parse.urlparse(row["upstream_url"])
+    if upstream.hostname != "127.0.0.1" or upstream.scheme != "http" or row["org_id"] != org_id:
+        raise AssertionError(f"refusing to sync non-fixture source {row['key']}")
+    cleanup["sources"].append(uuid.UUID(row["id"]))
 call("POST", "/api/v1/intelligence/sources/not-a-source/sync", operator, expected=(404,))
 for key in expected_counts:
     call("POST", f"/api/v1/intelligence/sources/{key}/sync", operator, expected=(202,))

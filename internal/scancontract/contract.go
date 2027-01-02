@@ -38,6 +38,7 @@ const (
 	ScanGenericFindings           ScanType = "generic-findings"
 	ScanCSAF                      ScanType = "csaf-advisory"
 	ScanDetonation                ScanType = "package-detonation"
+	ScanMalware                   ScanType = "malware-scan"
 )
 
 // ValidScanType reports whether a scan type is part of parcelot.scan.v1.
@@ -59,6 +60,7 @@ var scanTypes = map[ScanType]bool{
 	ScanGenericFindings:           true,
 	ScanCSAF:                      true,
 	ScanDetonation:                true,
+	ScanMalware:                   true,
 }
 
 type TargetKind string

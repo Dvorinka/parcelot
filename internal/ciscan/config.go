@@ -65,6 +65,8 @@ type Finding struct {
 	Called             *bool                    `json:"called,omitempty"`
 	Reachability       string                   `json:"reachability,omitempty"`
 	ReachabilitySource string                   `json:"reachability_source,omitempty"`
+	ReachabilityTier   string                   `json:"reachability_tier,omitempty"`
+	SourceProvenance   map[string]any           `json:"source_provenance,omitempty"`
 	Suppressed         bool                     `json:"suppressed,omitempty"`
 	SuppressedBy       string                   `json:"suppressed_by,omitempty"`
 	Baselined          bool                     `json:"baselined,omitempty"`

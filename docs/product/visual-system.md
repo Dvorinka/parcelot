@@ -1,9 +1,9 @@
 # Parcelot design system
 
 Source of truth: tokens and the brand layer in `apps/web/src/index.css`,
-`components/brand.tsx` (knight), `components/glyph.tsx` (navigation icons),
-`components/board.tsx` (board), `components/parcel.tsx` (parcel layout
-primitives), and `components/ui.tsx`.
+[`apps/web/src/components/brand.tsx`](../../apps/web/src/components/brand.tsx) (knight), [`apps/web/src/components/glyph.tsx`](../../apps/web/src/components/glyph.tsx) (navigation icons),
+[`apps/web/src/components/board.tsx`](../../apps/web/src/components/board.tsx) (board), [`apps/web/src/components/parcel.tsx`](../../apps/web/src/components/parcel.tsx) (parcel layout
+primitives), and [`apps/web/src/components/ui.tsx`](../../apps/web/src/components/ui.tsx).
 
 ## Tokens
 
@@ -17,7 +17,7 @@ primitives), and `components/ui.tsx`.
 | `--err` | `#b8261d` | `#ff7f77` | errors, as text |
 | `--sev-*`, `--on-*` | dark is worse | bright is worse | severity shade and its text |
 
-Always use tokens, never raw hex in views. `ECO_META` in `telemetry.tsx` is
+Always use tokens, never raw hex in views. `ECO_META` in [`apps/web/src/components/telemetry.tsx`](../../apps/web/src/components/telemetry.tsx) is
 grey on purpose: ecosystems are named, not colour-coded.
 
 ## Rules

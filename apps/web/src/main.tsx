@@ -10,6 +10,7 @@ import {
 	loadAgentsPage,
 	loadCLIAuthPage,
 	loadConnectPage,
+	loadCryptoPage,
 	loadDependenciesPage,
 	loadDocsPage,
 	loadIntegrationsPage,
@@ -26,6 +27,7 @@ import {
 	loadSBOMPage,
 	loadScanDetailPage,
 	loadScansPage,
+	loadSecurityPage,
 	loadSettingsPage,
 	loadShieldPage,
 	loadUpdatesPage,
@@ -58,6 +60,8 @@ const UpdatesPage = lazy(loadUpdatesPage);
 const AgentsPage = lazy(loadAgentsPage);
 const PackageRiskPage = lazy(loadPackageRiskPage);
 const ShieldPage = lazy(loadShieldPage);
+const SecurityPage = lazy(loadSecurityPage);
+const CryptoPage = lazy(loadCryptoPage);
 const WatchtowerPage = lazy(loadWatchtowerPage);
 const PublicGatePage = lazy(loadPublicGatePage);
 const PublicViewPage = lazy(loadPublicViewPage);
@@ -108,6 +112,8 @@ const router = createBrowserRouter([
 					{ path: "agents", element: load(<AgentsPage />) },
 					{ path: "packages/risk", element: load(<PackageRiskPage />) },
 					{ path: "shield", element: load(<ShieldPage />) },
+					{ path: "security", element: load(<SecurityPage />) },
+					{ path: "crypto", element: load(<CryptoPage />) },
 					{ path: "watchtower", element: load(<WatchtowerPage />) },
 					{ path: "connect", element: load(<ConnectPage />) },
 				],

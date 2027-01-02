@@ -271,7 +271,11 @@ export function PackageInspectorDrawer({
 						{pkg.kev_exploited && <Tag tone="err">CISA KEV exploited</Tag>}
 						<EnvironmentTag environments={pkg.environments} production={pkg.production} />
 						{pkg.reachability && pkg.reachability !== "unknown" && (
-							<ReachabilityBadge value={pkg.reachability} source={pkg.reachability_source} />
+							<ReachabilityBadge
+								value={pkg.reachability}
+								source={pkg.reachability_source}
+								tier={pkg.reachability_tier}
+							/>
 						)}
 						<code className="mono text-[12px]" title={pkg.package_version}>
 							{pkg.package_version}
@@ -563,7 +567,11 @@ export function GroupedPackagesTable({
 								<ExposureTag exposure={g.exposure} />
 								<EnvironmentTag environments={g.environments} production={g.production} />
 								{g.reachability && g.reachability !== "unknown" && (
-									<ReachabilityBadge value={g.reachability} source={g.reachability_source} />
+									<ReachabilityBadge
+										value={g.reachability}
+										source={g.reachability_source}
+										tier={g.reachability_tier}
+									/>
 								)}
 							</div>
 							<div className="cell-sub">

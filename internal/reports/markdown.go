@@ -37,6 +37,9 @@ func ProjectReportMarkdown(report ProjectReport) ([]byte, error) {
 		{"Default branch", SafeMarkdownInline(report.Project.DefaultBranch)},
 		{"Repository status", SafeMarkdownInline(report.Project.Status)},
 	}
+	if report.IntelligenceSnapshot != nil {
+		rows = append(rows, [2]string{"Intelligence snapshot", SafeMarkdownInline(report.IntelligenceSnapshot.SnapshotID)})
+	}
 	if report.LatestSnapshot != nil {
 		rows = append(rows,
 			[2]string{"Snapshot commit", SafeMarkdownInline(report.LatestSnapshot.CommitSHA)},
@@ -56,6 +59,23 @@ func ProjectReportMarkdown(report ProjectReport) ([]byte, error) {
 	buf.WriteString("## Scan context\n\n| Field | Value |\n| --- | --- |\n")
 	for _, row := range rows {
 		fmt.Fprintf(&buf, "| %s | %s |\n", SafeMarkdownInline(row[0]), SafeMarkdownInline(row[1]))
+	}
+
+	if len(report.LicenseEvidence) > 0 {
+		licenses := make([]string, 0, len(report.LicenseEvidence))
+		for license := range report.LicenseEvidence {
+			licenses = append(licenses, license)
+		}
+		sort.Strings(licenses)
+		buf.WriteString("\n## License evidence\n\n| License | Packages | Category | Risk | Legal review | Rationale |\n| --- | ---: | --- | --- | --- | --- |\n")
+		for _, license := range licenses {
+			ev := report.LicenseEvidence[license]
+			fmt.Fprintf(&buf, "| %s | %d | %s | %s | %s | %s |\n",
+				SafeMarkdownInline(license), report.LicenseCounts[license],
+				SafeMarkdownInline(ev.Category), SafeMarkdownInline(ev.Risk),
+				SafeMarkdownInline(ev.LegalReview), SafeMarkdownInline(ev.Rationale))
+		}
+		buf.WriteString("\nLicense evidence is technical metadata, not legal advice.\n")
 	}
 
 	buf.WriteString("\n## Summary\n\n| Metric | Count |\n| --- | ---: |\n")

@@ -240,7 +240,7 @@ func (s *Server) listPortfolioFindings(c *gin.Context) {
 			"package_name", "package_version", "ecosystem", "source_path",
 			"fixed_versions", "range_evaluation", "assessment_state", "active", "open_pr_url", "summary", "exposure", "reachability", "reachability_source",
 			"evidence_grade", "evidence_verification", "evidence_rationale", "counterevidence",
-			"cwes",
+			"cwes", "reachability_tier",
 		}, func(w csvRowWriter) error {
 			for _, f := range rows {
 				eval := intel.EvaluateMatch(policy, intel.MatchEvaluationInput{
@@ -281,7 +281,7 @@ func (s *Server) listPortfolioFindings(c *gin.Context) {
 					f.EvidenceQuality.Verification,
 					reports.NeutralizeCSVCell(f.EvidenceQuality.Rationale),
 					reports.NeutralizeCSVCell(strings.Join(f.EvidenceQuality.Counterevidence, " | ")),
-					strings.Join(f.CWEs, ";"),
+					strings.Join(f.CWEs, ";"), f.ReachabilityTier,
 				}); err != nil {
 					return err
 				}
@@ -300,6 +300,7 @@ func (s *Server) listPortfolioFindings(c *gin.Context) {
 		s.internalError(c, err)
 		return
 	}
+	snapshot := s.latestIntelligenceSnapshotRef(c.Request.Context(), user.OrgID)
 	for i := range rows {
 		eval := intel.EvaluateMatch(policy, intel.MatchEvaluationInput{
 			Severity:     rows[i].Severity,
@@ -308,11 +309,32 @@ func (s *Server) listPortfolioFindings(c *gin.Context) {
 			SourceKeys:   rows[i].SourceKeys,
 		})
 		rows[i].EffectiveSeverity = eval.EffectiveSeverity
+		vec := ""
+		if strings.HasPrefix(strings.ToUpper(strings.TrimSpace(rows[i].SeveritySource)), "CVSS:4.") {
+			vec = strings.TrimSpace(rows[i].SeveritySource)
+		}
+		ssvc := intel.EvaluateSSVC(intel.SSVCInput{
+			Severity:         rows[i].EffectiveSeverity,
+			KEVExploited:     rows[i].KEVExploited,
+			MaxEPSS:          rows[i].MaxEPSS,
+			Reachability:     rows[i].Reachability,
+			ReachabilityTier: rows[i].ReachabilityTier,
+			Exposure:         rows[i].Exposure,
+			CVSSV4Vector:     vec,
+		})
+		rows[i].SSVCDecision = ssvc.Decision
+		rows[i].SSVC = &ssvc
+		rows[i].CVSSV4Score = ssvc.CVSSV4Score
+		rows[i].CVSSV4Vector = ssvc.CVSSV4Vector
+		if snapshot != nil {
+			rows[i].IntelligenceSnapshotID = snapshot.SnapshotID
+		}
 	}
 	writeJSONETag(c, gin.H{
-		"findings": rows,
-		"summary":  summary,
-		"page":     gin.H{"limit": limit, "offset": offset, "total": total},
+		"findings":              rows,
+		"summary":               summary,
+		"intelligence_snapshot": snapshot,
+		"page":                  gin.H{"limit": limit, "offset": offset, "total": total},
 	})
 }
 

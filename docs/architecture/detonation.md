@@ -1,7 +1,7 @@
 # Sandboxed package detonation (`parcelot.detonation.v1`)
 
 Date: 2026-12-31. Status: implemented and tested (P22-03, migration
-`0074_detonation.sql`).
+[`migrations/0074_detonation.sql`](../../migrations/0074_detonation.sql)).
 
 Sandboxed detonation is an **opt-in** scan-worker capability that executes
 package-declared install hooks in a disposable bubblewrap sandbox and captures

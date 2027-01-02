@@ -165,3 +165,25 @@ func TestNormalizedJSONRoundTrip(t *testing.T) {
 		t.Fatal("digest length wrong")
 	}
 }
+
+func TestSARIFMultiRunPreservesVersionsAndImages(t *testing.T) {
+	raw := []byte(`{"version":"2.1.0","runs":[
+		{"tool":{"driver":{"name":"scan","version":"1"}},"results":[
+			{"ruleId":"A","fingerprints":{"z":"last","a":"first"},"properties":{"image_digest":"one"}},
+			{"ruleId":"A","fingerprints":{"a":"first","z":"last"},"properties":{"image_digest":"two"}}]},
+		{"tool":{"driver":{"name":"scan","version":"2"}},"results":[
+			{"ruleId":"A","fingerprints":{"a":"first","z":"last"},"properties":{"image_digest":"one"}}]}
+	]}`)
+	doc, err := ParseSARIF(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.EngineName != "multi-engine-sarif" || doc.EngineVersion != "2.1.0" || len(doc.Findings) != 3 {
+		t.Fatalf("unexpected multi-run result: %+v", doc)
+	}
+	for i, f := range doc.Findings {
+		if f.EngineName != "scan" || f.EngineVersion != []string{"1", "1", "2"}[i] || f.Evidence["fingerprint"] != "first" {
+			t.Fatalf("run metadata or fingerprint changed: %+v", f)
+		}
+	}
+}

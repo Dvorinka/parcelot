@@ -1,0 +1,189 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Semgrep OSS",
+          "version": "1.95.0"
+        }
+      },
+      "results": [
+        {
+          "ruleId": "rule-a",
+          "level": "warning",
+          "message": {
+            "text": "First rule"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app.go"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tool": {
+        "driver": {
+          "name": "Gitleaks",
+          "version": "8.22.0"
+        }
+      },
+      "results": [
+        {
+          "ruleId": "rule-b",
+          "level": "warning",
+          "message": {
+            "text": "[redacted]"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app.go"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tool": {
+        "driver": {
+          "name": "Checkov",
+          "version": "3.2.0"
+        }
+      },
+      "results": [
+        {
+          "ruleId": "rule-c",
+          "level": "warning",
+          "message": {
+            "text": "Configuration check"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "infra/main.tf"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tool": {
+        "driver": {
+          "name": "ZAP",
+          "version": "2.15.0"
+        }
+      },
+      "results": [
+        {
+          "ruleId": "rule-d",
+          "level": "warning",
+          "message": {
+            "text": "Imported report"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "reports/web.json"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tool": {
+        "driver": {
+          "name": "Trivy",
+          "version": "0.59.0"
+        }
+      },
+      "results": [
+        {
+          "ruleId": "rule-e",
+          "level": "warning",
+          "message": {
+            "text": "Package advisory"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "Dockerfile"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "properties": {
+            "package_purl": "pkg:golang/example.org/lib@v1.0.0",
+            "vulnerability_id": "CVE-2026-12345",
+            "image_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+          }
+        }
+      ]
+    },
+    {
+      "tool": {
+        "driver": {
+          "name": "Grype",
+          "version": "0.87.0"
+        }
+      },
+      "results": [
+        {
+          "ruleId": "rule-f",
+          "level": "warning",
+          "message": {
+            "text": "Same advisory"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "Dockerfile"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "properties": {
+            "package_purl": "pkg:golang/example.org/lib@v1.0.0",
+            "vulnerability_id": "CVE-2026-12345",
+            "image_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+          }
+        }
+      ]
+    }
+  ]
+}

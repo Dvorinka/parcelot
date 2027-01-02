@@ -20,7 +20,6 @@ import {
 } from "../ui";
 import { DependencyDiffPanel } from "../dependency-diff";
 import { Severity } from "../findings";
-import { Knight } from "../brand";
 import type { PackageGroup } from "../board";
 import type { SupplyChainSignal } from "./model";
 import type { ProjectDetailView } from "./view";
@@ -139,7 +138,6 @@ export function ProjectFixesTab({ view }: { view: ProjectDetailView }) {
 			) : (
 				<section className="pn-parcel" style={{ marginTop: 10 }}>
 					<EmptyState
-						icon={<Knight size={110} calm />}
 						title="Nothing to fix"
 						hint={
 							snapshot

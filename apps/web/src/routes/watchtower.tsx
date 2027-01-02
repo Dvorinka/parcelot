@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ExternalLink } from "lucide-react";
 import { api, apiErrorMessage, type ResponseOf } from "../lib/api";
+import { InlineAIActionCard } from "../components/ai-draft";
 import { Select } from "../components/controls";
 import {
 	Button,
@@ -236,6 +237,10 @@ export function WatchtowerPage() {
 						)}
 					</>
 				)}
+				<InlineAIActionCard
+					surface="Watchtower"
+					defaultQuestion="Summarize recent matched advisory changes"
+				/>
 			</div>
 		</>
 	);

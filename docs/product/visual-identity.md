@@ -13,8 +13,8 @@ packages. One plot is coral: the move to make next. Where there is nothing to do
 sign-in and in the navigation. The pointer is tracked in the nearest
 `data-knight-field` ancestor. Touch and `prefers-reduced-motion` get a still mark.
 
-**Assets** (`docs/brand/`): `mark.svg`, `mark-on-dark.svg`, `icon.svg` and
-`icon-512.png` (app icon, avatar), `banner.png` (README, social). The geometry in
+**Assets** (`docs/brand/`): [`docs/brand/mark.svg`](../brand/mark.svg), [`docs/brand/mark-on-dark.svg`](../brand/mark-on-dark.svg), [`docs/brand/icon.svg`](../brand/icon.svg) and
+[`docs/brand/icon-512.png`](../brand/icon-512.png) (app icon, avatar), [`docs/brand/banner.png`](../brand/banner.png) (README, social). The geometry in
 `apps/web/src/components/brand.tsx` is the source; export from it, do not redraw.
 Below 24px use the four-piece version (`BrandMark` does this itself). Clear space is
 one eye on each side. Never recolour the coral piece, round the cuts, or add effects.

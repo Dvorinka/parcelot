@@ -552,6 +552,11 @@ func (s *Server) processPushEvent(ctx context.Context, orgID uuid.UUID, body []b
 	}
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
+			if excluded, exErr := s.Store.IsProjectSyncExcluded(ctx, orgID, "github", instanceKey, "", signal.RepoFullName); exErr != nil {
+				return "failed", exErr.Error()
+			} else if excluded {
+				return "ignored", "repository is excluded from sync"
+			}
 			if err := s.enqueueSyncTarget(ctx, orgID, conn.ID, signal); err != nil {
 				return "failed", err.Error()
 			}

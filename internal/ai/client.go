@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 )
@@ -91,6 +92,99 @@ func Complete(ctx context.Context, conn Connection, req Request) (Response, erro
 	default:
 		return Response{}, fmt.Errorf("unsupported AI protocol %q", conn.Protocol)
 	}
+}
+
+// ListModels queries a configured provider for available model identifiers
+// while enforcing CheckOffline, providerDial, redirect refusal, size bounds,
+// and API-key redaction. Azure OpenAI returns the configured deployment name.
+func ListModels(ctx context.Context, conn Connection) ([]string, error) {
+	if err := conn.Validate(); err != nil {
+		return nil, err
+	}
+	if err := CheckOffline(conn.BaseURL); err != nil {
+		return nil, err
+	}
+	if conn.Protocol == ProtocolAzureOpenAI {
+		if strings.TrimSpace(conn.Model) == "" {
+			return []string{}, nil
+		}
+		return []string{strings.TrimSpace(conn.Model)}, nil
+	}
+	base := strings.TrimRight(conn.BaseURL, "/")
+	endpoint := base + "/models"
+	headers := map[string]string{"Accept": "application/json"}
+	switch conn.Protocol {
+	case ProtocolOpenAICompatible:
+		if conn.APIKey != "" {
+			headers["Authorization"] = "Bearer " + conn.APIKey
+		}
+	case ProtocolAnthropic:
+		headers["x-api-key"] = conn.APIKey
+		headers["anthropic-version"] = anthropicVersion
+	case ProtocolGemini:
+		headers["x-goog-api-key"] = conn.APIKey
+	default:
+		return nil, fmt.Errorf("unsupported AI protocol %q", conn.Protocol)
+	}
+	client := &http.Client{
+		Timeout:       defaultTimeout,
+		Transport:     &http.Transport{DialContext: providerDial, DisableKeepAlives: true, MaxResponseHeaderBytes: 65536},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	if conn.Timeout > 0 {
+		client.Timeout = conn.Timeout
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, fmt.Errorf("build model list request: %w", err)
+	}
+	for k, v := range headers {
+		httpReq.Header.Set(k, v)
+	}
+	resp, err := client.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("AI model list failed: %w", redactError(err, conn.APIKey))
+	}
+	defer func() { _ = resp.Body.Close() }()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("read AI model list response: %w", redactError(err, conn.APIKey))
+	}
+	if len(data) > maxResponseBytes {
+		return nil, fmt.Errorf("AI model list response exceeds %d bytes", maxResponseBytes)
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("AI provider returned status %d: %s", resp.StatusCode, sanitizedProviderError(data, conn.APIKey))
+	}
+	var payload struct {
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+		Models []struct {
+			Name string `json:"name"`
+		} `json:"models"`
+	}
+	if err := json.Unmarshal(data, &payload); err != nil {
+		return nil, fmt.Errorf("decode AI model list: %w", err)
+	}
+	seen := map[string]bool{}
+	out := make([]string, 0, len(payload.Data)+len(payload.Models))
+	add := func(id string) {
+		id = strings.TrimSpace(strings.TrimPrefix(id, "models/"))
+		if id == "" || seen[id] {
+			return
+		}
+		seen[id] = true
+		out = append(out, id)
+	}
+	for _, item := range payload.Data {
+		add(item.ID)
+	}
+	for _, item := range payload.Models {
+		add(item.Name)
+	}
+	sort.Strings(out)
+	return out, nil
 }
 
 func defaultString(value, fallback string) string {

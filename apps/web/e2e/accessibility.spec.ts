@@ -13,6 +13,8 @@ const AUTHENTICATED_ROUTES = [
 	"/dependencies",
 	"/packages/risk",
 	"/shield",
+	"/security",
+	"/crypto",
 	"/scans",
 	"/sbom",
 	"/updates",

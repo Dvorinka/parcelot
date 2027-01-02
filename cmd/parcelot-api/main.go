@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"os/signal"
@@ -21,6 +22,7 @@ import (
 	"github.com/dvorinka/parcelot/internal/jobs"
 	"github.com/dvorinka/parcelot/internal/osvmirror"
 	"github.com/dvorinka/parcelot/internal/secrets"
+	"github.com/dvorinka/parcelot/internal/settings"
 	"github.com/dvorinka/parcelot/internal/store"
 	"github.com/dvorinka/parcelot/internal/telemetry"
 )
@@ -54,10 +56,65 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	defer st.Close()
 	if err := st.Migrate(ctx, cfg.DatabaseURL); err != nil {
+		st.Close()
 		return err
 	}
+	// Apply persisted runtime setting overrides with precedence over ENV before
+	// constructing long-lived server dependencies.
+	bootstrapCipher, err := secrets.New(cfg.SecretKey)
+	if err != nil {
+		st.Close()
+		return err
+	}
+	rows, err := st.ListInstanceSettings(ctx)
+	if err != nil {
+		st.Close()
+		return err
+	}
+	if len(rows) > 0 {
+		envOverrides := map[string]string{}
+		keyOverrides := map[string]string{}
+		for _, row := range rows {
+			entry, ok := settings.Lookup(row.Key)
+			if !ok || entry.BootstrapOnly {
+				continue
+			}
+			value := row.Value
+			if row.IsSecret {
+				plain, decErr := bootstrapCipher.Decrypt(row.EncryptedValue, row.Nonce)
+				if decErr != nil {
+					st.Close()
+					return fmt.Errorf("decrypt persisted setting %s: %w", row.Key, decErr)
+				}
+				value = plain
+			}
+			envOverrides[entry.Env] = value
+			keyOverrides[row.Key] = value
+		}
+		effectiveCfg, loadErr := config.LoadWithOverrides(envOverrides)
+		if loadErr != nil {
+			st.Close()
+			return fmt.Errorf("apply persisted runtime settings: %w", loadErr)
+		}
+		st.Close()
+		cfg = effectiveCfg
+		egress.Install(cfg.OfflineMode)
+		st, err = store.OpenWithConfig(ctx, cfg.DatabaseURL, cfg.DBMaxConns)
+		if err != nil {
+			return err
+		}
+		if err := st.Migrate(ctx, cfg.DatabaseURL); err != nil {
+			st.Close()
+			return err
+		}
+		if envStatus, syncErr := settings.SyncManagedEnv(cfg.EnvFile, keyOverrides); syncErr != nil {
+			logger.Warn("managed ENV repair failed", zap.String("path", cfg.EnvFile), zap.Error(syncErr))
+		} else {
+			logger.Info("managed ENV reconciled from persisted settings", zap.String("path", envStatus.Path), zap.Int("overrides", len(keyOverrides)))
+		}
+	}
+	defer st.Close()
 	if err := bootstrapAdmin(ctx, st, cfg); err != nil {
 		return err
 	}

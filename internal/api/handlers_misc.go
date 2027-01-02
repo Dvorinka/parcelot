@@ -37,13 +37,27 @@ func (s *Server) overview(c *gin.Context) {
 
 func (s *Server) listProjects(c *gin.Context) {
 	user, _ := currentUser(c)
-	var projects []store.Project
-	var err error
-	if roleRank(user.Role) >= roleRank("admin") {
-		projects, err = s.Store.Projects(c.Request.Context(), user.OrgID)
-	} else {
-		projects, err = s.Store.VisibleProjectsForUser(c.Request.Context(), user.OrgID, user.ID)
+	includeHidden, ok := parseBoolQueryDefault(c, "include_hidden", false)
+	if !ok {
+		return
 	}
+	includeDisabled, ok := parseBoolQueryDefault(c, "include_disabled", false)
+	if !ok {
+		return
+	}
+	includeRemoved, ok := parseBoolQueryDefault(c, "include_removed", false)
+	if !ok {
+		return
+	}
+	ctx := c.Request.Context()
+	if roleRank(user.Role) < roleRank("admin") {
+		ctx = store.WithProjectViewer(ctx, user.ID)
+	}
+	projects, err := s.Store.ProjectsFiltered(ctx, user.OrgID, store.ProjectListOptions{
+		IncludeHidden:   includeHidden,
+		IncludeDisabled: includeDisabled,
+		IncludeRemoved:  includeRemoved,
+	})
 	if err != nil {
 		s.internalError(c, err)
 		return

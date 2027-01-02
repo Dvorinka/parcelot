@@ -1,4 +1,16 @@
 {
+  "addSecurityCaseComment": {
+    "cli": "case comment",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "advanceStagedCampaign": {
+    "cli": "update campaign-advance",
+    "mcp": "parcelot_remediation_actions:campaign_advance"
+  },
+  "analyzeReleaseNotes": {
+    "cli": "update release-notes",
+    "mcp": "excluded:ingest_endpoint"
+  },
   "applyAllAutomationPolicies": {
     "cli": "automation apply-all",
     "mcp": "parcelot_automation_actions:apply_all_policies",
@@ -17,18 +29,42 @@
     "cli": "excluded:human_approval_only",
     "mcp": "excluded:human_approval_only"
   },
+  "approveMitigationRule": {
+    "cli": "excluded:human_approval_only",
+    "mcp": "excluded:human_approval_only"
+  },
   "approveRiskAcceptance": {
     "cli": "excluded:human_approval_only",
     "mcp": "excluded:human_approval_only"
+  },
+  "approveShieldException": {
+    "cli": "shield-exception approve",
+    "mcp": "excluded:shield_policy_admin"
   },
   "approveUpdateRequest": {
     "cli": "excluded:human_approval_only",
     "mcp": "excluded:human_approval_only"
   },
+  "auditRepoPosture": {
+    "cli": "posture audit",
+    "mcp": "parcelot_scan_actions:repo_posture_audit"
+  },
+  "beginPasskey": {
+    "cli": "mfa passkey-begin",
+    "mcp": "excluded:login_session"
+  },
   "bootstrapOSVMirror": {
     "cli": "intelligence osv-bootstrap",
     "mcp": "parcelot_config_actions:bootstrap_osv_mirror",
     "confirm_required": true
+  },
+  "buildCaseTicketPayload": {
+    "cli": "case ticket-payload",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "bulkManageProjects": {
+    "cli": "project bulk",
+    "mcp": "parcelot_config_actions:bulk_projects"
   },
   "callbackProviderOAuth": {
     "cli": "excluded:browser_only_stream",
@@ -57,6 +93,10 @@
   "capturePostureSnapshot": {
     "cli": "report snapshot",
     "mcp": "parcelot_remediation_actions:capture_snapshot"
+  },
+  "checkLiveAsset": {
+    "cli": "live asset-check",
+    "mcp": "parcelot_scan_actions:live_check"
   },
   "claimAgentWork": {
     "cli": "excluded:worker_protocol",
@@ -99,17 +139,57 @@
     "mcp": "parcelot_remediation_actions:consolidate",
     "confirm_required": true
   },
+  "createAIProvider": {
+    "cli": "ai provider-create",
+    "mcp": "parcelot_config_actions:create_ai_provider",
+    "confirm_required": true
+  },
   "createAgentWorker": {
     "cli": "agent-worker create",
     "mcp": "parcelot_worker_actions:create_agent_worker"
+  },
+  "createAttackSurfaceScope": {
+    "cli": "attack-surface scope-create",
+    "mcp": "parcelot_config_actions:create_attack_surface_scope"
+  },
+  "createBYOConnector": {
+    "cli": "connector create",
+    "mcp": "parcelot_config_actions:create_byo_connector",
+    "confirm_required": true
   },
   "createCliToken": {
     "cli": "login",
     "mcp": "excluded:login_session"
   },
+  "createDetonation": {
+    "cli": "detonation create",
+    "mcp": "excluded:file_upload"
+  },
+  "createFindingQuarantine": {
+    "cli": "security quarantine",
+    "mcp": "parcelot_remediation_actions:quarantine_finding"
+  },
   "createIntelligenceNewsFeed": {
     "cli": "intelligence feed-add",
     "mcp": "parcelot_config_actions:add_news_feed",
+    "confirm_required": true
+  },
+  "createLegalHold": {
+    "cli": "retention hold-create",
+    "mcp": "parcelot_access_actions:create_legal_hold"
+  },
+  "createLiveAsset": {
+    "cli": "live asset-create",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "createMitigationRule": {
+    "cli": "mitigation-rule create",
+    "mcp": "excluded:mitigation_rule_admin",
+    "confirm_required": true
+  },
+  "createModuleScan": {
+    "cli": "project module-scan",
+    "mcp": "parcelot_scan_actions:module_scan",
     "confirm_required": true
   },
   "createNotificationDestination": {
@@ -129,6 +209,14 @@
     "mcp": "parcelot_remediation_actions:create_campaign",
     "confirm_required": true
   },
+  "createProjectMalwareScan": {
+    "cli": "malware scan",
+    "mcp": "parcelot_scan_actions:malware_scan"
+  },
+  "createProjectSyncExclusion": {
+    "cli": "project exclusions add",
+    "mcp": "parcelot_config_actions:add_project_exclusion"
+  },
   "createRegistryConnection": {
     "cli": "registry-connection create",
     "mcp": "parcelot_automation_actions:create_registry_connection"
@@ -140,6 +228,10 @@
   "createRiskAcceptance": {
     "cli": "risk-acceptance create",
     "mcp": "parcelot_remediation_actions:create_risk_acceptance"
+  },
+  "createRiskSignal": {
+    "cli": "risk-signal create",
+    "mcp": "excluded:internal_ingestion"
   },
   "createSAMLProvider": {
     "cli": "excluded:login_session",
@@ -165,6 +257,18 @@
     "cli": "scan-worker create",
     "mcp": "parcelot_worker_actions:create_scan_worker"
   },
+  "createSecurityCase": {
+    "cli": "case create",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "createSensor": {
+    "cli": "live sensor-create",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "createShieldException": {
+    "cli": "shield-exception create",
+    "mcp": "excluded:shield_policy_admin"
+  },
   "createTeam": {
     "cli": "team create",
     "mcp": "parcelot_access_actions:create_team"
@@ -177,9 +281,27 @@
     "cli": "update-worker create",
     "mcp": "parcelot_worker_actions:create_update_worker"
   },
+  "deleteAIProvider": {
+    "cli": "ai provider-delete",
+    "mcp": "parcelot_config_actions:delete_ai_provider",
+    "confirm_required": true
+  },
+  "deleteAttackSurfaceScope": {
+    "cli": "attack-surface scope-delete",
+    "mcp": "parcelot_config_actions:delete_attack_surface_scope"
+  },
+  "deleteBYOConnector": {
+    "cli": "connector delete",
+    "mcp": "parcelot_config_actions:delete_byo_connector",
+    "confirm_required": true
+  },
   "deleteBoardPlan": {
     "cli": "board-plan delete",
     "mcp": "parcelot_config_actions:delete_board_plan"
+  },
+  "deleteCustomRole": {
+    "cli": "iam role-delete",
+    "mcp": "parcelot_access_actions:delete_custom_role"
   },
   "deleteGitHubApp": {
     "cli": "github-app delete",
@@ -198,9 +320,26 @@
     "cli": "notification-rule delete",
     "mcp": "parcelot_notification_actions:delete_rule"
   },
+  "deleteProject": {
+    "cli": "project delete",
+    "mcp": "parcelot_config_actions:delete_project"
+  },
+  "deleteProjectSyncExclusion": {
+    "cli": "project exclusions remove",
+    "mcp": "parcelot_config_actions:remove_project_exclusion"
+  },
+  "deletePublicView": {
+    "cli": "public-view delete",
+    "mcp": "excluded:public_share_admin"
+  },
   "deleteRegistryConnection": {
     "cli": "registry-connection delete",
     "mcp": "parcelot_automation_actions:delete_registry_connection"
+  },
+  "deleteRuntimeSetting": {
+    "cli": "settings unset",
+    "mcp": "parcelot_config_actions:reset_runtime_setting",
+    "confirm_required": true
   },
   "deleteSAMLProvider": {
     "cli": "excluded:login_session",
@@ -214,6 +353,10 @@
     "cli": "excluded:login_session",
     "mcp": "excluded:login_session"
   },
+  "deleteSecurityPolicyRule": {
+    "cli": "security policy-delete",
+    "mcp": "parcelot_access_actions:delete_security_policy_rule"
+  },
   "deleteTeam": {
     "cli": "team delete",
     "mcp": "parcelot_access_actions:delete_team"
@@ -222,6 +365,10 @@
     "cli": "team-project remove",
     "mcp": "parcelot_access_actions:delete_team_project"
   },
+  "deleteThreatIndicatorFeed": {
+    "cli": "threat feed-delete",
+    "mcp": "parcelot_config_actions:delete_threat_feed"
+  },
   "dependencyIndex": {
     "cli": "dependency index",
     "mcp": "parcelot_search_dependencies:index"
@@ -229,6 +376,10 @@
   "dependencyPackages": {
     "cli": "dependency packages",
     "mcp": "parcelot_search_dependencies:packages"
+  },
+  "diffRuntimeEnv": {
+    "cli": "settings diff",
+    "mcp": "parcelot_overview:runtime_settings_diff"
   },
   "disableAgentWorker": {
     "cli": "agent-worker disable",
@@ -245,6 +396,10 @@
   "disconnectConnection": {
     "cli": "connection disconnect",
     "mcp": "parcelot_automation_actions:disconnect"
+  },
+  "discoverAIProviderModels": {
+    "cli": "ai provider-models",
+    "mcp": "excluded:ingest_endpoint"
   },
   "discoverIntelligenceNewsFeed": {
     "cli": "intelligence feed-discover",
@@ -278,22 +433,106 @@
     "cli": "scan-worker enable",
     "mcp": "parcelot_worker_actions:enable_scan_worker"
   },
+  "enrollTOTP": {
+    "cli": "mfa totp-enroll",
+    "mcp": "excluded:login_session"
+  },
+  "evaluateAARTSEvent": {
+    "cli": "aarts evaluate",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "evaluateAdmission": {
+    "cli": "admission evaluate",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "evaluateAgentPRGuard": {
+    "cli": "aarts pr-guard",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "evaluateAutoMerge": {
+    "cli": "update auto-merge-eval",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "evaluateMCPGateway": {
+    "cli": "mcp-gateway evaluate",
+    "mcp": "excluded:ingest_endpoint"
+  },
   "evaluateNotificationAlerts": {
     "cli": "notification evaluate",
     "mcp": "parcelot_notification_actions:evaluate",
     "confirm_required": true
   },
+  "evaluatePQCHNDL": {
+    "cli": "pqc hndl",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "evaluateSSVC": {
+    "cli": "intelligence ssvc-evaluate",
+    "mcp": "parcelot_search_intelligence:ssvc_evaluate"
+  },
+  "evaluateSecurityPolicy": {
+    "cli": "security policy-evaluate",
+    "mcp": "parcelot_get_policy:evaluate_security_policy"
+  },
+  "evaluateShieldPolicy": {
+    "cli": "shield-policy evaluate",
+    "mcp": "excluded:shield_policy_admin"
+  },
   "exportAirgapBundle": {
     "cli": "airgap remote-export",
     "mcp": "parcelot_config_actions:export_airgap"
+  },
+  "exportAirgapSecurityBundle": {
+    "cli": "airgap security-export",
+    "mcp": "parcelot_config_actions:export_security_bundle"
   },
   "flushSIEMSink": {
     "cli": "siem flush",
     "mcp": "parcelot_config_actions:flush_siem_sink"
   },
+  "generateEvidencePack": {
+    "cli": "report evidence-pack",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "getAARTSPolicy": {
+    "cli": "aarts policy-get",
+    "mcp": "parcelot_get_policy:aarts_policy"
+  },
+  "getAIAnalysis": {
+    "cli": "ai analysis",
+    "mcp": "parcelot_get_project:ai_analysis"
+  },
+  "getAIPolicy": {
+    "cli": "ai policy-get",
+    "mcp": "parcelot_overview:ai_policy"
+  },
+  "getAIPreferences": {
+    "cli": "ai prefs",
+    "mcp": "excluded:login_session"
+  },
+  "getAIUsageSummary": {
+    "cli": "ai usage-summary",
+    "mcp": "parcelot_overview:ai_usage_summary"
+  },
   "getAgentTask": {
     "cli": "agent-task get",
     "mcp": "parcelot_search_remediation:agent_task"
+  },
+  "getAirgapSecurityBundleFreshness": {
+    "cli": "airgap security-freshness",
+    "mcp": "parcelot_search_scans:security_bundle_freshness"
+  },
+  "getAttackSurfaceScan": {
+    "cli": "attack-surface scan-get",
+    "mcp": "parcelot_search_scans:attack_surface_scan"
+  },
+  "getAttackSurfaceSettings": {
+    "cli": "attack-surface settings",
+    "mcp": "parcelot_search_scans:attack_surface_settings"
+  },
+  "getBYOConnector": {
+    "cli": "connector get",
+    "mcp": "parcelot_search_automation:byo_connector"
   },
   "getBoardBootstrap": {
     "cli": "board bootstrap",
@@ -307,6 +546,10 @@
     "cli": "report compliance",
     "mcp": "parcelot_search_reports:compliance"
   },
+  "getDetonation": {
+    "cli": "detonation get",
+    "mcp": "parcelot_search_scans:detonation"
+  },
   "getExecutiveReport": {
     "cli": "report executive",
     "mcp": "parcelot_search_reports:executive"
@@ -319,13 +562,29 @@
     "cli": "system fleet",
     "mcp": "parcelot_overview:get_fleet"
   },
+  "getGateDetail": {
+    "cli": "gate get",
+    "mcp": "parcelot_get_project:policy_gate"
+  },
   "getJob": {
     "cli": "job get",
     "mcp": "parcelot_get_job:get"
   },
+  "getLatestPQCCBOM": {
+    "cli": "pqc cbom",
+    "mcp": "parcelot_search_scans:pqc_cbom"
+  },
+  "getMFAStatus": {
+    "cli": "mfa status",
+    "mcp": "excluded:login_session"
+  },
   "getMeta": {
     "cli": "system meta",
     "mcp": "parcelot_overview:get_meta"
+  },
+  "getMitigationRule": {
+    "cli": "mitigation-rule get",
+    "mcp": "excluded:mitigation_rule_admin"
   },
   "getOSVMirrorStatus": {
     "cli": "intelligence osv-mirror",
@@ -335,6 +594,10 @@
     "cli": "system observability",
     "mcp": "parcelot_overview:get_observability"
   },
+  "getOrgAccessPolicy": {
+    "cli": "iam access-policy",
+    "mcp": "parcelot_get_policy:access_policy"
+  },
   "getOrgPolicy": {
     "cli": "org-policy get",
     "mcp": "parcelot_get_policy:org_policy"
@@ -343,9 +606,41 @@
     "cli": "overview get",
     "mcp": "parcelot_overview:get_overview"
   },
+  "getPQCComplianceProfiles": {
+    "cli": "pqc compliance",
+    "mcp": "parcelot_overview:pqc_compliance"
+  },
+  "getPQCCustody": {
+    "cli": "pqc custody",
+    "mcp": "parcelot_overview:pqc_custody"
+  },
+  "getPQCMigrationPlan": {
+    "cli": "pqc plan",
+    "mcp": "parcelot_search_risk:pqc_migration_plan"
+  },
+  "getPQCStatus": {
+    "cli": "pqc status",
+    "mcp": "parcelot_overview:pqc_status"
+  },
+  "getPQCWatch": {
+    "cli": "pqc watch",
+    "mcp": "parcelot_overview:pqc_watch"
+  },
+  "getPackageRisk": {
+    "cli": "package risk",
+    "mcp": "parcelot_search_risk:package_risk"
+  },
   "getPostureTrends": {
     "cli": "report trends",
     "mcp": "parcelot_search_reports:trends"
+  },
+  "getProject": {
+    "cli": "project get",
+    "mcp": "parcelot_get_project:project"
+  },
+  "getProjectAIPolicy": {
+    "cli": "ai project-policy-get",
+    "mcp": "parcelot_get_project:ai_policy"
   },
   "getProjectAutomationPolicy": {
     "cli": "project-automation-policy get",
@@ -363,9 +658,25 @@
     "cli": "project-inventory get",
     "mcp": "parcelot_search_dependencies:inventory"
   },
+  "getProjectSecurityGraph": {
+    "cli": "project graph",
+    "mcp": "parcelot_get_project:security_graph"
+  },
   "getProjectWorkspaces": {
     "cli": "project-workspace list",
     "mcp": "parcelot_get_project:workspaces"
+  },
+  "getPublicGate": {
+    "cli": "excluded:public_share_read",
+    "mcp": "excluded:public_share_read"
+  },
+  "getPublicView": {
+    "cli": "excluded:public_share_read",
+    "mcp": "excluded:public_share_read"
+  },
+  "getRemediationEffectiveness": {
+    "cli": "report remediation-effectiveness",
+    "mcp": "parcelot_search_reports:remediation_effectiveness"
   },
   "getRemediationPlan": {
     "cli": "remediation-plan get",
@@ -375,6 +686,22 @@
     "cli": "risk-acceptance get",
     "mcp": "parcelot_search_remediation:risk_acceptance"
   },
+  "getRiskSignalLegend": {
+    "cli": "risk-signal legend",
+    "mcp": "parcelot_search_risk:risk_signal_legend"
+  },
+  "getRuntimeSetting": {
+    "cli": "settings get",
+    "mcp": "parcelot_overview:runtime_setting"
+  },
+  "getRuntimeSettings": {
+    "cli": "settings list",
+    "mcp": "parcelot_overview:runtime_settings"
+  },
+  "getRuntimeSettingsSchema": {
+    "cli": "settings schema",
+    "mcp": "parcelot_overview:runtime_settings_schema"
+  },
   "getSAMLMetadata": {
     "cli": "excluded:login_session",
     "mcp": "excluded:login_session"
@@ -383,9 +710,33 @@
     "cli": "scan get",
     "mcp": "parcelot_get_scan:get"
   },
+  "getSecurityCase": {
+    "cli": "case get",
+    "mcp": "parcelot_search_risk:case_detail"
+  },
+  "getSecurityGraph": {
+    "cli": "graph query",
+    "mcp": "parcelot_search_risk:security_graph"
+  },
+  "getSecurityTaxonomy": {
+    "cli": "security taxonomy",
+    "mcp": "parcelot_get_policy:security_taxonomy"
+  },
   "getSeverityPolicy": {
     "cli": "intelligence policy",
     "mcp": "parcelot_get_policy:severity_policy"
+  },
+  "getShieldException": {
+    "cli": "shield-exception get",
+    "mcp": "parcelot_search_risk:shield_exception"
+  },
+  "getShieldPolicy": {
+    "cli": "shield-policy get",
+    "mcp": "parcelot_search_risk:shield_policy"
+  },
+  "getStagedCampaign": {
+    "cli": "update campaign-get",
+    "mcp": "parcelot_search_updates:campaign"
   },
   "getSystemAutonomy": {
     "cli": "system autonomy",
@@ -407,6 +758,10 @@
     "cli": "update confidence",
     "mcp": "parcelot_search_updates:confidence"
   },
+  "getWatchtower": {
+    "cli": "watchtower get",
+    "mcp": "parcelot_search_intelligence:watchtower"
+  },
   "getWebhookDelivery": {
     "cli": "webhook-delivery get",
     "mcp": "parcelot_get_automation:webhook_delivery"
@@ -427,6 +782,10 @@
     "cli": "github-app status",
     "mcp": "parcelot_search_automation:github_app_status"
   },
+  "groundedAIQuery": {
+    "cli": "ai query",
+    "mcp": "excluded:ingest_endpoint"
+  },
   "heartbeatAgentRun": {
     "cli": "excluded:worker_protocol",
     "mcp": "excluded:worker_protocol"
@@ -444,6 +803,26 @@
     "mcp": "parcelot_config_actions:import_airgap",
     "confirm_required": true
   },
+  "importAirgapSecurityBundle": {
+    "cli": "airgap security-import",
+    "mcp": "parcelot_config_actions:import_security_bundle"
+  },
+  "importProjectCSAF": {
+    "cli": "project csaf-import",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "importProjectFindings": {
+    "cli": "project findings-import",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "importProjectOpenVEX": {
+    "cli": "project vex-import",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "importProjectSARIF": {
+    "cli": "project sarif-import",
+    "mcp": "excluded:ingest_endpoint"
+  },
   "importProjectSBOM": {
     "cli": "project-sbom import",
     "mcp": "parcelot_remediation_actions:import_sbom"
@@ -451,6 +830,23 @@
   "ingestCIScan": {
     "cli": "excluded:ingest_endpoint",
     "mcp": "excluded:ingest_endpoint"
+  },
+  "ingestDMARCReport": {
+    "cli": "live dmarc-ingest",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "ingestProjectMalwareFindings": {
+    "cli": "malware ingest",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "ingestSecurityLogs": {
+    "cli": "live logs-ingest",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "installModule": {
+    "cli": "module install",
+    "mcp": "parcelot_config_actions:install_module",
+    "confirm_required": true
   },
   "issueAgentRunCredential": {
     "cli": "excluded:worker_protocol",
@@ -464,9 +860,41 @@
     "cli": "excluded:worker_protocol",
     "mcp": "excluded:worker_protocol"
   },
+  "issueStepUp": {
+    "cli": "auth step-up",
+    "mcp": "excluded:human_approval_only"
+  },
   "issueUpdateRunCredential": {
     "cli": "excluded:worker_protocol",
     "mcp": "excluded:worker_protocol"
+  },
+  "linkMitigationToCampaign": {
+    "cli": "update campaign-link-mitigation",
+    "mcp": "parcelot_remediation_actions:campaign_link_mit"
+  },
+  "listAARTSVerdicts": {
+    "cli": "aarts verdicts",
+    "mcp": "parcelot_search_risk:aarts_verdicts"
+  },
+  "listAIBOMComponents": {
+    "cli": "aibom components",
+    "mcp": "parcelot_search_scans:aibom_components"
+  },
+  "listAIBOMFindings": {
+    "cli": "aibom findings",
+    "mcp": "parcelot_search_risk:aibom_findings"
+  },
+  "listAIProviderPresets": {
+    "cli": "ai provider-presets",
+    "mcp": "parcelot_overview:ai_provider_presets"
+  },
+  "listAIProviders": {
+    "cli": "ai provider-list",
+    "mcp": "parcelot_overview:ai_providers"
+  },
+  "listAgentPRGuards": {
+    "cli": "aarts pr-guards",
+    "mcp": "parcelot_search_risk:aarts_pr_guards"
   },
   "listAgentTasks": {
     "cli": "agent-task list",
@@ -475,6 +903,18 @@
   "listAgentWorkers": {
     "cli": "agent-worker list",
     "mcp": "parcelot_search_scans:agent_workers"
+  },
+  "listAssetObservations": {
+    "cli": "live observations",
+    "mcp": "parcelot_search_risk:live_observations"
+  },
+  "listAttackSurfaceScans": {
+    "cli": "attack-surface scans",
+    "mcp": "parcelot_search_scans:attack_surface_scans"
+  },
+  "listAttackSurfaceScopes": {
+    "cli": "attack-surface scopes",
+    "mcp": "parcelot_search_scans:attack_surface_scopes"
   },
   "listAuditEvents": {
     "cli": "audit list",
@@ -488,6 +928,18 @@
     "cli": "automation policy-list",
     "mcp": "parcelot_search_automation:policies"
   },
+  "listBYOConnectorItems": {
+    "cli": "connector items",
+    "mcp": "parcelot_search_automation:byo_connector_items"
+  },
+  "listBYOConnectors": {
+    "cli": "connector list",
+    "mcp": "parcelot_search_automation:byo_connectors"
+  },
+  "listCICDFindings": {
+    "cli": "posture cicd-findings",
+    "mcp": "parcelot_search_risk:cicd_findings"
+  },
   "listClusterWorkloads": {
     "cli": "deployment cluster-workloads",
     "mcp": "parcelot_search_automation:cluster_workloads"
@@ -500,13 +952,33 @@
     "cli": "credential-grant list",
     "mcp": "parcelot_search_remediation:credential_grants"
   },
+  "listCustomRoles": {
+    "cli": "iam roles",
+    "mcp": "parcelot_search_access:custom_roles"
+  },
   "listDeployments": {
     "cli": "deployment list",
     "mcp": "parcelot_search_automation:deployments"
   },
+  "listDetonations": {
+    "cli": "detonation list",
+    "mcp": "parcelot_search_scans:detonations"
+  },
+  "listEngineAdapters": {
+    "cli": "module adapters",
+    "mcp": "parcelot_search_scans:module_adapters"
+  },
   "listFindingAssessments": {
     "cli": "project-assessment list",
     "mcp": "parcelot_get_project:assessments"
+  },
+  "listFindingQuarantines": {
+    "cli": "security quarantines",
+    "mcp": "parcelot_search_risk:security_quarantines"
+  },
+  "listIntelligenceDelta": {
+    "cli": "intelligence delta-list",
+    "mcp": "parcelot_search_intelligence:delta_events"
   },
   "listIntelligenceItems": {
     "cli": "intelligence item-list",
@@ -532,6 +1004,30 @@
     "cli": "job list",
     "mcp": "parcelot_search_jobs:list"
   },
+  "listLegalHolds": {
+    "cli": "retention holds",
+    "mcp": "parcelot_search_access:legal_holds"
+  },
+  "listLiveAlerts": {
+    "cli": "live alerts",
+    "mcp": "parcelot_search_risk:live_alerts"
+  },
+  "listLiveAssets": {
+    "cli": "live assets",
+    "mcp": "parcelot_search_risk:live_assets"
+  },
+  "listMalwareRuleSets": {
+    "cli": "malware rules-list",
+    "mcp": "parcelot_search_scans:malware_rule_sets"
+  },
+  "listMitigationRules": {
+    "cli": "mitigation-rule list",
+    "mcp": "excluded:mitigation_rule_admin"
+  },
+  "listModules": {
+    "cli": "module list",
+    "mcp": "parcelot_search_scans:modules"
+  },
   "listNotificationDeliveries": {
     "cli": "notification-delivery list",
     "mcp": "parcelot_search_notifications:deliveries"
@@ -548,9 +1044,25 @@
     "cli": "oauth list",
     "mcp": "parcelot_search_automation:oauth_providers"
   },
+  "listOrgAttestations": {
+    "cli": "attestation list",
+    "mcp": "parcelot_search_scans:attestations"
+  },
+  "listOrgMalwareFindings": {
+    "cli": "malware findings",
+    "mcp": "parcelot_search_scans:malware_findings"
+  },
   "listOrgMembers": {
     "cli": "org-member list",
     "mcp": "parcelot_search_access:members"
+  },
+  "listPQCTLSProbes": {
+    "cli": "pqc tls-probes",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "listPolicyBundles": {
+    "cli": "pac bundles",
+    "mcp": "parcelot_search_risk:pac_bundles"
   },
   "listPortfolioAdvisories": {
     "cli": "advisory list",
@@ -568,9 +1080,21 @@
     "cli": "update campaign-list",
     "mcp": "parcelot_search_updates:campaigns"
   },
+  "listProjectAttestations": {
+    "cli": "attestation project-list",
+    "mcp": "parcelot_get_project:attestations"
+  },
+  "listProjectIngestedFindings": {
+    "cli": "project ingested-finding-list",
+    "mcp": "excluded:internal_ingestion"
+  },
   "listProjectInventorySnapshots": {
     "cli": "project-snapshot list",
     "mcp": "parcelot_search_dependencies:snapshots"
+  },
+  "listProjectMalwareFindings": {
+    "cli": "malware project-findings",
+    "mcp": "parcelot_get_project:malware_findings"
   },
   "listProjectPolicyEvaluations": {
     "cli": "project-policy list",
@@ -579,6 +1103,10 @@
   "listProjectSupplyChainSignals": {
     "cli": "project-supply-chain get",
     "mcp": "parcelot_get_project:supply_chain"
+  },
+  "listProjectSyncExclusions": {
+    "cli": "project exclusions list",
+    "mcp": "parcelot_search_projects:exclusions"
   },
   "listProjects": {
     "cli": "project list",
@@ -592,6 +1120,10 @@
     "cli": "excluded:login_session",
     "mcp": "excluded:login_session"
   },
+  "listPublicViews": {
+    "cli": "public-view list",
+    "mcp": "excluded:public_share_admin"
+  },
   "listRegistryConnections": {
     "cli": "registry-connection list",
     "mcp": "parcelot_search_automation:registry_connections"
@@ -604,9 +1136,25 @@
     "cli": "remediation-plan list",
     "mcp": "parcelot_search_remediation:plans"
   },
+  "listRepoPostureAudits": {
+    "cli": "posture audits",
+    "mcp": "parcelot_search_risk:repo_posture_audits"
+  },
   "listRiskAcceptances": {
     "cli": "risk-acceptance list",
     "mcp": "parcelot_search_remediation:risk_acceptances"
+  },
+  "listRiskSignalRegistry": {
+    "cli": "risk-signal registry",
+    "mcp": "excluded:internal_ingestion"
+  },
+  "listRiskSignals": {
+    "cli": "risk-signal list",
+    "mcp": "parcelot_search_risk:risk_signals"
+  },
+  "listRiskyPackages": {
+    "cli": "package risky",
+    "mcp": "parcelot_search_risk:risky_packages"
   },
   "listSAMLProviders": {
     "cli": "excluded:login_session",
@@ -652,13 +1200,45 @@
     "cli": "scan-worker list",
     "mcp": "parcelot_search_scans:scan_workers"
   },
+  "listSecurityCases": {
+    "cli": "case list",
+    "mcp": "parcelot_search_risk:cases"
+  },
+  "listSecurityPolicyRules": {
+    "cli": "security policy-list",
+    "mcp": "parcelot_get_policy:security_policy_rules"
+  },
+  "listSensors": {
+    "cli": "live sensors",
+    "mcp": "parcelot_search_scans:live_sensors"
+  },
   "listSessions": {
     "cli": "session list",
     "mcp": "excluded:login_session"
   },
+  "listShieldEvents": {
+    "cli": "excluded:shield_cli_protocol",
+    "mcp": "parcelot_search_risk:shield_events"
+  },
+  "listShieldExceptions": {
+    "cli": "shield-exception list",
+    "mcp": "parcelot_search_risk:shield_exceptions"
+  },
   "listTeams": {
     "cli": "team list",
     "mcp": "parcelot_search_access:teams"
+  },
+  "listThreatIndicatorFeeds": {
+    "cli": "threat feeds",
+    "mcp": "parcelot_search_intelligence:threat_feeds"
+  },
+  "listThreatIndicatorMatches": {
+    "cli": "threat matches",
+    "mcp": "parcelot_search_intelligence:threat_matches"
+  },
+  "listThreatIndicators": {
+    "cli": "threat indicators",
+    "mcp": "parcelot_search_intelligence:threat_indicators"
   },
   "listTokens": {
     "cli": "token list",
@@ -683,6 +1263,10 @@
   "logout": {
     "cli": "logout",
     "mcp": "excluded:login_session"
+  },
+  "lookupCWETaxonomy": {
+    "cli": "taxonomy cwe",
+    "mcp": "parcelot_search_intelligence:taxonomy"
   },
   "materializeAgentSnapshot": {
     "cli": "excluded:worker_protocol",
@@ -752,9 +1336,45 @@
     "mcp": "parcelot_remediation_actions:publish_gate",
     "confirm_required": true
   },
+  "putAARTSPolicy": {
+    "cli": "aarts policy-set",
+    "mcp": "parcelot_config_actions:set_aarts_policy"
+  },
+  "putAIPolicy": {
+    "cli": "ai policy-put",
+    "mcp": "parcelot_config_actions:put_ai_policy",
+    "confirm_required": true
+  },
+  "putAIPreferences": {
+    "cli": "ai prefs-set",
+    "mcp": "excluded:login_session"
+  },
   "putBoardPlan": {
     "cli": "board-plan set",
     "mcp": "parcelot_config_actions:set_board_plan"
+  },
+  "putOrgAccessPolicy": {
+    "cli": "iam access-policy-set",
+    "mcp": "parcelot_access_actions:set_access_policy"
+  },
+  "putProjectAIPolicy": {
+    "cli": "ai project-policy-put",
+    "mcp": "parcelot_config_actions:put_project_ai_policy",
+    "confirm_required": true
+  },
+  "putRuntimeSettings": {
+    "cli": "settings set",
+    "mcp": "parcelot_config_actions:set_runtime_settings",
+    "confirm_required": true
+  },
+  "putShieldPolicy": {
+    "cli": "shield-policy set",
+    "mcp": "excluded:shield_policy_admin"
+  },
+  "queueAIAnalysis": {
+    "cli": "ai explain",
+    "mcp": "parcelot_config_actions:queue_ai_analysis",
+    "confirm_required": true
   },
   "queueAgentTask": {
     "cli": "agent-task queue",
@@ -800,6 +1420,10 @@
     "cli": "excluded:webhook_receiver",
     "mcp": "excluded:webhook_receiver"
   },
+  "reconcileAIUsage": {
+    "cli": "ai reconcile",
+    "mcp": "parcelot_overview:ai_reconcile"
+  },
   "reconcileAllAutomation": {
     "cli": "automation reconcile-all",
     "mcp": "parcelot_automation_actions:reconcile_all"
@@ -811,6 +1435,10 @@
   "reconcileProjectAutomation": {
     "cli": "project automation-reconcile",
     "mcp": "parcelot_automation_actions:reconcile_project"
+  },
+  "recordShieldEvent": {
+    "cli": "excluded:shield_cli_protocol",
+    "mcp": "excluded:shield_cli_protocol"
   },
   "refreshProjectSupplyChainSignals": {
     "cli": "project-supply-chain refresh",
@@ -828,9 +1456,26 @@
     "cli": "excluded:human_approval_only",
     "mcp": "excluded:human_approval_only"
   },
+  "rejectShieldException": {
+    "cli": "shield-exception reject",
+    "mcp": "excluded:shield_policy_admin"
+  },
   "rejectUpdateRequest": {
     "cli": "excluded:human_approval_only",
     "mcp": "excluded:human_approval_only"
+  },
+  "releaseFindingQuarantine": {
+    "cli": "security quarantine-release",
+    "mcp": "parcelot_remediation_actions:release_quarantine"
+  },
+  "releaseLegalHold": {
+    "cli": "retention hold-release",
+    "mcp": "parcelot_access_actions:release_legal_hold"
+  },
+  "removeModule": {
+    "cli": "module remove",
+    "mcp": "parcelot_config_actions:remove_module",
+    "confirm_required": true
   },
   "removeTeamMember": {
     "cli": "team-member remove",
@@ -856,6 +1501,11 @@
     "cli": "session revoke-all",
     "mcp": "excluded:login_session"
   },
+  "revokeMitigationRule": {
+    "cli": "mitigation-rule revoke",
+    "mcp": "excluded:mitigation_rule_admin",
+    "confirm_required": true
+  },
   "revokeRegistryCredential": {
     "cli": "excluded:worker_protocol",
     "mcp": "excluded:worker_protocol"
@@ -876,6 +1526,10 @@
     "cli": "session revoke",
     "mcp": "excluded:login_session"
   },
+  "revokeShieldException": {
+    "cli": "shield-exception revoke",
+    "mcp": "excluded:shield_policy_admin"
+  },
   "revokeToken": {
     "cli": "token revoke",
     "mcp": "excluded:login_session"
@@ -884,9 +1538,49 @@
     "cli": "excluded:worker_protocol",
     "mcp": "excluded:worker_protocol"
   },
+  "rollbackStagedCampaign": {
+    "cli": "update campaign-rollback",
+    "mcp": "parcelot_remediation_actions:campaign_rollback"
+  },
+  "runAttackSurfaceScan": {
+    "cli": "attack-surface scan",
+    "mcp": "parcelot_scan_actions:attack_surface_scan"
+  },
+  "runLiveCorrelation": {
+    "cli": "live correlate",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "runPQCTLSProbe": {
+    "cli": "pqc tls-probe",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "runRetentionPrune": {
+    "cli": "retention prune",
+    "mcp": "parcelot_config_actions:retention_prune"
+  },
   "samlACS": {
     "cli": "excluded:login_session",
     "mcp": "excluded:login_session"
+  },
+  "scanAIBOM": {
+    "cli": "aibom scan",
+    "mcp": "parcelot_scan_actions:aibom_scan"
+  },
+  "scanCICDWorkflows": {
+    "cli": "posture cicd-scan",
+    "mcp": "parcelot_scan_actions:cicd_scan"
+  },
+  "scanModelArtifact": {
+    "cli": "aibom scan-model",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "scanPQCCBOM": {
+    "cli": "pqc cbom-scan",
+    "mcp": "parcelot_scan_actions:pqc_cbom_scan"
+  },
+  "scanProjectThreatIndicators": {
+    "cli": "threat scan",
+    "mcp": "parcelot_scan_actions:threat_scan"
   },
   "scanRegistryImage": {
     "cli": "registry-image scan",
@@ -957,6 +1651,14 @@
     "mcp": "parcelot_notification_actions:digest",
     "confirm_required": true
   },
+  "sensorIngest": {
+    "cli": "excluded:worker_protocol",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "simulatePolicyBundle": {
+    "cli": "pac simulate",
+    "mcp": "excluded:ingest_endpoint"
+  },
   "startCLIDeviceAuth": {
     "cli": "connect",
     "mcp": "excluded:login_session"
@@ -997,6 +1699,11 @@
     "cli": "automation sync",
     "mcp": "parcelot_automation_actions:sync"
   },
+  "syncBYOConnector": {
+    "cli": "connector sync",
+    "mcp": "parcelot_config_actions:sync_byo_connector",
+    "confirm_required": true
+  },
   "syncClusterWorkloads": {
     "cli": "deployment cluster-sync",
     "mcp": "parcelot_automation_actions:cluster_sync"
@@ -1009,9 +1716,32 @@
     "cli": "intelligence sync-source",
     "mcp": "parcelot_config_actions:sync_source"
   },
+  "syncRuntimeEnv": {
+    "cli": "settings sync",
+    "mcp": "parcelot_config_actions:sync_runtime_env",
+    "confirm_required": true
+  },
+  "testAIProvider": {
+    "cli": "ai provider-test",
+    "mcp": "parcelot_config_actions:test_ai_provider",
+    "confirm_required": true
+  },
   "testNotificationDestination": {
     "cli": "notification-destination test",
     "mcp": "parcelot_notification_actions:test_destination"
+  },
+  "updateAIProvider": {
+    "cli": "ai provider-update",
+    "mcp": "parcelot_config_actions:update_ai_provider",
+    "confirm_required": true
+  },
+  "updateAttackSurfaceSettings": {
+    "cli": "attack-surface settings-set",
+    "mcp": "parcelot_config_actions:update_attack_surface_settings"
+  },
+  "updateConnection": {
+    "cli": "connection update",
+    "mcp": "parcelot_automation_actions:update_connection"
   },
   "updateGitHubApp": {
     "cli": "github-app update",
@@ -1034,25 +1764,65 @@
     "cli": "org-member update-role",
     "mcp": "parcelot_access_actions:update_member_role"
   },
+  "updateProject": {
+    "cli": "project update",
+    "mcp": "parcelot_config_actions:update_project"
+  },
+  "updatePublicView": {
+    "cli": "public-view update",
+    "mcp": "excluded:public_share_admin"
+  },
+  "updateSecurityCase": {
+    "cli": "case update",
+    "mcp": "excluded:ingest_endpoint"
+  },
   "uploadScanArtifact": {
     "cli": "excluded:worker_protocol",
     "mcp": "excluded:worker_protocol"
+  },
+  "upsertCustomRole": {
+    "cli": "iam role-set",
+    "mcp": "parcelot_access_actions:set_custom_role"
   },
   "upsertFindingAssessment": {
     "cli": "project-assessment set",
     "mcp": "parcelot_remediation_actions:set_assessment"
   },
+  "upsertMCPGatewayPolicy": {
+    "cli": "mcp-gateway policy-set",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "upsertMalwareRuleSet": {
+    "cli": "malware rules-set",
+    "mcp": "parcelot_config_actions:upsert_malware_rule_set"
+  },
   "upsertOrgPolicy": {
     "cli": "org-policy set",
     "mcp": "parcelot_access_actions:set_org_policy"
+  },
+  "upsertPQCWatch": {
+    "cli": "pqc watch-upsert",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "upsertPolicyBundle": {
+    "cli": "pac bundle-upsert",
+    "mcp": "excluded:ingest_endpoint"
   },
   "upsertProjectAutomationPolicy": {
     "cli": "project-automation-policy set",
     "mcp": "parcelot_automation_actions:set_policy"
   },
+  "upsertPublicView": {
+    "cli": "public-view upsert",
+    "mcp": "excluded:public_share_admin"
+  },
   "upsertScanSchedule": {
     "cli": "project-scan-schedule set",
     "mcp": "parcelot_scan_actions:set_schedule"
+  },
+  "upsertSecurityPolicyRule": {
+    "cli": "security policy-set",
+    "mcp": "parcelot_access_actions:upsert_security_policy_rule"
   },
   "upsertSeverityPolicy": {
     "cli": "intelligence policy-set",
@@ -1066,230 +1836,44 @@
     "cli": "team-project set",
     "mcp": "parcelot_access_actions:set_team_project"
   },
+  "upsertThreatIndicatorFeed": {
+    "cli": "threat feed-set",
+    "mcp": "parcelot_config_actions:upsert_threat_feed"
+  },
+  "upsertThreatIndicators": {
+    "cli": "threat indicator-upsert",
+    "mcp": "excluded:ingest_endpoint"
+  },
   "upsertUpdateSchedule": {
     "cli": "project-update-schedule set",
     "mcp": "parcelot_config_actions:set_update_schedule"
+  },
+  "verifyAttackSurfaceScope": {
+    "cli": "attack-surface scope-verify",
+    "mcp": "excluded:human_approval_only"
+  },
+  "verifyAuditChain": {
+    "cli": "audit verify",
+    "mcp": "parcelot_overview:audit_verify"
+  },
+  "verifyLiveAsset": {
+    "cli": "live asset-verify",
+    "mcp": "excluded:human_approval_only"
+  },
+  "verifyProjectAttestation": {
+    "cli": "attestation verify",
+    "mcp": "parcelot_scan_actions:verify_attestation"
   },
   "verifyRemediationPlan": {
     "cli": "remediation-plan verify",
     "mcp": "parcelot_remediation_actions:verify_plan"
   },
-  "lookupCWETaxonomy": {
-    "cli": "taxonomy cwe",
-    "mcp": "parcelot_search_intelligence:taxonomy"
+  "verifyStagedCampaign": {
+    "cli": "update campaign-verify",
+    "mcp": "parcelot_remediation_actions:campaign_verify"
   },
-  "listAIProviderPresets": {
-    "cli": "ai provider-presets",
-    "mcp": "parcelot_overview:ai_provider_presets"
-  },
-  "listAIProviders": {
-    "cli": "ai provider-list",
-    "mcp": "parcelot_overview:ai_providers"
-  },
-  "createAIProvider": {
-    "cli": "ai provider-create",
-    "mcp": "parcelot_config_actions:create_ai_provider",
-    "confirm_required": true
-  },
-  "updateAIProvider": {
-    "cli": "ai provider-update",
-    "mcp": "parcelot_config_actions:update_ai_provider",
-    "confirm_required": true
-  },
-  "deleteAIProvider": {
-    "cli": "ai provider-delete",
-    "mcp": "parcelot_config_actions:delete_ai_provider",
-    "confirm_required": true
-  },
-  "testAIProvider": {
-    "cli": "ai provider-test",
-    "mcp": "parcelot_config_actions:test_ai_provider",
-    "confirm_required": true
-  },
-  "getAIPolicy": {
-    "cli": "ai policy-get",
-    "mcp": "parcelot_overview:ai_policy"
-  },
-  "putAIPolicy": {
-    "cli": "ai policy-put",
-    "mcp": "parcelot_config_actions:put_ai_policy",
-    "confirm_required": true
-  },
-  "getProjectAIPolicy": {
-    "cli": "ai project-policy-get",
-    "mcp": "parcelot_get_project:ai_policy"
-  },
-  "putProjectAIPolicy": {
-    "cli": "ai project-policy-put",
-    "mcp": "parcelot_config_actions:put_project_ai_policy",
-    "confirm_required": true
-  },
-  "getAIUsageSummary": {
-    "cli": "ai usage-summary",
-    "mcp": "parcelot_overview:ai_usage_summary"
-  },
-  "queueAIAnalysis": {
-    "cli": "ai explain",
-    "mcp": "parcelot_config_actions:queue_ai_analysis",
-    "confirm_required": true
-  },
-  "getAIAnalysis": {
-    "cli": "ai analysis",
-    "mcp": "parcelot_get_project:ai_analysis"
-  },
-  "getWatchtower": {
-    "cli": "watchtower get",
-    "mcp": "parcelot_search_intelligence:watchtower"
-  },
-  "listIntelligenceDelta": {
-    "cli": "intelligence delta-list",
-    "mcp": "parcelot_search_intelligence:delta_events"
-  },
-  "listRiskSignals": {
-    "cli": "risk-signal list",
-    "mcp": "parcelot_search_risk:risk_signals"
-  },
-  "createRiskSignal": {
-    "cli": "risk-signal create",
-    "mcp": "excluded:internal_ingestion"
-  },
-  "getRiskSignalLegend": {
-    "cli": "risk-signal legend",
-    "mcp": "parcelot_search_risk:risk_signal_legend"
-  },
-  "listModules": {
-    "cli": "module list",
-    "mcp": "parcelot_search_scans:modules"
-  },
-  "installModule": {
-    "cli": "module install",
-    "mcp": "parcelot_config_actions:install_module",
-    "confirm_required": true
-  },
-  "removeModule": {
-    "cli": "module remove",
-    "mcp": "parcelot_config_actions:remove_module",
-    "confirm_required": true
-  },
-  "createModuleScan": {
-    "cli": "project module-scan",
-    "mcp": "parcelot_scan_actions:module_scan",
-    "confirm_required": true
-  },
-  "importProjectSARIF": {
-    "cli": "project sarif-import",
-    "mcp": "excluded:ingest_endpoint"
-  },
-  "importProjectFindings": {
-    "cli": "project findings-import",
-    "mcp": "excluded:ingest_endpoint"
-  },
-  "importProjectCSAF": {
-    "cli": "project csaf-import",
-    "mcp": "excluded:ingest_endpoint"
-  },
-  "importProjectOpenVEX": {
-    "cli": "project vex-import",
-    "mcp": "excluded:ingest_endpoint"
-  },
-  "listProjectIngestedFindings": {
-    "cli": "project ingested-finding-list",
-    "mcp": "excluded:internal_ingestion"
-  },
-  "listRiskSignalRegistry": {
-    "cli": "risk-signal registry",
-    "mcp": "excluded:internal_ingestion"
-  },
-  "getPackageRisk": {
-    "cli": "package risk",
-    "mcp": "parcelot_search_risk:package_risk"
-  },
-  "createDetonation": {
-    "cli": "detonation create",
-    "mcp": "excluded:file_upload"
-  },
-  "listDetonations": {
-    "cli": "detonation list",
-    "mcp": "parcelot_search_scans:detonations"
-  },
-  "getDetonation": {
-    "cli": "detonation get",
-    "mcp": "parcelot_search_scans:detonation"
-  },
-  "listRiskyPackages": {
-    "cli": "package risky",
-    "mcp": "parcelot_search_risk:risky_packages"
-  },
-  "listShieldEvents": {
-    "cli": "excluded:shield_cli_protocol",
-    "mcp": "parcelot_search_risk:shield_events"
-  },
-  "recordShieldEvent": {
-    "cli": "excluded:shield_cli_protocol",
-    "mcp": "excluded:shield_cli_protocol"
-  },
-  "getShieldPolicy": {
-    "cli": "shield-policy get",
-    "mcp": "parcelot_search_risk:shield_policy"
-  },
-  "putShieldPolicy": {
-    "cli": "shield-policy set",
-    "mcp": "excluded:shield_policy_admin"
-  },
-  "evaluateShieldPolicy": {
-    "cli": "shield-policy evaluate",
-    "mcp": "excluded:shield_policy_admin"
-  },
-  "listShieldExceptions": {
-    "cli": "shield-exception list",
-    "mcp": "parcelot_search_risk:shield_exceptions"
-  },
-  "getShieldException": {
-    "cli": "shield-exception get",
-    "mcp": "parcelot_search_risk:shield_exception"
-  },
-  "createShieldException": {
-    "cli": "shield-exception create",
-    "mcp": "excluded:shield_policy_admin"
-  },
-  "approveShieldException": {
-    "cli": "shield-exception approve",
-    "mcp": "excluded:shield_policy_admin"
-  },
-  "rejectShieldException": {
-    "cli": "shield-exception reject",
-    "mcp": "excluded:shield_policy_admin"
-  },
-  "revokeShieldException": {
-    "cli": "shield-exception revoke",
-    "mcp": "excluded:shield_policy_admin"
-  },
-  "listPublicViews": {
-    "cli": "public-view list",
-    "mcp": "excluded:public_share_admin"
-  },
-  "upsertPublicView": {
-    "cli": "public-view upsert",
-    "mcp": "excluded:public_share_admin"
-  },
-  "updatePublicView": {
-    "cli": "public-view update",
-    "mcp": "excluded:public_share_admin"
-  },
-  "deletePublicView": {
-    "cli": "public-view delete",
-    "mcp": "excluded:public_share_admin"
-  },
-  "getGateDetail": {
-    "cli": "gate get",
-    "mcp": "parcelot_get_project:policy_gate"
-  },
-  "getPublicView": {
-    "cli": "excluded:public_share_read",
-    "mcp": "excluded:public_share_read"
-  },
-  "getPublicGate": {
-    "cli": "excluded:public_share_read",
-    "mcp": "excluded:public_share_read"
+  "verifyTOTP": {
+    "cli": "mfa totp-verify",
+    "mcp": "excluded:login_session"
   }
 }

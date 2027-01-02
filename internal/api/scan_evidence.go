@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -259,12 +260,16 @@ func parsePackageNormalizedEvidence(data []byte, sha string, scanType scancontra
 			return nil, invalidEvidence("duplicate finding %s for %s in %s", f.ID, f.PackagePURL, f.SourcePath)
 		}
 		findings[key] = true
-		out.Findings = append(out.Findings, store.ScanFinding{
+		row := store.ScanFinding{
 			VulnerabilityID: f.ID, Aliases: f.Aliases, Summary: f.Summary, Severity: f.Severity, SeveritySource: f.SeveritySource, Published: f.Published, Modified: f.Modified,
 			FixedVersions: f.FixedVersions, GroupIDs: f.GroupIDs, Called: f.Called, Reachability: f.Reachability, ReachabilitySource: f.ReachabilitySource, AffectedRanges: f.AffectedRanges, RangeEvaluation: f.RangeEvaluation,
 			PackagePURL: f.PackagePURL, PackageName: f.PackageName, PackageVersion: f.PackageVersion, Ecosystem: f.Ecosystem, SourcePath: f.SourcePath,
 			FindingKind: risk.NormalizeFindingKind(f.FindingKind), ReachabilityTier: risk.NormalizeReachabilityTier(f.ReachabilityTier), SourceProvenance: f.SourceProvenance,
-		})
+		}
+		if err := row.NormalizeRuntimeObservation(time.Now()); err != nil {
+			return nil, invalidEvidence("invalid runtime observation")
+		}
+		out.Findings = append(out.Findings, row)
 	}
 	return out, nil
 }

@@ -86,6 +86,9 @@ func (s *Server) persistImportedDocument(c *gin.Context, user store.User, projec
 	}
 	target := scancontract.ScanTarget{Kind: scancontract.TargetImportedDocument, Reference: rawSHA}
 	engine := scancontract.EngineSpec{Name: engineSlug(doc.EngineName), Version: doc.EngineVersion, ConfigSHA256: importFindingsConfigSHA256}
+	if engine.Version == "" {
+		engine.Version = "unknown" // The scan envelope requires a version even when the import omitted it.
+	}
 	isolation := scancontract.IsolationPolicy{
 		DisposableWorkspace: true, NetworkPolicy: "artifact-only", CredentialMode: "none",
 		ReadOnlyRootFilesystem: true, NoNewPrivileges: true,
@@ -214,7 +217,24 @@ func (s *Server) listProjectIngestedFindings(c *gin.Context) {
 		s.internalError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"findings": rows, "page": gin.H{"limit": limit, "offset": offset, "total": total}})
+	engineFindings := make([]ingest.EngineFinding, 0, len(rows))
+	for _, row := range rows {
+		engineFindings = append(engineFindings, ingest.EngineFinding{
+			ScanRequestID: row.ScanRequestID.String(), SourceFormat: row.SourceFormat, EngineName: row.EngineName, EngineVersion: row.EngineVersion,
+			RuleID: row.RuleID, Title: row.Title, Severity: row.Severity, Message: row.Message,
+			SourcePath: row.SourcePath, StartLine: row.StartLine, EndLine: row.EndLine,
+			Evidence: row.Evidence, Properties: row.Properties,
+		})
+	}
+	correlations := ingest.Correlate(engineFindings)
+	summary := map[string]int{"groups": len(correlations), "single": 0, "unanimous": 0, "conflicting": 0}
+	for _, group := range correlations {
+		summary[group.Agreement]++
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"findings": rows, "correlations": correlations, "correlation_summary": summary,
+		"page": gin.H{"limit": limit, "offset": offset, "total": total},
+	})
 }
 
 // importProjectOpenVEX maps OpenVEX 0.2.0 statements to governed finding

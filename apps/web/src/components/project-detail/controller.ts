@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { api, APIError, type ResponseOf } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { useDebouncedValue } from "../../lib/hooks";
@@ -8,8 +8,8 @@ import type {
 	Inventory,
 	PackagesResponse,
 	PolicyEvaluations,
+	ProjectDetailResponse,
 	ProjectFindingsResponse,
-	Projects,
 	ProjectTab,
 	PublishGateResult,
 	ScansResponse,
@@ -21,6 +21,7 @@ import type {
 export function useProjectDetailController(projectID: string) {
 	const { user } = useAuth();
 	const canAdmin = user?.role === "owner" || user?.role === "admin";
+	const navigate = useNavigate();
 	const qc = useQueryClient();
 	const [searchParams, setSearchParams] = useSearchParams();
 	const rawTab = searchParams.get("tab");
@@ -34,9 +35,64 @@ export function useProjectDetailController(projectID: string) {
 		else next.set("tab", tab);
 		setSearchParams(next, { replace: true });
 	};
-	const projectsQuery = useQuery({
-		queryKey: ["projects"],
-		queryFn: () => api.get<Projects>("/projects"),
+	const projectQuery = useQuery({
+		queryKey: ["project", projectID],
+		queryFn: async () => {
+			try {
+				const res = await api.get<ProjectDetailResponse>(
+					`/projects/${encodeURIComponent(projectID)}`,
+				);
+				return res.project;
+			} catch (err) {
+				if (err instanceof APIError && err.status === 404) return null;
+				throw err;
+			}
+		},
+		enabled: projectID.length > 0,
+	});
+	const [mgmtError, setMgmtError] = useState<string | null>(null);
+	const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+	const [deleteError, setDeleteError] = useState<string | null>(null);
+	const invalidateAllProjectViews = () => {
+		void qc.invalidateQueries({ queryKey: ["project", projectID] });
+		void qc.invalidateQueries({ queryKey: ["projects"] });
+		void qc.invalidateQueries({ queryKey: ["project-exclusions"] });
+		void qc.invalidateQueries({ queryKey: ["portfolio-report"] });
+		void qc.invalidateQueries({ queryKey: ["portfolio-packages"] });
+		void qc.invalidateQueries({ queryKey: ["board-bootstrap"] });
+		void qc.invalidateQueries({ queryKey: ["overview"] });
+	};
+	const updateProject = useMutation({
+		mutationFn: (body: { hidden?: boolean; status?: "active" | "disabled" }) =>
+			api.patch<ResponseOf<"/projects/{id}", "patch">>(
+				`/projects/${encodeURIComponent(projectID)}`,
+				body,
+			),
+		onSuccess: () => {
+			setMgmtError(null);
+			invalidateAllProjectViews();
+		},
+		onError: (err) => {
+			setMgmtError(err instanceof APIError ? err.message : "Could not update project.");
+		},
+	});
+	const deleteProject = useMutation({
+		mutationFn: ({ blockResync, reason }: { blockResync: boolean; reason: string }) => {
+			const q = new URLSearchParams({ block_resync: String(blockResync) });
+			if (reason) q.set("reason", reason);
+			return api.delete<ResponseOf<"/projects/{id}", "delete">>(
+				`/projects/${encodeURIComponent(projectID)}?${q.toString()}`,
+			);
+		},
+		onSuccess: () => {
+			setDeleteDialogOpen(false);
+			setDeleteError(null);
+			invalidateAllProjectViews();
+			navigate("/projects");
+		},
+		onError: (err) => {
+			setDeleteError(err instanceof APIError ? err.message : "Could not delete project.");
+		},
 	});
 	const packagesQuery = useQuery({
 		queryKey: ["project-packages", projectID],
@@ -172,12 +228,15 @@ export function useProjectDetailController(projectID: string) {
 		placeholderData: (prev) => prev,
 	});
 	const loading =
-		(projectsQuery.isLoading && !projectsQuery.data) ||
+		(projectQuery.isLoading && projectQuery.data === undefined) ||
 		(inventoryQuery.isLoading && !inventoryQuery.data);
 	return {
 		activeTab,
 		canAdmin,
 		debouncedDepSearch,
+		deleteDialogOpen,
+		deleteError,
+		deleteProject,
 		depEcosystem,
 		depFileEntryId,
 		depPageSize,
@@ -191,10 +250,11 @@ export function useProjectDetailController(projectID: string) {
 		gateResult,
 		includeScorecard,
 		inventoryQuery,
+		mgmtError,
 		packagesQuery,
 		policyQuery,
 		projectFindingsQuery,
-		projectsQuery,
+		projectQuery,
 		publishGate,
 		qc,
 		rawTab,
@@ -202,6 +262,8 @@ export function useProjectDetailController(projectID: string) {
 		scansQuery,
 		searchParams,
 		setActiveTab,
+		setDeleteDialogOpen,
+		setDeleteError,
 		setDepEcosystem,
 		setDepFileEntryId,
 		setDepPageSize,
@@ -218,6 +280,7 @@ export function useProjectDetailController(projectID: string) {
 		setSignalFeedback,
 		signalFeedback,
 		signalsQuery,
+		updateProject,
 		user,
 		loading,
 	};

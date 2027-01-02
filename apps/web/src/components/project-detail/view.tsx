@@ -1,14 +1,12 @@
 import type { ProjectDetailController } from "./controller";
-import type { Projects } from "./model";
+import type { ProjectRecord } from "./model";
 import type { PackageGroup } from "../board";
 import { countLabel } from "../../lib/format";
-
-type ProjectRow = NonNullable<Projects["projects"]>[number];
 
 export function buildProjectDetailView(
 	controller: ProjectDetailController,
 	projectID: string,
-	project: ProjectRow,
+	project: ProjectRecord,
 ) {
 	const {
 		depEcosystem,

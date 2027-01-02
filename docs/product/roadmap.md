@@ -1,6 +1,6 @@
 # Parcelot roadmap
 
-Status: build `2.4.0`, schema `0001`..`0077`, 7 binaries, 53 MCP tools.
+Status: build `2.4.0`, schema `0001`..`0081`, 7 binaries, 27 task-shaped MCP tools (20 read-only + 7 opt-in write, 54 legacy aliases).
 Machine-readable execution history lives in
 [execution-state.json](../development/execution-state.json). Release notes live
 in [CHANGELOG.md](../../CHANGELOG.md).
@@ -79,6 +79,48 @@ are complete and verified on `main`:
   `/dependency-packages` p50 14.34 ms (44.6 ms baseline) and
   `/board/bootstrap` p50 27.48 ms (53.55 ms baseline).
 
+## Shipped in v2.4.x (2026-12-31 - 2027-01-01)
+
+- **Signed intelligence snapshots (`P23-04`, migration `0078`)**: signed
+  `parcelot.intel.snapshot.v1` manifests with deterministic snapshot ids,
+  per-source digests/timestamps/licenses and Ed25519 signatures; optional
+  `since_snapshot_id` delta bundles; import verifies outer+inner signatures
+  and payload digests, rejects tampering, requires an applied base for deltas;
+  exported/applied snapshots are stored and attached to reports/findings.
+- **Mitigation rule generator (`P23-05`, migration `0079`)**: deterministic
+  Coraza/ModSecurity SecLang + ingress annotations from advisory version
+  evidence and request signatures; log-only default, draft-only creation,
+  dual-control admin approval, bounded expiry and revoke; positive/negative
+  fixture harness. Never auto-applied.
+- **BYO-key connector framework (`P23-06`, migration `0080`)**: tenant-local
+  Patchstack, Snyk, Socket and Gen connectors with sealed write-only keys,
+  recorded-shaped fixtures, bounded fetch/parse, per-item license/provenance
+  and raw digest, Integrations Connectors tab, CLI/MCP and cascade deletion on
+  disconnect.
+- **Runtime settings workstream (CFG-01..05, migration `0081`)**: typed
+  registry for every non-bootstrap config env key, persisted overrides with
+  app override > ENV > default precedence and sealed secrets,
+  `config.LoadWithOverrides` startup application, admin runtime API, atomic
+  0600 managed ENV writeback with drift/sync/backups, Settings -> Runtime UI,
+  generated `parcelot settings` CLI verbs and MCP actions, and precedence/
+  restart/drift/redaction dbtests.
+- **Phase 24 progress (2027-01-01)**: `P24-01` and `P24-06` add [symbol and
+  expiring runtime evidence](../architecture/reachability.md) to CI and the
+  findings views. Other completed slices include `P24-03` license evidence upgrade
+  (`internal/licenseevidence`, SPDX obligations/risk/legal-review states,
+  ScanCode/ORT adapters, policy/UI/report evidence) and `P24-07` cross-engine
+  correlation dedupe (`internal/ingest.Correlate`, per-engine evidence preserving
+  conflicts, ingested-findings correlations response).
+- **Verification**: Go unit tests (`internal/settings`, `internal/intel`,
+  `internal/mitigation`, `internal/connectors`, `internal/config`),
+  race-enabled dbtests for snapshots, mitigation rules, connectors and runtime
+  settings, generated OpenAPI client/CLI/MCP docs, `./scripts/verify` static
+  gate. Four Playwright tests covered provider selection and runtime settings.
+  Seeded browser checks covered settings, connectors, the dependency graph,
+  individual findings and package groups at 390px and 1440px in Ink and Paper.
+  All 20 checks passed with no page overflow or axe violations. The CLI and
+  stdio MCP returned 99 settings and the same four provider keys locally.
+
 ## Phase 17 - Deep Autonomy, Speed, Craft & Sovereignty (Complete)
 
 Continuation wave (`T-36`..`T-43`) tracked in
@@ -105,7 +147,7 @@ truthfulness gaps:
   cluster workload digests cannot be synced or correlated with KEVs.
 - The Board plan is component state and disappears on reload; Dependencies only
   computes a consolidation recommendation without a one-click sweep.
-- `index.css` is one 6,208-line file, the Autonomy tab is a static two-column
+- [`apps/web/src/index.css`](../../apps/web/src/index.css) is one 6,208-line file, the Autonomy tab is a static two-column
   list, Triage Deck state is per-mount, there is no global `?` shortcut sheet,
   and `/welcome` screenshots predate the current console.
 - Debt and verification: `lockfile_regen.go:58` sandbox shortcut cannot write
@@ -141,7 +183,7 @@ truthfulness gaps:
   (`PARCELOT_NPM_REGISTRY_URL` and sibling vars, validated http(s) with no
   credential leakage in autonomy output), add malicious install-script
   behavioral gates in `ciscan` (suspicious network/shell/obfuscation hooks),
-  and automate `supplychain/signals.go` EOL/scorecard refresh with truthful
+  and automate [`internal/supplychain/signals.go`](../../internal/supplychain/signals.go) EOL/scorecard refresh with truthful
   fallback evidence.
 - **T-40 Live cluster workload discovery:** Add
   `POST /api/v1/deployments/cluster-sync` (migration `0063`) to record running
@@ -150,7 +192,7 @@ truthfulness gaps:
   API/UI and Board inspector/KEV highlighting, and document the payload.
 - **T-41 Frontend craft elevation:** Replace the static autonomy summary layout
   with an interactive SVG boundary flow diagram, split the 6,208-line
-  `index.css` into maintainable modules, add a Board posture time-travel
+  [`apps/web/src/index.css`](../../apps/web/src/index.css) into maintainable modules, add a Board posture time-travel
   comparison slider driven by posture snapshots, a global keyboard cheat-sheet
   (`?`), persistent Triage Deck state with inline VEX/risk-acceptance actions,
   and refresh `/welcome` screenshots.
@@ -404,12 +446,14 @@ and scan-worker claims.
 
 ## Next workstream: Settings from app, CLI, MCP and ENV (v2.2)
 
-Status: planned. Contract: [configuration contract](../architecture/configuration-contract.md).
-Goal: every runtime setup option is controllable from Settings, `parcelot`
+Status: implemented 2027-01-01 (migration `0081`; API/CLI/MCP/UI and managed
+ENV writeback shipped; configuration remains the source of truth in
+[configuration contract](../architecture/configuration-contract.md)). Goal:
+every runtime setup option is controllable from Settings, `parcelot`
 CLI, and MCP; persisted app/CLI/MCP settings win over ENV and update the
 managed ENV file. Only bootstrap values stay ENV-only.
 
-- [ ] **CFG-01 Typed runtime settings registry.** Declare one registry for every
+- [x] **CFG-01 Typed runtime settings registry.** Declare one registry for every
   non-bootstrap field in `internal/config/config.go`: key, type, default, ENV
   variable, scope, secret flag, validation, hot/restart behavior, and
   bootstrap-only flags. Expose `GET /api/v1/settings/runtime/schema`. Cover
@@ -417,14 +461,14 @@ managed ENV file. Only bootstrap values stay ENV-only.
   scheduling/HA, observability, session/origin, and egress settings. Done when
   registry tests prove every non-bootstrap `PARCELOT_*` plus `SENTRY_DSN`/OTEL
   keys is mapped exactly once and bootstrap-only keys are rejected for write.
-- [ ] **CFG-02 Persisted overrides and effective resolution.** Add migration 0065 (`instance_settings`; key, non-secret value, sealed
+- [x] **CFG-02 Persisted overrides and effective resolution.** Add migration `0081` (`instance_settings`; key, non-secret value, sealed
   secret value, revision, updated_by, timestamps), seal secrets with
   `PARCELOT_SECRET_KEY`, and add a new settings package resolver with precedence persisted override >
   ENV > default and cache invalidation on write. Refactor `config.Load` and
   callers to read effective values instead of raw ENV. Done when precedence
   matrix unit tests cover override, ENV drift, unset, secrets, hot reload, and
   restart-required fields.
-- [ ] **CFG-03 Runtime API, managed ENV writeback, and Settings UI.** Add
+- [x] **CFG-03 Runtime API, managed ENV writeback, and Settings UI.** Add
   runtime settings GET/PATCH/reset/sync routes with admin/owner RBAC, scopes,
   CSRF, audit redaction, and atomic ENV writeback (`PARCELOT_ENV_FILE`, default
   `/etc/parcelot/api.env`; worker path via `PARCELOT_WORKERS_ENV_FILE`):
@@ -434,23 +478,39 @@ managed ENV file. Only bootstrap values stay ENV-only.
   write-only fields, reset, preview, sync, and restart markers. Done when a
   fresh install sets providers/storage/OSV/observability from the UI without
   editing ENV and tests prove writeback/drift/rollback behavior.
-- [ ] **CFG-04 CLI and MCP parity.** Add `parcelot settings
-  list|get|set|unset|sync|diff|schema` and MCP tools
-  `parcelot_get_runtime_settings`, `parcelot_set_runtime_setting`,
-  `parcelot_reset_runtime_setting`, `parcelot_sync_runtime_env` using the same
+- [x] **CFG-04 CLI and MCP parity.** Add `parcelot settings
+  list|get|set|unset|sync|diff|schema` and MCP read/write actions
+  `runtime_settings`/`runtime_setting`/`runtime_settings_schema`/
+  `runtime_settings_diff` (parcelot_overview) and
+  `set_runtime_settings`/`reset_runtime_setting`/`sync_runtime_env`
+  (parcelot_config_actions, preserving the 27-tool budget) using the same
   API, scopes, redaction, preview, and confirm rules. Include settings in the
   API coverage map, generated `docs/cli.md`/`docs/mcp.md`/`llms.txt`, and
   Connect docs; keep read-only tokens read-only. Done when CLI, stdio/HTTP MCP,
   and UI each complete the same setup flow and produce identical audit and ENV
   state.
-- [ ] **CFG-05 Close the ENV-only setup paths and prove it end to end.** Move
+- [x] **CFG-05 Close the ENV-only setup paths and prove it end to end.** Move
   documented provider, storage, observability, intelligence, registry, and
   worker setup flows to settings/CLI/MCP; retain only bootstrap and
   release-lifecycle ENV in runbooks. Add an E2E that starts with bootstrap ENV
   only, configures via UI, CLI, and MCP, survives restart, detects manual ENV
   drift, syncs back, unsets, and verifies secrets never appear in API/CLI/MCP
-  responses or logs. Done when the settings contract acceptance gates pass in
-  CI and systemd/Compose/Helm docs show the managed ENV path.
+  responses or logs. Shipped with managed ENV guidance in the production
+  runbook, workers guide and `.env.example`; acceptance covered by
+  `internal/settings` unit tests and race dbtest
+  `TestRuntimeSettingsPrecedenceSealedSecretsManagedEnvAndResetDB` (API +
+  simulated restart). The [settings process test](../architecture/configuration-contract.md#verify-settings-across-clients)
+  also passed with a real API restart. It verified a UI secret write, CLI
+  validation and save, MCP preview and confirmation, a 48-hour session cookie,
+  managed file permissions, drift detection and repair, reset and redaction.
+
+**CFG implementation evidence (2027-01-01):** `internal/settings` registry
+coverage test maps every non-bootstrap config env exactly once; precedence
+matrix/drift/symlink/mode/backup tests in `internal/settings`; race dbtest
+`TestRuntimeSettingsPrecedenceSealedSecretsManagedEnvAndResetDB` covers API
+precedence, sealed secrets, dry-run, managed ENV comments/0600/drift/repair,
+reset, hot reload, secret redaction and simulated restart resolution through
+`config.LoadWithOverrides`. Startup application lives in `cmd/parcelot-api`.
 
 ## Competitive superiority programme (v3.x, planned)
 
@@ -479,7 +539,31 @@ candidates, conceptual data-model and event contracts, deployment topologies,
 threat model, effort/milestone/risk/ADR backlogs, coverage audits, SLO
 targets, testing/research programme, and adoption/governance plans.
 
-Status: in progress (v3.0 Phase 21 foundation):
+Status: Phases 21-32 core programme implemented across migrations `0001`..`0098` (8 binaries, 2026-12-31 - 2027-01-02); only owner-blocked `R-02` (production agent credentials/CLI) and `R-03` (trademark clearance) remain open:
+- `Project Management` hide/unhide, disable/enable, delete with persistent `project_sync_exclusions`, bulk actions, connection `skip_archived_repos`, and `EmptyState` calm knight polish (done; migration `0098`).
+- `Wave 7` PQC deepening & Phase 32 AI remainder (done; migration `0097`, `parcelot.hybridsig.v1`, `KeyCustodyProvider`, live `X25519MLKEM768` TLS probe, structured SSH/JWT/TLS/Sigstore/GPG CBOM extractors + fuzz test, informational NIST/CNSA/BSI/NIS2/CRA scorecards, standards watch, [pqc-readiness-drill.md](../operations/pqc-readiness-drill.md), AI model discovery, per-user AI opt-out + optional inline assist cards, invoice reconciliation).
+- `Wave 6` policy-as-code admission gate, MCP gateway, model scanning, security cases, MFA/step-up, audit hash chain (done; migration `0096`, `internal/pac`, `internal/mcp/gateway.go`, `internal/aibom/model_scan.go`, `internal/store/cases.go`, `internal/store/audit_chain.go`, `/security?tab=cases`, [policy-as-code-and-cases.md](../architecture/policy-as-code-and-cases.md)).
+- `Wave 5` live monitoring, verified assets, log ingest, and passive `parcelot-sensor` (done; migration `0095`, 8th binary `cmd/parcelot-sensor`, `internal/livemon`, `internal/sensor`, `/security?tab=live`, [live-monitoring.md](../architecture/live-monitoring.md)).
+- `Waves 1-4` portfolio perf covering index, Ecosystem Wave 2, AARTS/agent-guard, staged remediation campaigns, compliance evidence packs, IAM depth, legal holds, retention, DR/resilience scripts (done; migrations `0091`..`0094`, `internal/deps/ecosystems_wave2.go`, `internal/aarts`, `internal/upgradeconfidence`, `internal/remediation/automerge.go`, `internal/reports/evidence_pack.go`, `scripts/verify-dr`, `scripts/verify-resilience`).
+- `P23-04` signed intelligence snapshots (done; migration `0078`, signed `parcelot.intel.snapshot.v1` manifests, delta bundles, verify-before-apply, report/finding snapshot ids).
+- `P23-05` mitigation rule generator (done; migration `0079`, SecLang + ingress annotations, log-only default, dual-control approval, expiry/revoke, fixture harness).
+- `P23-06` BYO-key connector framework (done; migration `0080`, Patchstack/Snyk/Socket/Gen adapters, sealed keys, tenant-local items with provenance, UI/CLI/MCP, disconnect deletion).
+- `P24-01` and `P24-06` tiered reachability and runtime evidence (done, opt-in CI files, persisted provenance, expiry on read, tier labels and pinned fixture measurements).
+- `P30-09` CVSS v4.0 + CISA SSVC prioritization & portfolio perf indexes (done; migration `0090`, `internal/intel/ssvc.go` reusing `go-cvss/40`, `POST /api/v1/intelligence/ssvc/evaluate`, SSVC badge in Vulnerabilities UI, measured 200-project/100k-finding benchmark in [performance.md](../operations/performance.md)).
+- `P25-01/02` AI-BOM & MCP/skill security scanner (done; migration `0089`, CycloneDX 1.6 ML-BOM, `PARCELOT-AI-001`..`007`, API/CLI/MCP, `/security?tab=aibom`).
+- `P30-01/02` GitHub & CI/CD hardening (done; migration `0088`, `PARCELOT-CICD-001`..`008` workflow scanner, read-only GitHub posture auditor with `egress.WrapTransport`, API/CLI/MCP, `/security?tab=posture`).
+- `P31-01/02/03/06` post-quantum & cryptographic readiness (done; migration `0087`, `PARCELOT_CRYPTO_POLICY` + `tls.X25519MLKEM768`, ML-KEM-768 hybrid envelope, CycloneDX 1.6 CBOM scanner, Mosca HNDL calculator, migration planner, `/crypto` console UI).
+- `P24-12` unified security CLI and `/security` console UI (done; `parcelot scan security|malware|threat`, `/security` 5-tab console with custom controls, DOT export, quarantine dialogs, attack-surface switches, provenance/freshness, Playwright 1440/390 Ink/Paper + axe).
+- `P24-13` offline rule and signature bundles (done; Ed25519-signed `parcelot.security.bundle.v1` with YARA/ClamAV/threat feeds/modules, verify-before-apply API/CLI/MCP, freshness endpoint, tamper rejection DB test).
+- `P24-10` opt-in attack-surface scanner modules (done; migration `0086`, 7 passive/read-only modules, disabled by default, kill switch, verified non-expired scope + audit trail, URL-prefix check, per-target lock/RPM limit, `egress.WrapTransport`, same-host redirects, API/CLI/MCP).
+- `P24-09` threat indicator and feed scanning (done; migration `0085`, exact `domain`/`url`/`ip`/`sha256` matching, benign noise filter, expiry `stale` flags, API/CLI/MCP).
+- `P24-08` isolated malware scanning (done; migration `0084`, `internal/malware` portable YARA-subset + EICAR + ClamAV/YARA parsers, `malware-probe` sandbox proof, non-destructive quarantine).
+- `P24-11` unified security finding taxonomy, policy actions and quarantine (done; migration `0083`, `internal/secfinding` 12 categories, 5 actions, reversible quarantine, secret redaction, API/CLI/MCP).
+- `P24-05` unified security graph and attack paths (done; `GET /api/v1/security-graph`, `GET /api/v1/projects/{id}/security-graph`, DOT export, Board **Reachable in production** lens, CLI/MCP parity).
+- `P24-04` Sigstore and attestation verification (done; migration `0082`, offline stdlib `internal/attestation` for Cosign/SLSA/SBOM bundles, `require_verified_provenance` and `require_sbom_attestation` org policy gates, API/CLI/MCP and Settings -> Policy toggles).
+- `P24-02` engine consolidation via SARIF/modules (done; `GET /api/v1/modules/adapters` catalog covering SAST/secrets/IaC/DAST/container/license with license boundaries, [six-driver SARIF import](../architecture/ingestion.md#import-a-multi-engine-report), `modules/sarif-adapter` sandboxed execution proof `TestSandboxOptionalEngineSARIFAdapter`).
+- `P24-03` license evidence upgrade (done; `internal/licenseevidence` SPDX obligations/risk/legal-review states, ScanCode/ORT adapters, policy violation evidence, dependency graph UI/API and project report JSON/Markdown export).
+- `P24-07` cross-engine correlation dedupe (done; `internal/ingest.Correlate` groups same root cause with per-engine evidence preserved, conflict-safe agreement flags, ingested-findings correlations response, tests).
 - `P21-01` evidence/risk-signal schema (done on branch `agent/p21-01-evidence-risk-schema`; migration `0070`, typed `risk_signals` + evidence links, per-finding kind/tier/provenance, API/CLI/MCP/UI metadata legend).
 - `P23-07` freshness SLO ownership and stale alerts (done on branch `agent/p23-07-freshness-slo`; owner/SLO per source, autonomy freshness alerts, tests/docs).
 - `P22-04` malicious-package feed sync and air-gap round-trip (done;
@@ -501,8 +585,10 @@ Status: in progress (v3.0 Phase 21 foundation):
 - `P21-02` signed module protocol and sandbox execution (done on branch `agent/p21-02-module-protocol`; migrations `0071`/`0072`, signed archive install/list/remove, module scan queue, worker-only sandbox execution with capability-derived policy, reference module and fail-closed probes).
 - `P21-05` ecosystem wave 1 parsers + classification/tests (done; pinned
   real-repo corpus entries completed in `P21-05B`: 14 commit-pinned cases for
-  Swift, Hex, Conan, Julia, CRAN, Hackage and Helm, 36 cases across 16
-  ecosystems, OSV canonical mapping and incremental parity proof).
+  Swift, Hex, Conan, Julia, CRAN, Hackage and Helm, [36 cases across 16
+  ecosystems](../development/parser-coverage.md), OSV canonical mapping and
+  incremental parity proof). The CLI now records unsupported binary Bun
+  lockfiles as skipped and blocks incomplete scans by default.
 - `P22-03` sandboxed detonation capability (done; migration `0074`, opt-in
   `package-detonation` scan-worker capability with Ed25519 worker signing key,
   sandboxed probe with process/file/network/syscall telemetry, blocked-egress
@@ -515,9 +601,7 @@ Status: in progress (v3.0 Phase 21 foundation):
   release provenance verification remains).
 - `P21-08` low-resource profile flag (partial; memory/CPU measurement on
   2-core/2GB still to record).
-- `P32` optional AI provider integration (partial). [Operations guide](../operations/ai-providers.md)
+- `P32` optional AI provider integration (implemented for settings, drafts, model discovery, per-user opt-out preferences, optional inline grounded assist cards on `/vulnerabilities` and `/watchtower`, and invoice reconciliation; full external article/build context ingestion remains optional future work). [Operations guide](../operations/ai-providers.md)
   covers encrypted connections, policies, manual project drafts across seven
-  templates, budget reservations, usage, cached artifacts and CLI/MCP. Remaining
-  work includes inline actions outside Settings, full article and build context,
-  provider model discovery, per-user preferences and vendor invoice reconciliation.
-  Dedicated post-quantum and scanning phases remain separate.
+  templates, budget reservations, usage, cached artifacts, model discovery,
+  per-user opt-out, invoice reconciliation, and CLI/MCP.

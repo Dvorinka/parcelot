@@ -43,8 +43,8 @@
 .empty {
 	display: grid;
 	justify-items: center;
-	gap: 6px;
-	padding: 36px 24px;
+	gap: 8px;
+	padding: 40px 24px;
 	text-align: center;
 }
 .empty-icon {
@@ -52,22 +52,34 @@
 	height: 38px;
 	display: grid;
 	place-items: center;
+	flex: none;
+	overflow: hidden;
 	margin-bottom: 6px;
 	border: 1px solid var(--line);
 	border-radius: var(--r-sm);
 	background: var(--surface-2);
 	color: var(--text-3);
 }
+.empty-icon svg {
+	width: 18px;
+	height: 18px;
+	max-width: 20px;
+	max-height: 20px;
+}
 .empty b {
-	font-size: 14px;
-	font-weight: 600;
+	font-size: 16px;
+	font-weight: 650;
+	letter-spacing: -0.015em;
+	color: var(--text);
 }
 .empty p {
+	margin: 0;
 	max-width: 52ch;
 	color: var(--text-2);
 	font-size: 13.5px;
+	line-height: 1.5;
 }
-.empty > :last-child:not(p):not(b):not(.empty-icon) {
+.empty > :last-child:not(p):not(b):not(.empty-icon):not(.knight) {
 	margin-top: 10px;
 }
 

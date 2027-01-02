@@ -29,7 +29,7 @@ func ValidateCoverage(ops []Operation) error {
 		"login_session": true, "identity_provisioning": true, "human_approval_only": true,
 		"ingest_endpoint": true, "webhook_receiver": true, "worker_protocol": true,
 		"internal_ingestion": true, "browser_only_stream": true, "binary_download_stream": true, "mcp_transport": true,
-		"file_upload": true, "shield_cli_protocol": true, "shield_policy_admin": true,
+		"file_upload": true, "shield_cli_protocol": true, "shield_policy_admin": true, "mitigation_rule_admin": true,
 		"public_share_admin": true, "public_share_read": true,
 	}
 	for _, op := range ops {

@@ -1,6 +1,8 @@
 import type { ResponseOf } from "../../lib/api";
 
 export type Projects = ResponseOf<"/projects", "get">;
+export type ProjectDetailResponse = ResponseOf<"/projects/{id}", "get">;
+export type ProjectRecord = ProjectDetailResponse["project"];
 export type PolicyEvaluations = ResponseOf<"/projects/{id}/policy/evaluations", "get">;
 export type PublishGateResult = ResponseOf<"/projects/{id}/policy/publish-gate", "post">;
 export type SupplyChainResponse = ResponseOf<"/projects/{id}/supply-chain-signals", "get">;

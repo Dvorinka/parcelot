@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/dvorinka/parcelot/internal/licenseevidence"
 	"github.com/dvorinka/parcelot/internal/store"
 )
 
@@ -83,34 +84,38 @@ type ReportSummary struct {
 // ReportFinding pairs one persisted immutable scan finding with optional
 // active OpenVEX judgment and local threat-intelligence signals.
 type ReportFinding struct {
-	VulnerabilityID string                            `json:"vulnerability_id"`
-	Aliases         []string                          `json:"aliases"`
-	Summary         string                            `json:"summary"`
-	Severity        string                            `json:"severity"`
-	Published       string                            `json:"published"`
-	Modified        string                            `json:"modified"`
-	FixedVersions   []string                          `json:"fixed_versions"`
-	RangeEvaluation string                            `json:"range_evaluation"`
-	PackagePURL     string                            `json:"package_purl"`
-	PackageName     string                            `json:"package_name"`
-	PackageVersion  string                            `json:"package_version"`
-	Ecosystem       string                            `json:"ecosystem"`
-	SourcePath      string                            `json:"source_path"`
-	Assessment      *store.FindingAssessment          `json:"assessment,omitempty"`
-	Intelligence    *store.FindingIntelligenceSummary `json:"intelligence,omitempty"`
-	EvidenceQuality store.EvidenceQuality             `json:"evidence_quality"`
+	VulnerabilityID        string                            `json:"vulnerability_id"`
+	Aliases                []string                          `json:"aliases"`
+	Summary                string                            `json:"summary"`
+	Severity               string                            `json:"severity"`
+	Published              string                            `json:"published"`
+	Modified               string                            `json:"modified"`
+	FixedVersions          []string                          `json:"fixed_versions"`
+	RangeEvaluation        string                            `json:"range_evaluation"`
+	PackagePURL            string                            `json:"package_purl"`
+	PackageName            string                            `json:"package_name"`
+	PackageVersion         string                            `json:"package_version"`
+	Ecosystem              string                            `json:"ecosystem"`
+	SourcePath             string                            `json:"source_path"`
+	Assessment             *store.FindingAssessment          `json:"assessment,omitempty"`
+	Intelligence           *store.FindingIntelligenceSummary `json:"intelligence,omitempty"`
+	EvidenceQuality        store.EvidenceQuality             `json:"evidence_quality"`
+	IntelligenceSnapshotID string                            `json:"intelligence_snapshot_id,omitempty"`
 }
 
 // ProjectReport is Parcelot's machine-readable project compliance and evidence bundle.
 type ProjectReport struct {
-	Schema         string               `json:"schema"`
-	GeneratedAt    time.Time            `json:"generated_at"`
-	Project        ProjectSummary       `json:"project"`
-	LatestSnapshot *SnapshotSummary     `json:"latest_snapshot"`
-	DependencyScan *ScanEvidenceSummary `json:"dependency_scan"`
-	SBOMScan       *ScanEvidenceSummary `json:"sbom_scan"`
-	Summary        ReportSummary        `json:"summary"`
-	Findings       []ReportFinding      `json:"findings"`
+	Schema               string                              `json:"schema"`
+	GeneratedAt          time.Time                           `json:"generated_at"`
+	Project              ProjectSummary                      `json:"project"`
+	LatestSnapshot       *SnapshotSummary                    `json:"latest_snapshot"`
+	LicenseCounts        map[string]int                      `json:"license_counts,omitempty"`
+	LicenseEvidence      map[string]licenseevidence.Evidence `json:"license_evidence,omitempty"`
+	DependencyScan       *ScanEvidenceSummary                `json:"dependency_scan"`
+	SBOMScan             *ScanEvidenceSummary                `json:"sbom_scan"`
+	IntelligenceSnapshot *store.IntelligenceSnapshotRef      `json:"intelligence_snapshot,omitempty"`
+	Summary              ReportSummary                       `json:"summary"`
+	Findings             []ReportFinding                     `json:"findings"`
 }
 
 // NormalizeSeverityBucket collapses reported severities into canonical rollup buckets.
@@ -303,6 +308,8 @@ func BuildProjectReport(
 			RangeEvaluation:    f.RangeEvaluation,
 			Reachability:       f.Reachability,
 			ReachabilitySource: f.ReachabilitySource,
+			FindingKind:        f.FindingKind,
+			ReachabilityTier:   f.ReachabilityTier,
 			SourceKeys:         sourceKeys,
 			KEVExploited:       kev,
 			MaxEPSS:            maxEPSS,

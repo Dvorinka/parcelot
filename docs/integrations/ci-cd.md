@@ -20,6 +20,11 @@ in two modes:
    correlates KEV/EPSS/OSV-mirror intelligence, evaluates active OpenVEX
    assessments, and enforces the server gate.
 
+For Go call evidence, supply a captured `--govulncheck` stream. For observed
+module loads or affected function calls, supply `--runtime-evidence`. The
+[reachability guide](../architecture/reachability.md) covers the input schema,
+privacy boundaries and expiry.
+
 ## Parser matrix (`parcelot-dependency-parser/5`)
 
 `internal/deps/deps.go` (`Parse`) is the single source of truth; parsers are
@@ -37,12 +42,24 @@ resolves against a network.
 | Maven/Gradle | `pom.xml`, `build.gradle`, `build.gradle.kts`, `libs.versions.toml`, `gradle.lockfile` |
 | NuGet | `packages.lock.json`, `packages.config`, `Directory.Packages.props`, `*.csproj`, `*.fsproj`, `*.vbproj`, `*.nuspec` |
 | Dart/Pub | `pubspec.yaml`, `pubspec.lock` |
+| Swift PM | `Package.resolved` |
+| Elixir / Hex | `mix.lock` |
+| Conan | [conan.lock](../../internal/deps/ecosystems_wave1_test.go) |
+| Julia | [Manifest.toml](../../internal/deps/ecosystems_wave1_test.go) |
+| R / CRAN | `renv.lock` |
+| Haskell | `cabal.project.freeze`, `cabal.config`, [stack.yaml.lock](../../internal/deps/ecosystems_wave1_test.go) |
+| Helm | `Chart.lock` |
+| CocoaPods and Carthage | `Podfile.lock`, `Cartfile.resolved` |
 | Terraform | `.terraform.lock.hcl` |
 | GitHub Actions | workflow files under `.github/workflows/` (`IsGitHubActionsFile`) |
 | Docker | `Dockerfile*` (`IsDockerfileFile`), Compose files (`IsDockerComposeFile`) image references |
 
-Unknown formats return `Supported=false` with a warning - never a synthetic
-empty inventory. Lockfile scope/exposure for `yarn.lock`/`Cargo.lock` (and
+The binary Bun format (`bun.lockb`) is recognized but unsupported. Full and
+incremental scans record it in `coverage.skipped` and fail the gate unless
+`allow_incomplete: true` is set. See [parser coverage](../development/parser-coverage.md)
+for inventory-only ecosystems, corpus cases and known gaps.
+
+Lockfile scope/exposure for `yarn.lock`/`Cargo.lock` (and
 pnpm/bun graphs) is derived from graph reachability from the declaring
 manifests (`internal/deps/lockscope.go`).
 
@@ -139,7 +156,7 @@ parcelot ci scan . --upload --fail-on high --sarif parcelot.sarif --sbom parcelo
    any other value is rejected (HTTP `400`).
 5. The upload becomes the project's latest posture only when its branch is
    the project's default branch and it is not a pull-request run
-   (`0042_scan_evidence_branch.sql`).
+   ([`migrations/0042_scan_evidence_branch.sql`](../../migrations/0042_scan_evidence_branch.sql)).
 
 ## Configuration File (`.parcelot.yml`)
 

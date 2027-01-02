@@ -1,7 +1,10 @@
 # Parcelot competitive superiority plan
 
-Status: planned (v3.x programme). Baseline: Parcelot build `2.3.0`, schema
-`0001`..`0068`, 7 binaries, 53 MCP tools. Research access date: 2026-12-31.
+Status: Phases 21-32 core programme implemented across migrations `0001`..`0098`
+(2027-01-02); `R-02` and `R-03` remain owner-blocked. Gap-analysis baseline:
+Parcelot build `2.3.0`; current repository: build `2.4.0`, schema
+`0001`..`0098`, 8 binaries, 27 task-shaped MCP tools (+54 legacy aliases).
+Research access date: 2026-12-31.
 Research is point-in-time from official product pages, documentation, and
 repositories. Vendor marketing numbers are attributed as vendor claims, not
 independently verified.
@@ -837,6 +840,20 @@ adding breadth.
 
 ### Phase 24 - Reachability, security/malware/threat scanning, security graph (Snyk/Aikido/Artemis wedge)
 
+All Phase 24 slices (`P24-01`..`P24-13`) are implemented and verified on `main`:
+[tiered reachability and runtime observations](../architecture/reachability.md) (`P24-01`, `P24-06`),
+optional engine adapters and sandboxed SARIF module proof (`P24-02`),
+[license evidence](../architecture/license-evidence.md) (`P24-03`),
+[attestations](../architecture/attestations.md) (`P24-04`),
+[security graph](../architecture/security-graph.md) (`P24-05`),
+[cross-engine correlation](../architecture/ingestion.md) (`P24-07`),
+[malware scanning](../architecture/malware-scanning.md) (`P24-08`),
+[threat indicators](../architecture/threat-indicators.md) (`P24-09`),
+[attack-surface modules](../architecture/attack-surface.md) (`P24-10`),
+[security taxonomy & quarantine](../architecture/security-taxonomy.md) (`P24-11`),
+unified CLI + `/security` console UI (`P24-12`), and
+[offline security bundles](../architecture/offline-security-bundles.md) (`P24-13`).
+
 - **P24-01 Tiered reachability adapters (L).** Formalize tiers: dependency-level
   (existing), symbol-level via module/engine adapters (e.g., open call-analysis
   engines or pinned adapter images), runtime-observed (P24-06); persist tier and
@@ -980,8 +997,8 @@ adding breadth.
 
 ### Phase 27 - Any language, any project, any hardware, any environment
 
-- **P27-01 Ecosystem expansion wave 2 (L).** Add sbt/Scala, Conda, Hackage,
-  CPAN, Bazel (if feasible), Nix flake.lock, and any remaining Swift/Elixir
+- **P27-01 Ecosystem expansion wave 2 (L).** Expand Hackage fixtures beyond
+  Cabal freeze files and add sbt/Scala, Conda, CPAN, Bazel (if feasible), Nix flake.lock, and any remaining Swift/Elixir
   refinements; generic SBOM/lockfile import; corpus cases each. Done when:
   corpus covers all, incremental rescans match, docs matrix updated.
 - **P27-02 Platform matrix (L).** Windows `amd64` CLI (+ worker support where
@@ -1133,8 +1150,8 @@ adding breadth.
   lifecycle/ticket sync/close works and high-risk actions require approval.
 - **P30-07 Host/VM/OS coverage via sensor and mobile parsers (M).** Extend the
   optional sensor to report Linux OS package inventory/patch level/listening
-  ports (privacy-configurable) scanned by worker Syft/Grype; add CocoaPods and
-  Carthage lockfile parsers plus corpus cases. Done when: fixture host yields OS
+  ports (privacy-configurable) scanned by worker Syft/Grype; add pinned corpus cases for the
+  existing CocoaPods and Carthage lockfile parsers. Done when: fixture host yields OS
   findings; mobile lockfile corpus passes incremental/full parity.
 - **P30-08 Parcelot account and audit hardening (M).** WebAuthn/passkeys + TOTP
   MFA (where OIDC/SAML not used), step-up re-auth for high-risk approvals,
@@ -1730,14 +1747,11 @@ justifies them.
 
 ### 15.1 Ecosystem and manager coverage audit
 
-Compare against Renovate and Dependabot manager lists and record every gap in
-`docs/development/parser-coverage.md` with a reason and owner. Known expected
-gaps to close: CocoaPods/Carthage (`Podfile.lock`, `Cartfile.resolved`, in
-P30-07), `bun.lockb` (explicitly unsupported today), Swift PM/Mix/Conan/Julia/
-R/renv/Hackage/Helm/CPAN/Conda/sbt/Bazel/Nix flake.lock (wave 1 in P21-05,
-wave 2 in P27-01), Gradle lock variants, Maven wrapper/BOM edge cases,
-monorepo tools (Bazel/Turborepo/Nx detection), vendored directories, and
-package manager version drift. Every unsupported lockfile must keep the
+The [parser coverage audit](../development/parser-coverage.md) records the
+current corpus, inventory-only ecosystems and gaps. Compare the remaining
+formats against the Renovate and Dependabot manager lists at release review.
+P27-01 covers the second ecosystem wave. P30-07 retains mobile corpus work.
+Also check monorepo detection, vendored directories and manager version drift. Every unsupported lockfile must keep the
 existing explicit "no high-confidence parser yet" warning - never a false
 clean pass.
 

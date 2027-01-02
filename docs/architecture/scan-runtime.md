@@ -41,7 +41,7 @@ The namespace policy prevents one leased worker from using artifact keys owned b
 
 ## Schema
 
-Migration `0005_scan_runtime.sql` adds:
+Migration [`migrations/0005_scan_runtime.sql`](../../migrations/0005_scan_runtime.sql) adds:
 
 - `scan_workers`: org-scoped isolated worker identity, status, hashed token, declared `scan_types` capability, trust tier, registration actor, and liveness metadata.
 - `scan_requests`: immutable scan intent plus status, canonical input digest, idempotency key, priority, timeout, cancellation reason, and requester.
@@ -104,7 +104,7 @@ The worker token is shown once at registration. Disabling a worker prevents furt
 
 ## Credential broker boundary
 
-Migration `0022_credential_grants.sql` implements the per-attempt credential broker (`POST /api/v1/scan-worker/runs/:id/credentials`, `POST /api/v1/scan-worker/runs/:id/credentials/revoke`, and secret-free audit listing `GET /api/v1/credential-grants`). Scan workers only accept `none` or `brokered-read-only`; `brokered-read-only` mints an uncached single-repository GitHub installation token with `{"contents":"read"}` (rejecting workflow, actions, administration, and secrets permissions fail-closed), seals it at rest with AES-256-GCM while active, caps its TTL to the worker lease, and automatically revokes the GitHub token plus wipes ciphertext on worker revocation, run completion, request cancellation, or lease/TTL expiry. Direct provider tokens never appear in scan requests, work envelopes, artifacts, logs, or result envelopes.
+Migration [`migrations/0022_credential_grants.sql`](../../migrations/0022_credential_grants.sql) implements the per-attempt credential broker (`POST /api/v1/scan-worker/runs/:id/credentials`, `POST /api/v1/scan-worker/runs/:id/credentials/revoke`, and secret-free audit listing `GET /api/v1/credential-grants`). Scan workers only accept `none` or `brokered-read-only`; `brokered-read-only` mints an uncached single-repository GitHub installation token with `{"contents":"read"}` (rejecting workflow, actions, administration, and secrets permissions fail-closed), seals it at rest with AES-256-GCM while active, caps its TTL to the worker lease, and automatically revokes the GitHub token plus wipes ciphertext on worker revocation, run completion, request cancellation, or lease/TTL expiry. Direct provider tokens never appear in scan requests, work envelopes, artifacts, logs, or result envelopes.
 
 ## Implemented now
 

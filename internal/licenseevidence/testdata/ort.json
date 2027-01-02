@@ -1,0 +1,14 @@
+{
+  "packages": [
+    {
+      "id": "npm:example@1.0.0",
+      "declared_licenses": ["MIT"],
+      "concluded_licenses": ["MIT OR Apache-2.0"]
+    },
+    {
+      "package": { "id": "npm:copyleft@2.0.0" },
+      "declared_licenses": ["AGPL-3.0-only"],
+      "concluded_licenses": []
+    }
+  ]
+}

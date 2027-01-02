@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { Download, ExternalLink, GitPullRequest, RefreshCw, ShieldCheck } from "lucide-react";
 import { api, type ResponseOf } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { countLabel } from "../lib/format";
 import { useDebouncedValue } from "../lib/hooks";
 import {
 	Button,
@@ -39,6 +40,7 @@ import { EvidenceQualityLegend } from "../components/vulnerabilities/evidence-qu
 import { GroupedParcelList, TriageDeck } from "../components/vulnerabilities/parcel-list";
 import { RemediationPlansSection } from "../components/vulnerabilities/remediation-plans";
 import { RiskAcceptancesSection } from "../components/vulnerabilities/risk-acceptances";
+import { InlineAIActionCard } from "../components/ai-draft";
 
 type Projects = ResponseOf<"/projects", "get">;
 type ProjectFindings = ResponseOf<"/projects/{id}/findings", "get">;
@@ -340,12 +342,13 @@ export function VulnerabilitiesPage() {
 		high: e.high,
 	}));
 
+	const fixablePackages = pkgData?.summary.fixable_packages ?? 0;
 	const summaryHeadline =
 		viewMode === "grouped"
-			? `${totalPackages.toLocaleString()} packages need attention. ${(activeSummary?.fixable ?? 0).toLocaleString()} have a fix.`
+			? `${countLabel(totalPackages, "package")} ${totalPackages === 1 ? "needs" : "need"} attention. ${fixablePackages.toLocaleString()} ${fixablePackages === 1 ? "has" : "have"} a fix.`
 			: viewMode === "advisories"
 				? `${totalAdvisories.toLocaleString()} advisories affect your repositories.`
-				: `${totalFindings.toLocaleString()} findings across your repositories.`;
+				: `${countLabel(totalFindings, "finding")} across your repositories.`;
 	const singleData = singleProjectQuery.data;
 	const singleEvidence = singleData?.evidence ?? null;
 	const encodedProjectId = encodeURIComponent(selectedProjectId);
@@ -410,10 +413,10 @@ export function VulnerabilitiesPage() {
 
 	const subtitle =
 		viewMode === "grouped"
-			? `${totalPackages.toLocaleString()} affected packages across ${(activeSummary?.total ?? 0).toLocaleString()} findings`
+			? `${countLabel(totalPackages, "affected package")} across ${countLabel(activeSummary?.total ?? 0, "finding")}`
 			: viewMode === "advisories"
 				? `${totalAdvisories.toLocaleString()} unique advisories across ${(activeSummary?.total ?? 0).toLocaleString()} findings`
-				: `${totalFindings.toLocaleString()} matching findings`;
+				: `${countLabel(totalFindings, "matching finding")}`;
 
 	const activeRowCount =
 		viewMode === "grouped"
@@ -836,6 +839,10 @@ export function VulnerabilitiesPage() {
 					/>
 				</>
 			)}
+			<InlineAIActionCard
+				surface="Vulnerabilities"
+				defaultQuestion="What critical KEV findings require action?"
+			/>
 		</>
 	);
 }

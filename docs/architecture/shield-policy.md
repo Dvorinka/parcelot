@@ -1,7 +1,7 @@
 # Shield policy, overrides and scoped exceptions
 
 Date: 2026-12-31. Status: implemented and tested (P22-06, migration
-`0075_shield_policy.sql`).
+[`migrations/0075_shield_policy.sql`](../../migrations/0075_shield_policy.sql)).
 
 P22-06 extends the `parcelot shield` install gate with organization-level
 policy, environment profiles, signal-to-policy mapping, scoped expiring

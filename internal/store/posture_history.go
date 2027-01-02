@@ -75,7 +75,7 @@ func (s *Store) CaptureOrgPostureSnapshot(ctx context.Context, orgID uuid.UUID, 
 
 	args := []any{orgID, day, windowStart, windowEnd}
 	dayPos, startPos, endPos := 2, 3, 4
-	projWhere := "p.org_id=$1 AND p.status='active' AND NOT p.archived"
+	projWhere := "p.org_id=$1 AND p.status='active' AND NOT p.archived AND NOT p.hidden"
 	projWhere, args = appendProjectVisibilityFilter(ctx, "$1", "p.id", projWhere, args)
 
 	q := fmt.Sprintf(`
@@ -104,11 +104,12 @@ func (s *Store) CaptureOrgPostureSnapshot(ctx context.Context, orgID uuid.UUID, 
 					JOIN intelligence_items i ON i.id=m.intelligence_item_id
 					WHERE m.org_id=$1 AND m.scan_finding_id=f.id AND i.kev_exploited=true
 				))::int AS kev,
-				count(*) FILTER (WHERE f.reachability='reachable')::int AS reachable,
-				count(*) FILTER (WHERE f.reachability='imported')::int AS imported,
+				count(*) FILTER (WHERE `+effectiveReachSQL+`='reachable')::int AS reachable,
+				count(*) FILTER (WHERE `+effectiveReachSQL+`='imported')::int AS imported,
 				count(*) FILTER (WHERE cardinality(f.fixed_versions)>0 AND f.severity_source <> '%s')::int AS fixable
 			FROM latest l
 			JOIN scan_findings f ON f.org_id=$1 AND f.scan_run_id=l.scan_run_id
+			`+scanClockSQL+`
 			JOIN visible_projects vp ON vp.id=l.project_id
 		), remediated AS (
 			SELECT count(*)::int AS n,

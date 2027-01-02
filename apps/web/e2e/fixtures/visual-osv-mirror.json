@@ -1,0 +1,9 @@
+{
+  "ecosystems": [],
+  "enabled": false,
+  "full_refresh_seconds": 604800,
+  "interval_seconds": 3600,
+  "offline_mode": false,
+  "source": "https://osv-vulnerabilities.storage.googleapis.com",
+  "sync_allowed": false
+}

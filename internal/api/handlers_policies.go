@@ -29,16 +29,18 @@ func (s *Server) getOrgPolicy(c *gin.Context) {
 }
 
 type upsertPolicyRequest struct {
-	AllowedLicenses     []string       `json:"allowed_licenses"`
-	DeniedLicenses      []string       `json:"denied_licenses"`
-	WarnUnknownLicenses bool           `json:"warn_unknown_licenses"`
-	BlockMalicious      *bool          `json:"block_malicious"`
-	WarnUnpinnedActions bool           `json:"warn_unpinned_actions"`
-	WarnFloatingImages  bool           `json:"warn_floating_images"`
-	WarnEOLRuntimes     *bool          `json:"warn_eol_runtimes"`
-	BlockEOLRuntimes    *bool          `json:"block_eol_runtimes"`
-	SLADays             map[string]int `json:"sla_days"`
-	FailOnSeverity      string         `json:"fail_on_severity"`
+	AllowedLicenses           []string       `json:"allowed_licenses"`
+	DeniedLicenses            []string       `json:"denied_licenses"`
+	WarnUnknownLicenses       bool           `json:"warn_unknown_licenses"`
+	BlockMalicious            *bool          `json:"block_malicious"`
+	WarnUnpinnedActions       bool           `json:"warn_unpinned_actions"`
+	WarnFloatingImages        bool           `json:"warn_floating_images"`
+	WarnEOLRuntimes           *bool          `json:"warn_eol_runtimes"`
+	BlockEOLRuntimes          *bool          `json:"block_eol_runtimes"`
+	RequireVerifiedProvenance *bool          `json:"require_verified_provenance"`
+	RequireSBOMAttestation    *bool          `json:"require_sbom_attestation"`
+	SLADays                   map[string]int `json:"sla_days"`
+	FailOnSeverity            string         `json:"fail_on_severity"`
 }
 
 func (s *Server) upsertOrgPolicy(c *gin.Context) {
@@ -70,6 +72,12 @@ func (s *Server) upsertOrgPolicy(c *gin.Context) {
 	}
 	if req.BlockEOLRuntimes != nil {
 		p.BlockEOLRuntimes = *req.BlockEOLRuntimes
+	}
+	if req.RequireVerifiedProvenance != nil {
+		p.RequireVerifiedProvenance = *req.RequireVerifiedProvenance
+	}
+	if req.RequireSBOMAttestation != nil {
+		p.RequireSBOMAttestation = *req.RequireSBOMAttestation
 	}
 	rec, err := s.Store.UpsertOrgPolicy(c.Request.Context(), user.OrgID, p, &user.ID)
 	if err != nil {
@@ -129,6 +137,7 @@ func (s *Server) evaluateAndPersistPolicy(ctx context.Context, orgID, projectID,
 		WarnUnpinnedActions: rec.WarnUnpinnedActions, WarnFloatingImages: rec.WarnFloatingImages,
 		SLADays: rec.SLADays, FailOnSeverity: rec.FailOnSeverity,
 		WarnEOLRuntimes: rec.WarnEOLRuntimes, BlockEOLRuntimes: rec.BlockEOLRuntimes,
+		RequireVerifiedProvenance: rec.RequireVerifiedProvenance, RequireSBOMAttestation: rec.RequireSBOMAttestation,
 	}
 	pkgs, findings, commit, err := s.Store.PolicyPackagesForRun(ctx, orgID, scanRunID)
 	if err != nil {
@@ -138,7 +147,11 @@ func (s *Server) evaluateAndPersistPolicy(ctx context.Context, orgID, projectID,
 	if refs, serr := s.Store.SupplyChainPolicySignals(ctx, orgID, projectID); serr == nil {
 		sigRefs = refs
 	}
-	res := policy.EvaluateWithSignals(pol, pkgs, findings, sigRefs, time.Now().UTC())
+	var attRefs []policy.AttestationRef
+	if refs, aerr := s.Store.ProjectAttestationPolicyRefs(ctx, orgID, projectID); aerr == nil {
+		attRefs = refs
+	}
+	res := policy.EvaluateWithEvidence(pol, pkgs, findings, sigRefs, attRefs, time.Now().UTC())
 	violRaw, _ := json.Marshal(res.Violations)
 	var runPtr *uuid.UUID
 	if scanRunID != uuid.Nil {

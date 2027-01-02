@@ -38,6 +38,7 @@ type PortfolioUpdateCampaign struct {
 	SkippedUnchangedCount  int             `json:"skipped_unchanged_count"`
 	SkippedActiveCount     int             `json:"skipped_active_count"`
 	SkippedIneligibleCount int             `json:"skipped_ineligible_count"`
+	RolloutStage           string          `json:"rollout_stage"`
 	CreatedBy              *uuid.UUID      `json:"created_by"`
 	CreatedAt              time.Time       `json:"created_at"`
 }
@@ -54,14 +55,14 @@ type PortfolioUpdateCampaignView struct {
 
 const portfolioCampaignCols = `id, org_id, name, grouping, incremental, max_projects, engine_version,
 	policy, total_projects, queued_count, skipped_unchanged_count, skipped_active_count,
-	skipped_ineligible_count, created_by, created_at`
+	skipped_ineligible_count, rollout_stage, created_by, created_at`
 
 func scanPortfolioCampaign(row interface{ Scan(...any) error }) (PortfolioUpdateCampaign, error) {
 	var c PortfolioUpdateCampaign
 	err := row.Scan(
 		&c.ID, &c.OrgID, &c.Name, &c.Grouping, &c.Incremental, &c.MaxProjects, &c.EngineVersion,
 		&c.Policy, &c.TotalProjects, &c.QueuedCount, &c.SkippedUnchangedCount, &c.SkippedActiveCount,
-		&c.SkippedIneligibleCount, &c.CreatedBy, &c.CreatedAt,
+		&c.SkippedIneligibleCount, &c.RolloutStage, &c.CreatedBy, &c.CreatedAt,
 	)
 	return c, err
 }

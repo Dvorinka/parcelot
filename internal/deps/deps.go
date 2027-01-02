@@ -141,6 +141,18 @@ func Parse(filePath string, content []byte) (Result, error) {
 		result, err = parsePodfileLock(content)
 	case name == "cartfile.resolved":
 		result, err = parseCartfileResolved(content)
+	case name == "flake.lock":
+		result, err = parseNixFlakeLock(content)
+	case name == "conda-lock.yml" || name == "conda-lock.yaml":
+		result, err = parseCondaLock(content)
+	case name == "environment.yml" || name == "environment.yaml":
+		result, err = parseCondaEnvironment(content)
+	case name == "cpanfile.snapshot":
+		result, err = parseCPANFileSnapshot(content)
+	case name == "module.bazel.lock":
+		result, err = parseBazelModuleLock(content)
+	case name == "build.sbt" || name == "plugins.sbt":
+		result, err = parseSBTBuild(content)
 	case name == ".terraform.lock.hcl":
 		result, err = parseTerraformLock(content)
 	case IsGitHubActionsFile(filePath):
@@ -221,7 +233,8 @@ func validateDependencyCore(index int, dep ParsedDependency) error {
 		packageurl.TypeNuget, packageurl.TypePub, packageurl.TypeDocker, packageurl.TypeOCI,
 		packageurl.TypeSwift, packageurl.TypeHex, packageurl.TypeConan, packageurl.TypeJulia,
 		packageurl.TypeCran, packageurl.TypeHackage, packageurl.TypeHelm, packageurl.TypeCocoapods,
-		packageurl.TypeCarthage, EcosystemGitHubActions, EcosystemTerraform:
+		packageurl.TypeCarthage, packageurl.TypeNix, packageurl.TypeConda,
+		EcosystemCPAN, EcosystemBazel, EcosystemGitHubActions, EcosystemTerraform:
 	default:
 		return fmt.Errorf("dependency %d has unsupported ecosystem %q", index, dep.Ecosystem)
 	}

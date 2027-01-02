@@ -73,6 +73,10 @@ func (s *Server) openSecurityPR(c *gin.Context) {
 		s.internalError(c, err)
 		return
 	}
+	if project.Status != "active" {
+		fail(c, http.StatusConflict, "project_disabled", "project is disabled; re-enable it before running scans or updates")
+		return
+	}
 
 	if req.GroupEcosystem != "" || len(req.Packages) > 1 {
 		stored, updatedPR, patched, skipped, note, statusCode, errCode, execErr := s.executeOpenGroupedSecurityPR(

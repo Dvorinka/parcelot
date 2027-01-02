@@ -8,16 +8,16 @@ Recognition and triage need stable weakness names, not just advisory identifiers
 
 ## Embedded CWE pack
 
-- Location: `internal/taxonomy/data/` (`cwe.json`, `sources.json`, `LICENSE-CWE.txt`) embedded into the Go binary.
+- Location: `internal/taxonomy/data/` ([`internal/taxonomy/data/cwe.json`](../../internal/taxonomy/data/cwe.json), [`internal/taxonomy/data/sources.json`](../../internal/taxonomy/data/sources.json), [`internal/taxonomy/data/LICENSE-CWE.txt`](../../internal/taxonomy/data/LICENSE-CWE.txt)) embedded into the Go binary.
 - Source: MITRE CWE `1000.csv` export, retrieved 2026-12-29 (the official download is a ZIP containing `1000.csv`).
 - Contents: 957 CWE entries with canonical `CWE-<n>` ID, name, abstraction, status, bounded description, and canonical MITRE definition URL.
-- Provenance: `sources.json` records source URL, license (`MITRE CWE Terms of Use`), license URL, retrieval date, ZIP SHA-256 (`db5b68aec2cb8a574a417c3a4240b2e608432a2229e764c25c103cf8cc760c03`), CSV SHA-256 (`3af095f515255f394406047e4c4c6622787839bb08e9c34eee1505664f905673`), entry count, and data file.
-- License: `LICENSE-CWE.txt` reproduces MITRE's copyright designation and license notice as required by the CWE Terms of Use. See [docs/research/licensing.md](../research/licensing.md).
-- Regeneration: `scripts/taxonomy/build-cwe.py /path/to/cwe1000.zip`; review the diff and update `sources.json` when intentionally refreshing.
+- Provenance: [`internal/taxonomy/data/sources.json`](../../internal/taxonomy/data/sources.json) records source URL, license (`MITRE CWE Terms of Use`), license URL, retrieval date, ZIP SHA-256 (`db5b68aec2cb8a574a417c3a4240b2e608432a2229e764c25c103cf8cc760c03`), CSV SHA-256 (`3af095f515255f394406047e4c4c6622787839bb08e9c34eee1505664f905673`), entry count, and data file.
+- License: [`internal/taxonomy/data/LICENSE-CWE.txt`](../../internal/taxonomy/data/LICENSE-CWE.txt) reproduces MITRE's copyright designation and license notice as required by the CWE Terms of Use. See [docs/research/licensing.md](../research/licensing.md).
+- Regeneration: `scripts/taxonomy/build-cwe.py /path/to/cwe1000.zip`; review the diff and update [`internal/taxonomy/data/sources.json`](../../internal/taxonomy/data/sources.json) when intentionally refreshing.
 
 ## Ingestion of weakness IDs
 
-Migration `0067_intelligence_item_cwes.sql` adds `intelligence_items.cwes` (`text[]`, GIN-indexed). Parsers canonicalize and sort IDs from:
+Migration [`migrations/0067_intelligence_item_cwes.sql`](../../migrations/0067_intelligence_item_cwes.sql) adds `intelligence_items.cwes` (`text[]`, GIN-indexed). Parsers canonicalize and sort IDs from:
 
 - CISA KEV `cwes`
 - NVD CVE 2.0 `weaknesses[].description[].value` (only valid `CWE-<n>` values; placeholders such as `NVD-CWE-Other` are dropped)
@@ -35,7 +35,7 @@ CWE IDs flow into intelligence item records, match signals, and portfolio findin
 
 ## Scope
 
-Only CWE is embedded now because it is directly relevant to dependency/advisory security. Pentest-specific taxonomies (OWASP WSTG, MITRE ATT&CK) are intentionally not bundled. A future pack must include source URL, license, retrieval date, SHA-256, entry count, and license notice in the same `sources.json` shape.
+Only CWE is embedded now because it is directly relevant to dependency/advisory security. Pentest-specific taxonomies (OWASP WSTG, MITRE ATT&CK) are intentionally not bundled. A future pack must include source URL, license, retrieval date, SHA-256, entry count, and license notice in the same [`internal/taxonomy/data/sources.json`](../../internal/taxonomy/data/sources.json) shape.
 
 ## Verification
 

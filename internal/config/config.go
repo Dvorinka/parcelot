@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -35,6 +36,8 @@ type Config struct {
 	AIPrices                    []ai.Pricing
 	ModuleTrustedKeys           string
 	Env                         string
+	EnvFile                     string
+	WorkersEnvFile              string
 	HTTPAddr                    string
 	DatabaseURL                 string
 	DBMaxConns                  int
@@ -101,6 +104,9 @@ type Config struct {
 	OSVMirrorFullRefresh        time.Duration
 	AutoSyncIntelligence        bool
 	OfflineMode                 bool
+	CryptoPolicy                string
+	RetentionDays               int
+	SecurityContact             string
 	NPMRegistryURL              string
 	PyPIURL                     string
 	GoProxyURL                  string
@@ -130,9 +136,35 @@ type Config struct {
 	SentryConnectOrigin         string
 }
 
+var (
+	overrideMu       sync.Mutex
+	runtimeOverrides map[string]string // env name -> effective value
+)
+
 // Load reads Parcelot's environment, applies safe defaults for development,
 // and enforces fail-closed production validation.
 func Load() (*Config, error) {
+	return load()
+}
+
+// LoadWithOverrides loads configuration with persisted runtime overrides taking
+// precedence over ENV and defaults. The overrides map is keyed by ENV variable
+// name (for example PARCELOT_INTEL_GHSA_TOKEN). An explicit empty value
+// suppresses the ENV variable for this load. It is safe for startup and tests.
+func LoadWithOverrides(overrides map[string]string) (*Config, error) {
+	overrideMu.Lock()
+	previous := runtimeOverrides
+	runtimeOverrides = overrides
+	overrideMu.Unlock()
+	defer func() {
+		overrideMu.Lock()
+		runtimeOverrides = previous
+		overrideMu.Unlock()
+	}()
+	return load()
+}
+
+func load() (*Config, error) {
 	cfg := newDefaults()
 	prices, err := ai.ParsePrices(os.Getenv("PARCELOT_AI_PRICES"))
 	if err != nil {
@@ -168,6 +200,17 @@ func Load() (*Config, error) {
 	if err := applyOSVMirrorSettings(cfg); err != nil {
 		return nil, err
 	}
+	cryptoPolicy, err := egress.ParseCryptoPolicy(getenv("PARCELOT_CRYPTO_POLICY"))
+	if err != nil {
+		return nil, fmt.Errorf("PARCELOT_CRYPTO_POLICY: %w", err)
+	}
+	cfg.CryptoPolicy = cryptoPolicy
+	_ = egress.SetCryptoPolicy(cryptoPolicy)
+	cfg.RetentionDays = envInt("PARCELOT_RETENTION_DAYS", 365)
+	if cfg.RetentionDays < 0 {
+		cfg.RetentionDays = 0
+	}
+	cfg.SecurityContact = envTrimmed("PARCELOT_SECURITY_CONTACT", "")
 	return cfg, nil
 }
 
@@ -176,6 +219,8 @@ func newDefaults() *Config {
 	production := envName == "production"
 	return &Config{
 		Env:                  envName,
+		EnvFile:              envString("PARCELOT_ENV_FILE", "/etc/parcelot/api.env"),
+		WorkersEnvFile:       envString("PARCELOT_WORKERS_ENV_FILE", ""),
 		HTTPAddr:             envString("PARCELOT_HTTP_ADDR", ":18080"),
 		DatabaseURL:          envString("PARCELOT_DATABASE_URL", "postgres://parcelot:parcelot@localhost:15432/parcelot?sslmode=disable"),
 		DBMaxConns:           clampDBMaxConns(envInt("PARCELOT_DB_MAX_CONNS", 16)),
@@ -212,6 +257,8 @@ func newDefaults() *Config {
 		OTELFlushInterval:    envDuration("PARCELOT_OTEL_FLUSH_INTERVAL", 5*time.Second),
 		SentryDSN:            envTrimmed("SENTRY_DSN", ""),
 		SentryConnectOrigin:  envTrimmed("PARCELOT_SENTRY_CONNECT_ORIGIN", ""),
+		CryptoPolicy:         egress.CryptoPolicyHybridPreferred,
+		RetentionDays:        365,
 	}
 }
 
@@ -635,6 +682,17 @@ func clampDBMaxConns(n int) int {
 
 // lookupEnv treats unset and empty values identically.
 func lookupEnv(key string) (string, bool) {
+	overrideMu.Lock()
+	overrides := runtimeOverrides
+	overrideMu.Unlock()
+	if overrides != nil {
+		if v, ok := overrides[key]; ok {
+			if v == "" {
+				return "", false
+			}
+			return v, true
+		}
+	}
 	v, ok := os.LookupEnv(key)
 	if !ok || v == "" {
 		return "", false

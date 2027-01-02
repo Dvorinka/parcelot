@@ -20,50 +20,99 @@ import (
 const (
 	maxReachabilityFiles     = 2000
 	maxReachabilityFileBytes = 1 << 20
-	maxGovulncheckBytes      = 16 << 20
+	maxEvidenceBytes         = 16 << 20
 )
 
 // govulncheck stream objects emitted with `govulncheck -json`.
 type govulncheckFinding struct {
 	OSV   string `json:"osv"`
 	Trace []struct {
+		Version  string `json:"version"`
 		Module   string `json:"module"`
 		Package  string `json:"package"`
 		Function string `json:"function"`
 	} `json:"trace"`
 }
 
-// ParseGovulncheckJSON classifies vulnerability ids from govulncheck JSON
-// output (a stream of JSON objects, or a single document). A callstack frame
-// with a function is reachable evidence; a package-level trace without a
-// function is imported; an OSV entry with no finding object is unreachable.
+type govKey struct{ id, module, version string }
+
+func govModuleKey(id, module, version string) govKey {
+	// govulncheck uses v-prefixed stdlib releases, Parcelot uses Go release numbers.
+	if module == "stdlib" {
+		version = strings.TrimPrefix(version, "v")
+	}
+	return govKey{id, module, version}
+}
+
+// ParseGovulncheckJSON provides an advisory summary. Per-finding annotation
+// additionally scopes the affected frame to its module and version.
 func ParseGovulncheckJSON(data []byte) map[string]string {
 	out := map[string]string{}
-	trimmed := bytes.TrimSpace(data)
-	if len(trimmed) == 0 {
+	trace, err := parseGovulncheck(data)
+	if err != nil {
 		return out
 	}
-	type streamObj struct {
-		OSV     json.RawMessage    `json:"osv"`
-		Finding govulncheckFinding `json:"finding"`
-	}
-	// Single-object documents first.
-	var doc streamObj
-	if json.Unmarshal(trimmed, &doc) == nil && (len(doc.OSV) > 0 || doc.Finding.OSV != "") {
-		if id := osvID(doc.OSV); id != "" || doc.Finding.OSV != "" {
-			classifyGovulncheckObject(id, doc.Finding, out)
-			return out
+	for k, cls := range trace {
+		if stronger(cls, out[k.id]) {
+			out[k.id] = cls
 		}
-	}
-	dec := json.NewDecoder(bytes.NewReader(trimmed))
-	for dec.More() {
-		var obj streamObj
-		if err := dec.Decode(&obj); err != nil {
-			break
-		}
-		classifyGovulncheckObject(osvID(obj.OSV), obj.Finding, out)
 	}
 	return out
+}
+
+func stronger(cls, current string) bool {
+	return cls != "" && (current == "" || cls == evidence.ReachabilityReachable || current == evidence.ReachabilityUnreachable)
+}
+
+func parseGovulncheck(data []byte) (map[govKey]string, error) {
+	out := map[govKey]string{}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	for {
+		var obj struct {
+			OSV     json.RawMessage    `json:"osv"`
+			Finding govulncheckFinding `json:"finding"`
+		}
+		if err := dec.Decode(&obj); err == io.EOF {
+			return out, nil
+		} else if err != nil {
+			return nil, errors.New("invalid govulncheck JSON stream")
+		}
+		f := obj.Finding
+		if f.OSV == "" {
+			if id := osvID(obj.OSV); id != "" {
+				out[govKey{id: id}] = evidence.ReachabilityUnreachable
+			}
+			continue
+		}
+		if len(f.Trace) == 0 {
+			continue
+		}
+		frame := f.Trace[0]
+		key := govModuleKey(f.OSV, frame.Module, frame.Version)
+		cls := evidence.ReachabilityImported
+		if strings.TrimSpace(frame.Function) != "" {
+			cls = evidence.ReachabilityReachable
+		} else if frame.Package == "" {
+			continue
+		}
+		if stronger(cls, out[key]) {
+			out[key] = cls
+		}
+	}
+}
+
+func govClass(f Finding, trace map[govKey]string) string {
+	if NormalizeEcosystemName(f.Ecosystem) != "golang" || f.PackageName == "" {
+		return ""
+	}
+	var best string
+	for _, id := range append([]string{f.VulnerabilityID}, f.Aliases...) {
+		cls := trace[govModuleKey(id, f.PackageName, f.PackageVersion)]
+		if stronger(cls, best) {
+			best = cls
+		}
+	}
+	return best
 }
 
 func osvID(raw json.RawMessage) string {
@@ -83,55 +132,25 @@ func osvID(raw json.RawMessage) string {
 	return ""
 }
 
-func classifyGovulncheckObject(osv string, f govulncheckFinding, out map[string]string) {
-	id := f.OSV
-	if id == "" {
-		id = osv
+func loadEvidenceFile(path string) ([]byte, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, err
 	}
-	if id == "" {
-		return
+	if !info.Mode().IsRegular() {
+		return nil, errors.New("expected a regular evidence file")
 	}
-	if _, ok := out[id]; ok && f.OSV == "" {
-		return
-	}
-	if f.OSV == "" {
-		// OSV-only entry: no callgraph finding was emitted for it.
-		if _, seen := out[id]; !seen {
-			out[id] = evidence.ReachabilityUnreachable
-		}
-		return
-	}
-	hasCall := false
-	hasTrace := false
-	for _, t := range f.Trace {
-		hasTrace = true
-		if strings.TrimSpace(t.Function) != "" {
-			hasCall = true
-		}
-	}
-	switch {
-	case hasCall:
-		out[id] = evidence.ReachabilityReachable
-	case hasTrace:
-		out[id] = evidence.ReachabilityImported
-	default:
-		out[id] = evidence.ReachabilityUnreachable
-	}
-}
-
-// LoadGovulncheckData reads a bounded govulncheck JSON artifact.
-func LoadGovulncheckData(path string) ([]byte, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = f.Close() }()
-	data, err := io.ReadAll(io.LimitReader(f, maxGovulncheckBytes+1))
+	data, err := io.ReadAll(io.LimitReader(f, maxEvidenceBytes+1))
 	if err != nil {
 		return nil, err
 	}
-	if int64(len(data)) > maxGovulncheckBytes {
-		return nil, errors.New("govulncheck output exceeds size limit")
+	if len(data) > maxEvidenceBytes {
+		return nil, errors.New("reachability evidence exceeds 16 MiB")
 	}
 	return data, nil
 }
@@ -273,6 +292,7 @@ func scanGoFile(raw []byte, w *workspaceImports) {
 func boolPtr(v bool) *bool { return &v }
 
 func setReachability(f *Finding, reach, source string) {
+	f.Called = nil
 	f.Reachability = reach
 	f.ReachabilitySource = source
 	switch reach {
@@ -287,27 +307,29 @@ func setReachability(f *Finding, reach, source string) {
 // supplied) wins; otherwise static import analysis over root is used. When no
 // evidence is available findings stay "unknown" (fail-closed, never guessed).
 func AnnotateReachability(root string, findings []Finding, govulncheckData []byte) []Finding {
-	var gov map[string]string
-	if len(govulncheckData) > 0 {
-		gov = ParseGovulncheckJSON(govulncheckData)
-	}
+	gov, _ := parseGovulncheck(govulncheckData)
+	return annotateStatic(root, findings, gov)
+}
+
+func annotateStatic(root string, findings []Finding, gov map[govKey]string) []Finding {
 	ws := &workspaceImports{
 		goImported: map[string]bool{}, goCalled: map[string]bool{},
 		jsModules: map[string]bool{}, pyModules: map[string]bool{},
 	}
-	// Only walk when there are findings the AST could classify and no
-	// complete govulncheck verdict? Walking is bounded and cheap enough;
-	// govulncheck still takes precedence per finding.
 	if root != "" && len(findings) > 0 {
 		ws.scan(root)
 	}
 	for i := range findings {
 		f := &findings[i]
-		if gov != nil {
-			if cls, ok := gov[f.VulnerabilityID]; ok {
-				setReachability(f, cls, "govulncheck")
-				continue
+		// Incremental scans may reuse package matches, never prior trace evidence.
+		f.SourceProvenance = nil
+		f.ReachabilityTier = "dependency"
+		if cls := govClass(*f, gov); cls != "" {
+			setReachability(f, cls, "govulncheck")
+			if cls == evidence.ReachabilityReachable {
+				f.ReachabilityTier = "symbol"
 			}
+			continue
 		}
 		eco := NormalizeEcosystemName(f.Ecosystem)
 		switch eco {

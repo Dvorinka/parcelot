@@ -26,6 +26,7 @@ func TestParseNormalizedEvidence(t *testing.T) {
 		wantErr string
 	}{
 		{"valid", evidenceDoc(evidencePkg, evidenceFinding), sum(1, 1, 0), ""},
+		{"runtime needs expiry", evidenceDoc(evidencePkg, strings.Replace(evidenceFinding, `"id":`, `"reachability_tier":"runtime","reachability_source":"runtime","id":`, 1)), sum(1, 1, 0), "runtime observation"},
 		{"valid empty arrays", evidenceDoc("", ""), sum(0, 0, 0), ""},
 		{"summary count mismatch", evidenceDoc(evidencePkg, evidenceFinding), sum(1, 0, 0), "do not match the result summary"},
 		{"null arrays", `{"schema":"parcelot.scan.normalized.v1","scan_type":"dependency-vulnerabilities","packages":null,"findings":null}`, sum(0, 0, 0), "must be arrays"},

@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/dvorinka/parcelot/internal/settings"
 )
 
 // Request is the normalized HTTP request produced from catalog metadata.
@@ -416,7 +418,8 @@ func RedactPreviewValue(value any) any {
 		out := make(map[string]any, len(typed))
 		for key, item := range typed {
 			lower := strings.ToLower(key)
-			if strings.Contains(lower, "token") || strings.Contains(lower, "password") || strings.Contains(lower, "secret") || strings.Contains(lower, "api_key") || strings.Contains(lower, "private_key") || strings.Contains(lower, "pem") {
+			entry, _ := settings.Lookup(lower)
+			if entry.Secret || strings.Contains(lower, "token") || strings.Contains(lower, "password") || strings.Contains(lower, "secret") || strings.Contains(lower, "api_key") || strings.Contains(lower, "private_key") || strings.Contains(lower, "pem") {
 				out[key] = "[redacted]"
 				continue
 			}

@@ -366,10 +366,65 @@ export function AIPanel() {
 	const [projectId, setProjectId] = useState("");
 	const selectedProject = projects.find((p) => p.id === projectId) ?? projects[0];
 	const effectiveProjectId = selectedProject?.id ?? "";
-	const { providersQuery, orgPolicyQuery, projectPolicyQuery } = useDraftSettings(
+	const { providersQuery, orgPolicyQuery, projectPolicyQuery, prefsQuery } = useDraftSettings(
 		effectiveProjectId,
 		true,
 	);
+	const [discoveredModels, setDiscoveredModels] = useState<Record<string, string[]>>({});
+	const [invoiceUSD, setInvoiceUSD] = useState("");
+	const [invoiceTokens, setInvoiceTokens] = useState("");
+	const [reconcileResult, setReconcileResult] = useState<{
+		estimated_cost_usd: number;
+		recorded_tokens: number;
+		cost_delta_usd?: number | null;
+		variance_percent?: number | null;
+		token_delta?: number | null;
+		cost_unknown_requests: number;
+	} | null>(null);
+	const [reconcileError, setReconcileError] = useState<string | null>(null);
+	const discoverModels = useMutation({
+		mutationFn: (id: string) =>
+			api.get<{ provider_id: string; models: string[] }>(`/ai/providers/${id}/models`),
+		onSuccess: (res) => {
+			setProviderError(null);
+			setDiscoveredModels((prev) => ({ ...prev, [res.provider_id]: res.models }));
+			setProviderNotice(`Discovered ${res.models.length} model(s).`);
+		},
+		onError: (err) => {
+			setProviderNotice(null);
+			setProviderError(err instanceof APIError ? err.message : "Model discovery failed.");
+		},
+	});
+	const savePrefs = useMutation({
+		mutationFn: (aiOptOut: boolean) =>
+			api.put<{ preferences: { ai_opt_out: boolean } }>("/ai/preferences", {
+				ai_opt_out: aiOptOut,
+			}),
+		onSuccess: () => void qc.invalidateQueries({ queryKey: ["ai-preferences"] }),
+	});
+	const runReconcile = useMutation({
+		mutationFn: () => {
+			const qs = new URLSearchParams();
+			if (invoiceUSD.trim()) qs.set("invoice_total_usd", invoiceUSD.trim());
+			if (invoiceTokens.trim()) qs.set("invoice_tokens", invoiceTokens.trim());
+			return api.get<{
+				estimated_cost_usd: number;
+				recorded_tokens: number;
+				cost_delta_usd?: number | null;
+				variance_percent?: number | null;
+				token_delta?: number | null;
+				cost_unknown_requests: number;
+			}>(`/ai/usage/reconcile${qs.toString() ? `?${qs.toString()}` : ""}`);
+		},
+		onSuccess: (res) => {
+			setReconcileError(null);
+			setReconcileResult(res);
+		},
+		onError: (err) => {
+			setReconcileResult(null);
+			setReconcileError(err instanceof APIError ? err.message : "Reconciliation failed.");
+		},
+	});
 	const providers = providersQuery.data?.providers ?? [];
 	const presets = presetsQuery.data?.presets ?? [];
 
@@ -621,6 +676,13 @@ export function AIPanel() {
 											</Button>
 											<Button
 												size="sm"
+												onClick={() => discoverModels.mutate(p.id)}
+												disabled={discoverModels.isPending}
+											>
+												Models
+											</Button>
+											<Button
+												size="sm"
 												variant="danger"
 												onClick={async () => {
 													if (
@@ -641,6 +703,19 @@ export function AIPanel() {
 								},
 							]}
 						/>
+					)}
+
+					{providers.length > 0 && Object.keys(discoveredModels).length > 0 && (
+						<div className="stack-sm">
+							{Object.entries(discoveredModels).map(([pid, list]) => {
+								const pname = providers.find((item) => item.id === pid)?.name ?? pid;
+								return (
+									<div key={pid} className="note mono">
+										{pname}: {list.length ? list.join(", ") : "none returned"}
+									</div>
+								);
+							})}
+						</div>
 					)}
 
 					<form className="stack-sm" onSubmit={submitProvider} data-testid="ai-provider-form">
@@ -931,6 +1006,85 @@ export function AIPanel() {
 								},
 							]}
 						/>
+					)}
+				</div>
+			</Card>
+
+			<Card
+				title="Personal AI preference"
+				sub="Opt out of optional inline AI controls for your account without changing org policy"
+				testId="ai-user-preferences"
+			>
+				<div className="pad stack-sm">
+					<CheckRow
+						label="Hide optional AI controls for my account"
+						hint="Suppresses inline AI assist cards on Vulnerabilities and Watchtower."
+					>
+						<input
+							type="checkbox"
+							checked={Boolean(prefsQuery.data?.preferences.ai_opt_out)}
+							disabled={savePrefs.isPending}
+							onChange={(e) => savePrefs.mutate(e.target.checked)}
+						/>
+					</CheckRow>
+					{savePrefs.isError && <Notice tone="err">Could not save personal AI preference.</Notice>}
+				</div>
+			</Card>
+
+			<Card
+				title="Invoice reconciliation"
+				sub="Compare recorded usage estimates against a provider invoice"
+				testId="ai-reconciliation"
+			>
+				<div className="pad stack-sm">
+					<FormGrid>
+						<Field label="Invoice total (USD)">
+							<Input
+								type="number"
+								min={0}
+								step="0.0001"
+								value={invoiceUSD}
+								onChange={(e) => setInvoiceUSD(e.target.value)}
+								placeholder="12.50"
+							/>
+						</Field>
+						<Field label="Invoice tokens">
+							<Input
+								type="number"
+								min={0}
+								step="1"
+								value={invoiceTokens}
+								onChange={(e) => setInvoiceTokens(e.target.value)}
+								placeholder="500000"
+							/>
+						</Field>
+					</FormGrid>
+					<div>
+						<Button
+							size="sm"
+							variant="primary"
+							disabled={runReconcile.isPending}
+							onClick={() => runReconcile.mutate()}
+						>
+							{runReconcile.isPending ? "Checking..." : "Reconcile usage"}
+						</Button>
+					</div>
+					{reconcileError && <Notice tone="err">{reconcileError}</Notice>}
+					{reconcileResult && (
+						<div className="note mono">
+							Recorded: ${reconcileResult.estimated_cost_usd.toFixed(6)} /{" "}
+							{reconcileResult.recorded_tokens} tok (unknown-cost req:{" "}
+							{reconcileResult.cost_unknown_requests})
+							{reconcileResult.cost_delta_usd != null
+								? ` · Cost delta: $${reconcileResult.cost_delta_usd.toFixed(6)}`
+								: ""}
+							{reconcileResult.variance_percent != null
+								? ` (${reconcileResult.variance_percent}%)`
+								: ""}
+							{reconcileResult.token_delta != null
+								? ` · Token delta: ${reconcileResult.token_delta}`
+								: ""}
+						</div>
 					)}
 				</div>
 			</Card>

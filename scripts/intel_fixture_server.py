@@ -175,6 +175,19 @@ ROUTES = {
     "/research.json": (RESEARCH, "application/json"),
 }
 
+# Separate IDs keep the existing two-advisory correlation proof independent.
+ROUTES["/vulnrichment.zip"] = (build_zip_entry("2026/99xxx/CVE-2026-99000.json", {
+    "cveMetadata": {"cveId": "CVE-2026-99000", "state": "PUBLISHED", "dateUpdated": "2026-12-05T10:00:00Z"},
+    "containers": {"adp": [{"providerMetadata": {"shortName": "CISA-ADP"}}]},
+}), "application/zip")
+for index, ecosystem in enumerate(("npm", "Maven", "RubyGems", "NuGet", "Composer", "Pub"), 1):
+    advisory = f"CVE-2026-9900{index}"
+    ROUTES[f"/osv-{ecosystem.lower()}.zip"] = (build_zip_entry(f"{advisory}.json", {
+        "schema_version": "1.6.0", "id": advisory, "modified": "2026-12-05T10:00:00Z",
+        "summary": f"{ecosystem} fixture advisory",
+        "affected": [{"package": {"ecosystem": ecosystem, "name": "parcelot-fixture"}}],
+    }), "application/zip")
+
 OSV_API_VULN = {
     "id": "CVE-2026-12345",
     "modified": "2026-12-05T18:30:00Z",

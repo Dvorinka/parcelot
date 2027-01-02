@@ -15,28 +15,30 @@ import (
 
 // OrgPolicyRecord is the persisted organisation policy.
 type OrgPolicyRecord struct {
-	OrgID               uuid.UUID      `json:"org_id"`
-	Revision            int            `json:"revision"`
-	AllowedLicenses     []string       `json:"allowed_licenses"`
-	DeniedLicenses      []string       `json:"denied_licenses"`
-	WarnUnknownLicenses bool           `json:"warn_unknown_licenses"`
-	BlockMalicious      bool           `json:"block_malicious"`
-	WarnUnpinnedActions bool           `json:"warn_unpinned_actions"`
-	WarnFloatingImages  bool           `json:"warn_floating_images"`
-	WarnEOLRuntimes     bool           `json:"warn_eol_runtimes"`
-	BlockEOLRuntimes    bool           `json:"block_eol_runtimes"`
-	SLADays             map[string]int `json:"sla_days"`
-	FailOnSeverity      string         `json:"fail_on_severity"`
-	UpdatedBy           *uuid.UUID     `json:"updated_by,omitempty"`
-	UpdatedAt           time.Time      `json:"updated_at"`
+	OrgID                     uuid.UUID      `json:"org_id"`
+	Revision                  int            `json:"revision"`
+	AllowedLicenses           []string       `json:"allowed_licenses"`
+	DeniedLicenses            []string       `json:"denied_licenses"`
+	WarnUnknownLicenses       bool           `json:"warn_unknown_licenses"`
+	BlockMalicious            bool           `json:"block_malicious"`
+	WarnUnpinnedActions       bool           `json:"warn_unpinned_actions"`
+	WarnFloatingImages        bool           `json:"warn_floating_images"`
+	WarnEOLRuntimes           bool           `json:"warn_eol_runtimes"`
+	BlockEOLRuntimes          bool           `json:"block_eol_runtimes"`
+	RequireVerifiedProvenance bool           `json:"require_verified_provenance"`
+	RequireSBOMAttestation    bool           `json:"require_sbom_attestation"`
+	SLADays                   map[string]int `json:"sla_days"`
+	FailOnSeverity            string         `json:"fail_on_severity"`
+	UpdatedBy                 *uuid.UUID     `json:"updated_by,omitempty"`
+	UpdatedAt                 time.Time      `json:"updated_at"`
 }
 
-const orgPolicyCols = `org_id, revision, allowed_licenses, denied_licenses, warn_unknown_licenses, block_malicious, warn_unpinned_actions, warn_floating_images, sla_days, fail_on_severity, updated_by, updated_at, warn_eol_runtimes, block_eol_runtimes`
+const orgPolicyCols = `org_id, revision, allowed_licenses, denied_licenses, warn_unknown_licenses, block_malicious, warn_unpinned_actions, warn_floating_images, sla_days, fail_on_severity, updated_by, updated_at, warn_eol_runtimes, block_eol_runtimes, require_verified_provenance, require_sbom_attestation`
 
 func scanOrgPolicy(row interface{ Scan(...any) error }) (OrgPolicyRecord, error) {
 	var r OrgPolicyRecord
 	var sla []byte
-	err := row.Scan(&r.OrgID, &r.Revision, &r.AllowedLicenses, &r.DeniedLicenses, &r.WarnUnknownLicenses, &r.BlockMalicious, &r.WarnUnpinnedActions, &r.WarnFloatingImages, &sla, &r.FailOnSeverity, &r.UpdatedBy, &r.UpdatedAt, &r.WarnEOLRuntimes, &r.BlockEOLRuntimes)
+	err := row.Scan(&r.OrgID, &r.Revision, &r.AllowedLicenses, &r.DeniedLicenses, &r.WarnUnknownLicenses, &r.BlockMalicious, &r.WarnUnpinnedActions, &r.WarnFloatingImages, &sla, &r.FailOnSeverity, &r.UpdatedBy, &r.UpdatedAt, &r.WarnEOLRuntimes, &r.BlockEOLRuntimes, &r.RequireVerifiedProvenance, &r.RequireSBOMAttestation)
 	if err == nil {
 		_ = json.Unmarshal(sla, &r.SLADays)
 		if r.SLADays == nil {
@@ -75,8 +77,8 @@ func (s *Store) UpsertOrgPolicy(ctx context.Context, orgID uuid.UUID, p policy.O
 		denied = []string{}
 	}
 	rec, err := scanOrgPolicy(s.pool.QueryRow(ctx, `
-		INSERT INTO org_policies (org_id, revision, allowed_licenses, denied_licenses, warn_unknown_licenses, block_malicious, warn_unpinned_actions, warn_floating_images, sla_days, fail_on_severity, updated_by, warn_eol_runtimes, block_eol_runtimes)
-		VALUES ($1,1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+		INSERT INTO org_policies (org_id, revision, allowed_licenses, denied_licenses, warn_unknown_licenses, block_malicious, warn_unpinned_actions, warn_floating_images, sla_days, fail_on_severity, updated_by, warn_eol_runtimes, block_eol_runtimes, require_verified_provenance, require_sbom_attestation)
+		VALUES ($1,1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
 		ON CONFLICT (org_id) DO UPDATE SET
 			revision = org_policies.revision + 1,
 			allowed_licenses=EXCLUDED.allowed_licenses,
@@ -90,9 +92,11 @@ func (s *Store) UpsertOrgPolicy(ctx context.Context, orgID uuid.UUID, p policy.O
 			updated_by=EXCLUDED.updated_by,
 			warn_eol_runtimes=EXCLUDED.warn_eol_runtimes,
 			block_eol_runtimes=EXCLUDED.block_eol_runtimes,
+			require_verified_provenance=EXCLUDED.require_verified_provenance,
+			require_sbom_attestation=EXCLUDED.require_sbom_attestation,
 			updated_at=now()
 		RETURNING `+orgPolicyCols,
-		orgID, allowed, denied, p.WarnUnknownLicenses, p.BlockMalicious, p.WarnUnpinnedActions, p.WarnFloatingImages, string(slaRaw), p.FailOnSeverity, updatedBy, p.WarnEOLRuntimes, p.BlockEOLRuntimes))
+		orgID, allowed, denied, p.WarnUnknownLicenses, p.BlockMalicious, p.WarnUnpinnedActions, p.WarnFloatingImages, string(slaRaw), p.FailOnSeverity, updatedBy, p.WarnEOLRuntimes, p.BlockEOLRuntimes, p.RequireVerifiedProvenance, p.RequireSBOMAttestation))
 	return rec, err
 }
 

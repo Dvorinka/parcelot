@@ -3,8 +3,10 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -539,4 +541,132 @@ func (s *Server) getAIUsageSummary(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"summary": summary})
+}
+
+func (s *Server) discoverAIProviderModels(c *gin.Context) {
+	user, _ := currentUser(c)
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		fail(c, http.StatusBadRequest, "invalid_id", "provider id must be a uuid")
+		return
+	}
+	provider, err := s.Store.AIProviderByID(c.Request.Context(), user.OrgID, id)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			fail(c, http.StatusNotFound, "not_found", "AI provider not found")
+			return
+		}
+		s.internalError(c, err)
+		return
+	}
+	apiKey := ""
+	if provider.HasAPIKey {
+		if s.Cipher == nil {
+			fail(c, http.StatusServiceUnavailable, "secret_store_unavailable", "secret store unavailable")
+			return
+		}
+		apiKey, err = s.Cipher.Decrypt(provider.APIKeyCiphertext, provider.APIKeyNonce)
+		if err != nil {
+			s.internalError(c, err)
+			return
+		}
+	}
+	models, err := ai.ListModels(c.Request.Context(), ai.Connection{
+		Protocol:   ai.Protocol(provider.Protocol),
+		BaseURL:    provider.BaseURL,
+		APIKey:     apiKey,
+		Model:      provider.Model,
+		APIVersion: provider.APIVersion,
+	})
+	if err != nil {
+		fail(c, http.StatusBadGateway, "model_discovery_failed", err.Error())
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"provider_id": provider.ID, "models": models})
+}
+
+func (s *Server) getAIPreferences(c *gin.Context) {
+	user, _ := currentUser(c)
+	prefs, err := s.Store.GetUserAIPreferences(c.Request.Context(), user.OrgID, user.ID)
+	if err != nil {
+		s.internalError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"preferences": prefs})
+}
+
+func (s *Server) putAIPreferences(c *gin.Context) {
+	user, _ := currentUser(c)
+	var req struct {
+		AIOptOut       bool   `json:"ai_opt_out"`
+		DefaultUseCase string `json:"default_use_case"`
+		PreferredModel string `json:"preferred_model"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		fail(c, http.StatusBadRequest, "invalid_json", "invalid AI preferences payload")
+		return
+	}
+	saved, err := s.Store.UpsertUserAIPreferences(c.Request.Context(), store.UserAIPreferences{
+		UserID:         user.ID,
+		OrgID:          user.OrgID,
+		AIOptOut:       req.AIOptOut,
+		DefaultUseCase: strings.TrimSpace(req.DefaultUseCase),
+		PreferredModel: strings.TrimSpace(req.PreferredModel),
+	})
+	if err != nil {
+		s.internalError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"preferences": saved})
+}
+
+func (s *Server) reconcileAIUsage(c *gin.Context) {
+	user, _ := currentUser(c)
+	summary, err := s.Store.AIUsageSummary(c.Request.Context(), user.OrgID, nil, "")
+	if err != nil {
+		s.internalError(c, err)
+		return
+	}
+	estimatedUSD := float64(summary.Totals.CostMicros) / 1_000_000.0
+	recordedTokens := summary.Totals.TotalTokens
+	var invoiceUSD *float64
+	var costDelta *float64
+	var variancePct *float64
+	if raw := strings.TrimSpace(c.Query("invoice_total_usd")); raw != "" {
+		if v, err := strconv.ParseFloat(raw, 64); err == nil && v >= 0 && !math.IsNaN(v) && !math.IsInf(v, 0) {
+			invoiceUSD = &v
+			d := math.Round((v-estimatedUSD)*1_000_000) / 1_000_000
+			costDelta = &d
+			if estimatedUSD > 0 {
+				p := math.Round(((v-estimatedUSD)/estimatedUSD)*10000) / 100
+				variancePct = &p
+			}
+		} else {
+			fail(c, http.StatusBadRequest, "invalid_invoice_total", "invoice_total_usd must be a non-negative number")
+			return
+		}
+	}
+	var invoiceTokens *int64
+	var tokenDelta *int64
+	if raw := strings.TrimSpace(c.Query("invoice_tokens")); raw != "" {
+		if v, err := strconv.ParseInt(raw, 10, 64); err == nil && v >= 0 {
+			invoiceTokens = &v
+			d := v - recordedTokens
+			tokenDelta = &d
+		} else {
+			fail(c, http.StatusBadRequest, "invalid_invoice_tokens", "invoice_tokens must be a non-negative integer")
+			return
+		}
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"recorded_requests":     summary.Totals.Requests,
+		"recorded_tokens":       recordedTokens,
+		"estimated_cost_usd":    estimatedUSD,
+		"cost_unknown_requests": summary.Totals.CostUnknownRequests,
+		"invoice_total_usd":     invoiceUSD,
+		"cost_delta_usd":        costDelta,
+		"variance_percent":      variancePct,
+		"invoice_tokens":        invoiceTokens,
+		"token_delta":           tokenDelta,
+	})
 }

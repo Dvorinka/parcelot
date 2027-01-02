@@ -815,8 +815,13 @@ paths:
   /projects:
     get:
       operationId: listProjects
+      parameters:
+        - { name: include_hidden, in: query, required: false, schema: { type: boolean, default: false } }
+        - { name: include_disabled, in: query, required: false, schema: { type: boolean, default: false } }
+        - { name: include_removed, in: query, required: false, schema: { type: boolean, default: false } }
       responses:
         '200': { description: Projects, content: { application/json: { schema: { type: object, required: [projects], properties: { projects: { type: array, items: { $ref: '#/components/schemas/Project' } } } } } } }
+        '400': { description: Invalid boolean filter query parameter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /projects/{id}/inventory:
     get:
       operationId: getProjectInventory
@@ -967,6 +972,66 @@ paths:
         '400': { description: Invalid job id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: Job not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /connectors:
+    get:
+      operationId: listBYOConnectors
+      description: List tenant-local bring-your-own-key connector configurations and supported providers. Sealed API keys are never returned.
+      responses:
+        '200': { description: Tenant connectors and provider catalog, content: { application/json: { schema: { type: object, required: [connectors, providers], properties: { connectors: { type: array, items: { $ref: '#/components/schemas/BYOConnector' } }, providers: { type: array, items: { $ref: '#/components/schemas/BYOProvider' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createBYOConnector
+      description: Create a tenant-local BYO-key connector with a sealed API key. The key is write-only and never returned. Admin role and write scope required.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CreateBYOConnector' } } }
+      responses:
+        '201': { description: Connector created, content: { application/json: { schema: { type: object, required: [connector], properties: { connector: { $ref: '#/components/schemas/BYOConnector' } } } } } }
+        '400': { description: Invalid provider, key, name or base URL, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: Connector for this provider exists, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /connectors/{id}:
+    get:
+      operationId: getBYOConnector
+      description: Fetch one tenant-local connector without secret material.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Connector, content: { application/json: { schema: { type: object, required: [connector], properties: { connector: { $ref: '#/components/schemas/BYOConnector' } } } } } }
+        '400': { description: Invalid id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Connector not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+    delete:
+      operationId: deleteBYOConnector
+      description: Disconnect a BYO-key connector and immediately delete all tenant-local stored items. Admin role and write scope required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Connector disconnected and tenant data removed, content: { application/json: { schema: { type: object, required: [status, deleted_items], properties: { status: { type: string, enum: [disconnected] }, deleted_items: { type: integer } } } } } }
+        '400': { description: Invalid id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Connector not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /connectors/{id}/sync:
+    post:
+      operationId: syncBYOConnector
+      description: Fetch one bounded provider response with the sealed tenant API key, normalize tenant-local items with license and provenance metadata, and replace stored items. Admin role and write scope required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Connector synced, content: { application/json: { schema: { type: object, required: [connector, items, license, redistribution_class], properties: { connector: { $ref: '#/components/schemas/BYOConnector' }, items: { type: integer }, license: { type: string }, redistribution_class: { type: string, enum: [tenant_local_no_redistribution] } } } } } }
+        '400': { description: Invalid id or provider, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Connector not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '502': { description: Upstream connector fetch failed, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /connectors/{id}/items:
+    get:
+      operationId: listBYOConnectorItems
+      description: List tenant-local normalized connector items with raw evidence, digest, license and provenance. Disconnecting the connector deletes all items.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 100 } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200': { description: Connector items, content: { application/json: { schema: { type: object, required: [items, page], properties: { items: { type: array, items: { $ref: '#/components/schemas/BYOConnectorItem' } }, page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } } } } } } }
+        '400': { description: Invalid id or pagination, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Connector not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /connections:
     get:
       operationId: listConnections
@@ -985,6 +1050,26 @@ paths:
         '403': { description: Admin role or scope required, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '502': { description: Provider credential verification failed, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /connections/{id}:
+    patch:
+      operationId: updateConnection
+      description: Update connection sync preferences such as skip_archived_repos.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [skip_archived_repos]
+              properties:
+                skip_archived_repos: { type: boolean }
+      responses:
+        '200': { description: Updated connection, content: { application/json: { schema: { type: object, required: [connection], properties: { connection: { $ref: '#/components/schemas/Connection' } } } } } }
+        '400': { description: Invalid connection id or body, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Admin role and write scope required, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Connection not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
     delete:
       operationId: disconnectConnection
       parameters:
@@ -1750,6 +1835,7 @@ paths:
                 properties:
                   findings: { type: array, items: { $ref: '#/components/schemas/PortfolioFinding' } }
                   summary: { $ref: '#/components/schemas/PortfolioFindingsSummary' }
+                  intelligence_snapshot: { $ref: '#/components/schemas/IntelligenceSnapshot' }
                   page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } }
             text/csv:
               schema: { type: string }
@@ -2087,6 +2173,79 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: Exception not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '409': { description: Invalid state, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /mitigation-rules:
+    get:
+      operationId: listMitigationRules
+      description: List generated virtual patch rules with approval state, expiry and version evidence. Draft rules never block until separately approved; log-only is the default.
+      parameters:
+        - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [draft, active, expired, revoked] } }
+      responses:
+        '200': { description: Mitigation rules, content: { application/json: { schema: { type: object, required: [mitigation_rules], properties: { mitigation_rules: { type: array, items: { $ref: '#/components/schemas/MitigationRule' } } } } } } }
+        '400': { description: Invalid filter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /mitigation-rules/{id}:
+    get:
+      operationId: getMitigationRule
+      description: Fetch one generated virtual patch rule with SecLang, ingress annotations, approval state, expiry and version evidence.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Mitigation rule, content: { application/json: { schema: { type: object, required: [mitigation_rule], properties: { mitigation_rule: { $ref: '#/components/schemas/MitigationRule' } } } } } }
+        '400': { description: Invalid id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Mitigation rule not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /projects/{id}/mitigation-rules:
+    post:
+      operationId: createMitigationRule
+      description: Generate a virtual patch SecLang rule and ingress annotations from advisory version evidence and a request signature. New rules are always draft and log-only by default; a separate admin approval activates them.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CreateMitigationRule' } } }
+      responses:
+        '201': { description: Draft mitigation rule generated, content: { application/json: { schema: { type: object, required: [mitigation_rule], properties: { mitigation_rule: { $ref: '#/components/schemas/MitigationRule' } } } } } }
+        '400': { description: Invalid specification, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /mitigation-rules/{id}/approve:
+    post:
+      operationId: approveMitigationRule
+      description: Approve and activate a draft mitigation rule. Dual-control requires a different admin; expired drafts and self-approval fail closed. Admin role and write scope required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: string, maxLength: 1000 }
+      responses:
+        '200': { description: Mitigation rule activated, content: { application/json: { schema: { type: object, required: [mitigation_rule], properties: { mitigation_rule: { $ref: '#/components/schemas/MitigationRule' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Mitigation rule not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '409': { description: Rule is not draft, expired, or self-approved, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /mitigation-rules/{id}/revoke:
+    post:
+      operationId: revokeMitigationRule
+      description: Revoke a draft or active mitigation rule. Admin role and write scope required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: string, maxLength: 1000 }
+      responses:
+        '200': { description: Mitigation rule revoked, content: { application/json: { schema: { type: object, required: [mitigation_rule], properties: { mitigation_rule: { $ref: '#/components/schemas/MitigationRule' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Mitigation rule not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '409': { description: Rule is not draft or active, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /modules:
     get:
       operationId: listModules
@@ -2124,6 +2283,1301 @@ paths:
         '403': { description: Missing admin role or write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '409': { description: Module already installed or no trusted signing keys configured, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '503': { description: Artifact storage unavailable, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /threat-indicators/feeds:
+    get:
+      operationId: listThreatIndicatorFeeds
+      description: List tenant-local threat indicator feeds.
+      responses:
+        '200':
+          description: Threat feeds
+          content:
+            application/json:
+              schema: { type: object, required: [feeds], properties: { feeds: { type: array, items: { type: object } } } }
+    post:
+      operationId: upsertThreatIndicatorFeed
+      description: Create or update a licensed threat indicator feed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, license]
+              properties:
+                name: { type: string }
+                source_url: { type: string }
+                license: { type: string }
+                attribution: { type: string }
+                freshness_slo_hours: { type: integer }
+      responses:
+        '200': { description: Feed saved, content: { application/json: { schema: { type: object } } } }
+  /threat-indicators/feeds/{id}:
+    delete:
+      operationId: deleteThreatIndicatorFeed
+      description: Delete a threat indicator feed and its entries.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Feed deleted }
+  /threat-indicators:
+    get:
+      operationId: listThreatIndicators
+      description: List threat indicators with staleness state.
+      parameters:
+        - { name: feed_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: indicator_type, in: query, required: false, schema: { type: string, enum: [domain, url, ip, sha256] } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 5000 } }
+      responses:
+        '200':
+          description: Threat indicators
+          content:
+            application/json:
+              schema: { type: object, required: [indicators], properties: { indicators: { type: array, items: { type: object } } } }
+    post:
+      operationId: upsertThreatIndicators
+      description: Bulk upsert up to 5000 threat indicators.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Indicators upserted, content: { application/json: { schema: { type: object } } } }
+  /projects/{id}/threat-indicators/scan:
+    post:
+      operationId: scanProjectThreatIndicators
+      description: Match exact indicators from files or pre-extracted list against tenant feeds.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Scan complete, content: { application/json: { schema: { type: object } } } }
+  /threat-indicators/matches:
+    get:
+      operationId: listThreatIndicatorMatches
+      description: List ACL-scoped threat indicator matches with stale flags.
+      parameters:
+        - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: indicator_type, in: query, required: false, schema: { type: string, enum: [domain, url, ip, sha256] } }
+        - { name: stale, in: query, required: false, schema: { type: boolean } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        '200':
+          description: Threat matches
+          content:
+            application/json:
+              schema: { type: object, required: [matches], properties: { matches: { type: array, items: { type: object } } } }
+  /attack-surface/settings:
+    get:
+      operationId: getAttackSurfaceSettings
+      description: Read opt-in attack-surface module settings and kill switch state.
+      responses:
+        '200': { description: Attack-surface settings, content: { application/json: { schema: { type: object } } } }
+    put:
+      operationId: updateAttackSurfaceSettings
+      description: Toggle attack-surface opt-in scanning, kill switch, and user agent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled: { type: boolean }
+                kill_switch: { type: boolean }
+                user_agent: { type: string }
+      responses:
+        '200': { description: Settings updated, content: { application/json: { schema: { type: object } } } }
+  /attack-surface/scopes:
+    get:
+      operationId: listAttackSurfaceScopes
+      description: List authorized attack-surface scopes.
+      responses:
+        '200': { description: Scopes, content: { application/json: { schema: { type: object } } } }
+    post:
+      operationId: createAttackSurfaceScope
+      description: Register an unverified attack-surface target scope.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [target, target_type]
+              properties:
+                target: { type: string }
+                target_type: { type: string, enum: [domain, url] }
+                expires_at: { type: string, format: date-time }
+                rate_limit_rpm: { type: integer, minimum: 1, maximum: 600 }
+      responses:
+        '201': { description: Scope created, content: { application/json: { schema: { type: object } } } }
+  /attack-surface/scopes/{id}/verify:
+    post:
+      operationId: verifyAttackSurfaceScope
+      description: Mark an attack-surface scope verified with optional expiry update.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                expires_at: { type: string, format: date-time }
+      responses:
+        '200': { description: Scope verified, content: { application/json: { schema: { type: object } } } }
+  /attack-surface/scopes/{id}:
+    delete:
+      operationId: deleteAttackSurfaceScope
+      description: Revoke and delete an attack-surface scope.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Scope deleted }
+  /attack-surface/scans:
+    get:
+      operationId: listAttackSurfaceScans
+      description: List executed attack-surface scans.
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        '200': { description: Scans, content: { application/json: { schema: { type: object } } } }
+    post:
+      operationId: runAttackSurfaceScan
+      description: Execute read-only attack-surface modules against a verified non-expired scope.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scope_id]
+              properties:
+                scope_id: { type: string, format: uuid }
+                target: { type: string }
+                modules: { type: array, items: { type: string } }
+      responses:
+        '201': { description: Scan complete, content: { application/json: { schema: { type: object } } } }
+  /attack-surface/scans/{id}:
+    get:
+      operationId: getAttackSurfaceScan
+      description: Get one attack-surface scan and markdown report.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Scan detail, content: { application/json: { schema: { type: object } } } }
+  /airgap/security-bundles/export:
+    post:
+      operationId: exportAirgapSecurityBundle
+      description: Export YARA rules, ClamAV metadata, threat feeds, and optional signed modules as an Ed25519-signed security bundle.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [private_key_pem]
+              properties:
+                private_key_pem: { type: string }
+                include_modules: { type: boolean }
+      responses:
+        '200': { description: Signed security bundle, content: { application/json: { schema: { type: object } } } }
+  /airgap/security-bundles/import:
+    post:
+      operationId: importAirgapSecurityBundle
+      description: Verify outer signature, payload SHA-256 digests, licenses, and inner module signatures before importing security rules and threat feeds.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [public_key_pem, bundle_base64]
+              properties:
+                public_key_pem: { type: string }
+                bundle_base64: { type: string }
+      responses:
+        '200': { description: Bundle imported, content: { application/json: { schema: { type: object } } } }
+  /airgap/security-bundles/freshness:
+    get:
+      operationId: getAirgapSecurityBundleFreshness
+      description: Report freshness and staleness counts across YARA/ClamAV rule sets, threat feeds, and modules.
+      responses:
+        '200': { description: Freshness summary, content: { application/json: { schema: { type: object } } } }
+  /pqc/status:
+    get:
+      operationId: getPQCStatus
+      description: Read active post-quantum transport crypto policy and latest CBOM summary.
+      responses:
+        '200': { description: PQC status, content: { application/json: { schema: { type: object } } } }
+  /pqc/cbom/scan:
+    post:
+      operationId: scanPQCCBOM
+      description: Scan submitted files/certificates for cryptographic assets and persist a CycloneDX 1.6 CBOM snapshot.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [files]
+              properties:
+                target: { type: string }
+                project_id: { type: string, format: uuid }
+                files: { type: object }
+      responses:
+        '201': { description: CBOM snapshot created, content: { application/json: { schema: { type: object } } } }
+  /pqc/cbom/latest:
+    get:
+      operationId: getLatestPQCCBOM
+      description: Fetch latest CBOM snapshot in parcelot.cbom.v1 or CycloneDX 1.6 format.
+      parameters:
+        - { name: format, in: query, required: false, schema: { type: string, enum: [json, cyclonedx] } }
+      responses:
+        '200': { description: Latest CBOM, content: { application/json: { schema: { type: object } } } }
+  /pqc/hndl:
+    post:
+      operationId: evaluatePQCHNDL
+      description: Evaluate Mosca HNDL theorem scenarios (X + Y > Z) with unknown-CRQC disclaimer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                data_shelf_life_years: { type: number }
+                migration_years: { type: number }
+                crqc_horizon_years: { type: number }
+      responses:
+        '200': { description: HNDL assessment, content: { application/json: { schema: { type: object } } } }
+  /pqc/migration-plan:
+    get:
+      operationId: getPQCMigrationPlan
+      description: Return ordered PQC migration roadmap referencing NIST IR 8547, CNSA 2.0, BSI TR-02102, and EU CRA.
+      responses:
+        '200': { description: Migration plan, content: { application/json: { schema: { type: object } } } }
+  /repo-posture/cicd/scan:
+    post:
+      operationId: scanCICDWorkflows
+      description: Run PARCELOT-CICD-001..008 workflow hardening rules over submitted YAML files.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [files]
+              properties:
+                project_id: { type: string, format: uuid }
+                files: { type: object }
+      responses:
+        '200': { description: CI/CD findings, content: { application/json: { schema: { type: object } } } }
+  /repo-posture/cicd/findings:
+    get:
+      operationId: listCICDFindings
+      description: List persisted CI/CD workflow hardening findings.
+      responses:
+        '200': { description: CI/CD findings, content: { application/json: { schema: { type: object } } } }
+  /repo-posture/audits:
+    get:
+      operationId: listRepoPostureAudits
+      description: List persisted read-only GitHub repository posture audits.
+      responses:
+        '200': { description: Posture audits, content: { application/json: { schema: { type: object } } } }
+  /repo-posture/audit:
+    post:
+      operationId: auditRepoPosture
+      description: Run a read-only GitHub repository posture audit honoring offline egress guards.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [repository]
+              properties:
+                project_id: { type: string, format: uuid }
+                repository: { type: string }
+                default_branch: { type: string }
+      responses:
+        '201': { description: Audit recorded, content: { application/json: { schema: { type: object } } } }
+  /aibom/scan:
+    post:
+      operationId: scanAIBOM
+      description: Discover AI SDKs, models, MCP configs, and skills into CycloneDX 1.6 ML-BOM and run PARCELOT-AI-001..007.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [files]
+              properties:
+                target: { type: string }
+                project_id: { type: string, format: uuid }
+                files: { type: object }
+      responses:
+        '201': { description: AI-BOM recorded, content: { application/json: { schema: { type: object } } } }
+  /aibom/components:
+    get:
+      operationId: listAIBOMComponents
+      description: List discovered AI-BOM components (SDKs, models, MCP servers, skills).
+      responses:
+        '200': { description: AI-BOM components, content: { application/json: { schema: { type: object } } } }
+  /aibom/findings:
+    get:
+      operationId: listAIBOMFindings
+      description: List PARCELOT-AI-001..007 risk findings.
+      responses:
+        '200': { description: AI-BOM findings, content: { application/json: { schema: { type: object } } } }
+  /aarts/policy:
+    get:
+      operationId: getAARTSPolicy
+      description: Get organization AARTS v0.1 runtime safety policy.
+      responses:
+        '200': { description: AARTS policy, content: { application/json: { schema: { type: object } } } }
+    put:
+      operationId: putAARTSPolicy
+      description: Update organization AARTS v0.1 runtime safety policy. Admin role required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [profile]
+              properties:
+                profile: { type: string, enum: [dev, ci, enterprise] }
+                fail_mode: { type: string, enum: [fail_open, fail_closed] }
+      responses:
+        '200': { description: Updated AARTS policy, content: { application/json: { schema: { type: object } } } }
+  /aarts/evaluate:
+    post:
+      operationId: evaluateAARTSEvent
+      description: Evaluate one AARTS v0.1 event and record a secret-redacted verdict.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hook_point]
+              properties:
+                hook_point: { type: string }
+                project_id: { type: string, format: uuid }
+      responses:
+        '200': { description: AARTS verdict, content: { application/json: { schema: { type: object } } } }
+  /aarts/verdicts:
+    get:
+      operationId: listAARTSVerdicts
+      description: List recent AARTS runtime safety verdicts.
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, default: 50 } }
+      responses:
+        '200': { description: AARTS verdicts, content: { application/json: { schema: { type: object } } } }
+  /aarts/pr-guard/evaluate:
+    post:
+      operationId: evaluateAgentPRGuard
+      description: Evaluate an agent-authored PR or commit against verification and secret gates.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: PR guard evaluation, content: { application/json: { schema: { type: object } } } }
+  /aarts/pr-guard/evaluations:
+    get:
+      operationId: listAgentPRGuards
+      description: List recent agent-authored PR guardrail evaluations.
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, default: 50 } }
+      responses:
+        '200': { description: PR guard evaluations, content: { application/json: { schema: { type: object } } } }
+  /ai/query:
+    post:
+      operationId: groundedAIQuery
+      description: Deterministic read-only grounded query with evidence citations and zero external calls.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query: { type: string }
+                limit: { type: integer }
+      responses:
+        '200': { description: Grounded query answer, content: { application/json: { schema: { type: object } } } }
+  /updates/portfolio/campaigns/{id}:
+    get:
+      operationId: getStagedCampaign
+      description: Get staged remediation campaign details, timeline events, and linked mitigation rules.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Staged campaign detail, content: { application/json: { schema: { type: object } } } }
+  /updates/portfolio/campaigns/{id}/advance:
+    post:
+      operationId: advanceStagedCampaign
+      description: Advance staged campaign rollout stage (planned -> canary -> verifying -> rolling_out -> completed).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, properties: { note: { type: string } } }
+      responses:
+        '200': { description: Updated campaign, content: { application/json: { schema: { type: object } } } }
+  /updates/portfolio/campaigns/{id}/verify:
+    post:
+      operationId: verifyStagedCampaign
+      description: Record campaign verification evidence; failure pauses rollout and success retires linked mitigation rules.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [passed]
+              properties:
+                passed: { type: boolean }
+                note: { type: string }
+      responses:
+        '200': { description: Updated campaign, content: { application/json: { schema: { type: object } } } }
+  /updates/portfolio/campaigns/{id}/rollback:
+    post:
+      operationId: rollbackStagedCampaign
+      description: Roll back a staged remediation campaign with an audited timeline entry.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, properties: { reason: { type: string } } }
+      responses:
+        '200': { description: Rolled back campaign, content: { application/json: { schema: { type: object } } } }
+  /updates/portfolio/campaigns/{id}/link-mitigation:
+    post:
+      operationId: linkMitigationToCampaign
+      description: Link a P23-05 mitigation rule to a staged campaign until verification passes.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mitigation_rule_id]
+              properties:
+                mitigation_rule_id: { type: string, format: uuid }
+      responses:
+        '200': { description: Linked campaign, content: { application/json: { schema: { type: object } } } }
+  /upgrade-confidence/release-notes:
+    post:
+      operationId: analyzeReleaseNotes
+      description: Analyze bounded untrusted release notes for breaking-change indicators.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Release note evidence, content: { application/json: { schema: { type: object } } } }
+  /updates/auto-merge/evaluate:
+    post:
+      operationId: evaluateAutoMerge
+      description: Dry-run policy-gated auto-merge eligibility evaluator (kill switch off by default).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Auto-merge decision, content: { application/json: { schema: { type: object } } } }
+  /reports/remediation-effectiveness:
+    get:
+      operationId: getRemediationEffectiveness
+      description: Event-backed remediation KPIs (MTTR, fix acceptance, rollbacks, retired mitigations).
+      responses:
+        '200': { description: Remediation effectiveness report, content: { application/json: { schema: { type: object } } } }
+  /reports/evidence-pack:
+    post:
+      operationId: generateEvidencePack
+      description: Generate a compliance evidence mapping pack (soc2, iso27001, nis2, cra, nist_ssdf). Not legal advice.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [profile]
+              properties:
+                profile: { type: string, enum: [soc2, iso27001, nis2, cra, nist_ssdf] }
+      responses:
+        '200': { description: Evidence pack, content: { application/json: { schema: { type: object } } } }
+  /retention/legal-holds:
+    get:
+      operationId: listLegalHolds
+      description: List organization legal holds blocking retention pruning.
+      responses:
+        '200': { description: Legal holds, content: { application/json: { schema: { type: object } } } }
+    post:
+      operationId: createLegalHold
+      description: Create an active legal hold. Admin role required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                reason: { type: string }
+                scope: { type: string, enum: [all, audit, scans, evidence] }
+      responses:
+        '201': { description: Legal hold created, content: { application/json: { schema: { type: object } } } }
+  /retention/legal-holds/{id}/release:
+    post:
+      operationId: releaseLegalHold
+      description: Release an active legal hold. Admin role required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Legal hold released, content: { application/json: { schema: { type: object } } } }
+  /retention/prune:
+    post:
+      operationId: runRetentionPrune
+      description: Run dry-run or live retention pruning honoring active legal holds. Admin role required.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Retention run summary, content: { application/json: { schema: { type: object } } } }
+  /iam/roles:
+    get:
+      operationId: listCustomRoles
+      description: List custom RBAC roles.
+      responses:
+        '200': { description: Custom roles, content: { application/json: { schema: { type: object } } } }
+    post:
+      operationId: upsertCustomRole
+      description: Create or update a custom RBAC role. Admin role required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, permissions]
+              properties:
+                name: { type: string }
+                permissions: { type: array, items: { type: string } }
+      responses:
+        '200': { description: Custom role saved, content: { application/json: { schema: { type: object } } } }
+  /iam/roles/{id}:
+    delete:
+      operationId: deleteCustomRole
+      description: Delete a custom RBAC role. Admin role required.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Deleted, content: { application/json: { schema: { type: object } } } }
+  /iam/access-policy:
+    get:
+      operationId: getOrgAccessPolicy
+      description: Get organization CIDR allowlist, max session TTL, and API RPM quota policy.
+      responses:
+        '200': { description: Access policy, content: { application/json: { schema: { type: object } } } }
+    put:
+      operationId: putOrgAccessPolicy
+      description: Update organization CIDR allowlist, max session TTL, and API RPM quota policy. Admin role required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Updated access policy, content: { application/json: { schema: { type: object } } } }
+  /live/assets:
+    get:
+      operationId: listLiveAssets
+      description: List monitored live assets and ownership verification state.
+      responses:
+        '200': { description: Assets, content: { application/json: { schema: { type: object } } } }
+    post:
+      operationId: createLiveAsset
+      description: Register a monitored asset (starts unverified until ownership proof is recorded).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201': { description: Asset created, content: { application/json: { schema: { type: object } } } }
+  /live/assets/{id}/verify:
+    post:
+      operationId: verifyLiveAsset
+      description: Record ownership verification for a monitored asset.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Asset verified, content: { application/json: { schema: { type: object } } } }
+  /live/assets/{id}/check:
+    post:
+      operationId: checkLiveAsset
+      description: Run a passive email, DNS, or live-app check on a verified asset. Fails closed with 403 when unverified or expired.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Observation recorded, content: { application/json: { schema: { type: object } } } }
+  /live/assets/{id}/observations:
+    get:
+      operationId: listAssetObservations
+      description: List recent posture observations and drift records for an asset.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, required: false, schema: { type: integer } }
+      responses:
+        '200': { description: Observations, content: { application/json: { schema: { type: object } } } }
+  /live/dmarc-reports:
+    post:
+      operationId: ingestDMARCReport
+      description: Parse bounded DMARC aggregate XML report without external entities.
+      responses:
+        '200': { description: DMARC summary, content: { application/json: { schema: { type: object } } } }
+  /live/logs/ingest:
+    post:
+      operationId: ingestSecurityLogs
+      description: Normalize bounded syslog, CEF, LEEF, Suricata, and Zeek log lines.
+      responses:
+        '200': { description: Normalized events, content: { application/json: { schema: { type: object } } } }
+  /live/sensors:
+    get:
+      operationId: listSensors
+      description: List registered passive parcelot-sensor instances.
+      responses:
+        '200': { description: Sensors, content: { application/json: { schema: { type: object } } } }
+    post:
+      operationId: createSensor
+      description: Register a passive parcelot-sensor instance and return its scoped token once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties: { name: { type: string } }
+      responses:
+        '201': { description: Sensor registered, content: { application/json: { schema: { type: object } } } }
+  /live/sensors/ingest:
+    post:
+      operationId: sensorIngest
+      description: Scoped sensor-token batch ingestion for passive network anomaly alerts.
+      responses:
+        '200': { description: Ingested count, content: { application/json: { schema: { type: object } } } }
+  /live/alerts:
+    get:
+      operationId: listLiveAlerts
+      description: List correlated live exposure and passive sensor alerts.
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer } }
+      responses:
+        '200': { description: Live alerts, content: { application/json: { schema: { type: object } } } }
+  /live/correlate:
+    post:
+      operationId: runLiveCorrelation
+      description: Correlate a verified asset with KEV IDs, drift counts, and sensor alerts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201': { description: Correlated alert, content: { application/json: { schema: { type: object } } } }
+  /policy-as-code/bundles:
+    get:
+      operationId: listPolicyBundles
+      description: List declarative policy-as-code bundles for the organization.
+      responses:
+        '200': { description: Bundles, content: { application/json: { schema: { type: object } } } }
+    post:
+      operationId: upsertPolicyBundle
+      description: Validate and store a YAML or JSON policy-as-code bundle (fail-closed default).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Saved bundle, content: { application/json: { schema: { type: object } } } }
+  /policy-as-code/simulate:
+    post:
+      operationId: simulatePolicyBundle
+      description: Dry-run a policy-as-code bundle against workload facts without persisting.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Simulation decision, content: { application/json: { schema: { type: object } } } }
+  /admission/evaluate:
+    post:
+      operationId: evaluateAdmission
+      description: Evaluate a workload against an enabled policy bundle and return an AdmissionReview decision.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: AdmissionReview decision, content: { application/json: { schema: { type: object } } } }
+  /aibom/scan-model:
+    post:
+      operationId: scanModelArtifact
+      description: Statically inspect an uploaded model artifact for unsafe serialization opcodes or missing signature.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Model findings, content: { application/json: { schema: { type: object } } } }
+  /mcp-gateway/policies:
+    put:
+      operationId: upsertMCPGatewayPolicy
+      description: Store allow/deny tool lists, RPM ceiling, and AARTS requirement for an MCP server.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Saved gateway policy, content: { application/json: { schema: { type: object } } } }
+  /mcp-gateway/evaluate:
+    post:
+      operationId: evaluateMCPGateway
+      description: Evaluate an MCP tool call against the org gateway policy and AARTS runtime policy.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Gateway decision, content: { application/json: { schema: { type: object } } } }
+  /cases:
+    get:
+      operationId: listSecurityCases
+      description: List security investigation cases and SLA status.
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer } }
+      responses:
+        '200': { description: Security cases, content: { application/json: { schema: { type: object } } } }
+    post:
+      operationId: createSecurityCase
+      description: Create a security investigation case linked to findings or a project.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201': { description: Created case, content: { application/json: { schema: { type: object } } } }
+  /cases/{id}:
+    get:
+      operationId: getSecurityCase
+      description: Return a security case and its timeline comments.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Case detail, content: { application/json: { schema: { type: object } } } }
+    patch:
+      operationId: updateSecurityCase
+      description: Update security case status or external tracker reference.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Updated case, content: { application/json: { schema: { type: object } } } }
+  /cases/{id}/comments:
+    post:
+      operationId: addSecurityCaseComment
+      description: Append a comment to a security case timeline.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201': { description: Added comment, content: { application/json: { schema: { type: object } } } }
+  /cases/{id}/ticket-payload:
+    post:
+      operationId: buildCaseTicketPayload
+      description: Render a Jira, Linear, GitHub, or ServiceNow ticket payload for a case without external side effects.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Ticket payload, content: { application/json: { schema: { type: object } } } }
+  /audit-events/verify:
+    get:
+      operationId: verifyAuditChain
+      description: Verify the organization's tamper-evident audit hash chain and report the first broken sequence number.
+      responses:
+        '200': { description: Chain verification result, content: { application/json: { schema: { type: object } } } }
+  /auth/mfa/status:
+    get:
+      operationId: getMFAStatus
+      description: Return the current user's TOTP and passkey enrollment status.
+      responses:
+        '200': { description: MFA status, content: { application/json: { schema: { type: object } } } }
+  /auth/mfa/totp/enroll:
+    post:
+      operationId: enrollTOTP
+      description: Begin TOTP enrollment and return the one-time secret and recovery codes.
+      responses:
+        '200': { description: Enrollment payload, content: { application/json: { schema: { type: object } } } }
+  /auth/mfa/totp/verify:
+    post:
+      operationId: verifyTOTP
+      description: Verify a TOTP code and activate MFA for the current user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Verification result, content: { application/json: { schema: { type: object } } } }
+  /auth/mfa/passkey/begin:
+    post:
+      operationId: beginPasskey
+      description: Issue a WebAuthn passkey registration or assertion challenge.
+      responses:
+        '200': { description: Passkey challenge, content: { application/json: { schema: { type: object } } } }
+  /auth/step-up:
+    post:
+      operationId: issueStepUp
+      description: Issue a short-lived hashed step-up token for high-risk approvals.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Step-up token, content: { application/json: { schema: { type: object } } } }
+  /pqc/probes/tls:
+    get:
+      operationId: listPQCTLSProbes
+      description: List recent live TLS hybrid post-quantum probe observations.
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer } }
+      responses:
+        '200': { description: TLS probes, content: { application/json: { schema: { type: object } } } }
+    post:
+      operationId: runPQCTLSProbe
+      description: Probe a host TLS endpoint for X25519MLKEM768 hybrid support while honoring PARCELOT_OFFLINE_MODE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Probe observation, content: { application/json: { schema: { type: object } } } }
+  /pqc/compliance-profiles:
+    get:
+      operationId: getPQCComplianceProfiles
+      description: Map latest CBOM snapshot against NIST IR 8547, CNSA 2.0, BSI TR-02102, EU NIS2/ENISA, and EU CRA (informational only).
+      responses:
+        '200': { description: Compliance scorecard, content: { application/json: { schema: { type: object } } } }
+  /pqc/watch:
+    get:
+      operationId: getPQCWatch
+      description: Return merged built-in and org-specific post-quantum standards watch milestones.
+      responses:
+        '200': { description: Watch items, content: { application/json: { schema: { type: object } } } }
+    post:
+      operationId: upsertPQCWatch
+      description: Add or update an organization post-quantum standard watch item.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Saved item, content: { application/json: { schema: { type: object } } } }
+  /pqc/custody:
+    get:
+      operationId: getPQCCustody
+      description: Return key custody backend health and hardware-binding mode.
+      responses:
+        '200': { description: Custody health, content: { application/json: { schema: { type: object } } } }
+  /ai/providers/{id}/models:
+    get:
+      operationId: discoverAIProviderModels
+      description: Discover model identifiers from a saved AI provider while redacting credentials.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Discovered models, content: { application/json: { schema: { type: object } } } }
+  /ai/preferences:
+    get:
+      operationId: getAIPreferences
+      description: Return the current user's AI opt-out and default preferences.
+      responses:
+        '200': { description: Preferences, content: { application/json: { schema: { type: object } } } }
+    put:
+      operationId: putAIPreferences
+      description: Update the current user's AI opt-out and default preferences.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Saved preferences, content: { application/json: { schema: { type: object } } } }
+  /ai/usage/reconcile:
+    get:
+      operationId: reconcileAIUsage
+      description: Compare recorded AI usage tokens and estimated cost against optional invoice totals.
+      responses:
+        '200': { description: Reconciliation summary, content: { application/json: { schema: { type: object } } } }
+  /malware/rule-sets:
+    get:
+      operationId: listMalwareRuleSets
+      description: List org YARA and ClamAV rule sets with freshness and license.
+      responses:
+        '200':
+          description: Malware rule sets
+          content:
+            application/json:
+              schema: { type: object, required: [rule_sets], properties: { rule_sets: { type: array, items: { type: object } } } }
+    post:
+      operationId: upsertMalwareRuleSet
+      description: Store or update a licensed YARA or ClamAV rule set.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, kind, version, license]
+              properties:
+                name: { type: string }
+                kind: { type: string, enum: [yara, clamav] }
+                version: { type: string }
+                license: { type: string }
+                attribution: { type: string }
+                content: { type: string }
+                expires_at: { type: string, format: date-time }
+      responses:
+        '200': { description: Rule set saved, content: { application/json: { schema: { type: object } } } }
+  /malware/findings:
+    get:
+      operationId: listOrgMalwareFindings
+      description: List ACL-scoped malware findings across the organization.
+      parameters:
+        - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        '200':
+          description: Malware findings
+          content:
+            application/json:
+              schema: { type: object, required: [findings], properties: { findings: { type: array, items: { type: object } } } }
+  /projects/{id}/malware-findings:
+    get:
+      operationId: listProjectMalwareFindings
+      description: List malware findings for one project.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        '200':
+          description: Project malware findings
+          content:
+            application/json:
+              schema: { type: object, required: [findings], properties: { findings: { type: array, items: { type: object } } } }
+  /projects/{id}/malware-scans:
+    post:
+      operationId: createProjectMalwareScan
+      description: Queue an isolated worker malware scan against a project snapshot.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: Scan queued, content: { application/json: { schema: { type: object } } } }
+  /projects/{id}/malware-findings/ingest:
+    post:
+      operationId: ingestProjectMalwareFindings
+      description: Ingest parcelot.malware.output.v1 findings and flag quarantine per policy.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201': { description: Findings ingested, content: { application/json: { schema: { type: object } } } }
+  /security/taxonomy:
+    get:
+      operationId: getSecurityTaxonomy
+      description: Canonical finding categories, policy actions and untrusted-data notice.
+      responses:
+        '200':
+          description: Security taxonomy
+          content:
+            application/json:
+              schema: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /security/policy-rules:
+    get:
+      operationId: listSecurityPolicyRules
+      description: List org security policy action rules.
+      responses:
+        '200':
+          description: Security policy rules
+          content:
+            application/json:
+              schema: { type: object, required: [rules], properties: { rules: { type: array, items: { type: object } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: upsertSecurityPolicyRule
+      description: Create or update one org security policy action rule.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category, action]
+              properties:
+                category: { type: string }
+                environment: { type: string, enum: [all, dev, ci, staging, production] }
+                min_severity: { type: string, enum: [CRITICAL, HIGH, MEDIUM, LOW, UNKNOWN] }
+                action: { type: string, enum: [notify, warn, block_install, fail_gate, quarantine_flag] }
+                enabled: { type: boolean }
+      responses:
+        '200': { description: Rule saved, content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /security/policy-rules/{id}:
+    delete:
+      operationId: deleteSecurityPolicyRule
+      description: Delete one org security policy rule.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Rule deleted }
+        '404': { description: Not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /security/policy-rules/evaluate:
+    post:
+      operationId: evaluateSecurityPolicy
+      description: Evaluate findings against org policy action rules with secret redaction.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                environment: { type: string }
+                findings: { type: array, items: { type: object } }
+      responses:
+        '200': { description: Evaluation result, content: { application/json: { schema: { type: object } } } }
+  /security/quarantines:
+    get:
+      operationId: listFindingQuarantines
+      description: List ACL-scoped reversible finding quarantines.
+      parameters:
+        - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [active, released] } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        '200':
+          description: Quarantines
+          content:
+            application/json:
+              schema: { type: object, required: [quarantines], properties: { quarantines: { type: array, items: { type: object } } } }
+    post:
+      operationId: createFindingQuarantine
+      description: Flag a finding as quarantined without deleting raw artifacts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [project_id, finding_ref_type, finding_ref_id, category]
+              properties:
+                project_id: { type: string, format: uuid }
+                finding_ref_type: { type: string, enum: [scan_finding, ingested_finding, malware_finding, threat_indicator, attack_surface] }
+                finding_ref_id: { type: string }
+                category: { type: string }
+                subject: { type: string }
+                reason: { type: string }
+      responses:
+        '201': { description: Quarantine flagged, content: { application/json: { schema: { type: object } } } }
+  /security/quarantines/{id}/release:
+    post:
+      operationId: releaseFindingQuarantine
+      description: Release an active quarantine flag with audit trail.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                release_reason: { type: string }
+      responses:
+        '200': { description: Quarantine released, content: { application/json: { schema: { type: object } } } }
+  /security-graph:
+    get:
+      operationId: getSecurityGraph
+      description: Query the unified attack-path security graph (project -> package -> advisory -> image -> deployment -> runtime workload -> owner) as parcelot.secgraph.v1 JSON or Graphviz DOT.
+      parameters:
+        - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: severity, in: query, required: false, schema: { type: string, enum: [CRITICAL, HIGH, MEDIUM, LOW] } }
+        - { name: reachable_only, in: query, required: false, schema: { type: boolean } }
+        - { name: production_only, in: query, required: false, schema: { type: boolean } }
+        - { name: kev_only, in: query, required: false, schema: { type: boolean } }
+        - { name: owner, in: query, required: false, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: format, in: query, required: false, schema: { type: string, enum: [json, dot], default: json } }
+      responses:
+        '200':
+          description: Unified security graph
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SecurityGraph' }
+            text/vnd.graphviz:
+              schema: { type: string }
+        '400': { description: Invalid filter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /projects/{id}/security-graph:
+    get:
+      operationId: getProjectSecurityGraph
+      description: Query the unified attack-path security graph scoped to one project as parcelot.secgraph.v1 JSON or Graphviz DOT.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: severity, in: query, required: false, schema: { type: string, enum: [CRITICAL, HIGH, MEDIUM, LOW] } }
+        - { name: reachable_only, in: query, required: false, schema: { type: boolean } }
+        - { name: production_only, in: query, required: false, schema: { type: boolean } }
+        - { name: kev_only, in: query, required: false, schema: { type: boolean } }
+        - { name: owner, in: query, required: false, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: format, in: query, required: false, schema: { type: string, enum: [json, dot], default: json } }
+      responses:
+        '200':
+          description: Project security graph
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SecurityGraph' }
+            text/vnd.graphviz:
+              schema: { type: string }
+        '400': { description: Invalid project id or filter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /attestations:
+    get:
+      operationId: listOrgAttestations
+      description: List ACL-scoped offline Sigstore/Cosign/SLSA/SBOM attestation verification records across the organization.
+      parameters:
+        - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [verified, unverified, invalid, unsigned] } }
+        - { name: kind, in: query, required: false, schema: { type: string, enum: [cosign_signature, slsa_provenance, sbom_attestation] } }
+        - { name: subject_digest, in: query, required: false, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200':
+          description: Attestation verification records
+          content:
+            application/json:
+              schema: { type: object, required: [attestations], properties: { attestations: { type: array, items: { $ref: '#/components/schemas/ArtifactAttestation' } } } }
+        '400': { description: Invalid filter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /projects/{id}/attestations:
+    get:
+      operationId: listProjectAttestations
+      description: List offline attestation verification records for one project.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200':
+          description: Project attestation records
+          content:
+            application/json:
+              schema: { type: object, required: [attestations], properties: { attestations: { type: array, items: { $ref: '#/components/schemas/ArtifactAttestation' } } } }
+        '400': { description: Invalid project id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /projects/{id}/attestations/verify:
+    post:
+      operationId: verifyProjectAttestation
+      description: Verify a Sigstore bundle, DSSE in-toto statement (SLSA provenance or SBOM attestation), or Cosign signature offline against a subject digest and persist the verdict.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerifyAttestationRequest' }
+      responses:
+        '201':
+          description: Verification persisted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [attestation, result]
+                properties:
+                  attestation: { $ref: '#/components/schemas/ArtifactAttestation' }
+                  result: { type: object }
+        '400': { description: Invalid attestation payload, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /modules/adapters:
+    get:
+      operationId: listEngineAdapters
+      description: List curated optional external engine adapters across SAST, secrets, IaC, DAST, container and license categories with pinned coordinates, license/redistribution boundaries, correlation links and fixture references.
+      responses:
+        '200':
+          description: Optional engine adapter catalog
+          content:
+            application/json:
+              schema: { type: object, required: [adapters], properties: { adapters: { type: array, items: { $ref: '#/components/schemas/EngineAdapterSpec' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /modules/{id}:
     delete:
       operationId: removeModule
@@ -2529,6 +3983,64 @@ paths:
       responses:
         '200': { description: Organization portfolio compliance report, content: { application/json: { schema: { $ref: '#/components/schemas/PortfolioReport' } } } }
         '400': { description: Invalid query parameter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /settings/runtime/schema:
+    get:
+      operationId: getRuntimeSettingsSchema
+      description: Typed runtime settings registry metadata (key, env, type, default, secret, hot/restart, bootstrap-only) without secret values. Admin role required.
+      responses:
+        '200': { description: Runtime settings schema, content: { application/json: { schema: { type: object, required: [schema], properties: { schema: { type: array, items: { $ref: '#/components/schemas/RuntimeSettingSchema' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/runtime:
+    get:
+      operationId: getRuntimeSettings
+      description: Effective runtime settings with app_override > environment > default precedence, redacted secrets, and managed ENV sync state. Admin role required.
+      responses:
+        '200': { description: Effective runtime settings, content: { application/json: { schema: { type: object, required: [settings, env_sync, precedence], properties: { settings: { type: array, items: { $ref: '#/components/schemas/RuntimeSetting' } }, env_sync: { $ref: '#/components/schemas/EnvSyncStatus' }, workers_env_sync: { $ref: '#/components/schemas/EnvSyncStatus' }, precedence: { type: array, items: { type: string } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: putRuntimeSettings
+      description: Validate and persist one or more runtime setting overrides (secrets sealed), audit each key, hot-apply supported keys, and reconcile managed ENV files. Supports dry_run preview. Admin role and write scope required.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RuntimeSettingsUpdate' } } }
+      responses:
+        '200': { description: Runtime settings updated or dry-run preview, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { description: Unknown, bootstrap-only, empty or invalid setting, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { description: Request body too large, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /settings/runtime/value:
+    get:
+      operationId: getRuntimeSetting
+      description: Resolve one runtime setting by key without exposing secret values. Admin role required.
+      parameters:
+        - { name: key, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Effective setting, content: { application/json: { schema: { type: object, required: [setting], properties: { setting: { $ref: '#/components/schemas/RuntimeSetting' } } } } } }
+        '400': { description: Unknown setting key, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /settings/runtime/env-diff:
+    get:
+      operationId: diffRuntimeEnv
+      description: Report drift between managed ENV files and persisted runtime setting overrides. Admin role required.
+      responses:
+        '200': { description: Managed ENV drift status, content: { application/json: { schema: { type: object, required: [env_sync], properties: { env_sync: { $ref: '#/components/schemas/EnvSyncStatus' }, workers_env_sync: { $ref: '#/components/schemas/EnvSyncStatus' } } } } } }
+  /settings/runtime/reset/{key}:
+    delete:
+      operationId: deleteRuntimeSetting
+      description: Remove one persisted runtime setting override and its managed ENV entry so ENV or the default supplies the value again. Admin role and write scope required.
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Setting reset and managed ENV reconciled, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { description: Unknown or bootstrap-only setting, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/runtime/sync:
+    post:
+      operationId: syncRuntimeEnv
+      description: Idempotently reconcile managed ENV files from persisted runtime setting overrides, preserving comments and unmanaged keys with 0600 mode and backups. Admin role and write scope required.
+      responses:
+        '200': { description: Managed ENV synced, content: { application/json: { schema: { type: object, required: [env_sync], properties: { env_sync: { $ref: '#/components/schemas/EnvSyncStatus' }, workers_env_sync: { $ref: '#/components/schemas/EnvSyncStatus' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { description: Managed ENV writeback failed, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
   /reports/trends:
     get:
       operationId: getPostureTrends
@@ -2788,7 +4300,7 @@ paths:
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 1000, default: 100 } }
         - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
       responses:
-        '200': { description: Ingested findings page, content: { application/json: { schema: { type: object, required: [findings, page], properties: { findings: { type: array, items: { $ref: '#/components/schemas/IngestedFinding' } }, page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } } } } } } }
+        '200': { description: Ingested findings page with cross-engine correlated groups preserving every engine evidence entry and conflict flags, content: { application/json: { schema: { type: object, required: [findings, correlations, correlation_summary, page], properties: { findings: { type: array, items: { $ref: '#/components/schemas/IngestedFinding' } }, correlations: { type: array, items: { $ref: '#/components/schemas/IngestedCorrelationGroup' } }, correlation_summary: { type: object, additionalProperties: { type: integer } }, page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } } } } } } }
         '400': { description: Invalid filter or id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { description: Missing project read permission, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
@@ -2874,12 +4386,12 @@ paths:
         - name: engine
           in: query
           required: false
-          description: Implemented engine for the scan type. dependency-vulnerabilities supports osv-scanner (default), grype, and trivy; sbom-analysis supports syft; secret-detection and misconfiguration-detection support trivy.
+          description: "Scan engine: osv-scanner (default), grype, trivy; syft for sbom-analysis."
           schema: { type: string, enum: [osv-scanner, grype, trivy, syft] }
         - name: scope
           in: query
           required: false
-          description: Input scope for observation scans. Defaults to narrow manifest/recognized-config materialization; full-repository downloads and sanitizes the immutable GitHub commit tarball into a filesystem-archive target for secret-detection and misconfiguration-detection.
+          description: "Input scope: manifest (default) or full-repository sanitized commit tarball."
           schema: { type: string, enum: [manifest, full-repository], default: manifest }
         - name: worker_pool
           in: query
@@ -3189,12 +4701,15 @@ paths:
               properties:
                 private_key_pem: { type: string }
                 ecosystems: { type: array, items: { type: string } }
+                since_snapshot_id: { type: string }
       responses:
         '200':
           description: Signed air-gap OSV mirror bundle
           headers:
             X-Parcelot-Airgap-Key-Id: { schema: { type: string } }
             X-Parcelot-Airgap-Files: { schema: { type: integer } }
+            X-Parcelot-Intel-Snapshot-Id: { schema: { type: string } }
+            X-Parcelot-Intel-Snapshot-Type: { schema: { type: string, enum: [full, delta] } }
           content:
             application/gzip:
               schema: { type: string, format: binary }
@@ -3264,8 +4779,10 @@ paths:
                         normalization_version: { type: integer }
                         upstream_revision: { type: string }
                         raw_sha256: { type: string }
+                  intelligence_snapshot: { $ref: '#/components/schemas/IntelligenceSnapshot' }
         '400': { description: Invalid multipart form, keys, or unverified bundle, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: Delta snapshot requires its base snapshot to be applied first, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '413': { description: Bundle exceeds size limit, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
   /intelligence/sources/{key}/sync:
     post:
@@ -3431,6 +4948,29 @@ paths:
               schema: { type: object, required: [events, runs, page], properties: { events: { type: array, items: { type: object, additionalProperties: true } }, runs: { type: array, items: { type: object, additionalProperties: true } }, page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } } } }
         '400': { description: Invalid filter or pagination, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /intelligence/ssvc/evaluate:
+    post:
+      operationId: evaluateSSVC
+      description: Evaluate CISA SSVC v2.1 decision tree and optional CVSS v4.0 vector score.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                severity: { type: string }
+                kev_exploited: { type: boolean }
+                max_epss: { type: number }
+                exploitation: { type: string, enum: [active, poc, none] }
+                automatable: { type: string, enum: [yes, no] }
+                technical_impact: { type: string, enum: [total, partial] }
+                reachability: { type: string }
+                reachability_tier: { type: string }
+                exposure: { type: string }
+                cvss_v4_vector: { type: string }
+      responses:
+        '200': { description: SSVC evaluation, content: { application/json: { schema: { type: object } } } }
   /intelligence/matches:
     get:
       operationId: listIntelligenceMatches
@@ -4447,6 +5987,165 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { description: Missing write scope or project maintain permission, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /projects/{id}:
+    get:
+      operationId: getProject
+      description: Read one project including hidden, disabled, or removed repositories.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Project, content: { application/json: { schema: { type: object, required: [project], properties: { project: { $ref: '#/components/schemas/Project' } } } } } }
+        '400': { description: Invalid project id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Project read forbidden, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+    patch:
+      operationId: updateProject
+      description: Hide/unhide, disable/enable, or update default_branch on a project.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                hidden: { type: boolean }
+                status: { type: string, enum: [active, disabled] }
+                default_branch: { type: string }
+      responses:
+        '200': { description: Updated project, content: { application/json: { schema: { type: object, required: [project], properties: { project: { $ref: '#/components/schemas/Project' } } } } } }
+        '400': { description: Invalid patch or project id, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Missing write scope or project maintain permission, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+    delete:
+      operationId: deleteProject
+      description: Permanently delete a project and optionally block provider sync from re-importing it (default true).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: block_resync, in: query, required: false, schema: { type: boolean, default: true } }
+        - { name: reason, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: Deleted project
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted, project_id]
+                properties:
+                  deleted: { type: boolean }
+                  project_id: { type: string, format: uuid }
+                  exclusion: { $ref: '#/components/schemas/ProjectSyncExclusion', nullable: true }
+        '400': { description: Invalid project id or query parameter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Admin role and write scope required, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /project-actions/bulk:
+    post:
+      operationId: bulkManageProjects
+      description: Bulk hide, unhide, disable, enable, or delete up to 200 projects.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [project_ids, action]
+              properties:
+                project_ids: { type: array, items: { type: string, format: uuid } }
+                action: { type: string, enum: [hide, unhide, disable, enable, delete] }
+                block_resync: { type: boolean }
+                reason: { type: string }
+      responses:
+        '200':
+          description: Bulk action result
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [action, affected, missing, exclusions_created]
+                properties:
+                  action: { type: string }
+                  affected: { type: integer }
+                  missing: { type: integer }
+                  exclusions_created: { type: integer }
+        '400': { description: Invalid bulk action payload, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Admin role and write scope required, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /project-exclusions:
+    get:
+      operationId: listProjectSyncExclusions
+      description: List repositories excluded from provider sync and webhook auto-import.
+      responses:
+        '200':
+          description: Sync exclusions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [exclusions]
+                properties:
+                  exclusions: { type: array, items: { $ref: '#/components/schemas/ProjectSyncExclusion' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createProjectSyncExclusion
+      description: Block a repository from provider sync and webhook auto-import, optionally deleting any existing matching project.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [repo_full_name]
+              properties:
+                connection_id: { type: string, format: uuid, nullable: true }
+                provider: { type: string }
+                instance_key: { type: string }
+                external_repo_id: { type: string }
+                repo_full_name: { type: string }
+                reason: { type: string }
+                delete_existing: { type: boolean }
+      responses:
+        '201':
+          description: Sync exclusion created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [exclusion, deleted_existing]
+                properties:
+                  exclusion: { $ref: '#/components/schemas/ProjectSyncExclusion' }
+                  deleted_existing: { type: boolean }
+        '400': { description: Invalid exclusion input, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Admin role and write scope required, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Connection not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /project-exclusions/{id}:
+    delete:
+      operationId: deleteProjectSyncExclusion
+      description: Remove a repository sync exclusion and optionally enqueue a connection resync.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: resync, in: query, required: false, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: Exclusion removed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted, id]
+                properties:
+                  deleted: { type: boolean }
+                  id: { type: string, format: uuid }
+                  sync_job_id: { type: string, format: uuid, nullable: true }
+        '400': { description: Invalid exclusion id or query parameter, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Admin role and write scope required, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+        '404': { description: Exclusion not found, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
 
 components:
   responses:
@@ -4717,10 +6416,29 @@ components:
         default_branch: { type: string }
         private: { type: boolean }
         archived: { type: boolean }
+        hidden: { type: boolean }
+        hidden_at: { type: string, format: date-time, nullable: true }
+        hidden_by: { type: string, format: uuid, nullable: true }
+        disabled_at: { type: string, format: date-time, nullable: true }
+        disabled_by: { type: string, format: uuid, nullable: true }
         status: { type: string }
         last_seen_at: { type: string, format: date-time }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    ProjectSyncExclusion:
+      type: object
+      required: [id, org_id, provider, instance_key, external_repo_id, repo_full_name, reason, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        connection_id: { type: string, format: uuid, nullable: true }
+        provider: { type: string }
+        instance_key: { type: string }
+        external_repo_id: { type: string }
+        repo_full_name: { type: string }
+        reason: { type: string }
+        excluded_by: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
     InventorySnapshot:
       type: object
       required: [id, org_id, project_id, provider, default_branch, commit_sha, tree_sha, truncated, error, entry_count, manifest_count, lockfile_count, created_at, updated_at]
@@ -4942,6 +6660,7 @@ components:
         nodes: { type: array, items: { $ref: '#/components/schemas/DependencyGraphNode' } }
         edges: { type: array, items: { $ref: '#/components/schemas/DependencyGraphEdge' } }
         license_counts: { type: object, additionalProperties: { type: integer } }
+        license_evidence: { type: object, additionalProperties: { $ref: '#/components/schemas/LicenseEvidence' } }
         total_nodes: { type: integer }
         direct_count: { type: integer }
         transitive_count: { type: integer }
@@ -5805,10 +7524,26 @@ components:
         source_path: { type: string }
         finding_kind: { type: string, description: Finding class; legacy dependency findings default to dependency_vulnerability. }
         reachability_tier: { $ref: '#/components/schemas/ReachabilityTier' }
-        source_provenance: { type: object, additionalProperties: true, description: Engine, artifact or source metadata recorded with the finding. }
+        source_provenance: { $ref: '#/components/schemas/FindingProvenance' }
         owner: { type: string, description: CODEOWNERS owner for source_path, falling back to the repository namespace. }
         assessment: { $ref: '#/components/schemas/FindingAssessment' }
         evidence_quality: { $ref: '#/components/schemas/EvidenceQuality' }
+    FindingProvenance:
+      type: object
+      additionalProperties: true
+      properties:
+        runtime_observation:
+          type: object
+          description: Client-attested observation. Times are Unix seconds. Effective reachability returns to the static result at expiry.
+          required: [kind, observed_at, expires_at, static_reachability, static_source, static_tier]
+          additionalProperties: false
+          properties:
+            kind: { type: string, enum: [module, function] }
+            observed_at: { type: integer, format: int64 }
+            expires_at: { type: integer, format: int64 }
+            static_reachability: { $ref: '#/components/schemas/Reachability' }
+            static_source: { type: string }
+            static_tier: { type: string, enum: [dependency, symbol, unknown] }
     ReachabilityTier:
       type: string
       enum: [dependency, symbol, runtime, unknown]
@@ -6002,6 +7737,7 @@ components:
         assessment: { $ref: '#/components/schemas/FindingAssessment' }
         intelligence: { $ref: '#/components/schemas/FindingIntelligenceSummary' }
         evidence_quality: { $ref: '#/components/schemas/EvidenceQuality' }
+        intelligence_snapshot_id: { type: string }
     ReportSummary:
       type: object
       required: [scanned, total_findings, assessed_findings, unassessed_findings, kev_exploited_findings, severity]
@@ -6020,8 +7756,11 @@ components:
         generated_at: { type: string, format: date-time }
         project: { $ref: '#/components/schemas/ProjectSummary' }
         latest_snapshot: { allOf: [{ $ref: '#/components/schemas/SnapshotSummary' }], nullable: true }
+        license_counts: { type: object, additionalProperties: { type: integer } }
+        license_evidence: { type: object, additionalProperties: { $ref: '#/components/schemas/LicenseEvidence' } }
         dependency_scan: { allOf: [{ $ref: '#/components/schemas/ScanEvidenceSummary' }], nullable: true }
         sbom_scan: { allOf: [{ $ref: '#/components/schemas/ScanEvidenceSummary' }], nullable: true }
+        intelligence_snapshot: { $ref: '#/components/schemas/IntelligenceSnapshot' }
         summary: { $ref: '#/components/schemas/ReportSummary' }
         findings: { type: array, items: { $ref: '#/components/schemas/ReportFinding' } }
     PortfolioSummary:
@@ -6088,6 +7827,7 @@ components:
         summary: { $ref: '#/components/schemas/PortfolioSummary' }
         fixable_findings: { type: integer }
         pr_ready_findings: { type: integer }
+        intelligence_snapshot: { $ref: '#/components/schemas/IntelligenceSnapshot' }
         ecosystems: { type: array, items: { $ref: '#/components/schemas/PortfolioEcosystemRow' } }
         projects: { type: array, items: { $ref: '#/components/schemas/PortfolioProjectRow' } }
     OrgPostureSnapshot:
@@ -6144,6 +7884,7 @@ components:
         top_projects: { type: array, items: { $ref: '#/components/schemas/PortfolioProjectRow' } }
         top_ecosystems: { type: array, items: { $ref: '#/components/schemas/PortfolioEcosystemRow' } }
         policy_compliance_pct: { type: number, nullable: true }
+        intelligence_snapshot: { $ref: '#/components/schemas/IntelligenceSnapshot' }
     UpdateWorker:
       type: object
       required: [id, org_id, name, status, token_prefix, capabilities, pool, region, max_concurrency, trust_tier, last_seen_at, registered_by, created_at, updated_at]
@@ -6558,6 +8299,7 @@ components:
         repository_selection: { type: string }
         capabilities: { type: object, additionalProperties: true }
         error: { type: string }
+        skip_archived_repos: { type: boolean }
         base_url: { type: string }
         external_namespace: { type: string }
         has_webhook_secret: { type: boolean }
@@ -6850,8 +8592,199 @@ components:
         profile: { type: string, enum: [cra, nis2, soc2, iso27001, ntia] }
         generated_at: { type: string, format: date-time }
         summary: { type: object, additionalProperties: true }
+        intelligence_snapshot: { $ref: '#/components/schemas/IntelligenceSnapshot' }
         checks: { type: array, items: { $ref: '#/components/schemas/ComplianceCheck' } }
         counts: { type: object, additionalProperties: { type: integer } }
+    LicenseEvidence:
+      type: object
+      required: [schema, valid, category, risk, obligations, legal_review, needs_legal_review, rationale, notice]
+      properties:
+        schema: { type: string, enum: [parcelot.license.evidence.v1] }
+        declared: { type: string }
+        normalized: { type: string }
+        valid: { type: boolean }
+        category: { type: string, enum: [permissive, weak_copyleft, strong_copyleft, network_copyleft, public_domain, proprietary, unknown] }
+        risk: { type: string, enum: [low, medium, high, unknown] }
+        obligations: { type: array, items: { type: string } }
+        legal_review: { type: string, enum: [not_required, recommended, needs_legal_review, unknown] }
+        needs_legal_review: { type: boolean }
+        rationale: { type: string }
+        notice: { type: string }
+        source: { type: string }
+    RuntimeSettingSchema:
+      type: object
+      required: [key, env, type, default, secret, scope, hot_reloadable, restart_required, bootstrap_only]
+      properties:
+        key: { type: string }
+        env: { type: string }
+        type: { type: string, enum: [string, bool, int, float, duration, json, csv, url] }
+        default: { type: string }
+        secret: { type: boolean }
+        scope: { type: string, enum: [instance] }
+        hot_reloadable: { type: boolean }
+        restart_required: { type: boolean }
+        bootstrap_only: { type: boolean }
+    RuntimeSetting:
+      type: object
+      required: [key, env, type, secret, has_value, source, scope, hot_reloadable, restart_required, bootstrap_only]
+      properties:
+        key: { type: string }
+        env: { type: string }
+        type: { type: string }
+        secret: { type: boolean }
+        has_value: { type: boolean }
+        value: { type: string }
+        source: { type: string, enum: [app_override, environment, default] }
+        scope: { type: string }
+        hot_reloadable: { type: boolean }
+        restart_required: { type: boolean }
+        bootstrap_only: { type: boolean }
+        default: { type: string }
+    EnvSyncStatus:
+      type: object
+      required: [path, exists, status]
+      properties:
+        path: { type: string }
+        exists: { type: boolean }
+        mode: { type: string }
+        status: { type: string, enum: [synced, pending, error] }
+        error: { type: string }
+        drift:
+          type: array
+          items:
+            type: object
+            required: [env, key, state]
+            properties:
+              env: { type: string }
+              key: { type: string }
+              current: { type: string }
+              expected: { type: string }
+              state: { type: string, enum: [missing, mismatch, extra] }
+    RuntimeSettingsUpdate:
+      type: object
+      required: [values]
+      properties:
+        values: { type: object, additionalProperties: { type: string } }
+        dry_run: { type: boolean }
+    BYOProvider:
+      type: object
+      required: [key, name, description, base_url, path, auth_style, license, attribution]
+      properties:
+        key: { type: string, enum: [patchstack, snyk, socket, gen] }
+        name: { type: string }
+        description: { type: string }
+        base_url: { type: string }
+        path: { type: string }
+        auth_style: { type: string }
+        license: { type: string }
+        attribution: { type: string }
+    BYOConnector:
+      type: object
+      required: [id, org_id, provider, name, base_url, status, last_error, item_count, has_api_key, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        provider: { type: string, enum: [patchstack, snyk, socket, gen] }
+        name: { type: string }
+        base_url: { type: string }
+        status: { type: string, enum: [connected, error, disabled] }
+        last_error: { type: string }
+        last_sync_at: { type: string, format: date-time, nullable: true }
+        item_count: { type: integer }
+        has_api_key: { type: boolean }
+        created_by: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    BYOConnectorItem:
+      type: object
+      required: [id, connector_id, org_id, external_id, title, summary, severity, package_name, ecosystem, aliases, fixed_versions, evidence_url, license, redistribution_class, provenance, raw, raw_sha256, fetched_at]
+      properties:
+        id: { type: string, format: uuid }
+        connector_id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        external_id: { type: string }
+        title: { type: string }
+        summary: { type: string }
+        severity: { type: string, enum: [critical, high, medium, low, unknown] }
+        package_name: { type: string }
+        ecosystem: { type: string }
+        aliases: { type: array, items: { type: string } }
+        fixed_versions: { type: array, items: { type: string } }
+        evidence_url: { type: string }
+        license: { type: string }
+        redistribution_class: { type: string, enum: [tenant_local_no_redistribution] }
+        provenance: { type: object, additionalProperties: true }
+        raw: { type: object, additionalProperties: true }
+        raw_sha256: { type: string }
+        fetched_at: { type: string, format: date-time }
+    CreateBYOConnector:
+      type: object
+      required: [provider, api_key]
+      properties:
+        provider: { type: string, enum: [patchstack, snyk, socket, gen] }
+        name: { type: string, maxLength: 120 }
+        api_key: { type: string, maxLength: 4096 }
+        base_url: { type: string, maxLength: 300 }
+    MitigationRule:
+      type: object
+      required: [id, org_id, rule_id, rule_name, vulnerability_id, package_name, installed_version, fixed_version, engine, mode, log_only, target, pattern, seclang, ingress_annotations, version_evidence, status, expired, expires_at, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid, nullable: true }
+        rule_id: { type: integer }
+        rule_name: { type: string }
+        vulnerability_id: { type: string }
+        package_name: { type: string }
+        ecosystem: { type: string }
+        installed_version: { type: string }
+        fixed_version: { type: string }
+        affected_range: { type: string }
+        engine: { type: string, enum: [coraza, modsecurity, nginx-ingress] }
+        mode: { type: string, enum: [log_only, block] }
+        log_only: { type: boolean }
+        target: { type: string }
+        pattern: { type: string }
+        seclang: { type: string }
+        ingress_annotations: { type: object, additionalProperties: { type: string } }
+        version_evidence: { type: object, additionalProperties: true }
+        status: { type: string, enum: [draft, active, expired, revoked] }
+        expired: { type: boolean }
+        expires_at: { type: string, format: date-time }
+        requested_by: { type: string, format: uuid, nullable: true }
+        approved_by: { type: string, format: uuid, nullable: true }
+        revoked_by: { type: string, format: uuid, nullable: true }
+        decision_note: { type: string }
+        created_at: { type: string, format: date-time }
+        approved_at: { type: string, format: date-time, nullable: true }
+        revoked_at: { type: string, format: date-time, nullable: true }
+        updated_at: { type: string, format: date-time }
+    CreateMitigationRule:
+      type: object
+      required: [vulnerability_id, package_name, installed_version, fixed_version, target, pattern]
+      properties:
+        vulnerability_id: { type: string }
+        package_name: { type: string }
+        ecosystem: { type: string }
+        installed_version: { type: string }
+        fixed_version: { type: string }
+        affected_range: { type: string }
+        engine: { type: string, enum: [coraza, modsecurity, nginx-ingress], default: coraza }
+        target: { type: string, enum: [uri, request_uri, path, query, args, request_args, headers, request_headers, user_agent, user-agent, body, request_body, method, request_method] }
+        pattern: { type: string, maxLength: 1024 }
+        mode: { type: string, enum: [log_only, block], default: log_only }
+        ttl_hours: { type: integer, minimum: 1, maximum: 720, default: 168 }
+    IntelligenceSnapshot:
+      type: object
+      required: [snapshot_id, bundle_type, key_id, source_count, created_at]
+      properties:
+        snapshot_id: { type: string, description: Deterministic signed intelligence snapshot id. }
+        bundle_type: { type: string, enum: [full, delta] }
+        base_snapshot_id: { type: string }
+        key_id: { type: string, description: Ed25519 key id that signed the snapshot manifest. }
+        source_count: { type: integer }
+        created_at: { type: string, format: date-time }
+        applied_at: { type: string, format: date-time, nullable: true }
     CredentialGrant:
       type: object
       description: Secret-free audit record for a per-attempt short-lived brokered repository credential.
@@ -7389,7 +9322,7 @@ components:
         sink: { $ref: '#/components/schemas/SIEMSink' }
     OrgPolicy:
       type: object
-      required: [org_id, revision, allowed_licenses, denied_licenses, warn_unknown_licenses, block_malicious, warn_unpinned_actions, warn_floating_images, warn_eol_runtimes, block_eol_runtimes, sla_days, fail_on_severity, updated_at]
+      required: [org_id, revision, allowed_licenses, denied_licenses, warn_unknown_licenses, block_malicious, warn_unpinned_actions, warn_floating_images, warn_eol_runtimes, block_eol_runtimes, require_verified_provenance, require_sbom_attestation, sla_days, fail_on_severity, updated_at]
       properties:
         org_id: { type: string, format: uuid }
         revision: { type: integer }
@@ -7401,6 +9334,8 @@ components:
         warn_floating_images: { type: boolean }
         warn_eol_runtimes: { type: boolean }
         block_eol_runtimes: { type: boolean }
+        require_verified_provenance: { type: boolean }
+        require_sbom_attestation: { type: boolean }
         sla_days: { type: object, additionalProperties: { type: integer } }
         fail_on_severity: { type: string, enum: ['', critical, high, medium, low] }
         updated_by: { type: string, format: uuid, nullable: true }
@@ -7416,6 +9351,8 @@ components:
         warn_floating_images: { type: boolean }
         warn_eol_runtimes: { type: boolean }
         block_eol_runtimes: { type: boolean }
+        require_verified_provenance: { type: boolean }
+        require_sbom_attestation: { type: boolean }
         sla_days: { type: object, additionalProperties: { type: integer } }
         fail_on_severity: { type: string, enum: ['', critical, high, medium, low] }
     PolicyEvaluation:
@@ -7686,7 +9623,7 @@ components:
         misconfigs: { type: array, items: { $ref: '#/components/schemas/CIIngestObservation' } }
         warnings: { type: array, items: { type: string } }
         coverage: { $ref: '#/components/schemas/ScanCoverage' }
-        allow_incomplete: { type: boolean, description: When true, incomplete lockfile coverage is recorded but does not fail the gate. }
+        allow_incomplete: { type: boolean, description: Record incomplete lockfile coverage without failing the gate. }
     ScanPosture:
       type: object
       description: Whether an upload counts toward project posture and, when it does not, the branch and default branch explanation.
@@ -7807,7 +9744,7 @@ components:
         reachability_source: { type: string }
         finding_kind: { type: string, description: Finding class; legacy dependency findings default to dependency_vulnerability. }
         reachability_tier: { $ref: '#/components/schemas/ReachabilityTier' }
-        source_provenance: { type: object, additionalProperties: true, description: Engine, artifact or source metadata recorded with the finding. }
+        source_provenance: { $ref: '#/components/schemas/FindingProvenance' }
         package_purl: { type: string }
         package_name: { type: string }
         package_version: { type: string }
@@ -7831,6 +9768,10 @@ components:
         open_issue_url: { type: string }
         open_issue_number: { type: integer }
         evidence_quality: { $ref: '#/components/schemas/EvidenceQuality' }
+        ssvc_decision: { type: string, enum: [Act, Attend, 'Track*', Track] }
+        cvss_v4_score: { type: number, format: double, nullable: true }
+        cvss_v4_vector: { type: string }
+        ssvc: { type: object }
     EvidenceQuality:
       type: object
       description: Deterministic proof-strength summary derived from immutable scan, range-evaluation, intelligence-mirror, reachability, and VEX facts. It measures evidence strength, not risk.
@@ -7910,6 +9851,123 @@ components:
         block_authority: { type: boolean, enum: [false] }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    SecurityGraph:
+      type: object
+      required: [schema, generated_at, summary, nodes, edges, attack_paths]
+      properties:
+        schema: { type: string }
+        generated_at: { type: string, format: date-time }
+        summary:
+          type: object
+          required: [total_paths, reachable_production_paths, runtime_live_paths, kev_paths, node_count, edge_count]
+          properties:
+            total_paths: { type: integer }
+            reachable_production_paths: { type: integer }
+            runtime_live_paths: { type: integer }
+            kev_paths: { type: integer }
+            node_count: { type: integer }
+            edge_count: { type: integer }
+        nodes:
+          type: array
+          items:
+            type: object
+            required: [id, kind, label]
+            properties:
+              id: { type: string }
+              kind: { type: string }
+              label: { type: string }
+              metadata: { type: object }
+        edges:
+          type: array
+          items:
+            type: object
+            required: [from, to, kind]
+            properties:
+              from: { type: string }
+              to: { type: string }
+              kind: { type: string }
+        attack_paths:
+          type: array
+          items:
+            type: object
+            required: [id, project_id, project_name, package_name, package_version, package_purl, ecosystem, vulnerability_id, severity, reachability, reachability_tier, kev_exploited, production_exposed, runtime_live, risk_score, evidence_links]
+            properties:
+              id: { type: string }
+              project_id: { type: string }
+              project_name: { type: string }
+              package_name: { type: string }
+              package_version: { type: string }
+              package_purl: { type: string }
+              ecosystem: { type: string }
+              vulnerability_id: { type: string }
+              severity: { type: string }
+              reachability: { type: string }
+              reachability_tier: { type: string }
+              kev_exploited: { type: boolean }
+              production_exposed: { type: boolean }
+              runtime_live: { type: boolean }
+              image_ref: { type: string }
+              image_digest: { type: string }
+              attestation_status: { type: string }
+              deployment_name: { type: string }
+              deployment_env: { type: string }
+              runtime_namespace: { type: string }
+              runtime_workload: { type: string }
+              owner: { type: string }
+              risk_score: { type: integer }
+              evidence_links: { type: object, additionalProperties: { type: string } }
+    VerifyAttestationRequest:
+      type: object
+      required: [subject_ref, subject_digest]
+      properties:
+        subject_type: { type: string, enum: [image, release, artifact], default: image }
+        subject_ref: { type: string }
+        subject_digest: { type: string }
+        registry_image_digest_id: { type: string, format: uuid, nullable: true }
+        bundle_json: { type: object }
+        dsse_envelope_json: { type: object }
+        cosign_signature: { type: string }
+        cosign_payload: { type: string }
+        public_key_pem: { type: string }
+        certificate_pem: { type: string }
+        trusted_root_pem: { type: string }
+    ArtifactAttestation:
+      type: object
+      required: [id, org_id, project_id, subject_type, subject_ref, subject_digest, attestation_kind, status, predicate_type, builder_id, signer_identity, key_fingerprint, bundle_sha256, evidence, verified_at, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        registry_image_digest_id: { type: string, format: uuid, nullable: true }
+        subject_type: { type: string, enum: [image, release, artifact] }
+        subject_ref: { type: string }
+        subject_digest: { type: string }
+        attestation_kind: { type: string, enum: [cosign_signature, slsa_provenance, sbom_attestation] }
+        status: { type: string, enum: [verified, unverified, invalid, unsigned] }
+        predicate_type: { type: string }
+        builder_id: { type: string }
+        signer_identity: { type: string }
+        key_fingerprint: { type: string }
+        bundle_sha256: { type: string }
+        evidence: { type: object }
+        verified_at: { type: string, format: date-time }
+        created_by: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
+    EngineAdapterSpec:
+      type: object
+      required: [id, display_name, category, integration_mode, pinned_version, license, redistribution_posture, license_notes, links_to]
+      properties:
+        id: { type: string }
+        display_name: { type: string }
+        category: { type: string, enum: [sast, secrets, iac, dast, container, license] }
+        integration_mode: { type: string, enum: [ci_sarif_import, module_sandbox, license_adapter] }
+        pinned_image: { type: string }
+        pinned_version: { type: string }
+        license: { type: string }
+        redistribution_posture: { type: string, enum: [permissive_optional, external_only, rules_non_osi_forbidden] }
+        license_notes: { type: string }
+        links_to: { type: array, items: { type: string } }
+        fixture_path: { type: string }
     InstalledModule:
       type: object
       required: [id, org_id, module_id, version, type, manifest, manifest_sha256, archive_sha256, archive_storage, archive_key, archive_size_bytes, signature, signing_key, license, created_at, updated_at]
@@ -7931,6 +9989,37 @@ components:
         installed_by: { type: string, format: uuid, nullable: true }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    IngestedCorrelationGroup:
+      type: object
+      required: [correlation_key, severity, agreement, conflicts, evidence]
+      properties:
+        correlation_key: { type: string }
+        vulnerability_id: { type: string }
+        package_purl: { type: string }
+        image_digest: { type: string, description: Image identity supplied by the importing engine. }
+        source_path: { type: string }
+        start_line: { type: integer }
+        severity: { type: string }
+        agreement: { type: string, enum: [single, unanimous, conflicting] }
+        conflicts: { type: array, items: { type: string } }
+        evidence:
+          type: array
+          items:
+            type: object
+            required: [source_format, engine_name, rule_id, title, severity, source_path]
+            properties:
+              source_format: { type: string }
+              scan_request_id: { type: string, format: uuid, description: Scan request that owns the imported artifacts. }
+              engine_name: { type: string }
+              engine_version: { type: string }
+              rule_id: { type: string }
+              title: { type: string }
+              severity: { type: string }
+              message: { type: string }
+              source_path: { type: string }
+              start_line: { type: integer }
+              end_line: { type: integer }
+              evidence: { type: object, additionalProperties: true }
     IngestedFinding:
       type: object
       required: [id, org_id, project_id, scan_request_id, scan_run_id, source_format, engine_name, engine_version, engine_config_sha256, dedupe_key, rule_id, title, severity, message, source_path, start_line, end_line, start_column, end_column, evidence, properties, created_at]
@@ -8370,7 +10459,7 @@ components:
         environment_unknown: { type: integer }
     PortfolioPackageGroup:
       type: object
-      required: [key, project_id, project_name, ecosystem, package_name, package_version, package_purl, source_path, exposure, environments, production, reachability, reachability_source, finding_count, critical, high, medium, low, unknown, fixable_count, unassessed_count, max_severity, effective_severity, kev_exploited, max_epss, vulnerability_ids, suggested_version, can_try_pr, pr_blocker, can_track_issue, can_plan_update, open_pr_url, open_pr_number, open_issue_url, open_issue_number, finished_at]
+      required: [key, project_id, project_name, ecosystem, package_name, package_version, package_purl, source_path, exposure, environments, production, reachability, reachability_source, reachability_tier, finding_count, critical, high, medium, low, unknown, fixable_count, unassessed_count, max_severity, effective_severity, kev_exploited, max_epss, vulnerability_ids, suggested_version, can_try_pr, pr_blocker, can_track_issue, can_plan_update, open_pr_url, open_pr_number, open_issue_url, open_issue_number, finished_at]
       properties:
         key: { type: string }
         project_id: { type: string, format: uuid }
@@ -8385,6 +10474,7 @@ components:
         production: { type: boolean, description: True when the package's project has at least one production deployment. }
         reachability: { $ref: '#/components/schemas/Reachability' }
         reachability_source: { type: string }
+        reachability_tier: { $ref: '#/components/schemas/ReachabilityTier' }
         finding_count: { type: integer }
         critical: { type: integer }
         high: { type: integer }
@@ -8451,10 +10541,8 @@ components:
       type: string
       enum: [auto, public, confidential]
       description: >-
-        How much vulnerability detail Parcelot writes to GitHub. confidential opens fix PRs that read as
-        dependency bumps (no advisory IDs, severities, KEV or EPSS, or security labels) and opens no
-        tracking issues; open Parcelot issues are rewritten and closed. public writes full detail. auto
-        (default) is confidential for public repositories and public for private ones.
+        Detail written to GitHub: confidential opens fix PRs without advisory IDs or security labels
+        and no tracking issues; public writes full detail; auto picks by repository visibility.
     GitHubAutomationPolicy:
       type: object
       required: [id, org_id, project_id, auto_pr_enabled, auto_issue_enabled, min_severity, pr_min_severity, issue_min_severity, fix_suggestions_enabled, kev_only, grouping, max_open_prs, labels, disclosure, created_at, updated_at]
