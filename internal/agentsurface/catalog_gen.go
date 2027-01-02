@@ -1096,6 +1096,9 @@ var operations = []Operation{
 	}, BodyFields: []Param{
 		{Name: "include_scorecard", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "scanProjectThreatIndicators", Method: "POST", Path: "/projects/{id}/threat-indicators/scan", Summary: "", Description: "Match exact indicators from files or pre-extracted list against tenant feeds.", CLI: "threat scan", MCP: "parcelot_scan_actions:threat_scan", BodyType: "application/json", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
 	{OperationID: "getUpdateSchedule", Method: "GET", Path: "/projects/{id}/update-schedule", Summary: "", Description: "Project recurring update-plan policy. Schedule state is automation control metadata, not execution evidence.", CLI: "project-update-schedule get", MCP: "parcelot_get_project:update_schedule", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
@@ -1629,6 +1632,29 @@ var operations = []Operation{
 	{OperationID: "deleteTeamProjectGrant", Method: "DELETE", Path: "/teams/{id}/projects/{project_id}", Summary: "", Description: "", CLI: "team-project remove", MCP: "parcelot_access_actions:delete_team_project", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 		{Name: "project_id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "listThreatIndicators", Method: "GET", Path: "/threat-indicators", Summary: "", Description: "List threat indicators with staleness state.", CLI: "threat indicators", MCP: "parcelot_search_intelligence:threat_indicators", Params: []Param{
+		{Name: "feed_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "indicator_type", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"domain", "url", "ip", "sha256"}, Default: ""},
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "upsertThreatIndicators", Method: "POST", Path: "/threat-indicators", Summary: "", Description: "Bulk upsert up to 5000 threat indicators.", CLI: "threat indicator-upsert", MCP: "excluded:ingest_endpoint", BodyType: "application/json"},
+	{OperationID: "listThreatIndicatorFeeds", Method: "GET", Path: "/threat-indicators/feeds", Summary: "", Description: "List tenant-local threat indicator feeds.", CLI: "threat feeds", MCP: "parcelot_search_intelligence:threat_feeds"},
+	{OperationID: "upsertThreatIndicatorFeed", Method: "POST", Path: "/threat-indicators/feeds", Summary: "", Description: "Create or update a licensed threat indicator feed.", CLI: "threat feed-set", MCP: "parcelot_config_actions:upsert_threat_feed", BodyType: "application/json", BodyFields: []Param{
+		{Name: "attribution", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "freshness_slo_hours", In: "body", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "license", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "name", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "source_url", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "deleteThreatIndicatorFeed", Method: "DELETE", Path: "/threat-indicators/feeds/{id}", Summary: "", Description: "Delete a threat indicator feed and its entries.", CLI: "threat feed-delete", MCP: "parcelot_config_actions:delete_threat_feed", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "listThreatIndicatorMatches", Method: "GET", Path: "/threat-indicators/matches", Summary: "", Description: "List ACL-scoped threat indicator matches with stale flags.", CLI: "threat matches", MCP: "parcelot_search_intelligence:threat_matches", Params: []Param{
+		{Name: "indicator_type", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"domain", "url", "ip", "sha256"}, Default: ""},
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "project_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "stale", In: "query", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "listUpdateRequests", Method: "GET", Path: "/update-requests", Summary: "", Description: "", CLI: "update-request list", MCP: "parcelot_search_updates:requests", Params: []Param{
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},

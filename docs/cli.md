@@ -652,6 +652,18 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot team-project set` | PUT `/teams/{id}/projects/{project_id}` | --id* --project_id* --permission*; `*` = required |  |
 | `parcelot team-project remove` | DELETE `/teams/{id}/projects/{project_id}` | --id* --project_id*; `*` = required |  |
 
+### `threat`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot threat scan` | POST `/projects/{id}/threat-indicators/scan` | --id*; `*` = required | Match exact indicators from files or pre-extracted list against tenant feeds. |
+| `parcelot threat indicators` | GET `/threat-indicators` | --feed_id --indicator_type --limit | List threat indicators with staleness state. |
+| `parcelot threat indicator-upsert` | POST `/threat-indicators` | - | Bulk upsert up to 5000 threat indicators. |
+| `parcelot threat feeds` | GET `/threat-indicators/feeds` | - | List tenant-local threat indicator feeds. |
+| `parcelot threat feed-set` | POST `/threat-indicators/feeds` | --attribution --freshness_slo_hours --license* --name* --source_url; `*` = required | Create or update a licensed threat indicator feed. |
+| `parcelot threat feed-delete` | DELETE `/threat-indicators/feeds/{id}` | --id*; `*` = required | Delete a threat indicator feed and its entries. |
+| `parcelot threat matches` | GET `/threat-indicators/matches` | --indicator_type --limit --project_id --stale | List ACL-scoped threat indicator matches with stale flags. |
+
 ### `token`
 
 | Command | Method and path | Flags | Summary |

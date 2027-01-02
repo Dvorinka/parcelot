@@ -2258,6 +2258,94 @@ paths:
         '403': { description: Missing admin role or write scope, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '409': { description: Module already installed or no trusted signing keys configured, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '503': { description: Artifact storage unavailable, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
+  /threat-indicators/feeds:
+    get:
+      operationId: listThreatIndicatorFeeds
+      description: List tenant-local threat indicator feeds.
+      responses:
+        '200':
+          description: Threat feeds
+          content:
+            application/json:
+              schema: { type: object, required: [feeds], properties: { feeds: { type: array, items: { type: object } } } }
+    post:
+      operationId: upsertThreatIndicatorFeed
+      description: Create or update a licensed threat indicator feed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, license]
+              properties:
+                name: { type: string }
+                source_url: { type: string }
+                license: { type: string }
+                attribution: { type: string }
+                freshness_slo_hours: { type: integer }
+      responses:
+        '200': { description: Feed saved, content: { application/json: { schema: { type: object } } } }
+  /threat-indicators/feeds/{id}:
+    delete:
+      operationId: deleteThreatIndicatorFeed
+      description: Delete a threat indicator feed and its entries.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Feed deleted }
+  /threat-indicators:
+    get:
+      operationId: listThreatIndicators
+      description: List threat indicators with staleness state.
+      parameters:
+        - { name: feed_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: indicator_type, in: query, required: false, schema: { type: string, enum: [domain, url, ip, sha256] } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 5000 } }
+      responses:
+        '200':
+          description: Threat indicators
+          content:
+            application/json:
+              schema: { type: object, required: [indicators], properties: { indicators: { type: array, items: { type: object } } } }
+    post:
+      operationId: upsertThreatIndicators
+      description: Bulk upsert up to 5000 threat indicators.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Indicators upserted, content: { application/json: { schema: { type: object } } } }
+  /projects/{id}/threat-indicators/scan:
+    post:
+      operationId: scanProjectThreatIndicators
+      description: Match exact indicators from files or pre-extracted list against tenant feeds.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Scan complete, content: { application/json: { schema: { type: object } } } }
+  /threat-indicators/matches:
+    get:
+      operationId: listThreatIndicatorMatches
+      description: List ACL-scoped threat indicator matches with stale flags.
+      parameters:
+        - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: indicator_type, in: query, required: false, schema: { type: string, enum: [domain, url, ip, sha256] } }
+        - { name: stale, in: query, required: false, schema: { type: boolean } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        '200':
+          description: Threat matches
+          content:
+            application/json:
+              schema: { type: object, required: [matches], properties: { matches: { type: array, items: { type: object } } } }
   /malware/rule-sets:
     get:
       operationId: listMalwareRuleSets

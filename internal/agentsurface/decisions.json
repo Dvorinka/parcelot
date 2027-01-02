@@ -804,6 +804,34 @@
     "cli": "malware ingest",
     "mcp": "excluded:ingest_endpoint"
   },
+  "listThreatIndicatorFeeds": {
+    "cli": "threat feeds",
+    "mcp": "parcelot_search_intelligence:threat_feeds"
+  },
+  "upsertThreatIndicatorFeed": {
+    "cli": "threat feed-set",
+    "mcp": "parcelot_config_actions:upsert_threat_feed"
+  },
+  "deleteThreatIndicatorFeed": {
+    "cli": "threat feed-delete",
+    "mcp": "parcelot_config_actions:delete_threat_feed"
+  },
+  "listThreatIndicators": {
+    "cli": "threat indicators",
+    "mcp": "parcelot_search_intelligence:threat_indicators"
+  },
+  "upsertThreatIndicators": {
+    "cli": "threat indicator-upsert",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "scanProjectThreatIndicators": {
+    "cli": "threat scan",
+    "mcp": "parcelot_scan_actions:threat_scan"
+  },
+  "listThreatIndicatorMatches": {
+    "cli": "threat matches",
+    "mcp": "parcelot_search_intelligence:threat_matches"
+  },
   "listNotificationDeliveries": {
     "cli": "notification-delivery list",
     "mcp": "parcelot_search_notifications:deliveries"

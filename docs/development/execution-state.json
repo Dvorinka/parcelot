@@ -3,7 +3,7 @@
   "updated_at": "2027-01-01",
   "product": "Parcelot",
   "build_version": "2.4.0",
-  "migrations": "0001..0084",
+  "migrations": "0001..0085",
   "statuses": [
     "pending",
     "in_progress",
@@ -912,9 +912,9 @@
       "id": "P24-09",
       "title": "Threat indicator and feed scanning",
       "phase": 24,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "Added internal/threatioc (canonical domain/url/ip/sha256 extraction, benign filtering, exact-only matching with provenance/confidence/stale flags), migration 0085 (threat_indicator_feeds, threat_indicators, threat_indicator_matches), store/API/CLI/MCP parity. Verified by TestExtractAndExactMatchWithExpiryAndBenignFilters and TestThreatIndicatorsExactMatchExpiryAndBenignCleanDB."
     },
     {
       "id": "P24-10",

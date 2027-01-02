@@ -40,7 +40,7 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | --- | --- | --- |
 | `parcelot_access_actions` | write (opt-in, confirm) | create_member, create_team, delete_security_policy_rule, delete_team, delete_team_project, remove_team_member, set_org_policy, set_team_member, set_team_project, update_member_role, upsert_security_policy_rule |
 | `parcelot_automation_actions` | write (opt-in, confirm) | apply_all_policies, cluster_sync, connect_provider, create_registry_connection, delete_github_app, delete_registry_connection, disconnect, open_issue, open_pr, publish_commit_status, reconcile_all, reconcile_github_app, reconcile_project, register_github_app, replay_webhook, resolve_registry_image, scan_registry_image, set_policy, sync, sync_connection, update_github_app |
-| `parcelot_config_actions` | write (opt-in, confirm) | add_news_feed, apply_news_presets, bootstrap_osv_mirror, create_ai_provider, create_byo_connector, create_siem_sink, delete_ai_provider, delete_board_plan, delete_byo_connector, delete_siem_sink, discover_news_feed, export_airgap, flush_siem_sink, import_airgap, install_module, put_ai_policy, put_project_ai_policy, queue_ai_analysis, remove_module, remove_news_feed, reset_runtime_setting, reset_severity_policy, set_board_plan, set_runtime_settings, set_severity_policy, set_update_schedule, sync_byo_connector, sync_runtime_env, sync_source, test_ai_provider, update_ai_provider, update_news_feed, upsert_malware_rule_set |
+| `parcelot_config_actions` | write (opt-in, confirm) | add_news_feed, apply_news_presets, bootstrap_osv_mirror, create_ai_provider, create_byo_connector, create_siem_sink, delete_ai_provider, delete_board_plan, delete_byo_connector, delete_siem_sink, delete_threat_feed, discover_news_feed, export_airgap, flush_siem_sink, import_airgap, install_module, put_ai_policy, put_project_ai_policy, queue_ai_analysis, remove_module, remove_news_feed, reset_runtime_setting, reset_severity_policy, set_board_plan, set_runtime_settings, set_severity_policy, set_update_schedule, sync_byo_connector, sync_runtime_env, sync_source, test_ai_provider, update_ai_provider, update_news_feed, upsert_malware_rule_set, upsert_threat_feed |
 | `parcelot_get_automation` | read | webhook_delivery |
 | `parcelot_get_job` | read | get |
 | `parcelot_get_policy` | read | evaluate_security_policy, org_policy, security_policy_rules, security_taxonomy, severity_policy |
@@ -50,11 +50,11 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | `parcelot_notification_actions` | write (opt-in, confirm) | create_destination, create_rule, delete_destination, delete_rule, digest, evaluate, test_destination, update_destination, update_rule |
 | `parcelot_overview` | read | ai_policy, ai_provider_presets, ai_providers, ai_usage_summary, bootstrap_board, get_autonomy, get_board_plan, get_fleet, get_meta, get_observability, get_overview, runtime_setting, runtime_settings, runtime_settings_diff, runtime_settings_schema |
 | `parcelot_remediation_actions` | write (opt-in, confirm) | cancel_agent_task, cancel_plan, cancel_risk_acceptance, cancel_update_request, capture_snapshot, consolidate, create_campaign, create_plan, create_risk_acceptance, import_sbom, publish_gate, quarantine_finding, queue_agent_task, queue_plan_update, queue_security_fix, queue_update_plan, refresh_supply_chain, release_quarantine, revoke_risk_acceptance, set_assessment, verify_plan |
-| `parcelot_scan_actions` | write (opt-in, confirm) | archive, cancel, create, malware_scan, module_scan, quick, quick_all, set_schedule, start, verify_attestation |
+| `parcelot_scan_actions` | write (opt-in, confirm) | archive, cancel, create, malware_scan, module_scan, quick, quick_all, set_schedule, start, threat_scan, verify_attestation |
 | `parcelot_search_access` | read | audit_events, members, team, teams |
 | `parcelot_search_automation` | read | byo_connector, byo_connector_items, byo_connectors, cluster_workloads, connections, deployments, github_app_status, items, oauth_providers, policies, registry_connections, registry_images, webhook_deliveries |
 | `parcelot_search_dependencies` | read | diff, graph, index, inventory, packages, snapshots |
-| `parcelot_search_intelligence` | read | delta_events, items, matches, news_feeds, news_presets, osv_mirror, sources, taxonomy, watchtower |
+| `parcelot_search_intelligence` | read | delta_events, items, matches, news_feeds, news_presets, osv_mirror, sources, taxonomy, threat_feeds, threat_indicators, threat_matches, watchtower |
 | `parcelot_search_jobs` | read | list |
 | `parcelot_search_notifications` | read | deliveries, destinations, rules |
 | `parcelot_search_projects` | read | list |
@@ -153,6 +153,8 @@ Set or delete the board plan, update schedules, severity policy, sync intelligen
 | `create_siem_sink` | POST `/siem/sinks` |
 | `delete_siem_sink` | DELETE `/siem/sinks/{id}` |
 | `flush_siem_sink` | POST `/siem/sinks/{id}/flush` |
+| `upsert_threat_feed` | POST `/threat-indicators/feeds` |
+| `delete_threat_feed` | DELETE `/threat-indicators/feeds/{id}` |
 
 #### `parcelot_get_automation`
 
@@ -300,6 +302,7 @@ Queue a project scan, quick scan, archive scan or portfolio quick scan; create o
 | `start` | POST `/projects/{id}/scans` |
 | `archive` | POST `/projects/{id}/scans/archive` |
 | `quick` | POST `/projects/{id}/scans/quick` |
+| `threat_scan` | POST `/projects/{id}/threat-indicators/scan` |
 | `create` | POST `/scan-requests` |
 | `cancel` | POST `/scan-requests/{id}/cancel` |
 | `quick_all` | POST `/scans/quick-all` |
@@ -362,6 +365,9 @@ Search intelligence sources, feeds, items, matches, OSV mirror, delta events, wa
 | `osv_mirror` | GET `/intelligence/osv-mirror` |
 | `sources` | GET `/intelligence/sources` |
 | `taxonomy` | GET `/taxonomy/cwe` |
+| `threat_indicators` | GET `/threat-indicators` |
+| `threat_feeds` | GET `/threat-indicators/feeds` |
+| `threat_matches` | GET `/threat-indicators/matches` |
 | `watchtower` | GET `/watchtower` |
 
 #### `parcelot_search_jobs`
