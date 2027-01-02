@@ -30,9 +30,14 @@ func captureStdout(t *testing.T, fn func() error) (string, error) {
 		data, readErr := io.ReadAll(r)
 		done <- readResult{data: string(data), err: readErr}
 	}()
-	fnErr := fn()
-	_ = w.Close()
-	os.Stdout = original
+	var fnErr error
+	func() {
+		defer func() {
+			_ = w.Close()
+			os.Stdout = original
+		}()
+		fnErr = fn()
+	}()
 	res := <-done
 	_ = r.Close()
 	if res.err != nil {
