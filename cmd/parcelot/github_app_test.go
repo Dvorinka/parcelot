@@ -59,6 +59,9 @@ func TestConnectWithEnvOrStdinTokenSavesMode0600Config(t *testing.T) {
 func TestGitHubAppCLIConnectReconcileSyncAndDisconnect(t *testing.T) {
 	cfgHome := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", cfgHome)
+	t.Setenv("PARCELOT_PROFILE", "")
+	t.Setenv("PARCELOT_URL", "")
+	t.Setenv("PARCELOT_TOKEN", "")
 
 	origInterval := githubAppPollInterval
 	origTimeout := githubAppPollTimeout
