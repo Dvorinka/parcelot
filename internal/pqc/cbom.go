@@ -245,10 +245,10 @@ type CycloneDX16BOM struct {
 
 // CycloneDXComponent represents a cryptographic-asset component in CycloneDX 1.6.
 type CycloneDXComponent struct {
-	Type             string         `json:"type"`
-	BOMRef           string         `json:"bom-ref"`
-	Name             string         `json:"name"`
-	CryptoProperties map[string]any `json:"cryptoProperties"`
+	Type             string              `json:"type"`
+	BOMRef           string              `json:"bom-ref"`
+	Name             string              `json:"name"`
+	CryptoProperties map[string]any      `json:"cryptoProperties"`
 	Properties       []map[string]string `json:"properties,omitempty"`
 }
 
@@ -259,9 +259,9 @@ func ToCycloneDX16(doc CBOMDocument) CycloneDX16BOM {
 		cp := map[string]any{
 			"assetType": a.AssetType,
 			"algorithmProperties": map[string]any{
-				"primitive":                  a.Primitive,
-				"classicalSecurityLevel":     a.KeySizeBits,
-				"nistQuantumSecurityLevel":   nistLevel(a.QuantumRisk),
+				"primitive":                a.Primitive,
+				"classicalSecurityLevel":   a.KeySizeBits,
+				"nistQuantumSecurityLevel": nistLevel(a.QuantumRisk),
 			},
 		}
 		comps = append(comps, CycloneDXComponent{

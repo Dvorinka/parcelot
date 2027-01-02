@@ -2537,6 +2537,51 @@ paths:
       description: Return ordered PQC migration roadmap referencing NIST IR 8547, CNSA 2.0, BSI TR-02102, and EU CRA.
       responses:
         '200': { description: Migration plan, content: { application/json: { schema: { type: object } } } }
+  /repo-posture/cicd/scan:
+    post:
+      operationId: scanCICDWorkflows
+      description: Run PARCELOT-CICD-001..008 workflow hardening rules over submitted YAML files.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [files]
+              properties:
+                project_id: { type: string, format: uuid }
+                files: { type: object }
+      responses:
+        '200': { description: CI/CD findings, content: { application/json: { schema: { type: object } } } }
+  /repo-posture/cicd/findings:
+    get:
+      operationId: listCICDFindings
+      description: List persisted CI/CD workflow hardening findings.
+      responses:
+        '200': { description: CI/CD findings, content: { application/json: { schema: { type: object } } } }
+  /repo-posture/audits:
+    get:
+      operationId: listRepoPostureAudits
+      description: List persisted read-only GitHub repository posture audits.
+      responses:
+        '200': { description: Posture audits, content: { application/json: { schema: { type: object } } } }
+  /repo-posture/audit:
+    post:
+      operationId: auditRepoPosture
+      description: Run a read-only GitHub repository posture audit honoring offline egress guards.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [repository]
+              properties:
+                project_id: { type: string, format: uuid }
+                repository: { type: string }
+                default_branch: { type: string }
+      responses:
+        '201': { description: Audit recorded, content: { application/json: { schema: { type: object } } } }
   /malware/rule-sets:
     get:
       operationId: listMalwareRuleSets

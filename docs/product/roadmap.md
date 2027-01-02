@@ -544,6 +544,7 @@ Status: Phases 21-24 complete (v3.0 alpha implemented 2026-12-31 - 2027-01-02); 
 - `P23-05` mitigation rule generator (done; migration `0079`, SecLang + ingress annotations, log-only default, dual-control approval, expiry/revoke, fixture harness).
 - `P23-06` BYO-key connector framework (done; migration `0080`, Patchstack/Snyk/Socket/Gen adapters, sealed keys, tenant-local items with provenance, UI/CLI/MCP, disconnect deletion).
 - `P24-01` and `P24-06` tiered reachability and runtime evidence (done, opt-in CI files, persisted provenance, expiry on read, tier labels and pinned fixture measurements).
+- `P30-01/02` GitHub & CI/CD hardening (done; migration `0088`, `PARCELOT-CICD-001`..`008` workflow scanner, read-only GitHub posture auditor with `egress.WrapTransport`, API/CLI/MCP, `/security?tab=posture`).
 - `P31-01/02/03/06` post-quantum & cryptographic readiness (done; migration `0087`, `PARCELOT_CRYPTO_POLICY` + `tls.X25519MLKEM768`, ML-KEM-768 hybrid envelope, CycloneDX 1.6 CBOM scanner, Mosca HNDL calculator, migration planner, `/crypto` console UI).
 - `P24-12` unified security CLI and `/security` console UI (done; `parcelot scan security|malware|threat`, `/security` 5-tab console with custom controls, DOT export, quarantine dialogs, attack-surface switches, provenance/freshness, Playwright 1440/390 Ink/Paper + axe).
 - `P24-13` offline rule and signature bundles (done; Ed25519-signed `parcelot.security.bundle.v1` with YARA/ClamAV/threat feeds/modules, verify-before-apply API/CLI/MCP, freshness endpoint, tamper rejection DB test).

@@ -860,3 +860,102 @@ export function ProvenanceFreshnessPanel() {
 		</div>
 	);
 }
+
+type CICDFindingRow = {
+	id: string;
+	rule_id: string;
+	severity: string;
+	file_path: string;
+	line_number: number;
+	title: string;
+	remediation: string;
+};
+
+type RepoPostureAuditRow = {
+	id: string;
+	repository: string;
+	score: number;
+	created_at: string;
+};
+
+export function RepoPosturePanel() {
+	const cicdQ = useQuery({
+		queryKey: ["cicd-findings"],
+		queryFn: () => api.get<{ findings: CICDFindingRow[] }>("/repo-posture/cicd/findings"),
+	});
+	const auditsQ = useQuery({
+		queryKey: ["repo-posture-audits"],
+		queryFn: () => api.get<{ audits: RepoPostureAuditRow[] }>("/repo-posture/audits"),
+	});
+	const findings = cicdQ.data?.findings ?? [];
+	const audits = auditsQ.data?.audits ?? [];
+
+	const findingCols: Column<CICDFindingRow>[] = [
+		{ key: "sev", label: "Severity", render: (r) => <StatusTag status={r.severity} /> },
+		{ key: "rule", label: "Rule", render: (r) => <span className="mono">{r.rule_id}</span> },
+		{
+			key: "loc",
+			label: "Location",
+			render: (r) => (
+				<span className="mono">
+					{r.file_path}:{r.line_number}
+				</span>
+			),
+		},
+		{ key: "title", label: "Finding", render: (r) => r.title },
+		{ key: "rem", label: "Remediation", render: (r) => r.remediation },
+	];
+
+	const auditCols: Column<RepoPostureAuditRow>[] = [
+		{
+			key: "repo",
+			label: "Repository",
+			render: (r) => <span className="mono">{r.repository}</span>,
+		},
+		{
+			key: "score",
+			label: "Score",
+			render: (r) => (
+				<Tag tone={r.score >= 80 ? "ok" : r.score >= 50 ? "warn" : "err"}>{r.score}/100</Tag>
+			),
+		},
+		{ key: "at", label: "Audited", render: (r) => <Time value={r.created_at} /> },
+	];
+
+	return (
+		<div className="stack">
+			<Stats label="Repository and CI/CD posture summary">
+				<Stat label="CI/CD findings" value={findings.length} />
+				<Stat
+					label="High / Critical"
+					value={findings.filter((f) => f.severity === "CRITICAL" || f.severity === "HIGH").length}
+				/>
+				<Stat label="Repo audits" value={audits.length} />
+			</Stats>
+			<Card title="GitHub Actions & CI/CD findings">
+				{cicdQ.isError ? (
+					<Notice tone="err">{apiErrorMessage(cicdQ.error)}</Notice>
+				) : findings.length === 0 ? (
+					<EmptyState
+						title="No CI/CD findings"
+						hint="Run parcelot posture cicd-scan or POST /api/v1/repo-posture/cicd/scan to inspect workflow YAML."
+					/>
+				) : (
+					<Table rows={findings} columns={findingCols} rowKey={(r) => r.id} />
+				)}
+			</Card>
+			<Card title="Repository posture audits">
+				{auditsQ.isError ? (
+					<Notice tone="err">{apiErrorMessage(auditsQ.error)}</Notice>
+				) : audits.length === 0 ? (
+					<EmptyState
+						title="No posture audits recorded"
+						hint="Run parcelot posture audit or POST /api/v1/repo-posture/audit for read-only branch and token checks."
+					/>
+				) : (
+					<Table rows={audits} columns={auditCols} rowKey={(r) => r.id} />
+				)}
+			</Card>
+		</div>
+	);
+}

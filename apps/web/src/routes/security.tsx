@@ -5,17 +5,19 @@ import {
 	AttackSurfacePanel,
 	MalwareQuarantinePanel,
 	ProvenanceFreshnessPanel,
+	RepoPosturePanel,
 	SecurityOverviewPanel,
 	ThreatIndicatorsPanel,
 } from "../components/security/panels";
 
-type SecurityTab = "overview" | "malware" | "threats" | "surface" | "provenance";
+type SecurityTab = "overview" | "malware" | "threats" | "surface" | "provenance" | "posture";
 
 const TABS: { id: SecurityTab; label: string }[] = [
 	{ id: "overview", label: "Overview" },
 	{ id: "malware", label: "Malware" },
 	{ id: "threats", label: "Threat feeds" },
 	{ id: "surface", label: "Attack surface" },
+	{ id: "posture", label: "Posture" },
 	{ id: "provenance", label: "Provenance" },
 ];
 
@@ -49,6 +51,7 @@ export function SecurityPage() {
 			{tab === "malware" && <MalwareQuarantinePanel canWrite={canWrite} />}
 			{tab === "threats" && <ThreatIndicatorsPanel />}
 			{tab === "surface" && <AttackSurfacePanel canAdmin={canAdmin} />}
+			{tab === "posture" && <RepoPosturePanel />}
 			{tab === "provenance" && <ProvenanceFreshnessPanel />}
 		</div>
 	);

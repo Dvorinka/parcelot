@@ -358,6 +358,15 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot package risk` | GET `/packages/risk` | --subject_key | Explainable package risk page for one PURL with org-scoped stored signals enriched with registry docs, registry definitions, missing signal ... |
 | `parcelot package risky` | GET `/packages/risky` | --limit --offset --q --signal_id | List active package risk-signal groups for the risky-packages board lens, ordered by worst severity then signal count. Expired signals are e... |
 
+### `posture`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot posture audit` | POST `/repo-posture/audit` | --default_branch --project_id --repository*; `*` = required | Run a read-only GitHub repository posture audit honoring offline egress guards. |
+| `parcelot posture audits` | GET `/repo-posture/audits` | - | List persisted read-only GitHub repository posture audits. |
+| `parcelot posture cicd-findings` | GET `/repo-posture/cicd/findings` | - | List persisted CI/CD workflow hardening findings. |
+| `parcelot posture cicd-scan` | POST `/repo-posture/cicd/scan` | --files* --project_id; `*` = required | Run PARCELOT-CICD-001..008 workflow hardening rules over submitted YAML files. |
+
 ### `pqc`
 
 | Command | Method and path | Flags | Summary |

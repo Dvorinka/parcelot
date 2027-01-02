@@ -1251,6 +1251,17 @@ var operations = []Operation{
 		{Name: "engine", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"osv-scanner", "grype", "trivy"}, Default: ""},
 		{Name: "scan_request_id", In: "body", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "auditRepoPosture", Method: "POST", Path: "/repo-posture/audit", Summary: "", Description: "Run a read-only GitHub repository posture audit honoring offline egress guards.", CLI: "posture audit", MCP: "parcelot_scan_actions:repo_posture_audit", BodyType: "application/json", BodyFields: []Param{
+		{Name: "default_branch", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "project_id", In: "body", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "repository", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "listRepoPostureAudits", Method: "GET", Path: "/repo-posture/audits", Summary: "", Description: "List persisted read-only GitHub repository posture audits.", CLI: "posture audits", MCP: "parcelot_search_risk:repo_posture_audits"},
+	{OperationID: "listCICDFindings", Method: "GET", Path: "/repo-posture/cicd/findings", Summary: "", Description: "List persisted CI/CD workflow hardening findings.", CLI: "posture cicd-findings", MCP: "parcelot_search_risk:cicd_findings"},
+	{OperationID: "scanCICDWorkflows", Method: "POST", Path: "/repo-posture/cicd/scan", Summary: "", Description: "Run PARCELOT-CICD-001..008 workflow hardening rules over submitted YAML files.", CLI: "posture cicd-scan", MCP: "parcelot_scan_actions:cicd_scan", BodyType: "application/json", BodyFields: []Param{
+		{Name: "files", In: "body", Type: "object", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "project_id", In: "body", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
 	{OperationID: "getComplianceReport", Method: "GET", Path: "/reports/compliance", Summary: "", Description: "Evaluates persisted organization posture for a compliance profile without fabricating passing checks.", CLI: "report compliance", MCP: "parcelot_search_reports:compliance", Params: []Param{
 		{Name: "profile", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"cra", "nis2", "soc2", "iso27001", "ntia"}, Default: "cra"},
 	}},

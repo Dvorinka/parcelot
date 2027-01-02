@@ -900,6 +900,22 @@
     "cli": "pqc plan",
     "mcp": "parcelot_search_risk:pqc_migration_plan"
   },
+  "scanCICDWorkflows": {
+    "cli": "posture cicd-scan",
+    "mcp": "parcelot_scan_actions:cicd_scan"
+  },
+  "listCICDFindings": {
+    "cli": "posture cicd-findings",
+    "mcp": "parcelot_search_risk:cicd_findings"
+  },
+  "listRepoPostureAudits": {
+    "cli": "posture audits",
+    "mcp": "parcelot_search_risk:repo_posture_audits"
+  },
+  "auditRepoPosture": {
+    "cli": "posture audit",
+    "mcp": "parcelot_scan_actions:repo_posture_audit"
+  },
   "listNotificationDeliveries": {
     "cli": "notification-delivery list",
     "mcp": "parcelot_search_notifications:deliveries"
