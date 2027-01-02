@@ -94,6 +94,8 @@ var operations = []Operation{
 		{Name: "use_case_limits", In: "body", Type: "object", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "use_cases", In: "body", Type: "array", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "getAIPreferences", Method: "GET", Path: "/ai/preferences", Summary: "", Description: "Return the current user's AI opt-out and default preferences.", CLI: "ai prefs", MCP: "excluded:login_session"},
+	{OperationID: "putAIPreferences", Method: "PUT", Path: "/ai/preferences", Summary: "", Description: "Update the current user's AI opt-out and default preferences.", CLI: "ai prefs-set", MCP: "excluded:login_session", BodyType: "application/json"},
 	{OperationID: "listAIProviders", Method: "GET", Path: "/ai/providers", Summary: "", Description: "List organization-scoped optional AI provider connections without returning sealed API keys.", CLI: "ai provider-list", MCP: "parcelot_overview:ai_providers"},
 	{OperationID: "createAIProvider", Method: "POST", Path: "/ai/providers", Summary: "", Description: "Create an organization-scoped optional AI provider connection with a write-only API key sealed under PARCELOT_SECRET_KEY. Admin role and write scope required.", CLI: "ai provider-create", MCP: "parcelot_config_actions:create_ai_provider", ConfirmRequired: true, BodyType: "application/json", BodyFields: []Param{
 		{Name: "api_key", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
@@ -121,6 +123,9 @@ var operations = []Operation{
 	{OperationID: "deleteAIProvider", Method: "DELETE", Path: "/ai/providers/{id}", Summary: "", Description: "Delete an organization-scoped AI provider connection. Admin role and write scope required.", CLI: "ai provider-delete", MCP: "parcelot_config_actions:delete_ai_provider", ConfirmRequired: true, Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "discoverAIProviderModels", Method: "GET", Path: "/ai/providers/{id}/models", Summary: "", Description: "Discover model identifiers from a saved AI provider while redacting credentials.", CLI: "ai provider-models", MCP: "excluded:ingest_endpoint", Params: []Param{
+		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
+	}},
 	{OperationID: "testAIProvider", Method: "POST", Path: "/ai/providers/{id}/test", Summary: "", Description: "Send a tiny bounded test request through the configured provider adapter, update provider status, and record one usage row. Admin role and write scope required.", CLI: "ai provider-test", MCP: "parcelot_config_actions:test_ai_provider", ConfirmRequired: true, Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
@@ -128,6 +133,7 @@ var operations = []Operation{
 		{Name: "limit", In: "body", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "query", In: "body", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "reconcileAIUsage", Method: "GET", Path: "/ai/usage/reconcile", Summary: "", Description: "Compare recorded AI usage tokens and estimated cost against optional invoice totals.", CLI: "ai reconcile", MCP: "parcelot_overview:ai_reconcile"},
 	{OperationID: "getAIUsageSummary", Method: "GET", Path: "/ai/usage/summary", Summary: "", Description: "Summarize AI usage tokens and cost for the organization, optionally filtered by project or use case.", CLI: "ai usage-summary", MCP: "parcelot_overview:ai_usage_summary", Params: []Param{
 		{Name: "project_id", In: "query", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "use_case", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
@@ -940,13 +946,21 @@ var operations = []Operation{
 		{Name: "project_id", In: "body", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "target", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "getPQCComplianceProfiles", Method: "GET", Path: "/pqc/compliance-profiles", Summary: "", Description: "Map latest CBOM snapshot against NIST IR 8547, CNSA 2.0, BSI TR-02102, EU NIS2/ENISA, and EU CRA (informational only).", CLI: "pqc compliance", MCP: "parcelot_overview:pqc_compliance"},
+	{OperationID: "getPQCCustody", Method: "GET", Path: "/pqc/custody", Summary: "", Description: "Return key custody backend health and hardware-binding mode.", CLI: "pqc custody", MCP: "parcelot_overview:pqc_custody"},
 	{OperationID: "evaluatePQCHNDL", Method: "POST", Path: "/pqc/hndl", Summary: "", Description: "Evaluate Mosca HNDL theorem scenarios (X + Y > Z) with unknown-CRQC disclaimer.", CLI: "pqc hndl", MCP: "excluded:ingest_endpoint", BodyType: "application/json", BodyFields: []Param{
 		{Name: "crqc_horizon_years", In: "body", Type: "number", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "data_shelf_life_years", In: "body", Type: "number", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "migration_years", In: "body", Type: "number", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
 	{OperationID: "getPQCMigrationPlan", Method: "GET", Path: "/pqc/migration-plan", Summary: "", Description: "Return ordered PQC migration roadmap referencing NIST IR 8547, CNSA 2.0, BSI TR-02102, and EU CRA.", CLI: "pqc plan", MCP: "parcelot_search_risk:pqc_migration_plan"},
+	{OperationID: "listPQCTLSProbes", Method: "GET", Path: "/pqc/probes/tls", Summary: "", Description: "List recent live TLS hybrid post-quantum probe observations.", CLI: "pqc tls-probes", MCP: "excluded:ingest_endpoint", Params: []Param{
+		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "runPQCTLSProbe", Method: "POST", Path: "/pqc/probes/tls", Summary: "", Description: "Probe a host TLS endpoint for X25519MLKEM768 hybrid support while honoring PARCELOT_OFFLINE_MODE.", CLI: "pqc tls-probe", MCP: "excluded:ingest_endpoint", BodyType: "application/json"},
 	{OperationID: "getPQCStatus", Method: "GET", Path: "/pqc/status", Summary: "", Description: "Read active post-quantum transport crypto policy and latest CBOM summary.", CLI: "pqc status", MCP: "parcelot_overview:pqc_status"},
+	{OperationID: "getPQCWatch", Method: "GET", Path: "/pqc/watch", Summary: "", Description: "Return merged built-in and org-specific post-quantum standards watch milestones.", CLI: "pqc watch", MCP: "parcelot_overview:pqc_watch"},
+	{OperationID: "upsertPQCWatch", Method: "POST", Path: "/pqc/watch", Summary: "", Description: "Add or update an organization post-quantum standard watch item.", CLI: "pqc watch-upsert", MCP: "excluded:ingest_endpoint", BodyType: "application/json"},
 	{OperationID: "listProjects", Method: "GET", Path: "/projects", Summary: "", Description: "", CLI: "project list", MCP: "parcelot_search_projects:list"},
 	{OperationID: "queueAgentTask", Method: "POST", Path: "/projects/{id}/agent-tasks", Summary: "", Description: "Queue a credential-free propose-phase remediation agent task (`parcelot.agent.v1` phase=propose). Requires agent:write API scope or interactive session and project maintain ACL.", CLI: "agent-task queue", MCP: "parcelot_remediation_actions:queue_agent_task", BodyType: "application/json", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},

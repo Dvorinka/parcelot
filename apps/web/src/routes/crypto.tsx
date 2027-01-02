@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, apiErrorMessage } from "../lib/api";
 import {
 	Button,
@@ -100,10 +100,54 @@ function riskTone(risk: string): "ok" | "warn" | "err" | "outline" {
 	}
 }
 
+type TLSProbeRecord = {
+	id: string;
+	host: string;
+	port: number;
+	tls_version: string;
+	curve_name: string;
+	hybrid_pqc: boolean;
+	cert_algorithm: string;
+	cert_bits: number;
+	error?: string;
+	probed_at: string;
+};
+
+type ComplianceProfile = {
+	id: string;
+	name: string;
+	authority: string;
+	status: string;
+	score_percent: number;
+	blocking_assets: number;
+	review_assets: number;
+	target_milestone_year: number;
+};
+
+type WatchItem = {
+	standard_id: string;
+	title: string;
+	authority: string;
+	status: string;
+	effective_year: number;
+	summary: string;
+};
+
+type CustodyInfo = {
+	id: string;
+	mode: string;
+	healthy: boolean;
+	hardware_bound: boolean;
+	detail: string;
+};
+
 export function CryptoPage() {
+	const qc = useQueryClient();
 	const [shelfLife, setShelfLife] = useState("7");
 	const [migrationYears, setMigrationYears] = useState("3");
 	const [horizonYears, setHorizonYears] = useState("10");
+	const [probeHost, setProbeHost] = useState("");
+	const [probePort, setProbePort] = useState("443");
 
 	const statusQ = useQuery({
 		queryKey: ["pqc-status"],
@@ -116,6 +160,34 @@ export function CryptoPage() {
 	const planQ = useQuery({
 		queryKey: ["pqc-migration-plan"],
 		queryFn: () => api.get<MigrationPlan>("/pqc/migration-plan"),
+	});
+	const probesQ = useQuery({
+		queryKey: ["pqc-probes"],
+		queryFn: () => api.get<{ probes: TLSProbeRecord[] }>("/pqc/probes/tls?limit=25"),
+	});
+	const complianceQ = useQuery({
+		queryKey: ["pqc-compliance"],
+		queryFn: () =>
+			api.get<{ disclaimer: string; profiles: ComplianceProfile[] }>("/pqc/compliance-profiles"),
+	});
+	const watchQ = useQuery({
+		queryKey: ["pqc-watch"],
+		queryFn: () => api.get<{ items: WatchItem[] }>("/pqc/watch"),
+	});
+	const custodyQ = useQuery({
+		queryKey: ["pqc-custody"],
+		queryFn: () => api.get<{ custody: CustodyInfo }>("/pqc/custody"),
+	});
+	const probeMut = useMutation({
+		mutationFn: () =>
+			api.post<{ probe: TLSProbeRecord }>("/pqc/probes/tls", {
+				host: probeHost.trim(),
+				port: Number.parseInt(probePort, 10) || 443,
+			}),
+		onSuccess: () => {
+			setProbeHost("");
+			void qc.invalidateQueries({ queryKey: ["pqc-probes"] });
+		},
 	});
 
 	const hndlMut = useMutation({
@@ -270,6 +342,161 @@ export function CryptoPage() {
 						/>
 					) : (
 						<Table rows={steps} columns={stepCols} rowKey={(r) => r.asset_id} />
+					)}
+				</Card>
+
+				<Card
+					title="Live TLS hybrid probe"
+					sub="Verify X25519MLKEM768 negotiation on owned endpoints (honors PARCELOT_OFFLINE_MODE)"
+				>
+					<FormGrid>
+						<Field label="Host">
+							<Input
+								value={probeHost}
+								onChange={(e) => setProbeHost(e.target.value)}
+								placeholder="app.example.internal"
+							/>
+						</Field>
+						<Field label="Port">
+							<Input
+								type="number"
+								min={1}
+								max={65535}
+								value={probePort}
+								onChange={(e) => setProbePort(e.target.value)}
+							/>
+						</Field>
+					</FormGrid>
+					<div className="row" style={{ marginTop: "12px" }}>
+						<Button
+							variant="primary"
+							disabled={probeMut.isPending || !probeHost.trim()}
+							onClick={() => probeMut.mutate()}
+						>
+							{probeMut.isPending ? "Probing..." : "Probe TLS endpoint"}
+						</Button>
+					</div>
+					{probeMut.isError && <Notice tone="err">{apiErrorMessage(probeMut.error)}</Notice>}
+					{(probesQ.data?.probes ?? []).length === 0 ? (
+						<EmptyState
+							title="No TLS probes recorded"
+							hint="Run a probe above to inspect negotiated TLS curve and leaf certificate strength."
+						/>
+					) : (
+						<Table
+							rows={probesQ.data?.probes ?? []}
+							rowKey={(p) => p.id}
+							columns={[
+								{
+									key: "host",
+									label: "Endpoint",
+									render: (p) => <span className="mono">{`${p.host}:${p.port}`}</span>,
+								},
+								{
+									key: "tls",
+									label: "TLS / Curve",
+									render: (p) =>
+										p.error ? p.error : `${p.tls_version || "-"} / ${p.curve_name || "-"}`,
+								},
+								{
+									key: "hyb",
+									label: "Hybrid PQC",
+									render: (p) => (
+										<Tag tone={p.hybrid_pqc ? "ok" : p.error ? "err" : "warn"}>
+											{p.hybrid_pqc ? "X25519MLKEM768" : p.error ? "error" : "classical"}
+										</Tag>
+									),
+								},
+								{
+									key: "cert",
+									label: "Certificate",
+									render: (p) => (p.cert_algorithm ? `${p.cert_algorithm}-${p.cert_bits}` : "-"),
+								},
+							]}
+						/>
+					)}
+				</Card>
+
+				<Card
+					title="Compliance profile scorecard"
+					sub="Informational engineering readiness mapping"
+				>
+					<Notice tone="warn">
+						{complianceQ.data?.disclaimer ??
+							"Informational engineering mapping only; not legal or compliance advice."}
+					</Notice>
+					<Table
+						rows={complianceQ.data?.profiles ?? []}
+						rowKey={(p) => p.id}
+						columns={[
+							{ key: "name", label: "Profile", primary: true, render: (p) => p.name },
+							{ key: "auth", label: "Authority", render: (p) => p.authority },
+							{ key: "yr", label: "Target", render: (p) => p.target_milestone_year },
+							{ key: "score", label: "Score", render: (p) => `${p.score_percent}%` },
+							{
+								key: "status",
+								label: "Status",
+								render: (p) => (
+									<Tag
+										tone={
+											p.status === "ready"
+												? "ok"
+												: p.status === "critical"
+													? "err"
+													: p.status === "action_needed"
+														? "warn"
+														: "outline"
+										}
+									>
+										{p.status}
+									</Tag>
+								),
+							},
+						]}
+					/>
+				</Card>
+
+				<Card title="Quantum standards watch" sub="Tracked NIST, IETF, NSA, and BSI milestones">
+					<Table
+						rows={watchQ.data?.items ?? []}
+						rowKey={(w) => w.standard_id}
+						columns={[
+							{
+								key: "id",
+								label: "Standard",
+								primary: true,
+								render: (w) => <span className="mono">{w.standard_id}</span>,
+							},
+							{ key: "title", label: "Title", render: (w) => w.title },
+							{ key: "year", label: "Year", render: (w) => w.effective_year || "-" },
+							{
+								key: "status",
+								label: "Status",
+								render: (w) => <Tag tone="outline">{w.status}</Tag>,
+							},
+							{ key: "summary", label: "Notes", render: (w) => w.summary },
+						]}
+					/>
+				</Card>
+
+				<Card
+					title="Key custody"
+					sub="Abstraction status for sealing keys and HSM/PKCS#11 adapters"
+				>
+					{custodyQ.data?.custody ? (
+						<div className="pad stack-sm">
+							<div className="row-actions">
+								<Tag tone={custodyQ.data.custody.healthy ? "ok" : "err"}>
+									{custodyQ.data.custody.healthy ? "healthy" : "unavailable"}
+								</Tag>
+								<Tag tone={custodyQ.data.custody.hardware_bound ? "ok" : "outline"}>
+									{custodyQ.data.custody.mode}
+								</Tag>
+							</div>
+							<p className="note">{custodyQ.data.custody.detail}</p>
+						</div>
+					) : (
+						<EmptyState title="Custody status unavailable" hint="Check /api/v1/pqc/custody." />
 					)}
 				</Card>
 			</div>

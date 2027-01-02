@@ -152,6 +152,9 @@ func ScanFiles(target string, files map[string][]byte, now time.Time) CBOMDocume
 			}
 		}
 
+		// Structured extractors for SSH public keys, JWT headers, TLS/mTLS config, Sigstore/GPG.
+		extractStructuredCryptoAssets(rel, raw, add)
+
 		// Scan text lines for cryptographic primitives/protocol configurations.
 		if !isLikelyBinary(raw) {
 			lines := strings.Split(string(raw), "\n")

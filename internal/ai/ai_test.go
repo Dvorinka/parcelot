@@ -280,3 +280,32 @@ func TestScopePolicyDefaultsOff(t *testing.T) {
 		t.Fatalf("use cases = %d, want 7", len(UseCases()))
 	}
 }
+
+func TestListModelsProtocolsAndRedaction(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/models" && strings.HasPrefix(r.Header.Get("Authorization"), "Bearer secret-key") {
+			_, _ = io.WriteString(w, `{"data":[{"id":"gpt-4.1-mini"},{"id":"gpt-4.1"},{"id":"gpt-4.1-mini"}]}`)
+			return
+		}
+		if r.URL.Path == "/gem/models" && r.Header.Get("x-goog-api-key") == "gem-secret" {
+			_, _ = io.WriteString(w, `{"models":[{"name":"models/gemini-2.5-flash"}]}`)
+			return
+		}
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = io.WriteString(w, `{"error":"invalid key secret-key"}`)
+	}))
+	defer srv.Close()
+
+	models, err := ListModels(context.Background(), Connection{Protocol: ProtocolOpenAICompatible, BaseURL: srv.URL + "/v1", APIKey: "secret-key", Model: "gpt-4.1-mini"})
+	if err != nil || len(models) != 2 || models[0] != "gpt-4.1" {
+		t.Fatalf("openai models = %v, err=%v", models, err)
+	}
+	gemModels, err := ListModels(context.Background(), Connection{Protocol: ProtocolGemini, BaseURL: srv.URL + "/gem", APIKey: "gem-secret", Model: "gemini-2.5-flash"})
+	if err != nil || len(gemModels) != 1 || gemModels[0] != "gemini-2.5-flash" {
+		t.Fatalf("gemini models = %v, err=%v", gemModels, err)
+	}
+	_, err = ListModels(context.Background(), Connection{Protocol: ProtocolOpenAICompatible, BaseURL: srv.URL + "/fail", APIKey: "secret-key", Model: "m"})
+	if err == nil || strings.Contains(err.Error(), "secret-key") || !strings.Contains(err.Error(), "[redacted]") {
+		t.Fatalf("expected redacted error, got %v", err)
+	}
+}

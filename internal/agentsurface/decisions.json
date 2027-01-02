@@ -1152,6 +1152,46 @@
     "cli": "auth step-up",
     "mcp": "excluded:human_approval_only"
   },
+  "listPQCTLSProbes": {
+    "cli": "pqc tls-probes",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "runPQCTLSProbe": {
+    "cli": "pqc tls-probe",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "getPQCComplianceProfiles": {
+    "cli": "pqc compliance",
+    "mcp": "parcelot_overview:pqc_compliance"
+  },
+  "getPQCWatch": {
+    "cli": "pqc watch",
+    "mcp": "parcelot_overview:pqc_watch"
+  },
+  "upsertPQCWatch": {
+    "cli": "pqc watch-upsert",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "getPQCCustody": {
+    "cli": "pqc custody",
+    "mcp": "parcelot_overview:pqc_custody"
+  },
+  "discoverAIProviderModels": {
+    "cli": "ai provider-models",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "getAIPreferences": {
+    "cli": "ai prefs",
+    "mcp": "excluded:login_session"
+  },
+  "putAIPreferences": {
+    "cli": "ai prefs-set",
+    "mcp": "excluded:login_session"
+  },
+  "reconcileAIUsage": {
+    "cli": "ai reconcile",
+    "mcp": "parcelot_overview:ai_reconcile"
+  },
   "evaluateSSVC": {
     "cli": "intelligence ssvc-evaluate",
     "mcp": "parcelot_search_intelligence:ssvc_evaluate"

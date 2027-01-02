@@ -97,13 +97,17 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | --- | --- | --- | --- |
 | `parcelot ai policy-get` | GET `/ai/policy` | - | Read the organization default optional-AI policy (disabled by default when no row exists). |
 | `parcelot ai policy-put` | PUT `/ai/policy` | --alert_threshold --all_projects --daily_cost_micros_limit --daily_token_limit --enabled --hard_stop --model_overrides --monthly_cost_micros_limit --monthly_token_limit --use_case_limits --use_cases | Set the organization default AI policy, use-case allowlist, project scope, and token/cost budgets. Admin role and write scope required. |
+| `parcelot ai prefs` | GET `/ai/preferences` | - | Return the current user's AI opt-out and default preferences. |
+| `parcelot ai prefs-set` | PUT `/ai/preferences` | - | Update the current user's AI opt-out and default preferences. |
 | `parcelot ai provider-list` | GET `/ai/providers` | - | List organization-scoped optional AI provider connections without returning sealed API keys. |
 | `parcelot ai provider-create` | POST `/ai/providers` | --api_key --api_version --base_url* --enabled --model* --name* --preset --protocol*; `*` = required | Create an organization-scoped optional AI provider connection with a write-only API key sealed under PARCELOT_SECRET_KEY. Admin role and wri... |
 | `parcelot ai provider-presets` | GET `/ai/providers/presets` | - | List predefined AI provider presets (OpenAI-compatible, Anthropic, Gemini, Azure OpenAI, and local presets). No keys or tenant data. |
 | `parcelot ai provider-update` | PUT `/ai/providers/{id}` | --id* --api_key --api_version --base_url --enabled --model --name --preset --protocol; `*` = required | Update an AI provider connection. api_key is write-only; omit it to keep the stored key or pass an empty string to clear it. Admin role and ... |
 | `parcelot ai provider-delete` | DELETE `/ai/providers/{id}` | --id*; `*` = required | Delete an organization-scoped AI provider connection. Admin role and write scope required. |
+| `parcelot ai provider-models` | GET `/ai/providers/{id}/models` | --id*; `*` = required | Discover model identifiers from a saved AI provider while redacting credentials. |
 | `parcelot ai provider-test` | POST `/ai/providers/{id}/test` | --id*; `*` = required | Send a tiny bounded test request through the configured provider adapter, update provider status, and record one usage row. Admin role and w... |
 | `parcelot ai query` | POST `/ai/query` | --limit --query*; `*` = required | Deterministic read-only grounded query with evidence citations and zero external calls. |
+| `parcelot ai reconcile` | GET `/ai/usage/reconcile` | - | Compare recorded AI usage tokens and estimated cost against optional invoice totals. |
 | `parcelot ai usage-summary` | GET `/ai/usage/summary` | --project_id --use_case | Summarize AI usage tokens and cost for the organization, optionally filtered by project or use case. |
 | `parcelot ai explain` | POST `/projects/{id}/ai-analyses` | --id* --include_packages --provider_id* --use_case*; `*` = required | Queue a cited project draft from active findings. Requires admin and write scope. May incur provider costs. |
 | `parcelot ai analysis` | GET `/projects/{id}/ai-analyses/{job_id}` | --id* --job_id*; `*` = required | Read draft status and current AI-generated text with finding citations. Requires project read permission. |
@@ -469,9 +473,15 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | --- | --- | --- | --- |
 | `parcelot pqc cbom` | GET `/pqc/cbom/latest` | --format | Fetch latest CBOM snapshot in parcelot.cbom.v1 or CycloneDX 1.6 format. |
 | `parcelot pqc cbom-scan` | POST `/pqc/cbom/scan` | --files* --project_id --target; `*` = required | Scan submitted files/certificates for cryptographic assets and persist a CycloneDX 1.6 CBOM snapshot. |
+| `parcelot pqc compliance` | GET `/pqc/compliance-profiles` | - | Map latest CBOM snapshot against NIST IR 8547, CNSA 2.0, BSI TR-02102, EU NIS2/ENISA, and EU CRA (informational only). |
+| `parcelot pqc custody` | GET `/pqc/custody` | - | Return key custody backend health and hardware-binding mode. |
 | `parcelot pqc hndl` | POST `/pqc/hndl` | --crqc_horizon_years --data_shelf_life_years --migration_years | Evaluate Mosca HNDL theorem scenarios (X + Y > Z) with unknown-CRQC disclaimer. |
 | `parcelot pqc plan` | GET `/pqc/migration-plan` | - | Return ordered PQC migration roadmap referencing NIST IR 8547, CNSA 2.0, BSI TR-02102, and EU CRA. |
+| `parcelot pqc tls-probes` | GET `/pqc/probes/tls` | --limit | List recent live TLS hybrid post-quantum probe observations. |
+| `parcelot pqc tls-probe` | POST `/pqc/probes/tls` | - | Probe a host TLS endpoint for X25519MLKEM768 hybrid support while honoring PARCELOT_OFFLINE_MODE. |
 | `parcelot pqc status` | GET `/pqc/status` | - | Read active post-quantum transport crypto policy and latest CBOM summary. |
+| `parcelot pqc watch` | GET `/pqc/watch` | - | Return merged built-in and org-specific post-quantum standards watch milestones. |
+| `parcelot pqc watch-upsert` | POST `/pqc/watch` | - | Add or update an organization post-quantum standard watch item. |
 
 ### `project`
 

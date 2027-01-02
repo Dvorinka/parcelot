@@ -48,7 +48,7 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | `parcelot_get_report` | read | project |
 | `parcelot_get_scan` | read | diff, get, sbom_diff |
 | `parcelot_notification_actions` | write (opt-in, confirm) | create_destination, create_rule, delete_destination, delete_rule, digest, evaluate, test_destination, update_destination, update_rule |
-| `parcelot_overview` | read | ai_policy, ai_provider_presets, ai_providers, ai_usage_summary, audit_verify, bootstrap_board, get_autonomy, get_board_plan, get_fleet, get_meta, get_observability, get_overview, pqc_status, runtime_setting, runtime_settings, runtime_settings_diff, runtime_settings_schema |
+| `parcelot_overview` | read | ai_policy, ai_provider_presets, ai_providers, ai_reconcile, ai_usage_summary, audit_verify, bootstrap_board, get_autonomy, get_board_plan, get_fleet, get_meta, get_observability, get_overview, pqc_compliance, pqc_custody, pqc_status, pqc_watch, runtime_setting, runtime_settings, runtime_settings_diff, runtime_settings_schema |
 | `parcelot_remediation_actions` | write (opt-in, confirm) | campaign_advance, campaign_link_mit, campaign_rollback, campaign_verify, cancel_agent_task, cancel_plan, cancel_risk_acceptance, cancel_update_request, capture_snapshot, consolidate, create_campaign, create_plan, create_risk_acceptance, import_sbom, publish_gate, quarantine_finding, queue_agent_task, queue_plan_update, queue_security_fix, queue_update_plan, refresh_supply_chain, release_quarantine, revoke_risk_acceptance, set_assessment, verify_plan |
 | `parcelot_scan_actions` | write (opt-in, confirm) | aibom_scan, archive, attack_surface_scan, cancel, cicd_scan, create, live_check, malware_scan, module_scan, pqc_cbom_scan, quick, quick_all, repo_posture_audit, set_schedule, start, threat_scan, verify_attestation |
 | `parcelot_search_access` | read | audit_events, custom_roles, legal_holds, members, team, teams |
@@ -262,6 +262,7 @@ Read overview, board, saved plan, meta, autonomy, observability and HA fleet.
 | `ai_policy` | GET `/ai/policy` |
 | `ai_providers` | GET `/ai/providers` |
 | `ai_provider_presets` | GET `/ai/providers/presets` |
+| `ai_reconcile` | GET `/ai/usage/reconcile` |
 | `ai_usage_summary` | GET `/ai/usage/summary` |
 | `audit_verify` | GET `/audit-events/verify` |
 | `bootstrap_board` | GET `/board/bootstrap` |
@@ -270,7 +271,10 @@ Read overview, board, saved plan, meta, autonomy, observability and HA fleet.
 | `get_meta` | GET `/meta` |
 | `get_observability` | GET `/observability/status` |
 | `get_overview` | GET `/overview` |
+| `pqc_compliance` | GET `/pqc/compliance-profiles` |
+| `pqc_custody` | GET `/pqc/custody` |
 | `pqc_status` | GET `/pqc/status` |
+| `pqc_watch` | GET `/pqc/watch` |
 | `runtime_settings` | GET `/settings/runtime` |
 | `runtime_settings_diff` | GET `/settings/runtime/env-diff` |
 | `runtime_settings_schema` | GET `/settings/runtime/schema` |

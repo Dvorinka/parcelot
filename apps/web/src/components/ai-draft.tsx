@@ -41,10 +41,20 @@ export const USE_CASES: {
 	{ id: "release_notes", label: "Release notes", hint: "Draft customer-facing release summary" },
 ];
 
+export type UserAIPreferences = {
+	ai_opt_out: boolean;
+	default_use_case: string;
+	preferred_model: string;
+};
+
 export function useDraftSettings(projectId: string, settings = false) {
 	const orgPolicyQuery = useQuery({
 		queryKey: ["ai-policy"],
 		queryFn: () => api.get<{ policy: AIPolicy }>("/ai/policy"),
+	});
+	const prefsQuery = useQuery({
+		queryKey: ["ai-preferences"],
+		queryFn: () => api.get<{ preferences: UserAIPreferences }>("/ai/preferences"),
 	});
 	const enabled = settings || Boolean(orgPolicyQuery.data?.policy.enabled);
 	const providersQuery = useQuery({
@@ -57,7 +67,60 @@ export function useDraftSettings(projectId: string, settings = false) {
 		queryFn: () => api.get<{ policy: AIPolicy }>(`/projects/${projectId}/ai-policy`),
 		enabled: enabled && projectId !== "",
 	});
-	return { providersQuery, projectPolicyQuery, orgPolicyQuery };
+	return { providersQuery, projectPolicyQuery, orgPolicyQuery, prefsQuery };
+}
+
+export function InlineAIActionCard({
+	surface,
+	defaultQuestion,
+}: {
+	surface: string;
+	defaultQuestion: string;
+}) {
+	const { orgPolicyQuery, prefsQuery, providersQuery } = useDraftSettings("");
+	const [question, setQuestion] = useState(defaultQuestion);
+	const queryMut = useMutation({
+		mutationFn: () =>
+			api.post<{ answer: string; citations?: { ref: string; detail?: string }[] }>("/ai/query", {
+				question: question.trim() || defaultQuestion,
+			}),
+	});
+	const orgEnabled = Boolean(orgPolicyQuery.data?.policy.enabled);
+	const optedOut = Boolean(prefsQuery.data?.preferences.ai_opt_out);
+	const hasEnabledProvider = Boolean(providersQuery.data?.providers.some((p) => p.enabled));
+	if (!orgEnabled || optedOut || !hasEnabledProvider) return null;
+	return (
+		<Card
+			title={`Optional AI assist (${surface})`}
+			sub="Deterministic read-only grounded query over local evidence; hide anytime in Settings > AI"
+			testId={`inline-ai-${surface.toLowerCase()}`}
+		>
+			<div className="pad stack-sm">
+				<div className="actions-row">
+					<input
+						className="input flex-1 min-w-44"
+						value={question}
+						onChange={(e) => setQuestion(e.target.value)}
+						aria-label={`Grounded query for ${surface}`}
+					/>
+					<Button
+						size="sm"
+						variant="primary"
+						disabled={queryMut.isPending}
+						onClick={() => queryMut.mutate()}
+					>
+						{queryMut.isPending ? "Running..." : "Ask evidence"}
+					</Button>
+				</div>
+				{queryMut.isError && <Notice tone="err">{apiErrorMessage(queryMut.error)}</Notice>}
+				{queryMut.data && (
+					<div className="stack-sm">
+						<p>{queryMut.data.answer}</p>
+					</div>
+				)}
+			</div>
+		</Card>
+	);
 }
 
 export function ProjectDraft({

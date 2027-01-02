@@ -3172,6 +3172,82 @@ paths:
             schema: { type: object }
       responses:
         '200': { description: Step-up token, content: { application/json: { schema: { type: object } } } }
+  /pqc/probes/tls:
+    get:
+      operationId: listPQCTLSProbes
+      description: List recent live TLS hybrid post-quantum probe observations.
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer } }
+      responses:
+        '200': { description: TLS probes, content: { application/json: { schema: { type: object } } } }
+    post:
+      operationId: runPQCTLSProbe
+      description: Probe a host TLS endpoint for X25519MLKEM768 hybrid support while honoring PARCELOT_OFFLINE_MODE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Probe observation, content: { application/json: { schema: { type: object } } } }
+  /pqc/compliance-profiles:
+    get:
+      operationId: getPQCComplianceProfiles
+      description: Map latest CBOM snapshot against NIST IR 8547, CNSA 2.0, BSI TR-02102, EU NIS2/ENISA, and EU CRA (informational only).
+      responses:
+        '200': { description: Compliance scorecard, content: { application/json: { schema: { type: object } } } }
+  /pqc/watch:
+    get:
+      operationId: getPQCWatch
+      description: Return merged built-in and org-specific post-quantum standards watch milestones.
+      responses:
+        '200': { description: Watch items, content: { application/json: { schema: { type: object } } } }
+    post:
+      operationId: upsertPQCWatch
+      description: Add or update an organization post-quantum standard watch item.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Saved item, content: { application/json: { schema: { type: object } } } }
+  /pqc/custody:
+    get:
+      operationId: getPQCCustody
+      description: Return key custody backend health and hardware-binding mode.
+      responses:
+        '200': { description: Custody health, content: { application/json: { schema: { type: object } } } }
+  /ai/providers/{id}/models:
+    get:
+      operationId: discoverAIProviderModels
+      description: Discover model identifiers from a saved AI provider while redacting credentials.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Discovered models, content: { application/json: { schema: { type: object } } } }
+  /ai/preferences:
+    get:
+      operationId: getAIPreferences
+      description: Return the current user's AI opt-out and default preferences.
+      responses:
+        '200': { description: Preferences, content: { application/json: { schema: { type: object } } } }
+    put:
+      operationId: putAIPreferences
+      description: Update the current user's AI opt-out and default preferences.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Saved preferences, content: { application/json: { schema: { type: object } } } }
+  /ai/usage/reconcile:
+    get:
+      operationId: reconcileAIUsage
+      description: Compare recorded AI usage tokens and estimated cost against optional invoice totals.
+      responses:
+        '200': { description: Reconciliation summary, content: { application/json: { schema: { type: object } } } }
   /malware/rule-sets:
     get:
       operationId: listMalwareRuleSets

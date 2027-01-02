@@ -40,6 +40,7 @@ import { EvidenceQualityLegend } from "../components/vulnerabilities/evidence-qu
 import { GroupedParcelList, TriageDeck } from "../components/vulnerabilities/parcel-list";
 import { RemediationPlansSection } from "../components/vulnerabilities/remediation-plans";
 import { RiskAcceptancesSection } from "../components/vulnerabilities/risk-acceptances";
+import { InlineAIActionCard } from "../components/ai-draft";
 
 type Projects = ResponseOf<"/projects", "get">;
 type ProjectFindings = ResponseOf<"/projects/{id}/findings", "get">;
@@ -838,6 +839,10 @@ export function VulnerabilitiesPage() {
 					/>
 				</>
 			)}
+			<InlineAIActionCard
+				surface="Vulnerabilities"
+				defaultQuestion="What critical KEV findings require action?"
+			/>
 		</>
 	);
 }
