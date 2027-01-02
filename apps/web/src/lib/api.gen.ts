@@ -2524,6 +2524,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pqc/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read active post-quantum transport crypto policy and latest CBOM summary. */
+        get: operations["getPQCStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pqc/cbom/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Scan submitted files/certificates for cryptographic assets and persist a CycloneDX 1.6 CBOM snapshot. */
+        post: operations["scanPQCCBOM"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pqc/cbom/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Fetch latest CBOM snapshot in parcelot.cbom.v1 or CycloneDX 1.6 format. */
+        get: operations["getLatestPQCCBOM"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pqc/hndl": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Evaluate Mosca HNDL theorem scenarios (X + Y > Z) with unknown-CRQC disclaimer. */
+        post: operations["evaluatePQCHNDL"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pqc/migration-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Return ordered PQC migration roadmap referencing NIST IR 8547, CNSA 2.0, BSI TR-02102, and EU CRA. */
+        get: operations["getPQCMigrationPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/malware/rule-sets": {
         parameters: {
             query?: never;
@@ -17979,6 +18064,125 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Freshness summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    getPQCStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PQC status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    scanPQCCBOM: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    target?: string;
+                    /** Format: uuid */
+                    project_id?: string;
+                    files: Record<string, never>;
+                };
+            };
+        };
+        responses: {
+            /** @description CBOM snapshot created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    getLatestPQCCBOM: {
+        parameters: {
+            query?: {
+                format?: "json" | "cyclonedx";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Latest CBOM */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    evaluatePQCHNDL: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    data_shelf_life_years?: number;
+                    migration_years?: number;
+                    crqc_horizon_years?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description HNDL assessment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    getPQCMigrationPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Migration plan */
             200: {
                 headers: {
                     [name: string]: unknown;

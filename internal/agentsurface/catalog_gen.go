@@ -831,6 +831,21 @@ var operations = []Operation{
 		{Name: "q", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 		{Name: "signal_id", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "getLatestPQCCBOM", Method: "GET", Path: "/pqc/cbom/latest", Summary: "", Description: "Fetch latest CBOM snapshot in parcelot.cbom.v1 or CycloneDX 1.6 format.", CLI: "pqc cbom", MCP: "parcelot_search_scans:pqc_cbom", Params: []Param{
+		{Name: "format", In: "query", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"json", "cyclonedx"}, Default: ""},
+	}},
+	{OperationID: "scanPQCCBOM", Method: "POST", Path: "/pqc/cbom/scan", Summary: "", Description: "Scan submitted files/certificates for cryptographic assets and persist a CycloneDX 1.6 CBOM snapshot.", CLI: "pqc cbom-scan", MCP: "parcelot_scan_actions:pqc_cbom_scan", BodyType: "application/json", BodyFields: []Param{
+		{Name: "files", In: "body", Type: "object", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
+		{Name: "project_id", In: "body", Type: "string", Format: "uuid", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "target", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "evaluatePQCHNDL", Method: "POST", Path: "/pqc/hndl", Summary: "", Description: "Evaluate Mosca HNDL theorem scenarios (X + Y > Z) with unknown-CRQC disclaimer.", CLI: "pqc hndl", MCP: "excluded:ingest_endpoint", BodyType: "application/json", BodyFields: []Param{
+		{Name: "crqc_horizon_years", In: "body", Type: "number", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "data_shelf_life_years", In: "body", Type: "number", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "migration_years", In: "body", Type: "number", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+	}},
+	{OperationID: "getPQCMigrationPlan", Method: "GET", Path: "/pqc/migration-plan", Summary: "", Description: "Return ordered PQC migration roadmap referencing NIST IR 8547, CNSA 2.0, BSI TR-02102, and EU CRA.", CLI: "pqc plan", MCP: "parcelot_search_risk:pqc_migration_plan"},
+	{OperationID: "getPQCStatus", Method: "GET", Path: "/pqc/status", Summary: "", Description: "Read active post-quantum transport crypto policy and latest CBOM summary.", CLI: "pqc status", MCP: "parcelot_overview:pqc_status"},
 	{OperationID: "listProjects", Method: "GET", Path: "/projects", Summary: "", Description: "", CLI: "project list", MCP: "parcelot_search_projects:list"},
 	{OperationID: "queueAgentTask", Method: "POST", Path: "/projects/{id}/agent-tasks", Summary: "", Description: "Queue a credential-free propose-phase remediation agent task (`parcelot.agent.v1` phase=propose). Requires agent:write API scope or interactive session and project maintain ACL.", CLI: "agent-task queue", MCP: "parcelot_remediation_actions:queue_agent_task", BodyType: "application/json", Params: []Param{
 		{Name: "id", In: "path", Type: "string", Format: "uuid", Required: true, Description: "", Enum: nil, Default: ""},

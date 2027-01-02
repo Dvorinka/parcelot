@@ -358,6 +358,16 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot package risk` | GET `/packages/risk` | --subject_key | Explainable package risk page for one PURL with org-scoped stored signals enriched with registry docs, registry definitions, missing signal ... |
 | `parcelot package risky` | GET `/packages/risky` | --limit --offset --q --signal_id | List active package risk-signal groups for the risky-packages board lens, ordered by worst severity then signal count. Expired signals are e... |
 
+### `pqc`
+
+| Command | Method and path | Flags | Summary |
+| --- | --- | --- | --- |
+| `parcelot pqc cbom` | GET `/pqc/cbom/latest` | --format | Fetch latest CBOM snapshot in parcelot.cbom.v1 or CycloneDX 1.6 format. |
+| `parcelot pqc cbom-scan` | POST `/pqc/cbom/scan` | --files* --project_id --target; `*` = required | Scan submitted files/certificates for cryptographic assets and persist a CycloneDX 1.6 CBOM snapshot. |
+| `parcelot pqc hndl` | POST `/pqc/hndl` | --crqc_horizon_years --data_shelf_life_years --migration_years | Evaluate Mosca HNDL theorem scenarios (X + Y > Z) with unknown-CRQC disclaimer. |
+| `parcelot pqc plan` | GET `/pqc/migration-plan` | - | Return ordered PQC migration roadmap referencing NIST IR 8547, CNSA 2.0, BSI TR-02102, and EU CRA. |
+| `parcelot pqc status` | GET `/pqc/status` | - | Read active post-quantum transport crypto policy and latest CBOM summary. |
+
 ### `project`
 
 | Command | Method and path | Flags | Summary |

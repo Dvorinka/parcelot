@@ -39,6 +39,8 @@ export const loadShieldPage = () =>
 	import("../routes/shield").then((m) => ({ default: m.ShieldPage }));
 export const loadSecurityPage = () =>
 	import("../routes/security").then((m) => ({ default: m.SecurityPage }));
+export const loadCryptoPage = () =>
+	import("../routes/crypto").then((m) => ({ default: m.CryptoPage }));
 export const loadWatchtowerPage = () =>
 	import("../routes/watchtower").then((m) => ({ default: m.WatchtowerPage }));
 export const loadPublicGatePage = () =>
@@ -69,6 +71,7 @@ const ROUTE_LOADERS: Record<string, () => Promise<unknown>> = {
 	"/packages/risk": loadPackageRiskPage,
 	"/shield": loadShieldPage,
 	"/security": loadSecurityPage,
+	"/crypto": loadCryptoPage,
 	"/watchtower": loadWatchtowerPage,
 	"/gates": loadPublicGatePage,
 	"/public": loadPublicViewPage,

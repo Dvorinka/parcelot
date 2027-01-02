@@ -2484,6 +2484,59 @@ paths:
       description: Report freshness and staleness counts across YARA/ClamAV rule sets, threat feeds, and modules.
       responses:
         '200': { description: Freshness summary, content: { application/json: { schema: { type: object } } } }
+  /pqc/status:
+    get:
+      operationId: getPQCStatus
+      description: Read active post-quantum transport crypto policy and latest CBOM summary.
+      responses:
+        '200': { description: PQC status, content: { application/json: { schema: { type: object } } } }
+  /pqc/cbom/scan:
+    post:
+      operationId: scanPQCCBOM
+      description: Scan submitted files/certificates for cryptographic assets and persist a CycloneDX 1.6 CBOM snapshot.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [files]
+              properties:
+                target: { type: string }
+                project_id: { type: string, format: uuid }
+                files: { type: object }
+      responses:
+        '201': { description: CBOM snapshot created, content: { application/json: { schema: { type: object } } } }
+  /pqc/cbom/latest:
+    get:
+      operationId: getLatestPQCCBOM
+      description: Fetch latest CBOM snapshot in parcelot.cbom.v1 or CycloneDX 1.6 format.
+      parameters:
+        - { name: format, in: query, required: false, schema: { type: string, enum: [json, cyclonedx] } }
+      responses:
+        '200': { description: Latest CBOM, content: { application/json: { schema: { type: object } } } }
+  /pqc/hndl:
+    post:
+      operationId: evaluatePQCHNDL
+      description: Evaluate Mosca HNDL theorem scenarios (X + Y > Z) with unknown-CRQC disclaimer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                data_shelf_life_years: { type: number }
+                migration_years: { type: number }
+                crqc_horizon_years: { type: number }
+      responses:
+        '200': { description: HNDL assessment, content: { application/json: { schema: { type: object } } } }
+  /pqc/migration-plan:
+    get:
+      operationId: getPQCMigrationPlan
+      description: Return ordered PQC migration roadmap referencing NIST IR 8547, CNSA 2.0, BSI TR-02102, and EU CRA.
+      responses:
+        '200': { description: Migration plan, content: { application/json: { schema: { type: object } } } }
   /malware/rule-sets:
     get:
       operationId: listMalwareRuleSets

@@ -114,6 +114,11 @@ const GLYPHS = {
 		[4, 9, 8, 3],
 		[6, 12, 4, 3],
 	],
+	crypto: [
+		[5, 1, 6, 4],
+		[3, 5, 10, 9],
+		[7, 8, 2, 3],
+	],
 } satisfies Record<string, [number, number, number, number][]>;
 
 export type GlyphName = keyof typeof GLYPHS;

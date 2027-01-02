@@ -880,6 +880,26 @@
     "cli": "airgap security-freshness",
     "mcp": "parcelot_search_scans:security_bundle_freshness"
   },
+  "getPQCStatus": {
+    "cli": "pqc status",
+    "mcp": "parcelot_overview:pqc_status"
+  },
+  "scanPQCCBOM": {
+    "cli": "pqc cbom-scan",
+    "mcp": "parcelot_scan_actions:pqc_cbom_scan"
+  },
+  "getLatestPQCCBOM": {
+    "cli": "pqc cbom",
+    "mcp": "parcelot_search_scans:pqc_cbom"
+  },
+  "evaluatePQCHNDL": {
+    "cli": "pqc hndl",
+    "mcp": "excluded:ingest_endpoint"
+  },
+  "getPQCMigrationPlan": {
+    "cli": "pqc plan",
+    "mcp": "parcelot_search_risk:pqc_migration_plan"
+  },
   "listNotificationDeliveries": {
     "cli": "notification-delivery list",
     "mcp": "parcelot_search_notifications:deliveries"

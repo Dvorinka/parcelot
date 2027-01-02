@@ -176,6 +176,7 @@ var specs = []spec{
 	{"PARCELOT_MAVEN_URL", TypeURL, "https://search.maven.org", nil},
 	{"PARCELOT_EOL_API_URL", TypeURL, "https://endoflife.date", nil},
 	{"PARCELOT_OFFLINE_MODE", TypeBool, "false", []entryOpt{hotEntry()}},
+	{"PARCELOT_CRYPTO_POLICY", TypeString, "hybrid_preferred", []entryOpt{hotEntry()}},
 
 	// Metrics, tracing, error reporting.
 	{"PARCELOT_METRICS_TOKEN", TypeString, "", []entryOpt{secretEntry()}},

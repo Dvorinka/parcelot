@@ -104,6 +104,7 @@ type Config struct {
 	OSVMirrorFullRefresh        time.Duration
 	AutoSyncIntelligence        bool
 	OfflineMode                 bool
+	CryptoPolicy                string
 	NPMRegistryURL              string
 	PyPIURL                     string
 	GoProxyURL                  string
@@ -197,6 +198,12 @@ func load() (*Config, error) {
 	if err := applyOSVMirrorSettings(cfg); err != nil {
 		return nil, err
 	}
+	cryptoPolicy, err := egress.ParseCryptoPolicy(getenv("PARCELOT_CRYPTO_POLICY"))
+	if err != nil {
+		return nil, fmt.Errorf("PARCELOT_CRYPTO_POLICY: %w", err)
+	}
+	cfg.CryptoPolicy = cryptoPolicy
+	_ = egress.SetCryptoPolicy(cryptoPolicy)
 	return cfg, nil
 }
 
@@ -243,6 +250,7 @@ func newDefaults() *Config {
 		OTELFlushInterval:    envDuration("PARCELOT_OTEL_FLUSH_INTERVAL", 5*time.Second),
 		SentryDSN:            envTrimmed("SENTRY_DSN", ""),
 		SentryConnectOrigin:  envTrimmed("PARCELOT_SENTRY_CONNECT_ORIGIN", ""),
+		CryptoPolicy:         egress.CryptoPolicyHybridPreferred,
 	}
 }
 
