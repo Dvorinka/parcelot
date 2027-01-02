@@ -4286,6 +4286,29 @@ paths:
               schema: { type: object, required: [events, runs, page], properties: { events: { type: array, items: { type: object, additionalProperties: true } }, runs: { type: array, items: { type: object, additionalProperties: true } }, page: { type: object, required: [limit, offset, total], properties: { limit: { type: integer }, offset: { type: integer }, total: { type: integer } } } } }
         '400': { description: Invalid filter or pagination, content: { application/json: { schema: { $ref: '#/components/schemas/APIError' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /intelligence/ssvc/evaluate:
+    post:
+      operationId: evaluateSSVC
+      description: Evaluate CISA SSVC v2.1 decision tree and optional CVSS v4.0 vector score.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                severity: { type: string }
+                kev_exploited: { type: boolean }
+                max_epss: { type: number }
+                exploitation: { type: string, enum: [active, poc, none] }
+                automatable: { type: string, enum: [yes, no] }
+                technical_impact: { type: string, enum: [total, partial] }
+                reachability: { type: string }
+                reachability_tier: { type: string }
+                exposure: { type: string }
+                cvss_v4_vector: { type: string }
+      responses:
+        '200': { description: SSVC evaluation, content: { application/json: { schema: { type: object } } } }
   /intelligence/matches:
     get:
       operationId: listIntelligenceMatches
@@ -8904,6 +8927,10 @@ components:
         open_issue_url: { type: string }
         open_issue_number: { type: integer }
         evidence_quality: { $ref: '#/components/schemas/EvidenceQuality' }
+        ssvc_decision: { type: string, enum: [Act, Attend, 'Track*', Track] }
+        cvss_v4_score: { type: number, format: double, nullable: true }
+        cvss_v4_vector: { type: string }
+        ssvc: { type: object }
     EvidenceQuality:
       type: object
       description: Deterministic proof-strength summary derived from immutable scan, range-evaluation, intelligence-mirror, reachability, and VEX facts. It measures evidence strength, not risk.

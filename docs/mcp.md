@@ -54,7 +54,7 @@ Arguments: `action` (required enum), `confirm` (boolean, required for writes to 
 | `parcelot_search_access` | read | audit_events, members, team, teams |
 | `parcelot_search_automation` | read | byo_connector, byo_connector_items, byo_connectors, cluster_workloads, connections, deployments, github_app_status, items, oauth_providers, policies, registry_connections, registry_images, webhook_deliveries |
 | `parcelot_search_dependencies` | read | diff, graph, index, inventory, packages, snapshots |
-| `parcelot_search_intelligence` | read | delta_events, items, matches, news_feeds, news_presets, osv_mirror, sources, taxonomy, threat_feeds, threat_indicators, threat_matches, watchtower |
+| `parcelot_search_intelligence` | read | delta_events, items, matches, news_feeds, news_presets, osv_mirror, sources, ssvc_evaluate, taxonomy, threat_feeds, threat_indicators, threat_matches, watchtower |
 | `parcelot_search_jobs` | read | list |
 | `parcelot_search_notifications` | read | deliveries, destinations, rules |
 | `parcelot_search_projects` | read | list |
@@ -375,6 +375,7 @@ Search intelligence sources, feeds, items, matches, OSV mirror, delta events, wa
 | `matches` | GET `/intelligence/matches` |
 | `osv_mirror` | GET `/intelligence/osv-mirror` |
 | `sources` | GET `/intelligence/sources` |
+| `ssvc_evaluate` | POST `/intelligence/ssvc/evaluate` |
 | `taxonomy` | GET `/taxonomy/cwe` |
 | `threat_indicators` | GET `/threat-indicators` |
 | `threat_feeds` | GET `/threat-indicators/feeds` |

@@ -468,11 +468,26 @@ export function FindingsTable({
 					key: "sev",
 					label: "Severity",
 					render: (f) => (
-						<Severity
-							value={f.effective_severity || f.severity}
-							baseSeverity={f.severity}
-							source={f.severity_source}
-						/>
+						<div className="stack" style={{ gap: "4px" }}>
+							<Severity
+								value={f.effective_severity || f.severity}
+								baseSeverity={f.severity}
+								source={f.severity_source}
+							/>
+							{f.ssvc_decision && (
+								<Tag
+									tone={
+										f.ssvc_decision === "Act"
+											? "err"
+											: f.ssvc_decision === "Attend" || f.ssvc_decision === "Track*"
+												? "warn"
+												: "outline"
+									}
+								>
+									SSVC: {f.ssvc_decision}
+								</Tag>
+							)}
+						</div>
 					),
 				},
 				{

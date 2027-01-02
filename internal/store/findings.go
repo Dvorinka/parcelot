@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/dvorinka/parcelot/internal/intel"
 	"github.com/dvorinka/parcelot/internal/remediation"
 	"github.com/dvorinka/parcelot/internal/risk"
 	"github.com/dvorinka/parcelot/internal/scanner/evidence"
@@ -896,13 +897,17 @@ type PortfolioFinding struct {
 	AssessmentState    string         `json:"assessment_state"`
 	// AssessmentExpiresAt is set when the active assessment is time-boxed,
 	// e.g. a `@parcelot ignore` deferral.
-	AssessmentExpiresAt    *time.Time      `json:"assessment_expires_at,omitempty"`
-	OpenPRURL              string          `json:"open_pr_url"`
-	OpenPRNumber           int             `json:"open_pr_number"`
-	OpenIssueURL           string          `json:"open_issue_url"`
-	OpenIssueNumber        int             `json:"open_issue_number"`
-	EvidenceQuality        EvidenceQuality `json:"evidence_quality"`
-	IntelligenceSnapshotID string          `json:"intelligence_snapshot_id,omitempty"`
+	AssessmentExpiresAt    *time.Time            `json:"assessment_expires_at,omitempty"`
+	OpenPRURL              string                `json:"open_pr_url"`
+	OpenPRNumber           int                   `json:"open_pr_number"`
+	OpenIssueURL           string                `json:"open_issue_url"`
+	OpenIssueNumber        int                   `json:"open_issue_number"`
+	EvidenceQuality        EvidenceQuality       `json:"evidence_quality"`
+	IntelligenceSnapshotID string                `json:"intelligence_snapshot_id,omitempty"`
+	SSVCDecision           string                `json:"ssvc_decision,omitempty"`
+	SSVC                   *intel.SSVCEvaluation `json:"ssvc,omitempty"`
+	CVSSV4Score            *float64              `json:"cvss_v4_score,omitempty"`
+	CVSSV4Vector           string                `json:"cvss_v4_vector,omitempty"`
 }
 
 // PortfolioFindingsSummary aggregates severity and actionability counts across matched findings.
@@ -1289,6 +1294,11 @@ func (s *Store) buildPortfolioFindingsCTE(ctx context.Context, orgID uuid.UUID, 
 			) ranked
 			GROUP BY project_id
 		),
+		open_auto AS MATERIALIZED (
+			SELECT project_id, kind, package_name, source_path, vulnerability_ids, external_url, external_number, updated_at
+			FROM github_automation_items
+			WHERE org_id = $1 AND status = 'open'
+		),
 		base AS (
 			SELECT f.id, l.project_id, p.repo_full_name, f.scan_run_id,
 				f.vulnerability_id, f.aliases, f.summary, upper(f.severity) AS severity, f.severity_source, ` + reachabilityCols + `,
@@ -1326,14 +1336,14 @@ func (s *Store) buildPortfolioFindingsCTE(ctx context.Context, orgID uuid.UUID, 
 				AND fa.package_purl = f.package_purl
 				AND fa.source_path = f.source_path
 			LEFT JOIN LATERAL (
-				SELECT ai.external_url, ai.external_number FROM github_automation_items ai
-				WHERE ai.project_id = l.project_id AND ai.status = 'open' AND ai.kind = 'pull_request'
+				SELECT ai.external_url, ai.external_number FROM open_auto ai
+				WHERE ai.project_id = l.project_id AND ai.kind = 'pull_request'
 					AND ((ai.package_name = f.package_name AND ai.source_path = f.source_path) OR f.vulnerability_id = ANY(ai.vulnerability_ids))
 				ORDER BY ai.updated_at DESC LIMIT 1
 			) pr ON true
 			LEFT JOIN LATERAL (
-				SELECT ai.external_url, ai.external_number FROM github_automation_items ai
-				WHERE ai.project_id = l.project_id AND ai.status = 'open' AND ai.kind = 'issue'
+				SELECT ai.external_url, ai.external_number FROM open_auto ai
+				WHERE ai.project_id = l.project_id AND ai.kind = 'issue'
 					AND ((ai.package_name = f.package_name AND (ai.source_path = '' OR ai.source_path = f.source_path)) OR f.vulnerability_id = ANY(ai.vulnerability_ids))
 				ORDER BY ai.updated_at DESC LIMIT 1
 			) iss ON true
@@ -1408,15 +1418,31 @@ func (s *Store) portfolioPackagesSummary(ctx context.Context, orgID uuid.UUID, f
 	summary := PortfolioPackagesSummary{Ecosystems: []PortfolioEcosystemStat{}}
 	var ecoJSON []byte
 	if err := s.pool.QueryRow(ctx, built.cte+`,
+		scoped_mat AS MATERIALIZED (SELECT * FROM scoped),
+		eco_pkg_keys AS (
+			SELECT project_id, ecosystem, package_name, package_version, package_purl, source_path,
+				bool_or(`+fixAvailableSQL+`) AS has_fix
+			FROM scoped_mat
+			WHERE `+ecoCond+`
+			GROUP BY project_id, ecosystem, package_name, package_version, package_purl, source_path
+		),
 		eco_stats AS (
 			SELECT ecosystem,
-				COUNT(*)::int AS findings,
-				COUNT(DISTINCT (project_id, ecosystem, package_name, package_version, package_purl, source_path))::int AS packages,
-				COUNT(*) FILTER (WHERE upper(severity)='CRITICAL')::int AS critical,
-				COUNT(*) FILTER (WHERE upper(severity)='HIGH')::int AS high,
-				COUNT(*) FILTER (WHERE `+fixAvailableSQL+`)::int AS fixable
-			FROM scoped
-			WHERE `+sevCond+`
+				SUM(cnt)::int AS findings,
+				COUNT(*)::int AS packages,
+				SUM(crit)::int AS critical,
+				SUM(high)::int AS high,
+				SUM(fix)::int AS fixable
+			FROM (
+				SELECT ecosystem, project_id, package_name, package_version, package_purl, source_path,
+					COUNT(*)::int AS cnt,
+					COUNT(*) FILTER (WHERE upper(severity)='CRITICAL')::int AS crit,
+					COUNT(*) FILTER (WHERE upper(severity)='HIGH')::int AS high,
+					COUNT(*) FILTER (WHERE `+fixAvailableSQL+`)::int AS fix
+				FROM scoped_mat
+				WHERE `+sevCond+`
+				GROUP BY ecosystem, project_id, package_name, package_version, package_purl, source_path
+			) g
 			GROUP BY ecosystem
 		)
 		SELECT
@@ -1429,8 +1455,8 @@ func (s *Store) portfolioPackagesSummary(ctx context.Context, orgID uuid.UUID, f
 			COUNT(*) FILTER (WHERE `+ecoCond+` AND `+fixAvailableSQL+`)::int,
 			COUNT(*) FILTER (WHERE `+ecoCond+` AND kev_exploited)::int,
 			COUNT(*) FILTER (WHERE `+ecoCond+` AND assessment_state = '')::int,
-			COUNT(DISTINCT (project_id, ecosystem, package_name, package_version, package_purl, source_path)) FILTER (WHERE `+ecoCond+`)::int,
-			COUNT(DISTINCT (project_id, ecosystem, package_name, package_version, package_purl, source_path)) FILTER (WHERE `+ecoCond+` AND `+fixAvailableSQL+`)::int,
+			(SELECT COUNT(*)::int FROM eco_pkg_keys),
+			(SELECT COUNT(*) FILTER (WHERE has_fix)::int FROM eco_pkg_keys),
 			COUNT(*) FILTER (WHERE `+ecoCond+` AND exposure='runtime')::int,
 			COUNT(*) FILTER (WHERE `+ecoCond+` AND exposure='development')::int,
 			COUNT(*) FILTER (WHERE `+ecoCond+` AND exposure='unknown')::int,
@@ -1450,7 +1476,7 @@ func (s *Store) portfolioPackagesSummary(ctx context.Context, orgID uuid.UUID, f
 				'high', high,
 				'fixable', fixable
 			) ORDER BY findings DESC, ecosystem ASC) FROM eco_stats), '[]'::jsonb)
-		FROM scoped`, args...).Scan(
+		FROM scoped_mat`, args...).Scan(
 		&summary.Total, &summary.Critical, &summary.High, &summary.Medium,
 		&summary.Low, &summary.Unknown, &summary.Fixable, &summary.KEV, &summary.Unassessed,
 		&summary.TotalPackages, &summary.FixablePackages,
@@ -1691,15 +1717,31 @@ func (s *Store) PortfolioPackages(ctx context.Context, orgID uuid.UUID, filter P
 	offsetPos := len(queryArgs)
 
 	query := built.cte + `,
+		scoped_mat AS MATERIALIZED (SELECT * FROM scoped),
+		eco_pkg_keys AS (
+			SELECT project_id, ecosystem, package_name, package_version, package_purl, source_path,
+				bool_or(` + fixAvailableSQL + `) AS has_fix
+			FROM scoped_mat
+			WHERE ` + ecoCond + `
+			GROUP BY project_id, ecosystem, package_name, package_version, package_purl, source_path
+		),
 		eco_stats AS (
 			SELECT ecosystem,
-				COUNT(*)::int AS findings,
-				COUNT(DISTINCT (project_id, ecosystem, package_name, package_version, package_purl, source_path))::int AS packages,
-				COUNT(*) FILTER (WHERE upper(severity)='CRITICAL')::int AS critical,
-				COUNT(*) FILTER (WHERE upper(severity)='HIGH')::int AS high,
-				COUNT(*) FILTER (WHERE ` + fixAvailableSQL + `)::int AS fixable
-			FROM scoped
-			WHERE ` + sevCond + `
+				SUM(cnt)::int AS findings,
+				COUNT(*)::int AS packages,
+				SUM(crit)::int AS critical,
+				SUM(high)::int AS high,
+				SUM(fix)::int AS fixable
+			FROM (
+				SELECT ecosystem, project_id, package_name, package_version, package_purl, source_path,
+					COUNT(*)::int AS cnt,
+					COUNT(*) FILTER (WHERE upper(severity)='CRITICAL')::int AS crit,
+					COUNT(*) FILTER (WHERE upper(severity)='HIGH')::int AS high,
+					COUNT(*) FILTER (WHERE ` + fixAvailableSQL + `)::int AS fix
+				FROM scoped_mat
+				WHERE ` + sevCond + `
+				GROUP BY ecosystem, project_id, package_name, package_version, package_purl, source_path
+			) g
 			GROUP BY ecosystem
 		),
 		summary_doc AS (
@@ -1713,8 +1755,8 @@ func (s *Store) PortfolioPackages(ctx context.Context, orgID uuid.UUID, filter P
 				'fixable', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND ` + fixAvailableSQL + `)::int,
 				'kev', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND kev_exploited)::int,
 				'unassessed', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND assessment_state = '')::int,
-				'total_packages', COUNT(DISTINCT (project_id, ecosystem, package_name, package_version, package_purl, source_path)) FILTER (WHERE ` + ecoCond + `)::int,
-				'fixable_packages', COUNT(DISTINCT (project_id, ecosystem, package_name, package_version, package_purl, source_path)) FILTER (WHERE ` + ecoCond + ` AND ` + fixAvailableSQL + `)::int,
+				'total_packages', (SELECT COUNT(*)::int FROM eco_pkg_keys),
+				'fixable_packages', (SELECT COUNT(*) FILTER (WHERE has_fix)::int FROM eco_pkg_keys),
 				'exposure_runtime', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND exposure='runtime')::int,
 				'exposure_development', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND exposure='development')::int,
 				'exposure_unknown', COUNT(*) FILTER (WHERE ` + ecoCond + ` AND exposure='unknown')::int,
@@ -1738,12 +1780,12 @@ func (s *Store) PortfolioPackages(ctx context.Context, orgID uuid.UUID, filter P
 					FROM eco_stats
 				), '[]'::jsonb)
 			) AS doc
-			FROM scoped
+			FROM scoped_mat
 		),
-		page_filtered AS (
-			SELECT * FROM scoped WHERE (` + ecoCond + `) AND (` + sevCond + `)
+		page_filtered AS MATERIALIZED (
+			SELECT * FROM scoped_mat WHERE (` + ecoCond + `) AND (` + sevCond + `)
 		),
-		pkg_groups AS (
+		pkg_groups AS MATERIALIZED (
 			SELECT
 				project_id,
 				repo_full_name,
@@ -1763,11 +1805,8 @@ func (s *Store) PortfolioPackages(ctx context.Context, orgID uuid.UUID, filter P
 				max(CASE upper(severity) WHEN 'CRITICAL' THEN 5 WHEN 'HIGH' THEN 4 WHEN 'MEDIUM' THEN 3 WHEN 'MODERATE' THEN 3 WHEN 'LOW' THEN 2 ELSE 1 END)::int AS max_rank,
 				bool_or(kev_exploited) AS kev_exploited,
 				max(max_epss) AS max_epss,
-				array_agg(DISTINCT vulnerability_id ORDER BY vulnerability_id) AS vulnerability_ids,
-				COALESCE(jsonb_agg(to_jsonb(fixed_versions)) FILTER (WHERE ` + fixAvailableSQL + `), '[]'::jsonb) AS fixed_per_finding,
 				bool_or(github_automation_available) AS github_automation_available,
 				bool_or(github_automation_available AND public_disclosure) AS can_track_issue,
-				jsonb_agg(to_jsonb(source_keys)) AS sources_raw,
 				max(open_pr_url) AS open_pr_url,
 				max(open_pr_number)::int AS open_pr_number,
 				max(open_issue_url) AS open_issue_url,
@@ -1775,18 +1814,40 @@ func (s *Store) PortfolioPackages(ctx context.Context, orgID uuid.UUID, filter P
 				max(finished_at) AS finished_at,
 				max(exposure) AS exposure,
 				environments,
-				production,
-				(array_agg(reachability ORDER BY ` + reachOrder + `))[1] AS reachability,
-				(array_agg(reachability_source ORDER BY ` + reachOrder + `))[1] AS reachability_source,
-				(array_agg(reachability_tier ORDER BY ` + reachOrder + `))[1] AS reachability_tier
+				production
 			FROM page_filtered
 			GROUP BY project_id, repo_full_name, ecosystem, package_name, package_version, package_purl, source_path, environments, production
 		),
-		paged AS (
+		paged_keys AS MATERIALIZED (
 			SELECT *, ROW_NUMBER() OVER (ORDER BY ` + orderExpr + `) AS ord
 			FROM pkg_groups
 			ORDER BY ` + orderExpr + `
 			LIMIT $` + fmt.Sprint(limitPos) + ` OFFSET $` + fmt.Sprint(offsetPos) + `
+		),
+		paged_details AS (
+			SELECT pk.ord,
+				array_agg(DISTINCT f.vulnerability_id ORDER BY f.vulnerability_id) AS vulnerability_ids,
+				COALESCE(jsonb_agg(to_jsonb(f.fixed_versions)) FILTER (WHERE ` + fixAvailableSQL + `), '[]'::jsonb) AS fixed_per_finding,
+				jsonb_agg(to_jsonb(f.source_keys)) AS sources_raw,
+				(array_agg(f.reachability ORDER BY ` + reachOrder + `))[1] AS reachability,
+				(array_agg(f.reachability_source ORDER BY ` + reachOrder + `))[1] AS reachability_source,
+				(array_agg(f.reachability_tier ORDER BY ` + reachOrder + `))[1] AS reachability_tier
+			FROM page_filtered f
+			JOIN paged_keys pk
+				ON f.project_id = pk.project_id
+				AND f.ecosystem = pk.ecosystem
+				AND f.package_name = pk.package_name
+				AND f.package_version = pk.package_version
+				AND f.package_purl = pk.package_purl
+				AND f.source_path = pk.source_path
+			GROUP BY pk.ord
+		),
+		paged AS (
+			SELECT pk.*,
+				d.vulnerability_ids, d.fixed_per_finding, d.sources_raw,
+				d.reachability, d.reachability_source, d.reachability_tier
+			FROM paged_keys pk
+			JOIN paged_details d ON d.ord = pk.ord
 		)
 		SELECT 0 AS ord, 'summary' AS kind,
 			jsonb_build_object(
@@ -1963,8 +2024,12 @@ func (s *Store) PortfolioAdvisories(ctx context.Context, orgID uuid.UUID, filter
 
 	asOf := time.Now().Unix()
 	built := s.buildPortfolioFindingsCTE(ctx, orgID, filter, asOf, true, true)
-	groupedCTE := built.cte + `,
-		adv_groups AS (
+	queryArgs := append(append([]any(nil), built.args...), limit, offset)
+	limitPos := len(queryArgs) - 1
+	offsetPos := len(queryArgs)
+	groupedQuery := built.cte + `,
+		filtered_mat AS MATERIALIZED (SELECT * FROM filtered),
+		adv_keys AS MATERIALIZED (
 			SELECT
 				vulnerability_id,
 				COALESCE(max(summary) FILTER (WHERE summary <> ''), '') AS summary,
@@ -1976,19 +2041,39 @@ func (s *Store) PortfolioAdvisories(ctx context.Context, orgID uuid.UUID, filter
 				COUNT(*) FILTER (WHERE assessment_state = '')::int AS unassessed_count,
 				COUNT(DISTINCT project_id)::int AS project_count,
 				COUNT(DISTINCT (ecosystem, package_name))::int AS package_count,
-				jsonb_agg(DISTINCT jsonb_build_object('id', project_id, 'name', repo_full_name)) AS projects_json,
-				array_agg(DISTINCT package_name ORDER BY package_name) AS package_names,
-				array_agg(DISTINCT ecosystem ORDER BY ecosystem) AS ecosystems,
-				jsonb_agg(to_jsonb(aliases)) AS aliases_raw,
-				jsonb_agg(to_jsonb(source_keys)) AS sources_raw,
 				COUNT(*) FILTER (WHERE open_pr_url <> '')::int AS open_pr_count,
 				COUNT(*) FILTER (WHERE open_issue_url <> '')::int AS open_issue_count,
 				max(finished_at) AS finished_at,
 				bool_or(production) AS production,
 				min(CASE WHEN 'production' = ANY(environments) THEN 0 WHEN 'staging' = ANY(environments) THEN 1 WHEN 'development' = ANY(environments) THEN 2 ELSE 3 END) AS env_rank
-			FROM filtered
+			FROM filtered_mat
 			GROUP BY vulnerability_id
-		)`
+		),
+		paged_advs AS MATERIALIZED (
+			SELECT * FROM adv_keys
+			ORDER BY ` + orderExpr + `
+			LIMIT $` + fmt.Sprint(limitPos) + ` OFFSET $` + fmt.Sprint(offsetPos) + `
+		),
+		adv_details AS (
+			SELECT pa.vulnerability_id,
+				jsonb_agg(DISTINCT jsonb_build_object('id', f.project_id, 'name', f.repo_full_name)) AS projects_json,
+				array_agg(DISTINCT f.package_name ORDER BY f.package_name) AS package_names,
+				array_agg(DISTINCT f.ecosystem ORDER BY f.ecosystem) AS ecosystems,
+				jsonb_agg(to_jsonb(f.aliases)) AS aliases_raw,
+				jsonb_agg(to_jsonb(f.source_keys)) AS sources_raw
+			FROM filtered_mat f
+			JOIN paged_advs pa ON f.vulnerability_id = pa.vulnerability_id
+			GROUP BY pa.vulnerability_id
+		)
+		SELECT pa.vulnerability_id, pa.summary, pa.max_rank, pa.kev_exploited, pa.max_epss,
+			pa.finding_count, pa.fixable_count, pa.unassessed_count, pa.project_count, pa.package_count,
+			d.projects_json, d.package_names, d.ecosystems, d.aliases_raw, d.sources_raw,
+			pa.open_pr_count, pa.open_issue_count, pa.finished_at,
+			t.total_groups
+		FROM paged_advs pa
+		JOIN adv_details d ON d.vulnerability_id = pa.vulnerability_id
+		CROSS JOIN (SELECT COUNT(*)::int AS total_groups FROM adv_keys) t
+		ORDER BY ` + orderExpr
 
 	var (
 		summary     PortfolioPackagesSummary
@@ -2007,18 +2092,7 @@ func (s *Store) PortfolioAdvisories(ctx context.Context, orgID uuid.UUID, filter
 
 	go func() {
 		defer wg.Done()
-		queryArgs := append(append([]any(nil), built.args...), limit, offset)
-		limitPos := len(queryArgs) - 1
-		offsetPos := len(queryArgs)
-		rows, err := s.pool.Query(ctx, groupedCTE+`
-			SELECT vulnerability_id, summary, max_rank, kev_exploited, max_epss,
-				finding_count, fixable_count, unassessed_count, project_count, package_count,
-				projects_json, package_names, ecosystems, aliases_raw, sources_raw,
-				open_pr_count, open_issue_count, finished_at,
-				COUNT(*) OVER()::int AS total_groups
-			FROM adv_groups
-			ORDER BY `+orderExpr+`
-			LIMIT $`+fmt.Sprint(limitPos)+` OFFSET $`+fmt.Sprint(offsetPos), queryArgs...)
+		rows, err := s.pool.Query(ctx, groupedQuery, queryArgs...)
 		if err != nil {
 			pageErr = err
 			return
@@ -2052,7 +2126,7 @@ func (s *Store) PortfolioAdvisories(ctx context.Context, orgID uuid.UUID, filter
 			return
 		}
 		if len(list) == 0 && offset > 0 {
-			_ = s.pool.QueryRow(ctx, groupedCTE+` SELECT COUNT(*)::int FROM adv_groups`, built.args...).Scan(&totalGroups)
+			_ = s.pool.QueryRow(ctx, built.cte+`, adv_keys AS (SELECT vulnerability_id FROM filtered GROUP BY vulnerability_id) SELECT COUNT(*)::int FROM adv_keys`, built.args...).Scan(&totalGroups)
 		}
 		out = list
 	}()

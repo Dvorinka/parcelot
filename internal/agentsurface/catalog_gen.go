@@ -673,6 +673,18 @@ var operations = []Operation{
 	{OperationID: "syncIntelligenceSource", Method: "POST", Path: "/intelligence/sources/{key}/sync", Summary: "", Description: "Queue a synchronization job for a built-in intelligence mirror, environment-configured news feed, or organization-managed news feed.", CLI: "intelligence sync-source", MCP: "parcelot_config_actions:sync_source", Params: []Param{
 		{Name: "key", In: "path", Type: "string", Format: "", Required: true, Description: "", Enum: nil, Default: ""},
 	}},
+	{OperationID: "evaluateSSVC", Method: "POST", Path: "/intelligence/ssvc/evaluate", Summary: "", Description: "Evaluate CISA SSVC v2.1 decision tree and optional CVSS v4.0 vector score.", CLI: "intelligence ssvc-evaluate", MCP: "parcelot_search_intelligence:ssvc_evaluate", BodyType: "application/json", BodyFields: []Param{
+		{Name: "automatable", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"yes", "no"}, Default: ""},
+		{Name: "cvss_v4_vector", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "exploitation", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"active", "poc", "none"}, Default: ""},
+		{Name: "exposure", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "kev_exploited", In: "body", Type: "boolean", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "max_epss", In: "body", Type: "number", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "reachability", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "reachability_tier", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "severity", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: nil, Default: ""},
+		{Name: "technical_impact", In: "body", Type: "string", Format: "", Required: false, Description: "", Enum: []string{"total", "partial"}, Default: ""},
+	}},
 	{OperationID: "listJobs", Method: "GET", Path: "/jobs", Summary: "", Description: "", CLI: "job list", MCP: "parcelot_search_jobs:list", Params: []Param{
 		{Name: "limit", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "50"},
 		{Name: "offset", In: "query", Type: "integer", Format: "", Required: false, Description: "", Enum: nil, Default: "0"},

@@ -261,6 +261,7 @@ Run `parcelot <noun> <verb> --help` for flags. Required path parameters can be p
 | `parcelot intelligence policy-reset` | DELETE `/intelligence/policy` | - | Delete organization policy overrides and revert to default scoring thresholds and weights. Requires admin scope. |
 | `parcelot intelligence source-list` | GET `/intelligence/sources` | - |  |
 | `parcelot intelligence sync-source` | POST `/intelligence/sources/{key}/sync` | --key*; `*` = required | Queue a synchronization job for a built-in intelligence mirror, environment-configured news feed, or organization-managed news feed. |
+| `parcelot intelligence ssvc-evaluate` | POST `/intelligence/ssvc/evaluate` | --automatable --cvss_v4_vector --exploitation --exposure --kev_exploited --max_epss --reachability --reachability_tier --severity --technical_impact | Evaluate CISA SSVC v2.1 decision tree and optional CVSS v4.0 vector score. |
 
 ### `job`
 

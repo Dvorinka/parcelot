@@ -4305,6 +4305,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/intelligence/ssvc/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Evaluate CISA SSVC v2.1 decision tree and optional CVSS v4.0 vector score. */
+        post: operations["evaluateSSVC"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/intelligence/matches": {
         parameters: {
             query?: never;
@@ -9419,6 +9436,12 @@ export interface components {
             open_issue_url: string;
             open_issue_number: number;
             evidence_quality: components["schemas"]["EvidenceQuality"];
+            /** @enum {string} */
+            ssvc_decision?: "Act" | "Attend" | "Track*" | "Track";
+            /** Format: double */
+            cvss_v4_score?: number | null;
+            cvss_v4_vector?: string;
+            ssvc?: Record<string, never>;
         };
         /** @description Deterministic proof-strength summary derived from immutable scan, range-evaluation, intelligence-mirror, reachability, and VEX facts. It measures evidence strength, not risk. */
         EvidenceQuality: {
@@ -22966,6 +22989,44 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    evaluateSSVC: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    severity?: string;
+                    kev_exploited?: boolean;
+                    max_epss?: number;
+                    /** @enum {string} */
+                    exploitation?: "active" | "poc" | "none";
+                    /** @enum {string} */
+                    automatable?: "yes" | "no";
+                    /** @enum {string} */
+                    technical_impact?: "total" | "partial";
+                    reachability?: string;
+                    reachability_tier?: string;
+                    exposure?: string;
+                    cvss_v4_vector?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description SSVC evaluation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
         };
     };
     listIntelligenceMatches: {

@@ -928,6 +928,10 @@
     "cli": "aibom findings",
     "mcp": "parcelot_search_risk:aibom_findings"
   },
+  "evaluateSSVC": {
+    "cli": "intelligence ssvc-evaluate",
+    "mcp": "parcelot_search_intelligence:ssvc_evaluate"
+  },
   "listNotificationDeliveries": {
     "cli": "notification-delivery list",
     "mcp": "parcelot_search_notifications:deliveries"

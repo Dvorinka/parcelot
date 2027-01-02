@@ -309,6 +309,23 @@ func (s *Server) listPortfolioFindings(c *gin.Context) {
 			SourceKeys:   rows[i].SourceKeys,
 		})
 		rows[i].EffectiveSeverity = eval.EffectiveSeverity
+		vec := ""
+		if strings.HasPrefix(strings.ToUpper(strings.TrimSpace(rows[i].SeveritySource)), "CVSS:4.") {
+			vec = strings.TrimSpace(rows[i].SeveritySource)
+		}
+		ssvc := intel.EvaluateSSVC(intel.SSVCInput{
+			Severity:         rows[i].EffectiveSeverity,
+			KEVExploited:     rows[i].KEVExploited,
+			MaxEPSS:          rows[i].MaxEPSS,
+			Reachability:     rows[i].Reachability,
+			ReachabilityTier: rows[i].ReachabilityTier,
+			Exposure:         rows[i].Exposure,
+			CVSSV4Vector:     vec,
+		})
+		rows[i].SSVCDecision = ssvc.Decision
+		rows[i].SSVC = &ssvc
+		rows[i].CVSSV4Score = ssvc.CVSSV4Score
+		rows[i].CVSSV4Vector = ssvc.CVSSV4Vector
 		if snapshot != nil {
 			rows[i].IntelligenceSnapshotID = snapshot.SnapshotID
 		}

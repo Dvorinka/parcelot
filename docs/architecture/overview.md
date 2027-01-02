@@ -1,6 +1,6 @@
 # Parcelot architecture overview
 
-Status: build `2.4.0`, schema `0001`..`0081`.
+Status: build `2.4.0`, schema `0001`..`0090`.
 Parcelot is a modular monolith control plane with isolated execution at every
 untrusted boundary - no premature microservices, no scanner/updater/agent
 code inside `parcelot-api`.
@@ -58,7 +58,7 @@ HA scheduler leadership via `control_plane_leases`).
 - risk signals and finding metadata: typed org-scoped `risk_signals` with evidence links, license/confidence/provenance and per-finding `finding_kind`/`reachability_tier`/`source_provenance` (`0070`);
 - remediation: OpenVEX assessments, remediation plans + verification scans,
   bulk risk acceptances (dual-control), agent tasks;
-- runtime settings registry, persisted overrides and managed ENV sync (`0081`, `internal/settings`); signed intelligence snapshots (`0078`); approval-gated mitigation rules (`0079`); BYO-key tenant connectors (`0080`);
+- runtime settings registry, persisted overrides and managed ENV sync (`0081`, `internal/settings`); signed intelligence snapshots (`0078`); approval-gated mitigation rules (`0079`); BYO-key tenant connectors (`0080`); Phase 24 security platform (`0082`..`0086`: attestations, security taxonomy/quarantine, malware scanning, threat indicators, attack-surface modules, offline security bundles, unified `/security` console); post-quantum readiness (`0087`, `internal/pqc`, `/crypto`); GitHub & CI/CD hardening (`0088`, `internal/repoposture`); AI-BOM & MCP/skill scanner (`0089`, `internal/aibom`); CISA SSVC + CVSS v4.0 (`internal/intel/ssvc.go`) and portfolio performance indexes (`0090`);
 - notifications, SIEM audit streaming (`0051`), reports (incl. compliance
   profiles, posture trends, and executive summaries), audit events API/CSV,
   SBOM catalog/diff.

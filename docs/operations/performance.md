@@ -284,3 +284,40 @@ p50 96.04 us / p95 125.616 us over 200 iterations; in-process warm cache p50
 280 ns / p95 341 ns over 500 iterations. Both are far under the 50 ms budget
 for decision evaluation itself; process startup of the CLI/package manager is
 separate and not counted as decision latency.
+
+### 200-project / 100,000-finding portfolio query optimization (migration `0090`)
+
+Measured on `2027-01-02` against a disposable `parcelot_perf` database seeded
+via `python3 scripts/perf-seed --database parcelot_perf --projects 200 --findings 100000`
+(`scan_findings` 86 MB, `scan_packages` 45 MB, 10 sequential warm HTTP requests
+per endpoint through local `./bin/parcelot-api` on `127.0.0.1:18098`):
+
+| Endpoint | Before p50 | After p50 | Delta p50 | Before p95 | After p95 | Delta p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `GET /api/v1/board/bootstrap` | 522.44 ms | 518.97 ms | -0.7% | 593.25 ms | 594.42 ms | +0.2% |
+| `GET /api/v1/findings/packages?limit=50` | 3329.78 ms | 3151.65 ms | -5.3% | 14989.32 ms | 6250.45 ms | -58.3% |
+| `GET /api/v1/findings/advisories?limit=50` | 3084.97 ms | 2593.92 ms | -15.9% | 5318.79 ms | 9253.93 ms | +74.0% |
+| `GET /api/v1/security-graph?limit=50` | 52.45 ms | 52.28 ms | -0.3% | 53.44 ms | 57.71 ms | +8.0% |
+
+Changes shipped in migration `0090` (`migrations/0090_portfolio_perf_indexes.sql`)
+and `internal/store/findings.go`:
+
+- Five targeted covering/partial indexes: partial open-item covering index on
+  `github_automation_items`, default-branch covering index on `scan_evidence`
+  (confirmed `Index Only Scan`, `Heap Fetches: 0`, 5 buffer hits), composite
+  indexes on `scan_findings` (package and vulnerability lookup paths) and
+  `finding_assessments`.
+- Materialized `open_auto` CTE replacing 200,000 full-table `LATERAL` probes
+  against `github_automation_items`.
+- Hash-grouped `eco_pkg_keys` replacing duplicate `COUNT(DISTINCT ROW(...))`
+  disk-spilling sorts (15.9 MB external merge spill in baseline `EXPLAIN`).
+- Deferred `array_agg`/`jsonb_agg` detail aggregation (`paged_details` /
+  `adv_details`) so only the 50 paged rows pay detail aggregation cost.
+
+Residual bottleneck measured via `EXPLAIN (ANALYZE, BUFFERS)`:
+`scan_packages` lookup in `scoped_mat` still runs 100,000 `Memoize` B-tree
+misses (62,993 evictions, 300,079 shared buffer hits, ~335 ms) and `scoped_mat`
+spills temp pages (`temp written=2495`) because all 100k rows carry wide text
+and JSON columns before grouping. Pushing a single-pass summary / hash-join
+rewrite or pre-aggregated latest-run summary table is the next step to bring
+`/findings/packages` and `/findings/advisories` under 500 ms.
