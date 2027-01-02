@@ -539,11 +539,12 @@ candidates, conceptual data-model and event contracts, deployment topologies,
 threat model, effort/milestone/risk/ADR backlogs, coverage audits, SLO
 targets, testing/research programme, and adoption/governance plans.
 
-Status: Phases 21-23 complete (v3.0 alpha implemented 2026-12-31 - 2027-01-01); Phase 24 is in progress, Phases 25-31 remain planned and Phase 32 is partial:
+Status: Phases 21-24 complete (v3.0 alpha implemented 2026-12-31 - 2027-01-02); Phases 25-31 remain planned and Phase 32 is partial:
 - `P23-04` signed intelligence snapshots (done; migration `0078`, signed `parcelot.intel.snapshot.v1` manifests, delta bundles, verify-before-apply, report/finding snapshot ids).
 - `P23-05` mitigation rule generator (done; migration `0079`, SecLang + ingress annotations, log-only default, dual-control approval, expiry/revoke, fixture harness).
 - `P23-06` BYO-key connector framework (done; migration `0080`, Patchstack/Snyk/Socket/Gen adapters, sealed keys, tenant-local items with provenance, UI/CLI/MCP, disconnect deletion).
 - `P24-01` and `P24-06` tiered reachability and runtime evidence (done, opt-in CI files, persisted provenance, expiry on read, tier labels and pinned fixture measurements).
+- `P24-12` unified security CLI and `/security` console UI (done; `parcelot scan security|malware|threat`, `/security` 5-tab console with custom controls, DOT export, quarantine dialogs, attack-surface switches, provenance/freshness, Playwright 1440/390 Ink/Paper + axe).
 - `P24-13` offline rule and signature bundles (done; Ed25519-signed `parcelot.security.bundle.v1` with YARA/ClamAV/threat feeds/modules, verify-before-apply API/CLI/MCP, freshness endpoint, tamper rejection DB test).
 - `P24-10` opt-in attack-surface scanner modules (done; migration `0086`, 7 passive/read-only modules, disabled by default, kill switch, verified non-expired scope + audit trail, URL-prefix check, per-target lock/RPM limit, `egress.WrapTransport`, same-host redirects, API/CLI/MCP).
 - `P24-09` threat indicator and feed scanning (done; migration `0085`, exact `domain`/`url`/`ip`/`sha256` matching, benign noise filter, expiry `stale` flags, API/CLI/MCP).

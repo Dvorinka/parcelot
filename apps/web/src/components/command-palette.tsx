@@ -86,6 +86,12 @@ const NAV_ROUTES: { to: string; label: string; group: string; detail: string }[]
 		detail: "Relevant advisory deltas, KEV/EPSS moves, matched news & digests",
 	},
 	{
+		to: "/security",
+		label: "Security",
+		group: "Navigate",
+		detail: "Attack paths, malware quarantine, threat feeds, attack surface & provenance",
+	},
+	{
 		to: "/sbom",
 		label: "SBOM",
 		group: "Navigate",

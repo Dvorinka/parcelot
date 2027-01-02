@@ -1,6 +1,6 @@
 # Parcelot competitive superiority plan
 
-Status: Phases 21-23 complete (2027-01-01); Phase 24 in progress, Phases 25-31 planned; Phase 32
+Status: Phases 21-24 complete (2027-01-02); Phases 25-31 planned; Phase 32
 partial. Gap-analysis baseline: Parcelot build `2.3.0`; current repository:
 schema `0001`..`0081`, 7 binaries, 27 task-shaped MCP tools (+54 legacy
 aliases). Research access date: 2026-12-31.
@@ -839,13 +839,19 @@ adding breadth.
 
 ### Phase 24 - Reachability, security/malware/threat scanning, security graph (Snyk/Aikido/Artemis wedge)
 
-Implemented slices include [tiered reachability and runtime observations](../architecture/reachability.md)
-(P24-01 and P24-06), [license evidence](../architecture/license-evidence.md)
-(P24-03) and [cross-engine correlation](../architecture/ingestion.md) (P24-07).
-The execution ledger tracks eight open items. P24-02 is complete with the
-[verified six-driver import path](../architecture/ingestion.md#import-a-multi-engine-report),
-`GET /api/v1/modules/adapters` license-bounded catalog, and
-`modules/sarif-adapter` isolated sandbox execution proof.
+All Phase 24 slices (`P24-01`..`P24-13`) are implemented and verified on `main`:
+[tiered reachability and runtime observations](../architecture/reachability.md) (`P24-01`, `P24-06`),
+optional engine adapters and sandboxed SARIF module proof (`P24-02`),
+[license evidence](../architecture/license-evidence.md) (`P24-03`),
+[attestations](../architecture/attestations.md) (`P24-04`),
+[security graph](../architecture/security-graph.md) (`P24-05`),
+[cross-engine correlation](../architecture/ingestion.md) (`P24-07`),
+[malware scanning](../architecture/malware-scanning.md) (`P24-08`),
+[threat indicators](../architecture/threat-indicators.md) (`P24-09`),
+[attack-surface modules](../architecture/attack-surface.md) (`P24-10`),
+[security taxonomy & quarantine](../architecture/security-taxonomy.md) (`P24-11`),
+unified CLI + `/security` console UI (`P24-12`), and
+[offline security bundles](../architecture/offline-security-bundles.md) (`P24-13`).
 
 - **P24-01 Tiered reachability adapters (L).** Formalize tiers: dependency-level
   (existing), symbol-level via module/engine adapters (e.g., open call-analysis

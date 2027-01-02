@@ -88,6 +88,10 @@ func run(args []string) error {
 		return runShield(rest)
 	case "risk":
 		return runRisk(rest)
+	case "scan":
+		if len(rest) > 0 && (rest[0] == "security" || rest[0] == "malware" || rest[0] == "threat") {
+			return runScanSecuritySubcommand(rest)
+		}
 	case "github-app", "app":
 		return runGitHubApp(rest)
 	case "version", "-v", "--version":

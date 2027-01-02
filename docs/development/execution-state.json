@@ -936,9 +936,9 @@
       "id": "P24-12",
       "title": "Security scan surfaces in UI, CLI, MCP",
       "phase": 24,
-      "status": "pending",
+      "status": "completed",
       "needs": [],
-      "evidence": ""
+      "evidence": "Added cmd/parcelot/scan_security.go (parcelot scan security|malware|threat preserving catalog scan list/get/start dispatch), /security 5-tab console (custom controls only, zero emojis, DOT download, quarantine dialogs, attack-surface switches, provenance/freshness), command palette/nav/accessibility registration, and security-suite.spec.ts with inline WCAG AA axe. Verified: TestScanSecurityCLICombinedMalwareThreatAndCatalogDispatch PASS, ./scripts/verify PASS (schema 0001..0086, 0 lint issues), full just backend-dbtest PASS (store 15.106s, api 106.367s), all 14 TestSandbox* bubblewrap probes PASS (35.640s), Playwright /security 5/5 PASS (31.2s, 20 tab x theme x viewport combos, zero overflow, zero serious/critical axe)."
     },
     {
       "id": "P24-13",
